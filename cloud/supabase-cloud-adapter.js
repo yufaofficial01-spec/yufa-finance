@@ -154,7 +154,9 @@
     }
 
     async function signOut() {
-      const result = await client.auth.signOut();
+      // Keep sign-out scoped to this device; global sign-out would invalidate
+      // refresh tokens on the user's other signed-in devices.
+      const result = await client.auth.signOut({ scope: 'local' });
       if (result.error) throw cloudError('SIGN_OUT_FAILED', 'Sign out failed.', result.error);
       return { ok: true };
     }
@@ -208,7 +210,12 @@
         }
         const refreshed = await client.auth.refreshSession();
         if (refreshed.error || !refreshed.data || !refreshed.data.session) {
-          throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali pada perangkat ini.', refreshed.error || error);
+          const refreshError = refreshed.error || error;
+          const refreshMessage = String(refreshError && refreshError.message || '').toLowerCase();
+          if (/refresh token not found|invalid refresh token|session not found/.test(refreshMessage) && typeof client.auth.signOut === 'function') {
+            try { await client.auth.signOut({ scope: 'local' }); } catch (_) { /* Keep the actionable session error. */ }
+          }
+          throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi perangkat ini sudah tidak valid. Sesi lokal dibersihkan; silakan masuk kembali. Sesi perangkat lain tidak diubah.', refreshError);
         }
         try {
           result = await readWithRetry();
