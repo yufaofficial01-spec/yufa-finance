@@ -11,5 +11,5 @@ assert.match(h,/function _stage13PeriodDefs[\s\S]*?end:_stage13DateOnly\(weekEnd
 assert.match(h,/end:_stage13DateOnly\(monthEnd\)/);assert.match(h,/end:_stage13DateOnly\(yearEnd\)/);
 assert.match(h,/registration\.showNotification/);assert.match(h,/Notification\.requestPermission\(\)/);
 assert.match(h,/openSections\.forEach/);assert.match(h,/const played=_yufaPlaySound\('success',true\)/);
-assert.match(sw,/yufa-finance-shell-v24/);
+assert.match(sw,/yufa-finance-shell-v25/);
 console.log('settings-backup-notifications-reports: all assertions passed');
