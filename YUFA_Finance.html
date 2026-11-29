@@ -11461,24 +11461,47 @@
     function enterYufaApp() {
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
-      // Inline display is authoritative even if the Tailwind CDN is delayed or unavailable.
+      // Reveal the authenticated shell immediately; optional post-login jobs
+      // must never replace a successfully rendered page with a blank screen.
       if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; gate.setAttribute('aria-hidden', 'true'); }
       if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
       if (!_yufaCoreInitialized) { _yufaPendingSignedIn = true; return false; }
+
       if (!_yufaAppInitializedAfterGate) {
-        _yufaAppInitializedAfterGate = true;
+        const main = document.getElementById('app-main');
         try {
-          renderStage8Page(getState().ui.activePage || 'dashboard', getState());
-          _stage13GenerateMissingReports(new Date(),getState());
-          initializeOnboarding();
+          const state = getState();
+          const requestedPage = state && state.ui && state.ui.activePage || 'dashboard';
+          renderStage8Page(requestedPage, state);
+          _yufaAppInitializedAfterGate = true;
         } catch (error) {
           _yufaAppInitializedAfterGate = false;
-          console.error('[YUFA Finance] Gagal menyiapkan ruang keuangan:', error);
-          const main = document.getElementById('app-main');
-          if (main) main.textContent = 'Akun berhasil masuk, tetapi halaman utama belum siap. Muat ulang aplikasi untuk mencoba kembali.';
+          console.error('[YUFA Finance] Gagal merender halaman setelah login:', error);
+          if (main) {
+            main.innerHTML = '<section class="m-4 rounded-2xl border border-yufa-border bg-yufa-surface p-4" role="alert"><h2 class="text-base font-bold text-yufa-primary">Halaman belum berhasil dimuat</h2><p class="mt-2 text-sm text-yufa-secondary">Sesi akun tetap aktif dan data lokal tidak dihapus. Coba muat ulang halaman ini.</p><button type="button" data-yufa-retry-home class="mt-4 rounded-xl bg-yufa-primary px-4 py-3 text-sm font-semibold text-white">Coba muat ulang halaman</button></section>';
+            main.querySelector('[data-yufa-retry-home]')?.addEventListener('click', () => {
+              _yufaAppInitializedAfterGate = false;
+              enterYufaApp();
+            }, { once: true });
+          }
+          _yufaPendingSignedIn = false;
           return false;
         }
+
+        // Reports and onboarding are secondary boot tasks. Isolate their
+        // failures so they cannot erase or block the already-rendered home.
+        try { _stage13GenerateMissingReports(new Date(), getState()); }
+        catch (error) { console.error('[YUFA Finance] Report refresh ditunda; halaman utama tetap aktif:', error); }
+
+        try { initializeOnboarding(); }
+        catch (error) {
+          console.error('[YUFA Finance] Onboarding tidak dapat diinisialisasi; halaman utama tetap aktif:', error);
+          const layer = document.getElementById('onboarding-layer');
+          if (layer) { layer.classList.add('hidden'); layer.setAttribute('aria-hidden', 'true'); }
+          if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
+        }
       }
+
       _yufaPendingSignedIn = false;
       return true;
     }
