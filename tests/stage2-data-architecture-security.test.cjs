@@ -22,7 +22,7 @@ check('Family tables have RLS and role model', () => {
 });
 check('Family invitations store a one-time token digest', () => {
   assert.match(invites, /token_hash text not null unique/);
-  assert.ok(invites.includes("token_hash ~ '^[a-f0-9]{64}
+  assert.ok(invites.includes("token_hash ~ '^[a-f0-9]{64}"), 'invitation token hash is constrained to a 64-character hexadecimal digest');
   assert.match(invites, /expires_at > created_at/);
 });
 check('Family identity and revision fields are server-controlled', () => {
