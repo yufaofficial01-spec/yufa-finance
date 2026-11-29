@@ -16,7 +16,7 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v34/);
+assert.match(sw, /yufa-finance-shell-v36/);
 assert.match(auth, /Gunakan alamat email aktif yang terhubung dengan akun Google\/Gmail/);
 assert.match(auth, /Minimal 12 karakter/);
 assert.match(auth, /3–4 kata yang tidak berkaitan/);
