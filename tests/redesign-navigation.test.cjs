@@ -24,6 +24,14 @@ assert.ok(menu.includes("navigateToPage('budget')"), 'Anggaran menu opens its ow
 assert.ok(html.includes('function renderBudgetPage()'), 'Anggaran has a dedicated renderer');
 assert.ok(!html.includes('data-stage9-tab="budgets"'), 'Anggaran tab is absent from Impian');
 assert.ok(html.includes('data-yufa-menu-back'), 'menu feature pages have a back-to-menu control');
+assert.ok(html.includes("main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'))"), 'Tagihan binds its back button directly so it survives local rerenders');
+assert.ok(html.includes('function _stage13PeriodMetrics') && html.includes('const rows=_engineTransactions(state).filter(tx=>tx.date>=start&&tx.date<=end)'), 'reports use the canonical financial-engine transaction collection');
+assert.ok(html.includes('function _stage13GenerateMissingReports') && html.includes('const fresh=_stage13GenerateReport(state,period'), 'existing reports refresh from current transactions');
+assert.ok(html.includes('Rincian Seluruh Aktivitas Keuangan'), 'PDF contains transaction-level details');
+assert.ok(html.includes("'walletName','toWalletName'"), 'CSV exports source and destination wallet names');
+assert.ok(html.includes("id:'weekly:'+_stage13DateOnly(weekStart)"), 'weekly report covers the current week to date');
+assert.ok(html.includes("id:'monthly:'+_stage13DateOnly(monthStart).slice(0,7)"), 'monthly report covers the current month to date');
+assert.ok(html.includes("id:'yearly:'+String(today.getFullYear())"), 'yearly report covers the current year to date');
 assert.ok(!html.includes('Akses cepat seluruh fitur keuangan'), 'Beranda does not contain the feature shortcut grid');
 assert.ok(html.includes('id="yufa-settings-signout"'), 'logout is located in settings');
 assert.ok(html.includes('id="yufa-settings-cloud-tools"'), 'account sync tools remain reachable in settings');
