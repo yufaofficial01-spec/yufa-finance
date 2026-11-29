@@ -54,5 +54,5 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(html, /shell\.style\.display = 'none'/);
   assert.match(html, /yufa:supabase-sdk-ready/);
   assert.doesNotMatch(html, /onload="window\.YufaCloudAccount\?\.mount/);
-  console.log('stage3-auth-recovery: 12/12 assertions passed');
+  console.log('stage3-auth-recovery: 20/20 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
