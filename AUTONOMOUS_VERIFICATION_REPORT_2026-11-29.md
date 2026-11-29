@@ -28,7 +28,7 @@ Baseline: application version 1.4.3, Stage 1F-C8 engineering package
 The broader aggregate test runner has known failures in later-stage navigation, LocalStorage reload, custom-category fixtures, and report snapshot metrics. They are kept open and are not counted as Stage 1 failures or successes.
 
 ## Package verification
-- Node suites: 29/29 subtests passed across 22 test files.
+- Node suites: 30/30 subtests passed across 23 test files.
 - `node --check`: cloud modules, storage modules, and service worker passed.
 - Inline scripts: all 3 blocks in each HTML entrypoint passed syntax checking.
 - `index.html` and `YUFA_Finance.html` are byte-identical.
