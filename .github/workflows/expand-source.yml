@@ -15,18 +15,41 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Select uploaded source archive
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" -- '*.zip' | grep -E '^YUFA_Finance_.*\.zip$' | head -n 1 || true)"
+          if [[ -z "$archive" ]]; then
+            archive="$(find . -maxdepth 1 -type f -name 'YUFA_Finance_*.zip' -printf '%f\n' | sort -V | tail -n 1)"
+          fi
+          test -n "$archive"
+          test -f "$archive"
+          echo "path=$archive" >> "$GITHUB_OUTPUT"
       - name: Extract and validate source archive
         shell: bash
         run: |
           set -euo pipefail
-          archive="$(find . -maxdepth 1 -type f -name 'YUFA_Finance_*.zip' -print -quit)"
-          test -n "$archive"
+          rm -rf /tmp/yufa-source
           mkdir -p /tmp/yufa-source
-          unzip -q "$archive" -d /tmp/yufa-source
-          test -f /tmp/yufa-source/index.html
-          test -d /tmp/yufa-source/cloud
-          test -d /tmp/yufa-source/storage
-          rsync -a --exclude='YUFA_Finance_*.zip' /tmp/yufa-source/ ./
+          unzip -q "${{ steps.archive.outputs.path }}" -d /tmp/yufa-source
+
+          source_root=/tmp/yufa-source
+          if [[ ! -f "$source_root/index.html" ]]; then
+            shopt -s nullglob dotglob
+            candidates=(/tmp/yufa-source/*)
+            if [[ "${#candidates[@]}" -ne 1 || ! -d "${candidates[0]}" ]]; then
+              echo "Archive must contain index.html at its root or inside one top-level directory." >&2
+              exit 1
+            fi
+            source_root="${candidates[0]}"
+          fi
+
+          test -f "$source_root/index.html"
+          test -d "$source_root/cloud"
+          test -d "$source_root/storage"
+          rsync -a --exclude='YUFA_Finance_*.zip' "$source_root"/ ./
       - name: Commit extracted source
         shell: bash
         run: |
