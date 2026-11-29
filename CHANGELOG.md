@@ -94,6 +94,6 @@
 
 ## 2026-11-29 — Stage 3 Auth recovery fix (in progress)
 
-- Added the missing password-recovery completion form and adapter update method, including confirmation and a 12-character minimum.
+- Added the missing password-recovery completion form and adapter update method, including confirmation and a 12-character minimum. Signup/reset/OAuth now default to the current HTTPS app origin unless overridden.
 - Kept the application gate closed until recovery completes and deferred session reads outside the Supabase Auth callback lock.
-- Bumped service-worker shell cache to v7. Auth code tests 11/11 and Chromium recovery workflow 5/5 pass; live provider settings and OAuth/email acceptance remain pending.
+- Bumped service-worker shell cache to v7. Auth code tests 12/12 and Chromium recovery workflow 5/5 pass; live provider settings and OAuth/email acceptance remain pending.
