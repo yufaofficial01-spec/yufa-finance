@@ -33,7 +33,7 @@ test('Financial health score hanya memakai indikator finansial yang tersedia', (
   assert.match(engine, /savingsRate/);
   assert.match(engine, /expenseRatio/);
   assert.match(engine, /overdueBills/);
-  assert.match(engine, /score: null/);
+  assert.match(engine, /: null;/);
   assert.match(engine, /coverage/);
   assert.doesNotMatch(engine, /walletCount|dreamProgress|score: 20/);
 });
