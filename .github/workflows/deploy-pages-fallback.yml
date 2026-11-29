@@ -13,6 +13,7 @@ on:
       - "cloud/**"
       - "icons/**"
       - "storage/**"
+      - "worker.js"
       - ".github/workflows/deploy-pages-fallback.yml"
   workflow_dispatch:
 
@@ -35,13 +36,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf dist
-          mkdir -p dist
+          rm -rf dist node_modules
+          mkdir -p dist/vendor
           cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js _headers dist/
           cp -R brand cloud icons storage dist/
+          cp worker.js dist/_worker.js
           test -s dist/index.html
           test -s dist/manifest.webmanifest
           test -s dist/service-worker.js
+          test -s dist/_worker.js
+
+      - name: Bundle same-origin browser libraries and Pages proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.119.2 chart.js@4.4.4
+          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
+          cp node_modules/chart.js/dist/chart.umd.min.js dist/vendor/chart.umd.min.js
+          curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
+          test -s dist/vendor/supabase.js
+          test -s dist/vendor/chart.umd.min.js
+          test -s dist/vendor/tailwind.js
 
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
@@ -72,4 +87,10 @@ jobs:
           html=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/")
           echo "$html" | grep -qi "YUFA Finance"
           curl --fail --silent --show-error --location "$BASE_URL/manifest.webmanifest" | grep -q "name"
-          echo "Pages fallback HTTP smoke test passed."
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.min.js; do
+            curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
+            echo "  OK: $asset"
+          done
+          proxy_health=$(curl --fail --silent --show-error --location "$BASE_URL/supabase/auth/v1/health")
+          echo "$proxy_health"
+          echo "Pages fallback and same-origin cloud proxy smoke test passed."

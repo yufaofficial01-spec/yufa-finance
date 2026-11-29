@@ -45,7 +45,7 @@ Production Worker before this patch: yufa-finance / version c9425f2f-64f9-4da7-9
 ## External acceptance gates
 
 - Verify sign-in, password recovery, cloud save/read, Realtime, and reconnect replay on both Wi-Fi and cellular data using physical iPhone and Android devices.
-- Some networks may block even the YUFA workers.dev host or Cloudflare itself; no application can guarantee access on every possible ISP, captive portal, DNS filter, or outage. The same-origin proxy removes the separate direct Supabase-host dependency for supported API traffic.
+- Some networks may block both YUFA Cloudflare hostnames (Workers and Pages) or Cloudflare itself; no application can guarantee access on every possible ISP, captive portal, DNS filter, or outage. The same-origin proxy removes the separate direct Supabase-host dependency for supported API traffic.
 - Supabase Security Advisor still reports leaked-password protection disabled. This is an Auth dashboard setting and is not changed by this source/deployment patch.
 - Six unused-index notices remain informational on legacy family tables; those indexes/data were not removed because family tables are outside current product scope.
 - Browser push delivery/scheduled reminders remain dependent on the existing platform/permission and server-side delivery setup; no Web Push/VAPID secrets were introduced.
@@ -53,3 +53,8 @@ Production Worker before this patch: yufa-finance / version c9425f2f-64f9-4da7-9
 ## Verification status
 
 CI and production smoke-test results are recorded by the GitHub Actions run triggered by this commit. Device-level Wi-Fi/cellular acceptance is intentionally marked pending until tested on the actual devices.
+
+
+## Secondary hostname
+
+- The Cloudflare Pages fallback workflow now packages the same pinned browser libraries and deploys the same proxy Worker as Pages advanced-mode `_worker.js`, so its `/supabase/*` path is not a broken static-only mirror.

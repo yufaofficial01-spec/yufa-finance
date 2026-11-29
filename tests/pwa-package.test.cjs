@@ -54,3 +54,8 @@ assert.match(workflow, /chart\.js@4\.4\.4/);
 assert.match(workflow, /cdn\.tailwindcss\.com\/3\.4\.17/);
 assert.match(workflow, /supabase\/auth\/v1\/health/);
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
+
+const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
+assert.match(pagesWorkflow, /cp worker\.js dist\/_worker\.js/);
+assert.match(pagesWorkflow, /vendor\/supabase\.js/);
+assert.match(pagesWorkflow, /supabase\/auth\/v1\/health/);
