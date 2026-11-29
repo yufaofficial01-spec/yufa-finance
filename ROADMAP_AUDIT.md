@@ -1,11 +1,11 @@
-# YUFA Finance — 11-stage roadmap audit (engineering build 1.3.1)
+# YUFA Finance — 11-stage roadmap audit (engineering build 1.4.3)
 
-Audit basis: the 1.2.4 release candidate, new cloud outbox/family workspace implementation, and live `yufa-finance-dev` Supabase project. Status distinguishes implemented code, live database changes, and external release gates.
+Audit basis: application build 1.4.3, Stage 1F-C8 engineering package, current cloud outbox/family workspace implementation, and live `yufa-finance-dev` Supabase project. Status distinguishes implemented code, live database changes, and external release gates.
 
 | Stage | Scope | Current status |
 |---|---|---|
 | 1 | Financial engine, calculations, CRUD regression | **VERIFIED SUCCESS (2026-11-29):** Chromium runtime suites Stage 5–7 passed 62/62 (21 engine, 18 wallet CRUD, 23 transaction CRUD). Evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md`. |
-| 2 | Schema/versioning, multi-user/family-ready model | Personal data remains owner-scoped. Additive family spaces, members, invitations, shared finance snapshot tables and role model are now present in Supabase with RLS. |
+| 2 | Schema/versioning, multi-user/family-ready model | **VERIFIED SUCCESS (2026-11-29):** 5/5 YUFA tables have RLS, 17 policies, owner isolation verified for two users, family role/invitation schema validated, and PostgreSQL migration-owner default grants hardened. Evidence: `docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md`. |
 | 3 | Supabase Auth | Email registration/login/reset/session and Google OAuth code path are present. Google provider credentials and redirect allow-list remain external configuration. |
 | 4 | Cloud sync, conflicts, retry, status | Revision-guarded cloud writes, bounded retries, explicit baseline confirmation and durable per-account IndexedDB outbox are implemented. Outbox replays on reconnect/sign-in; ambiguous commits are reconciled and revision conflicts are preserved, not overwritten. |
 | 5 | Offline-first | Local app persistence remains active; failed full-state cloud snapshots are stored durably per user and replayed when online. Full transactional IndexedDB migration of the entire app state is intentionally not activated until its migration/rollback is validated against real user data. |
