@@ -3032,7 +3032,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.15';
+    const APP_VERSION = '1.4.16';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
@@ -8237,7 +8237,8 @@
           exportedAt: new Date().toISOString(),
           appVersion: APP_VERSION,
           schemaVersion: CURRENT_SCHEMA_VERSION,
-          data: _deepClone(state)
+          data: _deepClone(state),
+          reports: _stage13ReadReports()
         };
         const serialized = JSON.stringify(payload, null, 2);
         if (typeof serialized !== 'string' || !serialized) return { ok: false, errors: ['Backup kosong.'] };
@@ -8247,10 +8248,31 @@
       }
     }
 
+    function _stage13ReadableBackupHtml(payload) {
+      const state=payload.data||{},wallets=Array.isArray(state.wallets)?state.wallets:[],txs=Array.isArray(state.transactions)?state.transactions:[];
+      const walletName=id=>wallets.find(w=>String(w.id)===String(id))?.name||'—';
+      const money=value=>escapeHTML(formatRupiah(Number(value||0)));
+      const esc=value=>escapeHTML(String(value??''));
+      const rows=(items,mapper,empty,cols)=>items.length?items.map(item=>'<tr>'+mapper(item).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols+'">'+empty+'</td></tr>';
+      const txRows=rows(txs,t=>[esc(t.date),esc(t.type==='income'?'Pemasukan':t.type==='expense'?'Pengeluaran':t.type==='transfer'?'Transfer':t.type),esc(t.category||'—'),esc(walletName(t.walletId)),esc(t.type==='transfer'?walletName(t.toWalletId):'—'),money(t.amount),esc(t.description||t.note||'—')],'Belum ada transaksi.',7);
+      const walletRows=rows(wallets,w=>[esc(w.name),esc(w.type||'—'),money(w.balance)],'Belum ada dompet.',3);
+      const budgetRows=rows(state.budgets||[],b=>[esc(b.name||b.category||'Anggaran'),money(b.amount||b.limit),esc(b.period||'—')],'Belum ada anggaran.',3);
+      const billRows=rows(state.bills||[],b=>[esc(b.name||b.title||'Tagihan'),money(b.amount),esc(b.dueDate||b.nextDueDate||'—'),esc(b.active===false?'Nonaktif':'Aktif')],'Belum ada tagihan.',4);
+      const dreamRows=rows(state.dreams||[],d=>[esc(d.name||d.title||'Impian'),money(d.targetAmount||d.target),money(d.savedAmount||d.currentAmount)],'Belum ada impian.',3);
+      const serialized=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
+      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td:nth-last-child(2){white-space:nowrap}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||new Date().toLocaleString('id-ID'))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'</script></body></html>';
+    }
+
     function _stage13ParseImport(raw) {
       let parsed;
       try {
-        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        let source = raw;
+        if (typeof raw === 'string' && /<html[\\s>]/i.test(raw)) {
+          const embedded = raw.match(/<script[^>]*id=["']yufa-finance-backup-payload["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+          if (!embedded) return { ok:false, errors:['File backup tidak memuat data pemulihan yang valid.'] };
+          source = embedded[1];
+        }
+        parsed = typeof source === 'string' ? JSON.parse(source) : source;
       } catch (error) {
         return { ok: false, errors: ['File bukan JSON yang valid: ' + String(error?.message || error)] };
       }
@@ -8272,7 +8294,7 @@
         const normalized = normalizeState(candidate);
         const normalizedValidation = validateState(normalized);
         if (!normalizedValidation.isValid) return { ok: false, errors: normalizedValidation.errors, validation: normalizedValidation };
-        return { ok: true, state: normalized, validation, warnings: validation.warnings };
+        return { ok: true, state: normalized, reports:Array.isArray(parsed.reports)?parsed.reports:null, onboardingComplete:typeof parsed.onboardingComplete==='boolean'?parsed.onboardingComplete:null, validation, warnings: validation.warnings };
       } catch (error) {
         return { ok: false, errors: [String(error?.message || error)], validation };
       }
@@ -8304,7 +8326,8 @@
       if (!persisted?.ok) return { ok:false, errors:['Restore gagal menyimpan backup ke LocalStorage: '+String(persisted?.error||persisted?.code||'unknown error')] };
       const committed = setState(parsed.state,{persist:false,immediate:true,reason:'stage13-restore'});
       if (!committed) return { ok:false, errors:['Restore ditolak oleh state manager setelah validasi.'] };
-      try { localStorage.removeItem(STAGE13_REPORTS_KEY); } catch(e) {}
+      try { if(Array.isArray(parsed.reports)) _stage13WriteReports(parsed.reports); else localStorage.removeItem(STAGE13_REPORTS_KEY); } catch(e) {}
+      try { if(typeof parsed.onboardingComplete==='boolean') localStorage.setItem('yufa_finance_onboarding_complete_v1',parsed.onboardingComplete?'true':'false'); } catch(e) {}
       return { ok:true,state:committed };
     }
 
