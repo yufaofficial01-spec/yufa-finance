@@ -1,0 +1,8 @@
+node_modules/
+www/
+android/
+dist/
+.gradle/
+local.properties
+*.iml
+.DS_Store
