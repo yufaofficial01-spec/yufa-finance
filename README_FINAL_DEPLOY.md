@@ -76,4 +76,4 @@ Beranda includes direct shortcuts to Dompet, Transaksi, Impian, Anggaran, Tagiha
 
 
 ## Update 1.4.8 — Menu only
-Beranda has been restored to its original layout. The Menu page contains only Dompet, Impian, Anggaran, Tagihan, and Kategori, in that order, with explicit routes to their existing screens. PWA shell cache v12.
+Beranda has been restored to its original layout. The Menu page contains only Dompet, Impian, Anggaran, Tagihan, Laporan, and Kategori, in that order, with explicit routes to their existing screens. PWA shell cache v12.
