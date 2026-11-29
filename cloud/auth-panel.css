@@ -123,3 +123,27 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
   font-weight: 400;
   line-height: 1.5;
 }
+
+
+/* Password visibility control */
+.yufa-auth-panel .yufa-auth-password-control {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.yufa-auth-panel .yufa-auth-password-control input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.yufa-auth-panel .yufa-auth-password-toggle {
+  flex: 0 0 auto;
+  min-width: 76px;
+  min-height: 46px;
+  padding: 8px 12px;
+  color: var(--yufa-button-text, #243247);
+  white-space: nowrap;
+}
+.yufa-auth-panel .yufa-auth-password-toggle[aria-pressed="true"] {
+  border-color: var(--yufa-primary, #2563eb);
+  color: var(--yufa-primary, #2563eb);
+}
