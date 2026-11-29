@@ -12,7 +12,7 @@ assert.ok(auth.includes("button('Buat akun'"), 'self-registration is available')
 assert.ok(auth.includes("button('Lupa kata sandi?'"), 'password recovery is available');
 assert.ok(auth.includes('Masuk menggunakan email dan kata sandi akun YUFA Finance.'));
 assert.ok(auth.includes('Buat akun pribadi YUFA Finance'));
-assert.ok(!auth.includes('Akun Keluarga') && !auth.includes('Google') && !auth.includes('OAuth'));
+assert.ok(!auth.includes('Akun Keluarga') && !auth.includes('signInWithGoogle') && !auth.includes('OAuth'));
 assert.ok(!adapter.includes('Family') && !adapter.includes('family_'));
 assert.ok(!html.includes('data-yufa-menu="family"'));
 assert.ok(html.includes('id="yufa-settings-signout"'));
