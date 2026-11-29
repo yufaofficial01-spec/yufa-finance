@@ -52,7 +52,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
   assert.doesNotMatch(panelSource, /OAuth|signInWithGoogle/);
-  assert.ok(panelSource.includes('alamat email aktif yang terhubung dengan akun Google/Gmail'));
+  assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
