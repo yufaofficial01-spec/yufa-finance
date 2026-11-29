@@ -718,7 +718,6 @@
     .yufa-settings-section details > summary::-webkit-details-marker { display:none; }
     .yufa-settings-section details[open] > summary .yufa-chevron { transform:rotate(180deg); }
     .yufa-chevron { transition:transform .18s ease; }
-    #yufa-google-button { min-height:42px; }
     @media(prefers-reduced-motion:reduce){.yufa-click-feedback,.yufa-menu-tile{animation:none;transition:none}}
   </style>
 </head>
@@ -3033,7 +3032,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.3';
+    const APP_VERSION = '1.4.4';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
@@ -8417,9 +8416,6 @@
     }
 
 
-    // Google Identity Services account connection (profile identity only; no Gmail mailbox scopes).
-    // Google Identity Services local-only prototype removed; use Supabase Auth OAuth in the cloud release.
-
     function createYufaCloudSyncOptions() {
       return {
         getLocalDocument: () => ({
@@ -8500,7 +8496,7 @@
         <div class="space-y-4 animate-yufa-in pb-3">
           <section class="yufa-settings-section p-4" id="yufa-cloud-account-section">
             <details id="yufa-settings-account-details">
-              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Akun & keamanan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola sesi akun YUFA Finance dan Google.</small></span><span class="yufa-chevron">⌄</span></summary>
+              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Akun & keamanan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola sesi akun YUFA Finance.</small></span><span class="yufa-chevron">⌄</span></summary>
               <div class="pt-3"><p id="yufa-settings-account-status" class="text-xs text-yufa-secondary">Memeriksa sesi akun…</p><button id="yufa-settings-signout" type="button" class="yufa-dashboard-action mt-3 w-full">Keluar dari akun</button><div id="yufa-settings-cloud-tools" class="mt-3"></div></div>
             </details>
           </section>
