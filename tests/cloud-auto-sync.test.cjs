@@ -67,7 +67,12 @@ assert.match(source, /async function alignDeviceToCloud\(\)/, 'internal local-so
 assert.match(source, /async function restoreCloudToDevice\(\)/, 'internal cloud restore handler remains available');
 assert.match(source, /async function restoreCloudToFreshDevice\(localSnapshot, remoteSnapshot, pendingSnapshot\)/, 'a pristine new device restores the signed-in account snapshot from cloud');
 assert.match(source, /if \(cloudRestoreBusy\) return false;[\s\S]*?finally \{\s*cloudRestoreBusy = false;/, 'duplicate auth events cannot run concurrent restore and create duplicate Auto Sync subscriptions');
-assert.match(source, /isPristineLocalDocument\(localBaseline\) && !pendingBaseline[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)/, 'cloud is authoritative for a fresh device with no local financial data or offline queue');
+assert.match(source, /restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)/, 'cloud is authoritative for every signed-in device with a differing local snapshot');
+assert.match(source, /if \(latestPending\)[\s\S]*?await cloud\.clearPendingWrite\(\)/, 'a stale offline snapshot is backed up before its outbox is cleared during cloud-authoritative login restore');
+assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document[\s\S]*?Verifikasi penerapan data cloud ke perangkat tidak cocok/, 'remote account updates are pulled and verified on every connected device');
+assert.match(source, /async function startRemoteSync\(\)[\s\S]*?cloud\.subscribeMyDataChanges[\s\S]*?scheduleRemotePoll\(\)/, 'Realtime subscription and polling fallback are both enabled');
+assert.match(source, /scheduleRemotePoll\(\)[\s\S]*?15000/, 'polling fallback recovers missed Realtime events');
+assert.match(source, /if \(autoSyncPending \|\| syncFingerprint\(local\) !== lastObservedSignature\)[\s\S]*?alignDeviceToCloudAutomatically\(\)/, 'remote updates never overwrite unsynced local edits');
 assert.match(source, /sourceOfTruth: authority/, 'alignment backup records which snapshot is authoritative');
 assert.match(source, /sourceOfTruth: parsed\.sourceOfTruth \|\| 'device'/, 'durable backup metadata preserves cloud/device/conflict authority');
 assert.match(source, /function renderSyncActions\(\)[\s\S]*?syncButton\('Backup data ke cloud'[\s\S]*?syncButton\('Pulihkan data dari cloud'/, 'manual backup and restore controls are available in account settings');
