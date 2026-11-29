@@ -1,6 +1,6 @@
 # Next Required Actions — YUFA Finance 1.4.5
 
-**Global authentication rule (all 11 stages):** YUFA Finance uses first-party YUFA email/password accounts only. Never add Google OAuth, Google sign-in buttons, Google identity SDKs/client IDs, or third-party social-login flows to UI, adapters, tests, deployment configuration, or current-product documentation. Preserve email confirmation, password recovery/update, personal/family account paths, Supabase sessions, and finance data. Service-worker shell cache is v9 to invalidate stale login assets.
+**Global authentication rule (all 11 stages):** YUFA Finance uses first-party One personal YUFA Finance email/password account only. First-time users self-register; existing users sign in; password recovery/update remains enabled. Family accounts/workspaces and all external/social login paths are removed from the app. Preserve email confirmation, Supabase sessions, cloud sync, and all finance data/features. Legacy family database schema/data remain untouched. Service-worker shell cache is v10.
 
 Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; Stage 3 IN PROGRESS. Stage 4 must not start until Stage 3 is verified.**
 
@@ -10,7 +10,7 @@ Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCES
 2. **Stage 4 — Cloud Sync:** after Stage 3 passes, verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
 3. **Stage 5 — Offline-First:** complete the async mutation boundary, boot/hydration integration, and real-browser quota/abort/reload/tab-concurrency tests before any IndexedDB cutover.
 4. **Stage 6 — Safe Migration:** verify real legacy-data backup, migration, read-back, rollback, and recovery without deleting the legacy source.
-5. **Stage 7 — Family Features:** run real multi-account invitation acceptance, owner/admin/editor/viewer authorization, member changes, and shared-snapshot revision-conflict tests.
+5. **Stage 7 — Family Features:** removed from current product scope; no family UI or client API remains. Do not drop legacy database tables/data in this release.
 6. **Stage 8 — Notifications:** verify in-app reminders and bills; document VAPID/server scheduling requirements before claiming Web Push delivery.
 7. **Stage 9 — PWA:** verify install, offline shell, update lifecycle, and storage behavior on supported physical devices.
 8. **Stage 10 — Security & QA:** resolve leaked-password protection warning, run security/performance advisors, browser regression, and authorization tests.
