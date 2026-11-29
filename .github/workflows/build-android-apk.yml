@@ -36,6 +36,12 @@ jobs:
       - name: Install Capacitor toolchain
         run: npm install --no-audit --no-fund
 
+      - name: Stage the existing YUFA Finance application
+        run: |
+          mkdir -p www
+          cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js www/
+          cp -R brand cloud icons storage www/
+
       - name: Generate Android project
         run: npx cap add android
 
