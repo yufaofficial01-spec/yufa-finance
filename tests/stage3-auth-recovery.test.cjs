@@ -14,7 +14,6 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
       getSession: async () => ({ data: { session: null }, error: null }),
       signUp: async (args) => { calls.push(['signUp', args]); return { data: { user: { id: 'u1' }, session: null }, error: null }; },
       signInWithPassword: async (args) => { calls.push(['signInWithPassword', args]); return { data: { session: { user: { id: 'u1' } } }, error: null }; },
-      signInWithOAuth: async (args) => { calls.push(['signInWithOAuth', args]); return { data: { provider: 'google' }, error: null }; },
       resetPasswordForEmail: async (email, options) => { calls.push(['resetPasswordForEmail', email, options]); return { data: {}, error: null }; },
       updateUser: async (args) => { calls.push(['updateUser', args]); return { data: { user: { id: 'u1' } }, error: null }; },
       signOut: async () => ({ error: null }),
@@ -26,11 +25,10 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   const cloud = adapter.create(fakeClient);
   await cloud.signUp({ email: 'test@example.test', password: 'StrongPassword123', redirectTo: 'https://app.example.test/' });
   await cloud.signIn({ email: 'test@example.test', password: 'StrongPassword123' });
-  await cloud.signInWithGoogle({ redirectTo: 'https://app.example.test/' });
   await cloud.requestPasswordReset({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
   await cloud.updatePassword({ password: 'NewStrongPassword123' });
-  assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','signInWithOAuth','resetPasswordForEmail','updateUser']);
-  assert.deepEqual(calls[4][1], { password: 'NewStrongPassword123' });
+  assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','resetPasswordForEmail','updateUser']);
+  assert.deepEqual(calls[3][1], { password: 'NewStrongPassword123' });
   await assert.rejects(() => cloud.updatePassword({ password: 'short' }), e => e.code === 'INVALID_PASSWORD');
   assert.match(panelSource, /change\.event === 'PASSWORD_RECOVERY'/);
   assert.match(panelSource, /mode = 'update-password'/);
@@ -41,5 +39,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
+  assert.doesNotMatch(panelSource, /Google|OAuth|signInWithGoogle/);
+  assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   console.log('stage3-auth-recovery: 12/12 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
