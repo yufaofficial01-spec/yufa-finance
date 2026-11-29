@@ -73,9 +73,26 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   const refreshedRead = await adapter.create(refreshClient).fetchMyData();
   assert.equal(refreshedRead.exists, false, 'cloud read should retry after refreshing an expired access token');
   assert.equal(refreshAttempts, 1, 'expired session refresh should run exactly once');
+
   assert.equal(readAttempts, 2, 'cloud read should retry exactly once after refresh');
+
+  let transientReadAttempts = 0;
+  const transientNetworkClient = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } }, error: null }) },
+    from: () => ({ select: () => ({ maybeSingle: async () => {
+      transientReadAttempts += 1;
+      if (transientReadAttempts === 1) throw new TypeError('Failed to fetch');
+      return { data: null, error: null };
+    } }) }),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const retriedNetworkRead = await adapter.create(transientNetworkClient).fetchMyData();
+  assert.equal(retriedNetworkRead.exists, false, 'transient network read should recover');
+  assert.equal(transientReadAttempts, 2, 'transient Failed to fetch should retry once before succeeding');
+
   assert.match(panelSource, /AUTH_SESSION_REFRESH_FAILED/);
   assert.match(panelSource, /CLOUD_READ_FAILED/);
+  assert.match(panelSource, /CLOUD_READ_NETWORK_FAILED/);
   assert.match(panelSource, /RESTORE_LOCAL_APPLY_FAILED/);
   assert.match(panelSource, /Supabase menolak pembacaan data cloud/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
