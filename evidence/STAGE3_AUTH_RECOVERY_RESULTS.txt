@@ -5,7 +5,7 @@ Code configuration checks:
 - Supabase URL matches live project ref: PASS
 - HTTPS project URL: PASS
 - Publishable key format and non-secret classification: PASS
-- Signup/reset/OAuth redirects default to current HTTPS app origin: PASS
+- Signup/reset redirects default to current HTTPS app origin: PASS
 - persistSession / autoRefreshToken / detectSessionInUrl: PASS
 
 Auth adapter + recovery tests: 12/12 assertions passed
@@ -22,4 +22,4 @@ HTML inline script syntax: both entrypoints PASS
 HTML entrypoints byte-identical: PASS
 
 Live Auth inventory: 3 users, 3 email-confirmed; 3 email identities, no Google identity observed.
-No live signup, email send, password reset, or OAuth attempt was made. Supabase Auth provider, site URL, redirect allow-list, and SMTP settings remain unverified through the available connector.
+No live signup, email send, or password reset was attempted. Supabase Auth site URL, redirect allow-list, and SMTP settings remain unverified through the available connector.
