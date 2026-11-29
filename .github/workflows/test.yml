@@ -23,10 +23,10 @@ jobs:
       - name: Package verified source
         run: |
           mkdir -p dist
-          git archive --format=zip --prefix=YUFA_Finance_1.4.11_Menu_Navigation_Fix_2026-11-29/ HEAD > dist/YUFA_Finance_1.4.11_Menu_Navigation_Fix_2026-11-29.zip
+          git archive --format=zip --prefix=YUFA_Finance_1.4.12_Dashboard_Financial_Health_2026-11-29/ HEAD > dist/YUFA_Finance_1.4.12_Dashboard_Financial_Health_2026-11-29.zip
       - name: Upload release ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: YUFA_Finance_1.4.11_Menu_Navigation_Fix_2026-11-29
-          path: dist/YUFA_Finance_1.4.11_Menu_Navigation_Fix_2026-11-29.zip
+          name: YUFA_Finance_1.4.12_Dashboard_Financial_Health_2026-11-29
+          path: dist/YUFA_Finance_1.4.12_Dashboard_Financial_Health_2026-11-29.zip
           if-no-files-found: error
