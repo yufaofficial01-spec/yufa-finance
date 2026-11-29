@@ -38,3 +38,8 @@ No production financial logic, user financial records, Supabase schema/data, or 
 \n\nStage 2 completion: 5/5 RLS-enabled tables, 17 policies, two-account owner isolation verified, 37/37 browser state/schema checks, and 8/8 dedicated architecture assertions. The connected `postgres` role could not alter the internal `supabase_admin` default ACL; YUFA migrations run as `postgres`, whose defaults are hardened. Family workflow E2E remains Stage 7.\n
 
 Stage 3 interim result: password recovery completion repaired, auth callback reads deferred, service-worker cache v7. Auth tests 12/12; Chromium recovery scenario 5/5; full Node suite 30/30. Stage 3 remains open pending real provider configuration and email/OAuth acceptance. Stage 4 has not started.
+
+
+## 1.4.4 follow-up — Google sign-in removal (2026-11-29)
+
+The subsequent 1.4.4 change removes the Google sign-in button, OAuth handler, and adapter method. YUFA email/password accounts remain the only application sign-in method. The hosted Supabase provider toggle remains unmodified/unverified because the connected interface does not expose that setting. Re-run package evidence is recorded in `evidence/STAGE3_GOOGLE_AUTH_REMOVAL_2026-11-29.txt`.
