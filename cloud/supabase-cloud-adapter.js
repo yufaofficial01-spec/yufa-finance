@@ -112,8 +112,23 @@
       input = input || {};
       if (!input.email || !input.password) throw cloudError('MISSING_CREDENTIALS', 'Email and password are required.');
       const result = await client.auth.signInWithPassword({ email: input.email, password: input.password });
-      if (result.error) throw cloudError('SIGN_IN_FAILED', 'Login failed.', result.error);
+      if (result.error) {
+        const code = result.error.code || result.error.error_code || '';
+        if (code === 'email_not_confirmed') throw cloudError('EMAIL_NOT_CONFIRMED', 'Email verification is required only for the initial account registration.', result.error);
+        if (code === 'invalid_credentials') throw cloudError('INVALID_CREDENTIALS', 'Email or password is incorrect.', result.error);
+        throw cloudError('SIGN_IN_FAILED', result.error.message || 'Login failed.', result.error);
+      }
       return result.data;
+    }
+
+    async function resendSignupConfirmation(input) {
+      input = input || {};
+      if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
+      if (!client.auth || typeof client.auth.resend !== 'function') throw cloudError('AUTH_RESEND_UNAVAILABLE', 'Signup confirmation resend is unavailable.');
+      const options = input.redirectTo ? { emailRedirectTo: input.redirectTo } : undefined;
+      const result = await client.auth.resend({ type: 'signup', email: input.email, options });
+      if (result.error) throw cloudError('SIGNUP_RESEND_FAILED', result.error.message || 'Unable to resend signup confirmation.', result.error);
+      return result.data || { ok: true };
     }
 
     async function requestPasswordReset(input) {
@@ -329,7 +344,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
