@@ -21,3 +21,5 @@ assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 console.log('pwa-package: 11/11 assertions passed');
 
 assert.match(html,/beforeinstallprompt/);assert.match(html,/stage13-install-app/);assert.match(html,/appinstalled/);
+
+assert.match(html,/yufa-login-install-app/);assert.match(html,/_yufaRunInstallPrompt/);
