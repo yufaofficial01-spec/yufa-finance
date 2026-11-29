@@ -18,9 +18,6 @@
 
 .yufa-cloud-auto-sync{display:flex;align-items:center;gap:.55rem;margin-top:.85rem;font-size:.82rem;line-height:1.4;color:var(--yufa-secondary,#94a3b8)}.yufa-cloud-auto-sync input{width:1rem;height:1rem;accent-color:var(--yufa-accent,#4f8cff)}
 
-.yufa-auth-google-button { width: 100%; margin-top: .65rem; min-height: 44px; border: 1px solid var(--yufa-border, #475569); border-radius: .75rem; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
-.yufa-auth-google-button[hidden] { display: none; }
-.yufa-auth-google-button:disabled { opacity: .6; cursor: wait; }
 
 .yufa-family-workspaces{display:grid;gap:.65rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--yufa-border,#d8dee8)}
 .yufa-family-workspaces h3{margin:0;font-size:1rem;font-weight:700}
