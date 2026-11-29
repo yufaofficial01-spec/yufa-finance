@@ -6,7 +6,7 @@ Audit basis: application build 1.4.3, Stage 1F-C8 engineering package, current c
 |---|---|---|
 | 1 | Financial engine, calculations, CRUD regression | **VERIFIED SUCCESS (2026-11-29):** Chromium runtime suites Stage 5–7 passed 62/62 (21 engine, 18 wallet CRUD, 23 transaction CRUD). Evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md`. |
 | 2 | Schema/versioning, multi-user/family-ready model | **VERIFIED SUCCESS (2026-11-29):** 5/5 YUFA tables have RLS, 17 policies, owner isolation verified for two users, family role/invitation schema validated, and PostgreSQL migration-owner default grants hardened. Evidence: `docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md`. |
-| 3 | Supabase Auth | **IN PROGRESS:** repaired missing password-recovery completion flow and deferred Auth callback reads; 11/11 adapter assertions and 5/5 Chromium recovery checks pass. Live email/Google provider settings and real OAuth/email round-trip remain unverified. |
+| 3 | Supabase Auth | **IN PROGRESS:** repaired missing password-recovery completion flow and deferred Auth callback reads; 11/11 adapter assertions and 5/5 Chromium recovery checks pass. Live email settings and real email/password round-trip remain unverified. Google sign-in has been removed from the application code and UI in build 1.4.4. |
 | 4 | Cloud sync, conflicts, retry, status | Revision-guarded cloud writes, bounded retries, explicit baseline confirmation and durable per-account IndexedDB outbox are implemented. Outbox replays on reconnect/sign-in; ambiguous commits are reconciled and revision conflicts are preserved, not overwritten. |
 | 5 | Offline-first | Local app persistence remains active; failed full-state cloud snapshots are stored durably per user and replayed when online. Full transactional IndexedDB migration of the entire app state is intentionally not activated until its migration/rollback is validated against real user data. |
 | 6 | Safe migration, no loss/duplication | Read-only migration preflight and verified three-part backup retained. No destructive cutover is performed. |
@@ -36,7 +36,7 @@ Audit basis: application build 1.4.3, Stage 1F-C8 engineering package, current c
 ## Remaining external release gates
 
 1. Enable leaked-password protection in Supabase Auth settings (Auth dashboard setting, not a SQL change).
-2. Configure the exact deployed HTTPS origin as Supabase Auth Site URL and allowed redirect URL; configure Google OAuth provider credentials if Google sign-in is to be enabled.
+2. Configure the exact deployed HTTPS origin as Supabase Auth Site URL and allowed redirect URL.
 3. Upload the static asset contents to Cloudflare Worker `yufa-finance` (not `yufa-finance1`). The Cloudflare connector can inspect/manage deployment metadata but cannot read local ZIP bytes from the build container for multipart asset transfer.
 4. After deployment, run authenticated browser tests for sign-up/login/reset, save/restore, family invite acceptance across two accounts, conflict behavior, offline/reconnect replay and PWA install on the actual target devices.
 5. Add a custom domain and production monitoring if desired. Web Push requires VAPID keys and a server-side delivery/scheduling path; no secrets are embedded in the browser bundle.
