@@ -8173,6 +8173,20 @@
        ======================================================================= */
     const STAGE13_EXPORT_FORMAT = 'yufa-finance-backup';
     const STAGE13_EXPORT_VERSION = 1;
+    let _yufaDeferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      _yufaDeferredInstallPrompt = event;
+      const installButton = document.getElementById('stage13-install-app');
+      if (installButton) { installButton.disabled = false; installButton.textContent = 'Pasang YUFA Finance'; }
+    });
+    window.addEventListener('appinstalled', () => {
+      _yufaDeferredInstallPrompt = null;
+      const installStatus = document.getElementById('stage13-install-status');
+      const installButton = document.getElementById('stage13-install-app');
+      if (installStatus) installStatus.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.';
+      if (installButton) { installButton.disabled = true; installButton.textContent = 'Aplikasi sudah terpasang'; }
+    });
 
     function _stage13Download(filename, content, mimeType) {
       try {
@@ -8217,7 +8231,8 @@
           appVersion: APP_VERSION,
           schemaVersion: CURRENT_SCHEMA_VERSION,
           data: _deepClone(state),
-          reports: _stage13ReadReports()
+          reports: _stage13ReadReports(),
+          onboardingComplete: state?.ui?.onboardingCompleted === true
         };
         const serialized = JSON.stringify(payload, null, 2);
         if (typeof serialized !== 'string' || !serialized) return { ok: false, errors: ['Backup kosong.'] };
@@ -8654,11 +8669,12 @@
             <div class="mt-3 divide-y divide-yufa-border"><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Notifikasi</strong><small class="block text-yufa-secondary">Notifikasi dalam aplikasi</small></span><input id="stage13-notifications" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Efek suara</strong><small class="block text-yufa-secondary">Audio berbeda untuk aksi</small></span><input id="stage13-sound" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Getaran</strong><small class="block text-yufa-secondary">Jika perangkat mendukung</small></span><input id="stage13-haptic" type="checkbox" class="accent-emerald-500 w-5 h-5"></label></div>
             <button id="yufa-sound-preview" type="button" class="yufa-dashboard-action mt-3 w-full">▶ Pratinjau suara</button><p id="stage13-settings-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p></div></details>
           </section>
-          <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Backup, Export & Restore</strong><small class="block text-[11px] text-yufa-secondary mt-1">Simpan atau pulihkan data finansial.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button id="stage13-export-json" class="yufa-dashboard-action" type="button">Backup lengkap (mudah dibaca)</button><button id="stage13-export-verified" class="yufa-dashboard-action" type="button">Backup lengkap terverifikasi (mudah dibaca)</button><button id="stage13-export-csv" class="yufa-dashboard-action" type="button">Export transaksi (CSV)</button></div><p class="mt-2 text-[10px] text-yufa-secondary">File backup menampilkan dompet, transaksi, anggaran, tagihan, dan impian dalam tabel yang mudah dibaca. Data pemulihan tersimpan aman di dalam file.</p><p id="stage13-export-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p><input id="stage13-import-file" type="file" accept=".html,.json,text/html,application/json" class="hidden"><button id="stage13-import-pick" class="yufa-dashboard-action mt-3 w-full" type="button">Pilih file backup HTML / JSON</button><div id="stage13-import-preview" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></div></div></details></section>
+          <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Backup, Export & Restore</strong><small class="block text-[11px] text-yufa-secondary mt-1">Simpan atau pulihkan data finansial.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button id="stage13-export-json" class="yufa-dashboard-action" type="button">Backup lengkap (mudah dibaca)</button><button id="stage13-export-verified" class="yufa-dashboard-action" type="button">Backup lengkap terverifikasi (mudah dibaca)</button><button id="stage13-export-transfer-json" class="yufa-dashboard-action" type="button">Transfer data ke iPhone / perangkat lain (JSON)</button><button id="stage13-export-csv" class="yufa-dashboard-action" type="button">Export transaksi (CSV)</button></div><p class="mt-2 text-[10px] text-yufa-secondary">File backup menampilkan dompet, transaksi, anggaran, tagihan, dan impian dalam tabel yang mudah dibaca. Data pemulihan tersimpan di dalam file.</p><p class="mt-2 text-[10px] text-yufa-secondary"><strong>Transfer Android → iPhone:</strong> tekan tombol Transfer JSON di Android, kirim/simpan file ke iPhone (misalnya melalui iCloud Drive), lalu di iPhone pilih file tersebut melalui tombol impor di bawah. Restore akan mengganti data lokal iPhone setelah konfirmasi.</p><p id="stage13-export-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p><input id="stage13-import-file" type="file" accept=".html,.json,text/html,application/json" class="hidden"><button id="stage13-import-pick" class="yufa-dashboard-action mt-3 w-full" type="button">Pilih file backup HTML / JSON</button><div id="stage13-import-preview" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></div></div></details></section>
 
 
 
 
+          <section class="yufa-settings-section p-4"><div><strong class="text-sm text-yufa-primary">Pasang aplikasi di perangkat</strong><p class="mt-1 text-[11px] text-yufa-secondary">Pasang YUFA Finance ke layar utama Android agar dapat dibuka seperti aplikasi.</p><button id="stage13-install-app" class="yufa-dashboard-action mt-3 w-full" type="button">Cara memasang YUFA Finance</button><p id="stage13-install-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite">Jika dialog pemasangan tidak muncul, buka YUFA Finance melalui Google Chrome, tekan menu ⋮, lalu pilih Instal aplikasi atau Tambahkan ke layar utama.</p></div></section>
           <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Informasi aplikasi</strong><small class="block text-[11px] text-yufa-secondary mt-1">Penyimpanan lokal dan status aplikasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3 text-xs text-yufa-secondary space-y-2"><p>YUFA Finance menyimpan data keuangan pada perangkat/browser ini. Backup rutin disarankan untuk menghindari kehilangan data.</p><p>Autentikasi akun menggunakan Supabase. Jika pengguna masuk, sinkronisasi berjalan otomatis setelah data perangkat dan cloud sudah selaras. Jika berbeda, aplikasi meminta penyelarasan yang aman terlebih dahulu.</p></div></details></section>
         </div>`;
       // Cloud bridge: only meaningful local-document changes are synchronized.
@@ -8707,6 +8723,15 @@
         if(updated && event?.target===haptic && haptic?.checked)triggerHapticFeedback('success');
       };
       [dateFormat,weekStart,notifications,sound,haptic].forEach(el=>el?.addEventListener('change',persistPrefs));
+      document.getElementById('stage13-export-transfer-json')?.addEventListener('click',()=>{
+        const built=_stage13BuildBackup(getState());
+        const status=document.getElementById('stage13-export-status');
+        if(!built.ok){if(status)status.textContent='Transfer gagal: '+(built.errors||[]).join(' ');showToast('Transfer gagal, data tidak valid.','error');return;}
+        const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+        const result=_stage13Download('YUFA_Finance_Transfer_'+stamp+'.json',built.serialized,'application/json;charset=utf-8');
+        if(status)status.textContent=result.ok?'File transfer JSON berhasil dibuat. Kirim file ini ke iPhone, lalu impor melalui menu Backup, Export & Restore.':'Transfer gagal: '+result.error;
+        showToast(result.ok?'File transfer siap dipindahkan ke iPhone.':'Transfer gagal.',result.ok?'success':'error');
+      });
       document.getElementById('stage13-export-json')?.addEventListener('click',()=>{
         const built=_stage13BuildBackup(getState()); const status=document.getElementById('stage13-export-status');
         if(!built.ok){if(status)status.textContent='Export gagal: '+(built.errors||[]).join(' ');showToast('Export gagal, data tidak valid.','error');return;}
@@ -8766,6 +8791,22 @@
         if(status)status.textContent=result.ok?'CSV transaksi berhasil disiapkan.':'Export gagal: '+result.error;
         showToast(result.ok?'CSV transaksi siap diunduh.':'Export gagal.',result.ok?'success':'error');
       });
+      const installButton=document.getElementById('stage13-install-app');
+      const installStatus=document.getElementById('stage13-install-status');
+      if(installButton){
+        if(_yufaDeferredInstallPrompt){installButton.textContent='Pasang YUFA Finance';installButton.disabled=false;}
+        installButton.addEventListener('click',async()=>{
+          if(_yufaDeferredInstallPrompt){
+            const promptEvent=_yufaDeferredInstallPrompt;_yufaDeferredInstallPrompt=null;
+            try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(installStatus)installStatus.textContent=choice?.outcome==='accepted'?'Pemasangan disetujui. Ikuti petunjuk Android hingga selesai.':'Pemasangan belum disetujui. Anda masih bisa memasang melalui menu Chrome ⋮.';}
+            catch(error){if(installStatus)installStatus.textContent='Dialog pemasangan tidak tersedia. Buka menu Chrome ⋮ lalu pilih Instal aplikasi atau Tambahkan ke layar utama.';}
+          }else if(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true){
+            if(installStatus)installStatus.textContent='YUFA Finance sudah berjalan dalam mode aplikasi.';
+          }else{
+            if(installStatus)installStatus.textContent='Di Android: buka halaman ini di Google Chrome, tekan menu ⋮ di kanan atas, lalu pilih Instal aplikasi. Jika pilihan itu tidak ada, pilih Tambahkan ke layar utama. Jangan gunakan tab penyamaran.';
+          }
+        });
+      }
       const importFile=document.getElementById('stage13-import-file');
       document.getElementById('stage13-import-pick')?.addEventListener('click',()=>importFile?.click());
       importFile?.addEventListener('change',async()=>{
