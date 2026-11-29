@@ -1,9 +1,9 @@
 # Next Required Actions — YUFA Finance 1.4.3
 
-Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; 2/11 complete. Stage 3 is next.**
+Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; Stage 3 IN PROGRESS. Stage 4 must not start until Stage 3 is verified.**
 
-1. **Stage 3 — Authentication:** verify Supabase Auth configuration, registration, email confirmation, sign-in, sign-out, password recovery, session persistence/refresh, and Google OAuth redirect/provider settings. Separate code-path tests from real-provider acceptance.
-2. **Stage 4 — Cloud Sync:** verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
+1. **Finish Stage 3 — Authentication:** verify Supabase Site URL and allowed redirect URLs for the deployed origin; confirm email confirmation and reset templates/SMTP delivery; enable/configure Google OAuth credentials and callback URI; run real test-account signup/confirmation, sign-in, sign-out, password reset/update, and Google OAuth round-trip. The code-level password-recovery bug is fixed and browser-tested.
+2. **Stage 4 — Cloud Sync:** after Stage 3 passes, verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
 3. **Stage 5 — Offline-First:** complete the async mutation boundary, boot/hydration integration, and real-browser quota/abort/reload/tab-concurrency tests before any IndexedDB cutover.
 4. **Stage 6 — Safe Migration:** verify real legacy-data backup, migration, read-back, rollback, and recovery without deleting the legacy source.
 5. **Stage 7 — Family Features:** run real multi-account invitation acceptance, owner/admin/editor/viewer authorization, member changes, and shared-snapshot revision-conflict tests.
