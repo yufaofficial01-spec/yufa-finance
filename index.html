@@ -20,15 +20,12 @@
   <meta name="application-name" content="YUFA Finance" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/yufa-icon-192.png" />
+  <meta name="msapplication-TileColor" content="#0B2D6B" />
   <meta name="theme-color" id="meta-theme-color" content="#071426" />
   <meta name="format-detection" content="telephone=no" />
 
   <!-- Ikon Inline SVG (Tanpa Sumber Gambar Eksternal) -->
-  <link
-    rel="icon"
-    type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090b10'/%3E%3Crect x='4' y='4' width='56' height='56' rx='13' fill='none' stroke='%2310b981' stroke-width='2.5' stroke-opacity='0.45'/%3E%3Cpath d='M18 20L32 36L46 20' fill='none' stroke='%2310b981' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M32 36V48' fill='none' stroke='%23f8fafc' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
-  />
+  <link rel="icon" type="image/svg+xml" href="./brand/yufa-ascend-mark.svg" />
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -720,6 +717,13 @@
     .yufa-settings-section details[open] > summary .yufa-chevron { transform:rotate(180deg); }
     .yufa-chevron { transition:transform .18s ease; }
     @media(prefers-reduced-motion:reduce){.yufa-click-feedback,.yufa-menu-tile{animation:none;transition:none}}
+  
+    /* YUFA Ascend brand system */
+    .yufa-brand-lockup{display:block;width:min(220px,72vw);height:auto;margin-inline:auto}
+    .yufa-brand-header{display:block;width:142px;height:auto;max-height:42px;object-fit:contain;object-position:left center}
+    .yufa-brand-mark{display:block;width:100%;height:100%;object-fit:contain}
+    .yufa-brand-onboarding{width:132px;height:132px;margin-inline:auto;display:block;filter:drop-shadow(0 8px 18px rgba(30,144,255,.12))}
+    @media(min-width:640px){.yufa-brand-lockup{width:240px}}
   </style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
@@ -745,8 +749,8 @@
       <div class="min-h-full flex items-center justify-center px-4 py-8">
         <div class="w-full max-w-md space-y-5">
           <div class="text-center space-y-2">
-            <div class="mx-auto w-16 h-16 rounded-2xl bg-yufa-surface border border-yufa-border flex items-center justify-center text-3xl font-extrabold text-yufa-emerald">Y</div>
-            <p class="text-xs font-semibold tracking-[.18em] text-yufa-emerald">YUFA FINANCE</p>
+            <img class="yufa-brand-lockup" src="./brand/yufa-ascend-stacked.svg" alt="YUFA Finance" width="240" height="250" />
+            <p class="text-xs font-semibold tracking-[.18em] text-yufa-emerald">KELOLA · ATUR · TUMBUH</p>
             <h1 class="text-2xl font-extrabold text-yufa-primary">Selamat datang</h1>
             <p class="text-sm text-yufa-secondary">Masuk untuk melanjutkan ke ruang keuanganmu.</p>
           </div>
@@ -765,32 +769,8 @@
       >
         <div class="max-w-3xl mx-auto px-4 pb-3 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <!-- Logo Monogram YUFA Inline SVG -->
-            <div
-              class="w-10 h-10 rounded-xl bg-yufa-surface border border-yufa-border flex items-center justify-center shrink-0 shadow-card"
-              aria-hidden="true"
-            >
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M5 6.5L12 13.5L19 6.5"
-                  stroke="var(--yufa-emerald)"
-                  stroke-width="2.4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d="M12 13.5V19"
-                  stroke="var(--yufa-text-primary)"
-                  stroke-width="2.4"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <p class="text-xs text-yufa-secondary truncate">YUFA Finance</p>
-              <h1 class="text-base font-bold tracking-tight text-yufa-primary truncate">
-                Your Ultimate Financial Assistant
-              </h1>
+            <div class="min-w-0 flex items-center">
+              <img class="yufa-brand-header" src="./brand/yufa-ascend-horizontal.svg" alt="YUFA Finance — Kelola, Atur, Tumbuh" width="420" height="112" />
             </div>
           </div>
 
@@ -4795,10 +4775,8 @@
       if (_onboardingStep === 'welcome') {
         body = `
           <div class="text-center space-y-5">
-            <div class="mx-auto w-20 h-20 rounded-3xl bg-yufa-surface border border-yufa-border flex items-center justify-center shadow-card">
-              <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none"><path d="M5 6.5L12 13.5L19 6.5M12 13.5V19" stroke="var(--yufa-emerald)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <div><p class="text-xs font-bold tracking-[.22em] uppercase text-yufa-emerald">YUFA FINANCE</p>
+            <img class="yufa-brand-onboarding" src="./brand/yufa-ascend-stacked.svg" alt="YUFA Finance" width="240" height="250" />
+            <div><p class="text-xs font-bold tracking-[.22em] uppercase text-yufa-emerald">KELOLA · ATUR · TUMBUH</p>
               <h1 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-yufa-primary">Selamat datang.</h1>
               <p class="mt-3 text-sm leading-7 text-yufa-secondary max-w-md mx-auto">Atur pemasukan, pengeluaran, anggaran, dompet, dan tujuan finansial dalam satu ruang yang sederhana.</p>
             </div>
