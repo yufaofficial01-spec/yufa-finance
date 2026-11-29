@@ -112,3 +112,14 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
     border-color: var(--yufa-border);
   }
 }
+
+
+/* Short, readable helper text shown only during account registration. */
+.yufa-auth-panel .yufa-auth-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--yufa-muted, #526176);
+  font-size: .82rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
