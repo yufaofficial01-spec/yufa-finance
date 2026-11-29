@@ -1,0 +1,20 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const css = fs.readFileSync(path.join(root, 'cloud/auth-panel.css'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+
+assert.match(css, /html\[data-theme="dark"\] \.yufa-auth-panel/);
+assert.match(css, /html\[data-theme="light"\] \.yufa-auth-panel/);
+assert.match(css, /--yufa-field-bg:\s*#111a28/i);
+assert.match(css, /--yufa-field-bg:\s*#f7f9fc/i);
+assert.match(css, /\.yufa-auth-panel input\s*\{[^}]*background:\s*var\(--yufa-field-bg/i);
+assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i);
+assert.match(css, /\.yufa-auth-panel input:focus-visible/);
+assert.match(css, /\.yufa-auth-panel button:focus-visible/);
+assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
+assert.match(sw, /yufa-finance-shell-v29/);
+assert.match(sw, /\.\/cloud\/auth-panel\.css/);
+console.log('auth-theme-contrast: 11 assertions passed');
