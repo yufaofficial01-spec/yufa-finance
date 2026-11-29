@@ -261,6 +261,8 @@
             nav.appendChild(resend);
           } else if (mode === 'login' && errorCode === 'INVALID_CREDENTIALS') {
             say('Email atau kata sandi tidak cocok. Jika email sudah terdaftar, tetap gunakan menu Masuk, bukan Buat akun.', true);
+          } else if (mode === 'login' && errorCode === 'SIGN_IN_NETWORK_FAILED') {
+            say('Login belum dapat menjangkau server autentikasi. Sistem sudah mencoba ulang tiga kali. Periksa jaringan perangkat dan coba kembali; akun dan data tidak diubah.', true);
           } else if (mode === 'login') {
             say('Login gagal: ' + String(error && error.message || 'periksa koneksi dan coba lagi.'), true);
           } else if (mode === 'signup') {
