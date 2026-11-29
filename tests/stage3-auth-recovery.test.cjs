@@ -95,5 +95,5 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(html.includes("window.YUFA_CORE_BOOT_WARNINGS = failures.slice()"));
   assert.ok(html.includes("if (!_yufaCoreInitialized) initializeYufaCoreSafely()"));
   assert.ok(html.includes("initializeYufaCoreSafely();"));
-  console.log('stage3-auth-recovery: 26/26 assertions passed');
+  console.log('stage3-auth-recovery: 33 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
