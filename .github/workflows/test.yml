@@ -82,8 +82,14 @@ jobs:
           echo "Checking Worker health endpoint..."
           health=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/healthz")
           echo "$health"
-          echo "$health" | grep -q '"ok":true'
+          case "$health" in
+            *'"ok":true'*) ;;
+            *) echo "::error::Worker health endpoint returned an unexpected response."; exit 1 ;;
+          esac
           echo "Checking production homepage..."
           html=$(curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$BASE_URL/")
-          echo "$html" | grep -q "YUFA Finance"
+          case "$html" in
+            *"YUFA Finance"*) ;;
+            *) echo "::error::Production homepage did not contain the expected app title."; exit 1 ;;
+          esac
           echo "Production HTTP smoke test passed."
