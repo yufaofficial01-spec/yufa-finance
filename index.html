@@ -86,33 +86,7 @@
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
-  <script>
-    (function () {
-      const sources = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
-      let loading = false, loaded = false;
-      function ready() { if (loaded) return; loaded = true; window.YUFA_SUPABASE_SDK_STATUS = 'ready'; window.dispatchEvent(new Event('yufa:supabase-sdk-ready')); }
-      async function loadSdk() {
-        if (loaded || loading || navigator.onLine === false) return;
-        loading = true;
-        for (const src of sources) {
-          const ok = await new Promise((resolve) => {
-            const script = document.createElement('script'); let settled = false;
-            const finish = (success) => { if (settled) return; settled = true; clearTimeout(timeout); script.onload = script.onerror = null; if (!success) script.remove(); resolve(success && window.supabase && typeof window.supabase.createClient === 'function'); };
-            const timeout = setTimeout(() => finish(false), 12000);
-            script.src = src; script.async = true; script.crossOrigin = 'anonymous'; script.onload = () => finish(true); script.onerror = () => finish(false); document.head.appendChild(script);
-          });
-          if (ok) { ready(); loading = false; return; }
-        }
-        loading = false; window.YUFA_SUPABASE_SDK_STATUS = 'unavailable';
-        const panel = document.getElementById('yufa-login-panel');
-        if (panel) panel.textContent = 'Layanan login belum dapat dijangkau. Aplikasi akan mencoba kembali otomatis saat koneksi tersedia.';
-      }
-      window.addEventListener('online', loadSdk); window.addEventListener('focus', loadSdk);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSdk(); });
-      setInterval(() => { if (!loaded && navigator.onLine !== false) loadSdk(); }, 30000);
-      loadSdk();
-    })();
-  </script>
+  <script src="./vendor/supabase.js" onload="window.YUFA_SUPABASE_SDK_STATUS='ready';window.dispatchEvent(new Event('yufa:supabase-sdk-ready'))" onerror="window.YUFA_SUPABASE_SDK_STATUS='unavailable';var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Komponen login lokal gagal dimuat. Periksa koneksi ke server YUFA Finance lalu muat ulang.'"></script>
   <script src="cloud/supabase-config.js"></script>
   <script src="storage/cloud-outbox.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
@@ -11644,6 +11618,11 @@
       window.YUFA_AUTH_SIGNED_IN = false;
       window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
+      // The local SDK can finish loading before initApp registers its listener.
+      // Check readiness explicitly to avoid leaving Android on the welcome screen.
+      if (window.YUFA_SUPABASE_SDK_STATUS === 'ready' && window.supabase && typeof window.supabase.createClient === 'function') {
+        Promise.resolve().then(mountYufaAuthPanel);
+      }
 
       try {
         initializeYufaCoreSafely();
