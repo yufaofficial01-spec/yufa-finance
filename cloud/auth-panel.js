@@ -609,13 +609,13 @@
             } catch (_) { syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.'; }
           }
           if (typeof cloud.replayQueuedWrites === 'function' && (!doc.defaultView || doc.defaultView.navigator.onLine !== false)) {
-            Promise.resolve(typeof cloud.pendingWriteStatus === 'function' ? cloud.pendingWriteStatus() : null).then((pending) => {
+            Promise.resolve(typeof cloud.pendingWriteStatus === 'function' ? cloud.pendingWriteStatus() : null).then(async (pending) => {
               if (pending && !samePayload(localPayload(), pending.document)) {
                 await alignDeviceToCloudAutomatically();
                 return null;
               }
               return cloud.replayQueuedWrites();
-            }).then((r) => {
+            }).then(async (r) => {
               if (r && r.conflict) await alignDeviceToCloudAutomatically();
               else if (r && r.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + r.revision + '.';
             }).catch(() => {});
