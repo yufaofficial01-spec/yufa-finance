@@ -23,12 +23,16 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
     from: () => ({}),
     rpc: async () => ({ data: null, error: null })
   };
+  let signOutScope = null;
+  fakeClient.auth.signOut = async (args) => { signOutScope = args && args.scope; return { error: null }; };
   const cloud = adapter.create(fakeClient);
   await cloud.signUp({ email: 'test@example.test', password: 'StrongPassword123', redirectTo: 'https://app.example.test/' });
   await cloud.signIn({ email: 'test@example.test', password: 'StrongPassword123' });
   await cloud.resendSignupConfirmation({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
   await cloud.requestPasswordReset({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
   await cloud.updatePassword({ password: 'NewStrongPassword123' });
+  await cloud.signOut();
+  assert.equal(signOutScope, 'local', 'sign-out should affect only this device session');
   assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','resend','resetPasswordForEmail','updateUser']);
   assert.deepEqual(calls[2][1], { type: 'signup', email: 'test@example.test', options: { emailRedirectTo: 'https://app.example.test/' } });
   assert.deepEqual(calls[4][1], { password: 'NewStrongPassword123' });
@@ -89,6 +93,20 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   const retriedNetworkRead = await adapter.create(transientNetworkClient).fetchMyData();
   assert.equal(retriedNetworkRead.exists, false, 'transient network read should recover');
   assert.equal(transientReadAttempts, 2, 'transient Failed to fetch should retry once before succeeding');
+
+  let staleSessionClearedWith = null;
+  const staleRefreshClient = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'u1' } } }, error: null }),
+      refreshSession: async () => ({ data: { session: null }, error: { code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found' } }),
+      signOut: async (args) => { staleSessionClearedWith = args && args.scope; return { error: null }; }
+    },
+    from: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: { status: 401, code: 'PGRST301', message: 'JWT expired' } }) }) }),
+    rpc: async () => ({ data: null, error: null })
+  };
+  await assert.rejects(() => adapter.create(staleRefreshClient).fetchMyData(), e => e.code === 'AUTH_SESSION_REFRESH_FAILED');
+  assert.equal(staleSessionClearedWith, 'local', 'an invalid refresh token should clear only this device session');
+
 
   assert.match(panelSource, /AUTH_SESSION_REFRESH_FAILED/);
   assert.match(panelSource, /CLOUD_READ_FAILED/);
