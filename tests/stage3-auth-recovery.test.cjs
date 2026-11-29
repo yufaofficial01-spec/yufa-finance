@@ -54,5 +54,12 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(html, /shell\.style\.display = 'none'/);
   assert.match(html, /yufa:supabase-sdk-ready/);
   assert.doesNotMatch(html, /onload="window\.YufaCloudAccount\?\.mount/);
+  assert.match(html, /function initializeYufaCoreSafely\(\)/);
+  assert.match(html, /try \{ setupEventListeners\(\); \}\\s*catch \(error\) \{ failures\.push\('event-listeners'\)/);
+  assert.match(html, /try \{\\s*const loaded = loadState\(\);\\s*if \(!loaded \|\| !loaded\.state\)/);
+  assert.match(html, /_yufaCoreInitialized = true;\\s*window\.YUFA_CORE_BOOT_WARNINGS = failures\.slice\(\)/);
+  assert.match(html, /if \(!_yufaCoreInitialized\) initializeYufaCoreSafely\(\)/);
+  assert.match(html, /initializeYufaCoreSafely\(\);[\\s\\S]*?mountYufaAuthPanel\(\);/);
+
   console.log('stage3-auth-recovery: 20/20 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
