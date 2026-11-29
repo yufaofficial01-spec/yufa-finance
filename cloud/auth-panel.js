@@ -309,6 +309,7 @@
       remotePullBusy = true;
       try {
         const remote = await cloud.fetchMyData();
+        if (!autoSyncEnabled || !sessionActive) return false;
         if (!remote.exists || !remote.document) return false;
         const remoteRevision = Number(remote.document.revision) || 0;
         if (remoteRevision <= Number(autoSyncRevision || 0)) return true;
