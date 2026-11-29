@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v39';
+const CACHE_NAME = 'yufa-finance-shell-v40';
 const APP_SHELL = [
   './',
   './index.html',
@@ -26,6 +26,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
+
+  // Third-party CDN resources must be fetched directly by the browser.
+  if (!sameOrigin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {
