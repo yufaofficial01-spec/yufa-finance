@@ -30,8 +30,10 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView == null || webView.getUrl() == null) return false;
         Uri current = Uri.parse(webView.getUrl());
+        String host = current.getHost();
         return "https".equalsIgnoreCase(current.getScheme())
-                && "yufa-finance.yufaofficial01.workers.dev".equalsIgnoreCase(current.getHost());
+                && ("localhost".equalsIgnoreCase(host)
+                    || "yufa-finance.yufaofficial01.workers.dev".equalsIgnoreCase(host));
     }
 
     private final class YufaNativeBridge {
@@ -59,7 +61,7 @@ public class MainActivity extends BridgeActivity {
         try {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType(mimeType);
+            intent.setType(mimeType.split(";")[0].trim());
             intent.putExtra(Intent.EXTRA_TITLE, filename);
             startActivityForResult(intent, REQUEST_CREATE_DOCUMENT);
         } catch (Exception error) {
