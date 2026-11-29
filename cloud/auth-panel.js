@@ -46,7 +46,6 @@
     });
 
     let mode = 'login';
-    let accountChoice = null;
     let busy = false;
     let sessionActive = false;
     let recoveryPending = false;
@@ -83,7 +82,6 @@
     const logout = el('button', { type: 'button' }, 'Keluar');
     logout.hidden = true;
     const syncArea = el('div', { className: 'yufa-cloud-sync-actions' });
-    const familyArea = el('section', { className: 'yufa-family-workspaces', 'aria-label': 'Ruang keuangan keluarga' });
     const syncStatus = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     syncArea.hidden = true;
     form.appendChild(fields);
@@ -94,7 +92,6 @@
     panel.appendChild(status);
     panel.appendChild(form);
     panel.appendChild(syncArea);
-    panel.appendChild(familyArea);
     panel.appendChild(syncStatus);
     panel.appendChild(logout);
 
@@ -127,19 +124,6 @@
     function render() {
       fields.replaceChildren();
       nav.replaceChildren();
-      if (!accountChoice && mode === 'login') {
-        submit.hidden = true;
-        intro.textContent = 'Pilih jenis akun untuk melanjutkan.';
-        nav.appendChild(button('Akun Pribadi', () => {
-          accountChoice = 'personal'; mode = 'login'; say(''); render();
-        }));
-        nav.appendChild(button('Akun Keluarga', () => {
-          accountChoice = 'family'; mode = 'login'; say(''); render();
-        }));
-        form.onsubmit = (event) => { if (event && typeof event.preventDefault === 'function') event.preventDefault(); };
-        return;
-      }
-
       submit.hidden = false;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
       let password = null;
@@ -147,22 +131,17 @@
       if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 12 : 0);
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 12);
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
-      if (mode !== 'update-password') nav.appendChild(button('Kembali ke pilihan akun', () => { accountChoice = null; mode = 'login'; say(''); render(); }));
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
-        intro.textContent = accountChoice === 'family'
-          ? 'Masuk dengan akun anggota keluarga untuk membuka ruang keuangan bersama.'
-          : 'Masuk menggunakan email dan kata sandi akun pribadimu.';
+        intro.textContent = 'Masuk menggunakan email dan kata sandi akun YUFA Finance.';
       } else if (mode === 'signup') {
         nav.appendChild(button('Sudah punya akun? Masuk', () => { mode = 'login'; say(''); render(); }));
-        intro.textContent = accountChoice === 'family'
-          ? 'Buat akun anggota keluarga. Setelah masuk, gabung ke ruang keluarga menggunakan kode undangan.'
-          : 'Buat akun pribadi. Gunakan kata sandi yang kuat dan unik.';
+        intro.textContent = 'Buat akun pribadi YUFA Finance menggunakan email dan kata sandi yang kuat.';
       } else if (mode === 'update-password') {
         nav.appendChild(button('Batalkan pemulihan', async () => {
           try { await cloud.signOut(); } catch (error) { if (options.onError) options.onError(error); }
-          recoveryPending = false; mode = 'login'; accountChoice = null; render(); await refreshSession();
+          recoveryPending = false; mode = 'login'; render(); await refreshSession();
         }));
         intro.textContent = 'Tautan pemulihan terverifikasi. Buat kata sandi baru untuk akun ini.';
       } else {
@@ -188,7 +167,7 @@
           } else if (mode === 'update-password') {
             await cloud.updatePassword({ password: secret });
             password.value = ''; confirmPassword.value = '';
-            recoveryPending = false; mode = 'login'; accountChoice = null;
+            recoveryPending = false; mode = 'login';
             say('Kata sandi berhasil diperbarui. Akun siap digunakan.');
             render();
             await refreshSession();
@@ -443,61 +422,6 @@
       syncArea.hidden = false;
     }
 
-    async function renderFamilyActions() {
-      familyArea.replaceChildren();
-      familyArea.hidden = false;
-      familyArea.appendChild(el('h3', {}, 'Ruang Keuangan Keluarga'));
-      familyArea.appendChild(el('p', {}, 'Data keluarga terpisah dari data pribadi. Akses mengikuti peran anggota.'));
-      if (typeof cloud.listFamilySpaces !== 'function') { familyArea.appendChild(el('p', {}, 'Fitur ruang keluarga belum tersedia pada koneksi ini.')); return; }
-      const create = button('Buat ruang keluarga', async () => {
-        const name = doc.defaultView.prompt('Nama ruang keluarga (2–80 karakter):');
-        if (!name) return;
-        try { await cloud.createFamilySpace(name); await renderFamilyActions(); }
-        catch (error) { syncStatus.textContent = 'Gagal membuat ruang keluarga: ' + (error.message || 'periksa koneksi dan izin akun.'); }
-      });
-      familyArea.appendChild(create);
-      const joinWrap = el('div', { className: 'yufa-family-join' });
-      const tokenInput = el('input', { type: 'text', placeholder: 'Kode undangan 64 karakter', autocomplete: 'off', 'aria-label': 'Kode undangan keluarga' });
-      const join = button('Gabung dengan kode', async () => {
-        try { await cloud.acceptFamilyInvitation(tokenInput.value); tokenInput.value = ''; await renderFamilyActions(); syncStatus.textContent = 'Berhasil bergabung ke ruang keluarga.'; }
-        catch (error) { syncStatus.textContent = 'Kode undangan gagal diproses: ' + (error.message || 'tidak valid atau kedaluwarsa.'); }
-      });
-      joinWrap.appendChild(tokenInput); joinWrap.appendChild(join); familyArea.appendChild(joinWrap);
-      try {
-        const spaces = await cloud.listFamilySpaces();
-        if (!spaces.length) familyArea.appendChild(el('p', {}, 'Belum ada ruang keluarga pada akun ini.'));
-        for (const space of spaces) {
-          const card = el('div', { className: 'yufa-family-card' });
-          card.appendChild(el('strong', {}, space.name));
-          const members = await cloud.listFamilyMembers(space.id);
-          card.appendChild(el('p', {}, members.length + ' anggota terdaftar.'));
-          const roleSelect = el('select', { 'aria-label': 'Peran undangan' });
-          [['viewer','Pembaca'],['editor','Editor'],['admin','Admin']].forEach(([value,label]) => { const option=el('option',{value},label); roleSelect.appendChild(option); });
-          const invite = button('Buat kode undangan', async () => {
-            try {
-              const result = await cloud.createFamilyInvitation(space.id, roleSelect.value, 72);
-              const output = el('textarea', { readOnly: true, rows: 2, 'aria-label': 'Kode undangan yang dapat dibagikan' });
-              output.value = result.token;
-              const note = el('p', {}, 'Bagikan kode ini secara pribadi. Kode berlaku 72 jam dan hanya dapat dipakai sekali.');
-              card.appendChild(note); card.appendChild(output);
-            } catch (error) { syncStatus.textContent = 'Tidak dapat membuat undangan: ' + (error.message || 'periksa peran akun.'); }
-          });
-          card.appendChild(roleSelect); card.appendChild(invite);
-          const saveFamily = button('Simpan salinan data perangkat ke keluarga', async () => {
-            if (typeof options.getLocalDocument !== 'function') { syncStatus.textContent = 'Jembatan data lokal belum tersedia.'; return; }
-            if (!doc.defaultView.confirm('Salin seluruh data keuangan perangkat ini ke ruang keluarga ' + space.name + '? Anggota yang berhak dapat melihatnya.')) return;
-            try {
-              const remote = await cloud.fetchFamilyData(space.id);
-              const local = options.getLocalDocument();
-              const result = await cloud.saveFamilyData(space.id, { state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete, expectedRevision: remote.exists ? remote.document.revision : 0 });
-              syncStatus.textContent = result.ok ? 'Salinan keluarga tersimpan. Revisi: ' + result.revision + '.' : 'Konflik revisi keluarga. Data tidak ditimpa.';
-            } catch (error) { syncStatus.textContent = 'Gagal menyimpan salinan keluarga: ' + (error.message || 'periksa hak akses.'); }
-          });
-          card.appendChild(saveFamily);
-          familyArea.appendChild(card);
-        }
-      } catch (error) { familyArea.appendChild(el('p', {}, 'Ruang keluarga gagal dimuat. Periksa koneksi dan kebijakan akses.')); }
-    }
     async function refreshSession() {
       try {
         const session = await cloud.currentSession();
@@ -508,18 +432,15 @@
         nav.hidden = signedIn && !recoveryActive;
         logout.hidden = !signedIn || recoveryActive;
         syncArea.hidden = !signedIn || recoveryActive;
-        familyArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
-          stopAutoSync(''); familyArea.hidden = true;
-          if (accountChoice) { accountChoice = null; mode = 'login'; render(); }
-          panel.appendChild(syncArea); panel.appendChild(familyArea); panel.appendChild(syncStatus);
+          stopAutoSync('');
+          panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (!accountChoice && mode === 'login' ? 'Pilih jenis akun untuk melanjutkan.' : (mode === 'login' ? (accountChoice === 'family' ? 'Masuk dengan akun anggota keluarga untuk membuka ruang keuangan bersama.' : 'Masuk menggunakan email dan kata sandi akun pribadimu.') : intro.textContent));
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
         if (signedIn && !recoveryActive) {
           renderSyncActions();
-          renderFamilyActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
               const remoteBaseline = await cloud.fetchMyData();
@@ -561,7 +482,6 @@
       if (change && change.event === 'PASSWORD_RECOVERY') {
         recoveryPending = true;
         mode = 'update-password';
-        accountChoice = 'personal';
         say('Tautan pemulihan diterima. Atur kata sandi baru untuk melanjutkan.');
         render();
       } else if (change && change.event === 'SIGNED_OUT') {
@@ -578,8 +498,7 @@
       mountAccountTools(target) {
         if (!target) return false;
         target.replaceChildren();
-        target.appendChild(syncArea); target.appendChild(familyArea); target.appendChild(syncStatus);
-        familyArea.hidden = !sessionActive || recoveryPending;
+        target.appendChild(syncArea); target.appendChild(syncStatus);
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
         return true;
