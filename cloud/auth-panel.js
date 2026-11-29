@@ -39,7 +39,7 @@
     options = options || {};
     const doc = options.document || (container && container.ownerDocument) || (typeof document !== 'undefined' ? document : null);
     if (!container || !doc || typeof doc.createElement !== 'function') throw new TypeError('A DOM container is required.');
-    ['signUp', 'signIn', 'signInWithGoogle', 'requestPasswordReset', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
+    ['signUp', 'signIn', 'signInWithGoogle', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
       if (!cloud || typeof cloud[name] !== 'function') throw new TypeError('Cloud adapter method missing: ' + name);
     });
 
@@ -47,6 +47,7 @@
     let accountChoice = null;
     let busy = false;
     let sessionActive = false;
+    let recoveryPending = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
     let autoSyncEnabled = false;
@@ -143,12 +144,14 @@
       }
 
       submit.hidden = false;
-      const email = input('Email', 'email', 'email', 'email');
+      const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
       let password = null;
-      if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', mode === 'signup' ? 12 : 0);
-      submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : 'Kirim tautan reset';
+      let confirmPassword = null;
+      if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 12 : 0);
+      if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 12);
+      submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
       googleButton.hidden = true;
-      nav.appendChild(button('Kembali ke pilihan akun', () => { accountChoice = null; mode = 'login'; say(''); render(); }));
+      if (mode !== 'update-password') nav.appendChild(button('Kembali ke pilihan akun', () => { accountChoice = null; mode = 'login'; say(''); render(); }));
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
@@ -160,6 +163,12 @@
         intro.textContent = accountChoice === 'family'
           ? 'Buat akun anggota keluarga. Setelah masuk, gabung ke ruang keluarga menggunakan kode undangan.'
           : 'Buat akun pribadi. Gunakan kata sandi yang kuat dan unik.';
+      } else if (mode === 'update-password') {
+        nav.appendChild(button('Batalkan pemulihan', async () => {
+          try { await cloud.signOut(); } catch (error) { if (options.onError) options.onError(error); }
+          recoveryPending = false; mode = 'login'; accountChoice = null; render(); await refreshSession();
+        }));
+        intro.textContent = 'Tautan pemulihan terverifikasi. Buat kata sandi baru untuk akun ini.';
       } else {
         nav.appendChild(button('Kembali ke masuk', () => { mode = 'login'; say(''); render(); }));
         intro.textContent = 'Kami akan meminta Supabase mengirim tautan pemulihan ke email.';
@@ -167,10 +176,11 @@
       form.onsubmit = async (event) => {
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
         if (busy) return;
-        const address = String(email.value || '').trim();
+        const address = email ? String(email.value || '').trim() : '';
         const secret = password ? String(password.value || '') : '';
-        if (!address || (mode !== 'reset' && !secret)) { say('Lengkapi kolom yang diperlukan.', true); return; }
-        if (mode === 'signup' && secret.length < 12) { say('Kata sandi akun baru minimal 12 karakter.', true); return; }
+        if ((mode !== 'update-password' && !address) || (mode !== 'reset' && !secret)) { say('Lengkapi kolom yang diperlukan.', true); return; }
+        if ((mode === 'signup' || mode === 'update-password') && secret.length < 12) { say('Kata sandi baru minimal 12 karakter.', true); return; }
+        if (mode === 'update-password' && (!confirmPassword || secret !== String(confirmPassword.value || ''))) { say('Konfirmasi kata sandi belum cocok.', true); return; }
         setBusy(true);
         try {
           if (mode === 'login') {
@@ -179,13 +189,20 @@
           } else if (mode === 'signup') {
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo });
             say(result && result.session ? 'Akun dibuat dan sesi tersedia.' : 'Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk.');
+          } else if (mode === 'update-password') {
+            await cloud.updatePassword({ password: secret });
+            password.value = ''; confirmPassword.value = '';
+            recoveryPending = false; mode = 'login'; accountChoice = null;
+            say('Kata sandi berhasil diperbarui. Akun siap digunakan.');
+            render();
+            await refreshSession();
           } else {
             await cloud.requestPasswordReset({ email: address, redirectTo: options.passwordResetRedirectTo });
             say('Jika alamat tersebut terdaftar, instruksi pemulihan akan dikirim melalui email.');
           }
-          if (password) password.value = '';
+          if (password && mode !== 'update-password') password.value = '';
         } catch (error) {
-          say(mode === 'login' ? 'Belum bisa masuk. Periksa email, kata sandi, dan status verifikasi.' : mode === 'signup' ? 'Pendaftaran belum berhasil. Periksa email dan aturan kata sandi.' : 'Permintaan reset belum berhasil. Coba lagi nanti.', true);
+          say(mode === 'login' ? 'Belum bisa masuk. Periksa email, kata sandi, dan status verifikasi.' : mode === 'signup' ? 'Pendaftaran belum berhasil. Periksa email dan aturan kata sandi.' : mode === 'update-password' ? 'Kata sandi baru belum berhasil disimpan. Periksa koneksi lalu coba lagi.' : 'Permintaan reset belum berhasil. Coba lagi nanti.', true);
           if (options.onError) options.onError(error);
         } finally { setBusy(false); }
       };
@@ -502,20 +519,22 @@
       try {
         const session = await cloud.currentSession();
         const signedIn = !!session;
+        const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
-        form.hidden = signedIn;
-        nav.hidden = signedIn;
-        logout.hidden = !signedIn;
-        syncArea.hidden = !signedIn;
+        form.hidden = signedIn && !recoveryActive;
+        nav.hidden = signedIn && !recoveryActive;
+        logout.hidden = !signedIn || recoveryActive;
+        syncArea.hidden = !signedIn || recoveryActive;
+        familyArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
           stopAutoSync(''); familyArea.hidden = true;
           if (accountChoice) { accountChoice = null; mode = 'login'; render(); }
           panel.appendChild(syncArea); panel.appendChild(familyArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = signedIn ? 'Akun terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (!accountChoice && mode === 'login' ? 'Pilih jenis akun untuk melanjutkan.' : (mode === 'login' ? (accountChoice === 'family' ? 'Masuk dengan akun anggota keluarga untuk membuka ruang keuangan bersama.' : 'Masuk menggunakan email dan kata sandi akun pribadimu.') : intro.textContent));
-        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn, session || null);
-        if (signedIn) {
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (!accountChoice && mode === 'login' ? 'Pilih jenis akun untuk melanjutkan.' : (mode === 'login' ? (accountChoice === 'family' ? 'Masuk dengan akun anggota keluarga untuk membuka ruang keuangan bersama.' : 'Masuk menggunakan email dan kata sandi akun pribadimu.') : intro.textContent));
+        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        if (signedIn && !recoveryActive) {
           renderSyncActions();
           renderFamilyActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
@@ -555,8 +574,21 @@
     }
     container.replaceChildren(panel);
     render();
+    unsubscribe = cloud.onAuthStateChange((change) => {
+      if (change && change.event === 'PASSWORD_RECOVERY') {
+        recoveryPending = true;
+        mode = 'update-password';
+        accountChoice = 'personal';
+        say('Tautan pemulihan diterima. Atur kata sandi baru untuk melanjutkan.');
+        render();
+      } else if (change && change.event === 'SIGNED_OUT') {
+        recoveryPending = false;
+      }
+      // Supabase auth callbacks run while the auth lock is held. Defer any
+      // getSession/read work until after the synchronous callback has returned.
+      Promise.resolve().then(() => refreshSession());
+    });
     refreshSession();
-    unsubscribe = cloud.onAuthStateChange(() => { refreshSession(); });
     return Object.freeze({
       refresh: refreshSession,
       signOut: () => cloud.signOut(),
@@ -564,9 +596,9 @@
         if (!target) return false;
         target.replaceChildren();
         target.appendChild(syncArea); target.appendChild(familyArea); target.appendChild(syncStatus);
-        familyArea.hidden = !sessionActive;
-        syncArea.hidden = !sessionActive;
-        syncStatus.hidden = !sessionActive;
+        familyArea.hidden = !sessionActive || recoveryPending;
+        syncArea.hidden = !sessionActive || recoveryPending;
+        syncStatus.hidden = !sessionActive || recoveryPending;
         return true;
       },
       destroy() { stopAutoSync(''); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
