@@ -14,7 +14,7 @@ assert.ok(!nav.includes('data-nav-page="dreams"'), 'dreams is no longer a direct
 assert.ok(html.includes('id="yufa-login-layer"') && html.includes('id="yufa-login-panel"'), 'login gate appears before the app shell');
 assert.ok(!html.includes('yufa-offline-continue'), 'login gate does not expose a fourth offline option');
 assert.ok(auth.includes('Akun Pribadi') && auth.includes('Akun Keluarga'), 'first login screen offers personal and family account choices');
-assert.ok(auth.includes('Masuk dengan Google'), 'first login screen offers Google as the third choice');
+assert.ok(!auth.includes('Google') && !auth.includes('OAuth'), 'login screen contains no third-party identity provider');
 assert.ok(auth.includes("if (!accountChoice && mode === 'login')"), 'account choice screen is the initial unauthenticated screen');
 for (const feature of ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories', 'family']) assert.ok(html.includes(`data-yufa-menu="${feature}"`), `feature menu includes ${feature}`);
 assert.ok(html.includes('id="yufa-settings-signout"'), 'logout is located in settings');
