@@ -15,7 +15,9 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v32/);
+assert.match(sw, /yufa-finance-shell-v33/);
 assert.match(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 console.log('pwa-package: 11/11 assertions passed');
+
+assert.match(html,/beforeinstallprompt/);assert.match(html,/stage13-install-app/);assert.match(html,/appinstalled/);
