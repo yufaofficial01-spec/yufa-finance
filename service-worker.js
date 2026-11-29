@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v38';
+const CACHE_NAME = 'yufa-finance-shell-v39';
 const APP_SHELL = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
+
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {
       if (response && response.ok) caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', response.clone()));
@@ -33,8 +34,27 @@ self.addEventListener('fetch', (event) => {
     }).catch(async () => (await caches.match('./index.html')) || Response.error()));
     return;
   }
-  // Cache application assets, including CDN scripts/styles after the first online load.
-  if (['script','style','font','image'].includes(request.destination)) {
+
+  // Always revalidate executable code and styles while online. A cache-first
+  // strategy here can leave installed PWAs running stale JS after HTML updates.
+  if (request.destination === 'script' || request.destination === 'style') {
+    event.respondWith((async () => {
+      try {
+        const freshRequest = new Request(request, { cache: 'no-store' });
+        const response = await fetch(freshRequest);
+        if (response && (response.ok || response.type === 'opaque')) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+      } catch (_) {
+        return (await caches.match(request)) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  if (['font', 'image'].includes(request.destination)) {
     event.respondWith(caches.match(request).then(async (cached) => {
       if (cached) return cached;
       const response = await fetch(request);
@@ -46,10 +66,22 @@ self.addEventListener('fetch', (event) => {
     }).catch(() => caches.match(request).then((cached) => cached || Response.error())));
     return;
   }
+
   if (sameOrigin) {
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
       if (response && response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
       return response;
     })));
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = new URL((event.notification.data && event.notification.data.url) || './', self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    const existing = clients.find((client) => client.url.startsWith(self.location.origin) && typeof client.focus === 'function');
+    if (existing) return existing.focus();
+    if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    return undefined;
+  }));
 });
