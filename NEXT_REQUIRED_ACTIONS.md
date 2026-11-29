@@ -1,10 +1,15 @@
 # Next Required Actions — YUFA Finance 1.4.3
 
-1. **Stage 1F-C8 — Async boot boundary:** contract tests now cover boot preference, coalescing, validated LocalStorage fallback, failure/retry, read-only safety, and hydration gating (8/8 passed). Still integrate startup so the production app awaits hydration before enabling state mutations or rendering data-dependent UI; preserve safe LocalStorage fallback.
-2. **Stage 1F-C9 — Domain mutation coverage:** register every user-facing mutation (including profile, settings, categories, goals, onboarding, imports, recurring bills, reports) through required durable commits.
-3. Convert `setState()` / `updateState()` and all immediate-save callers to awaited APIs; define explicit durable vs deferred UI feedback.
-4. Convert autosave, flush-on-visibility, reset, import/restore, and reports to atomic async repository operations.
-5. Add real-browser tests for reload, quota, transaction abort, interrupted writes, multiple tabs, backup restore, and legacy migration.
-6. Only after all gates pass, enable IndexedDB behind a controlled feature gate. Retain LocalStorage backup/source until post-migration verification.
-7. Deploy to Cloudflare only after the production bundle and smoke tests are verified; current Cloudflare deployment has not been replaced.
-8. Review Supabase Auth security configuration after validating the production login flow; no Supabase production changes have been made.
+Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; 2/11 complete. Stage 3 is next.**
+
+1. **Stage 3 — Authentication:** verify Supabase Auth configuration, registration, email confirmation, sign-in, sign-out, password recovery, session persistence/refresh, and Google OAuth redirect/provider settings. Separate code-path tests from real-provider acceptance.
+2. **Stage 4 — Cloud Sync:** verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
+3. **Stage 5 — Offline-First:** complete the async mutation boundary, boot/hydration integration, and real-browser quota/abort/reload/tab-concurrency tests before any IndexedDB cutover.
+4. **Stage 6 — Safe Migration:** verify real legacy-data backup, migration, read-back, rollback, and recovery without deleting the legacy source.
+5. **Stage 7 — Family Features:** run real multi-account invitation acceptance, owner/admin/editor/viewer authorization, member changes, and shared-snapshot revision-conflict tests.
+6. **Stage 8 — Notifications:** verify in-app reminders and bills; document VAPID/server scheduling requirements before claiming Web Push delivery.
+7. **Stage 9 — PWA:** verify install, offline shell, update lifecycle, and storage behavior on supported physical devices.
+8. **Stage 10 — Security & QA:** resolve leaked-password protection warning, run security/performance advisors, browser regression, and authorization tests.
+9. **Stage 11 — Production Release:** prove exact source/build provenance, deploy only after all prior stages pass, and run production smoke tests.
+
+Do not skip stages or activate IndexedDB/deploy prematurely. Preserve all personal finance rows and legacy backups.
