@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-- Re-ran all 21 unique Node test scripts after Stage 1F-C8 was added: **21/21 test files passed; 28/28 Node subtests passed**.
+- Re-ran all 22 unique Node test scripts after Stage 1F-C8 was added: **22/22 test files passed; 29/29 Node subtests passed**.
 - The new `tests/stage1f-c8-async-boot.test.cjs` suite passed **8/8** checks covering IndexedDB preference, concurrent boot coalescing, validated LocalStorage fallback, fail-closed behavior when both stores are invalid, retry after failure, non-destructive boot, hydration pending/ready boundary, hydration coalescing, and retry after hydration failure.
 - `node --check` passed for all `cloud/*.js`, `storage/*.js`, and `service-worker.js`.
 - All 3 inline JavaScript blocks in each production HTML entrypoint passed `node --check`.
@@ -12,7 +12,7 @@
 ## Live infrastructure checks
 
 - Supabase project `yufa-finance-dev` (`hepnfyfyxjytwvwmwbqo`) reports `ACTIVE_HEALTHY`.
-- Seven migrations are recorded. Five YUFA tables have RLS enabled; 17 RLS policies were inspected.
+- Eight migrations are recorded. Five YUFA tables have RLS enabled; 17 RLS policies were inspected.
 - `public.yufa_family_accept_invitation(text)` is SECURITY INVOKER; `anon` execution is false and `authenticated` execution is true. The private SECURITY DEFINER implementation is not exposed to anon.
 - Security Advisor: one warning remains, leaked-password protection disabled.
 - Performance Advisor: six informational unused-index findings; do not remove without workload evidence.
@@ -37,3 +37,4 @@ This is an engineering/audit package, not a production release. The existing Clo
 - Stage 5 Financial Engine: 21/21; Stage 6 Wallet CRUD: 18/18; Stage 7 Transaction CRUD: 23/23. Total 62/62 passed, 0 failed.
 - Detailed scope and evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md` and `evidence/STAGE1_FINANCIAL_ENGINE_BROWSER_RESULTS.txt`.
 - Separate later-stage failures remain open and are not included in the Stage 1 pass count.
+\n\n## Stage 2 — Data Architecture & Schema (2026-11-29)\n\n- Five YUFA public tables have RLS enabled and 17 policies were inspected.\n- Two authenticated subjects each saw exactly one own personal-data row in rolled-back isolation tests.\n- Applied migration `20261129044535_harden_yufa_public_default_privileges`: removed anonymous grants and unnecessary non-DML privileges; hardened defaults for the `postgres` migration owner. Existing authenticated CRUD grants and RLS policies remain.\n- Data counts unchanged: 2 personal rows and 0 family rows. No finance rows were modified.\n- Browser state/schema suite: 37/37; dedicated Stage 2 assertions: 8/8; full Node suite: 29/29.\n- See `docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md` and `evidence/STAGE2_DATA_ARCHITECTURE_RESULTS.txt`. The internal `supabase_admin` default ACL was not alterable from the connected `postgres` role; family invitation E2E remains Stage 7.\n
