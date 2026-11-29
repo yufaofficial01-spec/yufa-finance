@@ -54,6 +54,30 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.doesNotMatch(panelSource, /OAuth|signInWithGoogle/);
   assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
+
+  let readAttempts = 0;
+  let refreshAttempts = 0;
+  const refreshClient = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'u1' } } }, error: null }),
+      refreshSession: async () => { refreshAttempts += 1; return { data: { session: { user: { id: 'u1' } } }, error: null }; }
+    },
+    from: () => ({ select: () => ({ maybeSingle: async () => {
+      readAttempts += 1;
+      return readAttempts === 1
+        ? { data: null, error: { status: 401, code: 'PGRST301', message: 'JWT expired' } }
+        : { data: null, error: null };
+    } }) }),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const refreshedRead = await adapter.create(refreshClient).fetchMyData();
+  assert.equal(refreshedRead.exists, false, 'cloud read should retry after refreshing an expired access token');
+  assert.equal(refreshAttempts, 1, 'expired session refresh should run exactly once');
+  assert.equal(readAttempts, 2, 'cloud read should retry exactly once after refresh');
+  assert.match(panelSource, /AUTH_SESSION_REFRESH_FAILED/);
+  assert.match(panelSource, /CLOUD_READ_FAILED/);
+  assert.match(panelSource, /RESTORE_LOCAL_APPLY_FAILED/);
+  assert.match(panelSource, /Supabase menolak pembacaan data cloud/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
   assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions\(\);\s*window\.YUFA_AUTH_SIGNED_IN = false;\s*window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionChange/);
