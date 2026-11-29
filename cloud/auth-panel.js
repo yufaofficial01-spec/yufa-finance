@@ -130,9 +130,18 @@
       nav.replaceChildren();
       submit.hidden = false;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
+      if (email && mode === 'signup') {
+        const emailHint = el('small', { className: 'yufa-auth-hint' }, 'Gunakan alamat email aktif yang terhubung dengan akun Google/Gmail agar dapat menerima verifikasi akun dan tautan pemulihan kata sandi.');
+        email.parentNode.appendChild(emailHint);
+        email.setAttribute('inputmode', 'email');
+      }
       let password = null;
       let confirmPassword = null;
       if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 12 : 0);
+      if (password && mode === 'signup') {
+        const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Minimal 12 karakter. Buat frasa sandi dari 3–4 kata yang tidak berkaitan, lalu tambahkan angka dan simbol. Hindari nama, tanggal lahir, atau kata sandi yang mudah ditebak.');
+        password.parentNode.appendChild(passwordHint);
+      }
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 12);
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
       if (mode === 'login') {
