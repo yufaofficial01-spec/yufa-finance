@@ -1,0 +1,75 @@
+name: Deploy YUFA Finance network fallback
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "YUFA_Finance.html"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "_headers"
+      - "brand/**"
+      - "cloud/**"
+      - "icons/**"
+      - "storage/**"
+      - ".github/workflows/deploy-pages-fallback.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-pages-fallback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage the same production app assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js _headers dist/
+          cp -R brand cloud icons storage dist/
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/service-worker.js
+
+      - name: Install official Cloudflare Wrangler CLI
+        run: npm install --global wrangler@4
+
+      - name: Verify deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          verify=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          echo "$verify" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success||x.result?.status!=="active"){console.error("Cloudflare token verification failed");process.exit(1)}console.log("Cloudflare token: active")})'
+
+      - name: Deploy fallback hostname on Pages
+        run: wrangler pages deploy ./dist --project-name=yufa-finance-access --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
+
+      - name: Verify Pages hostname
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://yufa-finance-access.pages.dev"
+          html=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/")
+          echo "$html" | grep -qi "YUFA Finance"
+          curl --fail --silent --show-error --location "$BASE_URL/manifest.webmanifest" | grep -q "name"
+          echo "Pages fallback HTTP smoke test passed."
