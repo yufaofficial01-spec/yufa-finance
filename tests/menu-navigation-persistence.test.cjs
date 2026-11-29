@@ -9,7 +9,7 @@ test('all routed application pages survive state normalization', () => {
   const match = source.match(/const SUPPORTED_PAGES = Object\.freeze\(\[([\s\S]*?)\]\);/);
   assert.ok(match, 'SUPPORTED_PAGES must be declared');
   const supported = [...match[1].matchAll(/'([a-z]+)'/g)].map((item) => item[1]);
-  for (const page of ['dashboard', 'transactions', 'menu', 'dreams', 'wallets', 'bills', 'reports', 'categories', 'analysis', 'settings']) {
+  for (const page of ['dashboard', 'transactions', 'menu', 'dreams', 'budget', 'wallets', 'bills', 'reports', 'categories', 'analysis', 'settings']) {
     assert.ok(supported.includes(page), page + ' must be accepted by state normalization');
   }
 });
@@ -22,10 +22,11 @@ test('Menu navigation routes each feature without redirecting to Beranda', () =>
   for (const route of [
     "navigateToPage('wallets')",
     "navigateToPage('dreams')",
+    "navigateToPage('budget')",
     "navigateToPage('bills')",
     "navigateToPage('reports')",
     "navigateToPage('categories')"
   ]) assert.ok(menu.includes(route), route + ' must remain wired');
-  assert.ok(menu.includes("_stage9DreamsActiveTab = 'budgets'"), 'Anggaran must open the budgets tab');
+  assert.ok(menu.includes("navigateToPage('budget')"), 'Anggaran must open its own page');
   assert.ok(!menu.includes("navigateToPage('dashboard')"), 'Menu actions must not route to Beranda');
 });
