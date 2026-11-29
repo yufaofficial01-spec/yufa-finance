@@ -11491,11 +11491,38 @@
       if (shell) { shell.classList.add('hidden'); shell.style.display = 'none'; shell.setAttribute('aria-hidden', 'true'); }
     }
 
+    function initializeYufaCoreSafely() {
+      const failures = [];
+      // Isolate non-critical boot tasks: one optional listener must not prevent
+      // storage hydration, auth mounting, or the authenticated app shell.
+      try { setupEventListeners(); }
+      catch (error) { failures.push('event-listeners'); console.error('[YUFA Finance] Event listener startup failed:', error); }
+
+      try {
+        const loaded = loadState();
+        if (!loaded || !loaded.state) throw new Error('Local state hydration returned no usable state.');
+        applyTheme(loaded.state.ui && loaded.state.ui.theme);
+      } catch (error) {
+        failures.push('local-state');
+        console.error('[YUFA Finance] Local state hydration failed; preserving existing storage:', error);
+      }
+
+      try { verifyFoundationRuntime(); }
+      catch (error) { failures.push('foundation-runtime'); console.error('[YUFA Finance] Optional library check failed:', error); }
+
+      // A failed optional boot task is reported but does not deadlock a valid
+      // authenticated session behind the login overlay.
+      _yufaCoreInitialized = true;
+      window.YUFA_CORE_BOOT_WARNINGS = failures.slice();
+      if (window.YUFA_AUTH_SIGNED_IN || _yufaPendingSignedIn) enterYufaApp();
+      return failures;
+    }
+
     function handleYufaAuthSessionChange(signedIn) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
       if (signedIn) {
-        if (_yufaCoreInitialized) enterYufaApp();
-        else _yufaPendingSignedIn = true;
+        if (!_yufaCoreInitialized) initializeYufaCoreSafely();
+        else enterYufaApp();
       } else leaveYufaAppForLogin();
     }
 
@@ -11510,27 +11537,24 @@
     }
 
     function initApp() {
-      // Wire the auth gate before any storage/UI initialization can throw.
+      // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
       window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
 
       try {
-        setupEventListeners();
-        const loaded = loadState();
-        applyTheme(loaded.state.ui.theme);
-        verifyFoundationRuntime();
-        _yufaCoreInitialized = true;
-        if (window.YUFA_AUTH_SIGNED_IN || _yufaPendingSignedIn) enterYufaApp();
-        // Mount only after the app callback and local-state bridge are ready.
-        mountYufaAuthPanel();
+        initializeYufaCoreSafely();
       } catch (error) {
-        console.error('[YUFA Finance] Kesalahan inisialisasi Tahap 3:', error);
+        // Last-resort boundary: auth remains usable and a later auth event can
+        // retry core initialization instead of leaving the user on a dead gate.
+        console.error('[YUFA Finance] Kesalahan pemulihan inisialisasi aplikasi:', error);
+        _yufaCoreInitialized = false;
         leaveYufaAppForLogin();
-        const panel = document.getElementById('yufa-login-panel');
-        if (panel && !panel.textContent.trim()) panel.textContent = 'Aplikasi belum siap. Data perangkat tetap dipertahankan; muat ulang untuk mencoba kembali.';
       }
+      // Try immediately in case the async Supabase SDK finished before this
+      // listener was registered; the SDK-ready event covers the opposite order.
+      mountYufaAuthPanel();
     }
 
     window.runStage14AutomatedTests = runStage14AutomatedTests;
