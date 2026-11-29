@@ -58,6 +58,10 @@
     let autoSyncPending = false;
     let lastObservedSignature = null;
     let onlineHandler = null;
+    let alignmentBusy = false;
+    let alignmentRetryUnsubscribeLocal = null;
+    let alignmentRetryOnlineHandler = null;
+    let alignmentRetryTimer = null;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -247,7 +251,7 @@
       onlineHandler = async () => {
         try {
           const replay = await cloud.replayQueuedWrites();
-          if (replay && replay.conflict) { stopAutoSync('Ada antrean offline tetapi revisi cloud berubah. Data dipertahankan di perangkat dan perlu pemeriksaan sebelum digabung.'); return; }
+          if (replay && replay.conflict) { await alignDeviceToCloudAutomatically(); return; }
           if (replay && replay.replayed && Number.isInteger(replay.revision)) autoSyncRevision = replay.revision;
           if (autoSyncEnabled) { autoSyncPending = true; runAutoSync(); }
           else if (replay && replay.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + replay.revision + '.';
@@ -294,9 +298,7 @@
         if (error && (error.code === 'REVISION_CONFLICT' || error.code === 'AUTO_SYNC_BASELINE_MISMATCH')) {
           let reconciled = false;
           try { reconciled = await reconcileAutoSyncRevisionConflict(attemptedSnapshot); } catch (_) { /* Keep the original conflict state. */ }
-          if (!reconciled) {
-            stopAutoSync('Auto Sync dijeda karena revisi cloud berbeda dan isinya tidak sama dengan perangkat. Data lokal tidak ditimpa. Periksa versi cloud sebelum mengaktifkan kembali.');
-          }
+          if (!reconciled) await alignDeviceToCloudAutomatically();
         } else {
           // Transient errors must not silently turn the user's switch off.
           autoSyncPending = false;
@@ -328,6 +330,151 @@
         else revoke();
       }
     }
+    async function persistAlignmentBackup(serialized) {
+      const view = doc.defaultView || {};
+      const indexedDb = view.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+      if (!indexedDb || typeof indexedDb.open !== 'function') {
+        throw Object.assign(new Error('Penyimpanan backup lokal tidak tersedia. Tidak ada data cloud yang diubah.'), { code: 'ALIGNMENT_BACKUP_UNAVAILABLE' });
+      }
+      const parsed = JSON.parse(serialized);
+      const id = String(parsed.createdAt || new Date().toISOString()) + '-' + Date.now();
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDb.open('yufa-sync-alignment-backups', 1);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains('backups')) database.createObjectStore('backups', { keyPath: 'id' });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Tidak dapat membuka penyimpanan backup.'));
+        request.onblocked = () => reject(new Error('Penyimpanan backup sedang digunakan tab lain.'));
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction('backups', 'readwrite');
+          transaction.objectStore('backups').put({ id, createdAt: parsed.createdAt, sourceOfTruth: 'device', serialized });
+          transaction.oncomplete = resolve;
+          transaction.onerror = () => reject(transaction.error || new Error('Backup gagal disimpan.'));
+          transaction.onabort = () => reject(transaction.error || new Error('Penyimpanan backup dibatalkan.'));
+        });
+        const saved = await new Promise((resolve, reject) => {
+          const transaction = db.transaction('backups', 'readonly');
+          const request = transaction.objectStore('backups').get(id);
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error || new Error('Backup tidak dapat diverifikasi.'));
+        });
+        if (!saved || saved.serialized !== serialized || saved.sourceOfTruth !== 'device') {
+          throw new Error('Verifikasi backup lokal gagal. Tidak ada data cloud yang diubah.');
+        }
+        return { id, verified: true };
+      } finally {
+        db.close();
+      }
+    }
+
+    function clearAlignmentRetry() {
+      if (alignmentRetryTimer) clearTimeout(alignmentRetryTimer);
+      alignmentRetryTimer = null;
+      if (typeof alignmentRetryUnsubscribeLocal === 'function') alignmentRetryUnsubscribeLocal();
+      alignmentRetryUnsubscribeLocal = null;
+      if (alignmentRetryOnlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', alignmentRetryOnlineHandler);
+      alignmentRetryOnlineHandler = null;
+    }
+
+    function armAlignmentRetry() {
+      clearAlignmentRetry();
+      const schedule = () => {
+        if (alignmentRetryTimer) clearTimeout(alignmentRetryTimer);
+        alignmentRetryTimer = setTimeout(() => {
+          alignmentRetryTimer = null;
+          if (!alignmentBusy && sessionActive) alignDeviceToCloudAutomatically();
+        }, 900);
+      };
+      if (typeof options.subscribeLocalChanges === 'function') {
+        alignmentRetryUnsubscribeLocal = options.subscribeLocalChanges((latest, previous, context) => {
+          if (context && String(context.reason || '').startsWith('cloud-')) return;
+          schedule();
+        });
+      }
+      alignmentRetryOnlineHandler = schedule;
+      if (doc.defaultView) doc.defaultView.addEventListener('online', alignmentRetryOnlineHandler);
+    }
+
+    async function alignDeviceToCloudAutomatically() {
+      if (alignmentBusy || !sessionActive) return false;
+      alignmentBusy = true;
+      clearAlignmentRetry();
+      stopAutoSync('');
+      syncStatus.textContent = 'Konflik terdeteksi. Mencadangkan data perangkat dan cloud sebelum penyelarasan…';
+      try {
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          const local = localPayload();
+          const remote = await cloud.fetchMyData();
+          const pending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+          const serializedBackup = buildAlignmentBackup(local, remote.exists ? remote.document : null, pending);
+          const backup = await persistAlignmentBackup(serializedBackup);
+          if (!backup.verified) throw new Error('Backup belum terverifikasi.');
+          if (!samePayload(local, localPayload())) {
+            syncStatus.textContent = 'Data perangkat berubah saat backup dibuat. Backup lama dipertahankan; penyelarasan akan diulang.';
+            continue;
+          }
+
+          const latestRemote = await cloud.fetchMyData();
+          const expectedRevision = remote.exists ? Number(remote.document.revision) : 0;
+          const latestRevision = latestRemote.exists ? Number(latestRemote.document.revision) : 0;
+          if (remote.exists !== latestRemote.exists || expectedRevision !== latestRevision) {
+            syncStatus.textContent = 'Revision cloud berubah setelah backup. Mengambil backup terbaru sebelum mencoba lagi…';
+            continue;
+          }
+          const latestPending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+          if (stableJson(pending) !== stableJson(latestPending)) {
+            syncStatus.textContent = 'Antrean offline berubah setelah backup. Mengambil backup terbaru sebelum mencoba lagi…';
+            continue;
+          }
+
+          const result = await cloud.saveMyData({
+            state: local.state,
+            reports: local.reports,
+            onboardingComplete: local.onboardingComplete,
+            expectedRevision: latestRevision
+          });
+          if (!result.ok || result.queued) {
+            if (result.conflict) continue;
+            throw Object.assign(new Error(result.queued ? 'Cloud sedang offline. Backup tetap tersimpan dan data lokal tidak diubah.' : 'Cloud menolak penyelarasan perangkat.'), { code: 'ALIGNMENT_SAVE_FAILED' });
+          }
+
+          const verified = await cloud.fetchMyData();
+          if (!verified.exists || Number(verified.document.revision) !== Number(result.revision) || !samePayload(local, verified.document)) {
+            syncStatus.textContent = 'Verifikasi revision atau isi cloud belum cocok. Backup dipertahankan; mencoba ulang dengan revision terbaru…';
+            continue;
+          }
+          if (!samePayload(localPayload(), verified.document)) {
+            syncStatus.textContent = 'Data perangkat berubah selama penyimpanan. Backup dipertahankan; menyelaraskan snapshot terbaru…';
+            continue;
+          }
+
+          const pendingAfterSave = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+          if (stableJson(pending) !== stableJson(pendingAfterSave)) {
+            syncStatus.textContent = 'Antrean offline berubah selama penyimpanan. Backup dipertahankan; penyelarasan akan diulang.';
+            continue;
+          }
+          if (pendingAfterSave) await cloud.clearPendingWrite();
+
+          await enableAutoSync();
+          clearAlignmentRetry();
+          syncStatus.textContent = 'Konflik selesai. Backup lokal terverifikasi, data perangkat menjadi sumber utama, cloud sudah diverifikasi pada revision ' + autoSyncRevision + ', dan Auto Sync aktif.';
+          return true;
+        }
+        throw Object.assign(new Error('Revision cloud terus berubah. Tiga percobaan aman telah dilakukan; backup tetap tersimpan dan data perangkat tidak diubah.'), { code: 'ALIGNMENT_RETRY_LIMIT' });
+      } catch (error) {
+        syncStatus.textContent = 'Auto Sync menunggu penyelarasan aman: ' + (error && error.message ? error.message : 'kesalahan tidak diketahui') + ' Backup yang berhasil dibuat tetap tersimpan di perangkat.';
+        armAlignmentRetry();
+        if (options.onError) options.onError(error);
+        return false;
+      } finally {
+        alignmentBusy = false;
+      }
+    }
+
     async function alignDeviceToCloud() {
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
       if (autoSyncEnabled) stopAutoSync('Penyelarasan sumber utama dimulai.');
@@ -434,6 +581,7 @@
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
           stopAutoSync('');
+          clearAlignmentRetry();
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
@@ -456,19 +604,19 @@
                   syncStatus.textContent = 'Cloud masih kosong tetapi ada antrean offline. Antrean dipertahankan; gunakan penyelarasan setelah memeriksa cadangan.';
                 }
               } else {
-                syncStatus.textContent = 'Akun terhubung. Data perangkat dan cloud berbeda. Cadangkan dan samakan melalui tombol penyelarasan untuk mengaktifkan sinkronisasi otomatis.';
+                await alignDeviceToCloudAutomatically();
               }
             } catch (_) { syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.'; }
           }
           if (typeof cloud.replayQueuedWrites === 'function' && (!doc.defaultView || doc.defaultView.navigator.onLine !== false)) {
             Promise.resolve(typeof cloud.pendingWriteStatus === 'function' ? cloud.pendingWriteStatus() : null).then((pending) => {
               if (pending && !samePayload(localPayload(), pending.document)) {
-                syncStatus.textContent = 'Antrean offline ditahan karena snapshot antrean berbeda dari data perangkat terbaru. Data tidak ditimpa; gunakan penyelarasan perangkat setelah antrean diperiksa.';
+                await alignDeviceToCloudAutomatically();
                 return null;
               }
               return cloud.replayQueuedWrites();
             }).then((r) => {
-              if (r && r.conflict) syncStatus.textContent = 'Antrean offline memiliki konflik revisi. Data tidak ditimpa; periksa cloud dan perangkat terlebih dahulu.';
+              if (r && r.conflict) await alignDeviceToCloudAutomatically();
               else if (r && r.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + r.revision + '.';
             }).catch(() => {});
           }
@@ -503,7 +651,7 @@
         syncStatus.hidden = !sessionActive || recoveryPending;
         return true;
       },
-      destroy() { stopAutoSync(''); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
+      destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
   return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup });
