@@ -55,7 +55,11 @@ assert.match(source, /Do not interrupt Auto Sync when the user cancels the confi
 assert.match(source, /if \(resumeAutoSync\) \{[\s\S]*?await enableAutoSync\(\)/, 'manual save must restore Auto Sync after a successful save');
 assert.match(source, /async function reconcileAutoSyncRevisionConflict\(attemptedSnapshot\)[\s\S]*?samePayload\(attemptedSnapshot, remote\.document\)[\s\S]*?Auto Sync tetap aktif/, 'a revision race with identical cloud/local data must reconcile without disabling Auto Sync');
 assert.match(source, /Transient errors must not silently turn the user's switch off/, 'transient save failures must preserve the enabled Auto Sync state');
-assert.match(source, /Samakan perangkat ke cloud & aktifkan Auto Sync/, 'a dedicated local-source alignment action is exposed');
+assert.match(source, /async function alignDeviceToCloud\(\)/, 'internal local-source alignment handler remains available');
+assert.match(source, /async function restoreCloudToDevice\(\)/, 'internal cloud restore handler remains available');
+assert.match(source, /function renderSyncActions\(\)[\s\S]*?syncArea\.hidden = true;/, 'manual cloud controls are hidden from the account UI');
+assert.doesNotMatch(source, /syncButton\('Samakan perangkat ke cloud/, 'manual alignment button is not rendered');
+assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud/, 'manual restore button is not rendered');
 assert.match(source, /downloadAlignmentBackup\(backup\)/, 'cloud and local snapshots are backed up before alignment');
 assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved cloud payload before enabling Auto Sync');
 assert.match(source, /snapshot antrean berbeda dari data perangkat terbaru/, 'stale offline snapshots are not replayed over newer local data');
