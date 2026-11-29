@@ -1,18 +1,22 @@
-# YUFA Finance — 11-stage roadmap audit (engineering build 1.4.3)
+# YUFA Finance — 11-stage roadmap audit (engineering build 1.4.5)
 
 Audit basis: application build 1.4.3, Stage 1F-C8 engineering package, current cloud outbox/family workspace implementation, and live `yufa-finance-dev` Supabase project. Status distinguishes implemented code, live database changes, and external release gates.
+
+## Global account authentication policy (applies to all 11 stages)
+
+YUFA Finance account access is exclusively through YUFA email/password accounts. Google sign-in, Google OAuth, social-login buttons, Google identity SDKs/client IDs, and third-party social-auth flows are not part of the product and must not be reintroduced in any stage, UI, adapter, tests, deployment configuration, or current-product documentation. Preserve email confirmation, password recovery/update, personal and family account paths, Supabase session persistence, and all finance data features. Historical release notes may mention superseded designs only when clearly labeled as historical.
 
 | Stage | Scope | Current status |
 |---|---|---|
 | 1 | Financial engine, calculations, CRUD regression | **VERIFIED SUCCESS (2026-11-29):** Chromium runtime suites Stage 5–7 passed 62/62 (21 engine, 18 wallet CRUD, 23 transaction CRUD). Evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md`. |
 | 2 | Schema/versioning, multi-user/family-ready model | **VERIFIED SUCCESS (2026-11-29):** 5/5 YUFA tables have RLS, 17 policies, owner isolation verified for two users, family role/invitation schema validated, and PostgreSQL migration-owner default grants hardened. Evidence: `docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md`. |
-| 3 | Supabase Auth | **IN PROGRESS:** YUFA first-party email/password only. Google OAuth UI, handlers, adapter method, and styles are absent from the current application source. Service-worker shell cache is bumped to v9 to force clients off stale cached login assets. Password recovery email delivery has now been user-confirmed; reset-link callback, password update, and sign-in with the new password still require end-to-end confirmation. |
+| 3 | Supabase Auth | **IN PROGRESS:** YUFA first-party email/password only. Google OAuth UI, handlers, adapter method, and styles are absent from the current application source. Service-worker shell cache is v9 to invalidate stale login assets. User confirmed password-reset email arrived; reset-link callback, password update, and sign-in with the new password still require end-to-end confirmation. |
 | 4 | Cloud sync, conflicts, retry, status | Revision-guarded cloud writes, bounded retries, explicit baseline confirmation and durable per-account IndexedDB outbox are implemented. Outbox replays on reconnect/sign-in; ambiguous commits are reconciled and revision conflicts are preserved, not overwritten. |
 | 5 | Offline-first | Local app persistence remains active; failed full-state cloud snapshots are stored durably per user and replayed when online. Full transactional IndexedDB migration of the entire app state is intentionally not activated until its migration/rollback is validated against real user data. |
 | 6 | Safe migration, no loss/duplication | Read-only migration preflight and verified three-part backup retained. No destructive cutover is performed. |
 | 7 | Family/shared finance and roles | Family workspace creation, owner membership bootstrap, one-time hashed invitation codes (72-hour default UI expiry), member listing, viewer/editor/admin roles, shared finance snapshot read/write and optimistic revision checks are implemented. Family data is a separate dataset and is never auto-copied from personal data. |
 | 8 | Notifications and bills | Existing bills and in-app/device notification foundations retained. Server-scheduled Web Push delivery and VAPID configuration are not included; this requires delivery credentials and deployment secrets. |
-| 9 | PWA and distribution | Manifest, icons, offline shell, service-worker cache v2 and durable outbox asset caching are present. Install/offline behavior still requires real iOS/Android browser validation. |
+| 9 | PWA and distribution | Manifest, icons, offline shell, service-worker cache v9 and durable outbox asset caching are present. Install/offline behavior still requires real iOS/Android browser validation. |
 | 10 | Security and QA | Owner RLS and family role RLS enabled. Family helper functions are isolated in `private`; invitation acceptance is exposed through a SECURITY INVOKER wrapper; owner/member identity columns are protected; family revision/editor stamps are server-controlled. Security advisor still reports leaked-password protection disabled. |
 | 11 | Production release | Cloudflare target confirmed as `yufa-finance`; workers.dev account subdomain is enabled. Candidate ZIP is not yet deployed. Custom domain, live app smoke test, monitoring/alerts and final device acceptance remain release gates. |
 
