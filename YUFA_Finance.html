@@ -3032,7 +3032,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.13';
+    const APP_VERSION = '1.4.14';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
@@ -3041,6 +3041,7 @@
       'transactions',
       'menu',
       'dreams',
+      'budget',
       'wallets',
       'bills',
       'reports',
@@ -7477,12 +7478,12 @@
               </div>
               <div class="mt-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
                 <p class="text-[11px] font-bold text-yufa-primary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).headline)}</p>
-                <p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${escapeHTML(getFinancialHealthGuidance(vm.health).message)}</p>
-                <ul class="mt-2 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health).advice.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+                <p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).message)}</p>
+                <ul class="mt-2 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).advice.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
               </div>
               <div class="mt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Tips & trik finansial</p>
-                <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+                <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
               </div>
             </article>
           </section>
