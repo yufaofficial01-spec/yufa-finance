@@ -1971,6 +1971,31 @@
      * @param {Object} [options={}]
      * @returns {string | null} ID toast yang dibuat
      */
+    // Send OS-level notifications for successful finance activity when the
+    // user has granted permission. The service worker keeps delivery supported
+    // by the installed PWA while its page is active.
+    window.YUFA_NOTIFY_DEVICE = async function (title, body, tag) {
+      try {
+        const currentState = typeof getState === 'function' ? getState() : null;
+        if (currentState && currentState.settings && currentState.settings.notificationsEnabled === false) return false;
+        if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return false;
+        const registration = await navigator.serviceWorker.ready;
+        if (!registration || typeof registration.showNotification !== 'function') return false;
+        await registration.showNotification(String(title || 'YUFA Finance'), {
+          body: String(body || 'Aktivitas keuangan berhasil disimpan.'),
+          tag: String(tag || 'yufa-finance-activity'),
+          icon: './icons/yufa-icon-192.png',
+          badge: './icons/yufa-icon-192.png',
+          renotify: false,
+          data: { url: './' }
+        });
+        return true;
+      } catch (error) {
+        console.warn('[YUFA Finance] Notifikasi perangkat tidak dapat ditampilkan:', error);
+        return false;
+      }
+    };
+
     function showToast(messageOrConfig, type = 'info', options = {}) {
       const layer = document.getElementById('toast-layer');
       if (!layer) return null;
@@ -2094,6 +2119,9 @@
       }
 
       layer.appendChild(toastEl);
+      if (variant === 'success' && typeof window.YUFA_NOTIFY_DEVICE === 'function') {
+        Promise.resolve(window.YUFA_NOTIFY_DEVICE('YUFA Finance', 'Aktivitas keuangan berhasil disimpan.', 'yufa-activity-' + toastId)).catch(() => {});
+      }
       return toastId;
     }
 
@@ -8679,7 +8707,7 @@
             <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Notifikasi perangkat</strong><small class="block text-[11px] text-yufa-secondary mt-1">Izin notifikasi browser dan sistem operasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3">
             <p id="yufa-os-notification-status" class="mt-3 text-xs text-yufa-secondary" aria-live="polite">Memeriksa dukungan notifikasi…</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3"><button id="yufa-os-notification-enable" type="button" class="yufa-dashboard-action">Izinkan notifikasi</button><button id="yufa-os-notification-test" type="button" class="yufa-dashboard-action">Kirim notifikasi uji</button></div>
-            <p class="mt-2 text-[10px] text-yufa-secondary">Notifikasi browser memerlukan HTTPS atau localhost dan izin pengguna. Notifikasi terjadwal saat aplikasi tertutup serta notifikasi ongoing Android memerlukan backend push atau aplikasi Android native.</p></div></details>
+            <p class="mt-2 text-[10px] text-yufa-secondary">Notifikasi aktivitas dikirim ke perangkat setelah izin diberikan saat PWA aktif. Pengiriman saat aplikasi benar-benar tertutup memerlukan layanan Web Push server.</p></div></details>
           </section>
           <section class="yufa-settings-section p-4">
             <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Preferensi aplikasi</strong><small class="block text-[11px] text-yufa-secondary mt-1">Format tanggal, notifikasi, suara, dan getaran.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3">
