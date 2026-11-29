@@ -29,3 +29,11 @@
 ## Release decision
 
 This is an engineering/audit package, not a production release. The existing Cloudflare Worker remains active and was not replaced. Stage 1F-C8 adds contract verification only; the production boot and mutation boundary remain synchronous.
+
+
+## Stage 1 — Financial Engine browser verification (2026-11-29)
+
+- Chromium 144.0.7559.96 executed the production inline application script and existing test runners.
+- Stage 5 Financial Engine: 21/21; Stage 6 Wallet CRUD: 18/18; Stage 7 Transaction CRUD: 23/23. Total 62/62 passed, 0 failed.
+- Detailed scope and evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md` and `evidence/STAGE1_FINANCIAL_ENGINE_BROWSER_RESULTS.txt`.
+- Separate later-stage failures remain open and are not included in the Stage 1 pass count.
