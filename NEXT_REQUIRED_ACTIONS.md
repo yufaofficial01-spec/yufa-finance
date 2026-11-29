@@ -20,3 +20,6 @@ Do not skip stages or activate IndexedDB/deploy prematurely. Preserve all person
 
 
 Dashboard 1.4.7 follow-up: verify all eight Beranda shortcuts route to their matching existing pages and confirm the wallet/bill shortcuts no longer use stale render paths. Dedicated debt/receivable feature is not implemented and must not be implied as available.
+
+
+1.4.8 UI scope: keep Beranda unchanged/original; only the Menu page contains six requested feature links in order. Validate each destination after deployment.
