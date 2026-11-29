@@ -173,8 +173,20 @@
     async function fetchMyData() {
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accessing cloud data.');
-      const result = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
-      if (result.error) throw cloudError('CLOUD_READ_FAILED', 'Unable to read cloud data.', result.error);
+      let result = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
+      const authFailure = (error) => !!error && (
+        Number(error.status || error.statusCode || 0) === 401 ||
+        ['PGRST301', 'JWT_EXPIRED', 'invalid_token'].includes(String(error.code || '')) ||
+        /jwt expired|invalid jwt|token is expired/i.test(String(error.message || ''))
+      );
+      if (result.error && authFailure(result.error) && client.auth && typeof client.auth.refreshSession === 'function') {
+        const refreshed = await client.auth.refreshSession();
+        if (refreshed.error || !refreshed.data || !refreshed.data.session) {
+          throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali pada perangkat ini.', refreshed.error || result.error);
+        }
+        result = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
+      }
+      if (result.error) throw cloudError('CLOUD_READ_FAILED', 'Tidak dapat membaca data cloud.', result.error);
       if (!result.data) return { exists: false, document: null };
       return {
         exists: true,
