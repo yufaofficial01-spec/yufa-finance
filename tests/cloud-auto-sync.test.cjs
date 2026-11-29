@@ -89,7 +89,7 @@ const automaticAlignment = source.slice(source.indexOf('async function alignDevi
 assert.match(automaticAlignment, /buildAlignmentBackup\(local, remote\.exists \? remote\.document : null, pending, 'conflict'\)/, 'conflicts preserve both snapshots and mark authority as unresolved');
 assert.doesNotMatch(automaticAlignment, /cloud\.saveMyData\(/, 'automatic conflict handling must never overwrite cloud data');
 assert.doesNotMatch(automaticAlignment, /clearPendingWrite\(/, 'automatic conflict handling must not discard offline writes');
-assert.match(source, /else\s*\{\s*const localBaseline = localPayload\(\);[\s\S]*?if \(isPristineLocalDocument\(localBaseline\) && !pendingBaseline\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)[\s\S]*?else\s*\{\s*await alignDeviceToCloudAutomatically\(\);\s*\}/, 'a non-pristine device enters safe conflict handling instead of being treated as cloud authority');
+assert.match(source, /else\s*\{\s*const localBaseline = localPayload\(\);[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)/, 'every existing account snapshot is applied to a differing device after local backup');
 assert.match(source, /if \(!reconciled\) await alignDeviceToCloudAutomatically\(\)/, 'unreconciled revision conflicts use safe conflict handling');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.doesNotMatch(adapterSource, /signInWithOAuth|signInWithGoogle|provider: 'google'/, 'third-party OAuth is absent from the account adapter');
