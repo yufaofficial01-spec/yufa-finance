@@ -1,3 +1,9 @@
+## 1.4.5 — Email/password-only cache refresh (2026-11-29)
+- Bumped the service-worker shell cache from v8 to v9 to evict stale cached login UI that could continue displaying the superseded Google sign-in option.
+- Reaffirmed YUFA email/password-only authentication as a product-wide rule across all 11 roadmap stages.
+- Preserved email confirmation, password recovery/update, personal/family account flows, Supabase sessions, and finance data.
+- Candidate package only; no Cloudflare deployment or hosted Supabase provider toggle is claimed by this change.
+
 ## 1.4.4 — First-party account login only (2026-11-29)
 
 - Removed Google sign-in UI, OAuth event handling, adapter method, and Google-specific button styling.
