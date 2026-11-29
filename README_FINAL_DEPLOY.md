@@ -11,7 +11,7 @@ Upload the **contents** of this folder to the confirmed Cloudflare Worker `yufa-
 - Auto Sync no longer uses a checkbox. After login, it activates automatically when local and cloud snapshots already match, and it seeds the local snapshot automatically if the cloud account is empty and has no pending offline write. If existing cloud data differs, use the backed-up device-to-cloud alignment action from Settings and review the backup before confirming. Do not restore cloud over local data unless that is explicitly intended.
 - Family data is separate from personal data. The app does not copy personal data into a family workspace unless the user explicitly chooses the family snapshot action.
 - Family invitations store only a SHA-256 digest; the one-time plaintext code is shown to the creator to share privately and expires after 72 hours by default.
-- Do not put service-role/secret keys, Google client secrets or VAPID private keys in browser files.
+- Do not put service-role/secret keys, VAPID private keys in browser files.
 
 ## Included
 
@@ -58,8 +58,8 @@ This is a client-side package change; no Supabase migration is required. The acc
 Use this package as the latest build. It retains the 1.4.1 wallet selector and wallet color-label improvements, plus the 1.4.0 account/navigation redesign, and adds the blue/fun visual refresh. Upload the complete ZIP contents to the existing Cloudflare Worker `yufa-finance` (not `yufa-finance1`). The service-worker cache was bumped to `yufa-finance-shell-v5`; after deployment, reload the app so the new shell is installed. No deployment is performed by this package build.
 
 
-## Update 1.4.3 — login and family access
+## Update 1.4.4 — first-party account login
 
-This local revision adds the three-choice login entry screen (Akun Pribadi, Akun Keluarga, Masuk dengan Google), removes the extra offline continuation option, returns to the choice screen after logout, and adds a Keluarga tile to the Menu hub. The family tile routes to the existing account/family workspace tools in Settings. The app version is 1.4.3 and the service-worker shell cache is `yufa-finance-shell-v6`.
+This revision removes Google sign-in from the application UI and Supabase client adapter. Sign-in and registration use YUFA email/password accounts only; personal/family account paths, password recovery, Supabase cloud sync, and family workspace features remain. The app version is 1.4.4 and the service-worker shell cache is `yufa-finance-shell-v8`.
 
 This ZIP has **not** been deployed. No Supabase schema or data changes are required. Deploy only after reviewing the repository and accepting the remaining auth/provider and browser verification gates.
