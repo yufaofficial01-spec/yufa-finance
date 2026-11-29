@@ -62,7 +62,7 @@ assert.doesNotMatch(source, /syncButton\('Samakan perangkat ke cloud/, 'manual a
 assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud/, 'manual restore button is not rendered');
 assert.match(source, /downloadAlignmentBackup\(backup\)/, 'cloud and local snapshots are backed up before alignment');
 assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved cloud payload before enabling Auto Sync');
-assert.match(source, /snapshot antrean berbeda dari data perangkat terbaru/, 'stale offline snapshots are not replayed over newer local data');
+assert.match(source, /if \(pending && !samePayload\(localPayload\(\), pending\.document\)\) \{[\s\S]*?await alignDeviceToCloudAutomatically\(\)/, 'stale offline snapshots are backed up and resolved using the current device snapshot');
 assert.match(source, /if \(pending\) await cloud\.clearPendingWrite\(\)/, 'pending offline snapshot is cleared only after it has been included in the downloaded backup and confirmed');
 assert.match(source, /async function persistAlignmentBackup\(serialized\)/, 'automatic alignment persists a local backup before any cloud write');
 assert.match(source, /yufa-sync-alignment-backups/, 'alignment backups use a durable IndexedDB store');
