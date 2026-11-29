@@ -16,7 +16,7 @@ assert.ok(!html.includes('yufa-offline-continue'), 'login gate does not expose a
 assert.ok(auth.includes('Buat akun pribadi YUFA Finance') && auth.includes('Lupa kata sandi?'), 'first login screen offers self-registration and password recovery');
 assert.ok(!auth.includes('Google') && !auth.includes('OAuth'), 'login screen contains no third-party identity provider');
 assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
-const menu = html.match(/function renderMenuPage\\(\\)[\\s\\S]*?function renderReportsPage/)?.[0] || '';
+const menu = html.match(/function renderMenuPage\(\)[\s\S]*?function renderReportsPage/)?.[0] || '';
 const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);
 assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories'], 'menu contains only the six requested features in the requested order');
 for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
