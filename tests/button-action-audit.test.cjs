@@ -15,7 +15,7 @@ const formBindings = [
 ];
 for (const [buttonId, formId] of formBindings) {
   assert.match(html, new RegExp('<form[^>]*id="' + formId + '"'), formId + ' must exist');
-  assert.match(html, new RegExp('addEventListener\\(\\s*[\\'"]submit[\\'"]'), formId + ' must have a submit handler');
+  assert.match(html, /addEventListener\(\s*['"]submit['"]/), formId + ' must have a submit handler');
   if (buttonId) {
     assert.match(html, new RegExp('<button[^>]*id="' + buttonId + '"[^>]*type="submit"[^>]*form="' + formId + '"'));
   } else {

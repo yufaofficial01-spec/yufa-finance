@@ -9,7 +9,7 @@ const APP_SHELL = [
   './cloud/supabase-config.js',
   './vendor/supabase.js',
   './vendor/tailwind.js',
-  './vendor/chart.umd.min.js',
+  './vendor/chart.umd.js',
   './storage/cloud-outbox.js',
   './cloud/supabase-cloud-adapter.js',
   './cloud/auth-panel.js',

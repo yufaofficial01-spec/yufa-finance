@@ -39,10 +39,10 @@ const config = fs.readFileSync(path.join(root, 'cloud/supabase-config.js'), 'utf
 const wrangler = fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
 assert.match(html, /\.\/vendor\/tailwind\.js/);
-assert.match(html, /\.\/vendor\/chart\.umd\.min\.js/);
+assert.match(html, /\.\/vendor\/chart\.umd\.js/);
 assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.tailwindcss\.com|cdn\.jsdelivr\.net\/npm\/chart\.js/);
 assert.match(sw, /vendor\/tailwind\.js/);
-assert.match(sw, /vendor\/chart\.umd\.min\.js/);
+assert.match(sw, /vendor\/chart\.umd\.js/);
 assert.match(sw, /url\.pathname\.startsWith\('\/supabase\/'\)/);
 assert.match(config, /window\.location\.origin \+ '\/supabase'/);
 assert.doesNotMatch(config, /supabase\.co/);

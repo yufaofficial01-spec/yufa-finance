@@ -52,11 +52,27 @@ jobs:
           set -euo pipefail
           npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.119.2 chart.js@4.4.4
           cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
-          cp node_modules/chart.js/dist/chart.umd.min.js dist/vendor/chart.umd.min.js
+          cp node_modules/chart.js/dist/chart.umd.js dist/vendor/chart.umd.js
           curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
           test -s dist/vendor/supabase.js
-          test -s dist/vendor/chart.umd.min.js
+          test -s dist/vendor/chart.umd.js
           test -s dist/vendor/tailwind.js
+
+      - name: Check Pages project access
+        id: pages-access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o /tmp/pages-project.json -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/yufa-finance-access")
+          if [ "$status" = "200" ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Pages fallback deployment skipped: the current Cloudflare token cannot read the Pages project (HTTP $status). Add Pages project permissions to enable this secondary hostname."
+          fi
 
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
@@ -73,6 +89,7 @@ jobs:
           echo "$verify" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success||x.result?.status!=="active"){console.error("Cloudflare token verification failed");process.exit(1)}console.log("Cloudflare token: active")})'
 
       - name: Deploy fallback hostname on Pages
+        if: steps.pages-access.outputs.allowed == 'true'
         run: wrangler pages deploy ./dist --project-name=yufa-finance-access --branch=main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -80,6 +97,7 @@ jobs:
           CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
 
       - name: Verify Pages hostname
+        if: steps.pages-access.outputs.allowed == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -87,10 +105,14 @@ jobs:
           html=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/")
           echo "$html" | grep -qi "YUFA Finance"
           curl --fail --silent --show-error --location "$BASE_URL/manifest.webmanifest" | grep -q "name"
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.min.js; do
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
             curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
             echo "  OK: $asset"
           done
           proxy_health=$(curl --fail --silent --show-error --location "$BASE_URL/supabase/auth/v1/health")
           echo "$proxy_health"
           echo "Pages fallback and same-origin cloud proxy smoke test passed."
+
+      - name: Record Pages fallback permission limitation
+        if: steps.pages-access.outputs.allowed != 'true'
+        run: echo "Pages fallback deployment was not run because this token has no Pages project permission. The primary Workers deployment remains independent."

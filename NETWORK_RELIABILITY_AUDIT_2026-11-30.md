@@ -57,4 +57,4 @@ CI and production smoke-test results are recorded by the GitHub Actions run trig
 
 ## Secondary hostname
 
-- The Cloudflare Pages fallback workflow now packages the same pinned browser libraries and deploys the same proxy Worker as Pages advanced-mode `_worker.js`, so its `/supabase/*` path is not a broken static-only mirror.
+- The Cloudflare Pages fallback workflow now packages the same pinned browser libraries and stages the same proxy Worker as Pages advanced-mode `_worker.js`. Its deployment is conditional on Pages project permission; the current token lacks that permission, so this secondary hostname remains pending while the primary Workers deployment uses its separate Workers permission.

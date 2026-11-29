@@ -55,11 +55,11 @@ jobs:
           set -euo pipefail
           test -s node_modules/@supabase/supabase-js/dist/umd/supabase.js
           cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
-          test -s node_modules/chart.js/dist/chart.umd.min.js
-          cp node_modules/chart.js/dist/chart.umd.min.js dist/vendor/chart.umd.min.js
+          test -s node_modules/chart.js/dist/chart.umd.js
+          cp node_modules/chart.js/dist/chart.umd.js dist/vendor/chart.umd.js
           curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
           test -s dist/vendor/supabase.js
-          test -s dist/vendor/chart.umd.min.js
+          test -s dist/vendor/chart.umd.js
           test -s dist/vendor/tailwind.js
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
@@ -106,7 +106,7 @@ jobs:
             *) echo "::error::Production homepage did not contain the expected app title."; exit 1 ;;
           esac
           echo "Checking same-origin browser libraries..."
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.min.js; do
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
             curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
             echo "  OK: $asset"
           done
