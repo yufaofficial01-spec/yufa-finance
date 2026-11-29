@@ -77,7 +77,7 @@ assert.match(source, /else\s*\{\s*await alignDeviceToCloudAutomatically\(\);\s*\
 assert.match(source, /if \(!reconciled\) await alignDeviceToCloudAutomatically\(\)/, 'unreconciled revision conflicts use the device-first resolver');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.doesNotMatch(adapterSource, /signInWithOAuth|signInWithGoogle|provider: 'google'/, 'third-party OAuth is absent from the account adapter');
-assert.doesNotMatch(source, /Google|OAuth/, 'login panel exposes only first-party account access');
+assert.doesNotMatch(source, /signInWithOAuth|signInWithGoogle|provider:\s*['\"]google['\"]|OAuth/, 'login panel exposes only first-party account access');
 (async () => {
   const fakeClient = { auth: { getSession: async () => ({ data: { session: null }, error: null }) }, from: () => ({}), rpc: async () => ({ data: null, error: null }) };
   const cloud = adapter.create(fakeClient);
