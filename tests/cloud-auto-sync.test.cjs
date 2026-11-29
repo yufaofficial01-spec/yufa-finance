@@ -70,9 +70,10 @@ assert.match(source, /if \(cloudRestoreBusy\) return false;[\s\S]*?finally \{\s*
 assert.match(source, /isPristineLocalDocument\(localBaseline\) && !pendingBaseline[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)/, 'cloud is authoritative for a fresh device with no local financial data or offline queue');
 assert.match(source, /sourceOfTruth: authority/, 'alignment backup records which snapshot is authoritative');
 assert.match(source, /sourceOfTruth: parsed\.sourceOfTruth \|\| 'device'/, 'durable backup metadata preserves cloud/device/conflict authority');
-assert.match(source, /function renderSyncActions\(\)[\s\S]*?syncArea\.hidden = true;/, 'manual cloud controls are hidden from the account UI');
+assert.match(source, /function renderSyncActions\(\)[\s\S]*?syncButton\('Backup data ke cloud'[\s\S]*?syncButton\('Pulihkan data dari cloud'/, 'manual backup and restore controls are available in account settings');
 assert.doesNotMatch(source, /syncButton\('Samakan perangkat ke cloud/, 'manual alignment button is not rendered');
-assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud/, 'manual restore button is not rendered');
+assert.match(source, /async function saveDeviceToCloud\(\)[\s\S]*?persistAlignmentBackup\(buildAlignmentBackup\(local, remote\.exists \? remote\.document : null, null, 'device'\)\)[\s\S]*?Verifikasi backup cloud belum cocok/, 'manual backup stores a verified local safety copy and verifies the cloud write');
+assert.match(source, /async function restoreCloudToDevice\(\)[\s\S]*?persistAlignmentBackup\(buildAlignmentBackup\(local, remote\.document, null, 'cloud'\)\)[\s\S]*?await enableAutoSync\(\)/, 'manual restore backs up current device data before replacing it and resumes Auto Sync');
 assert.match(source, /downloadAlignmentBackup\(backup\)/, 'cloud and local snapshots are backed up before alignment');
 assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved cloud payload before enabling Auto Sync');
 assert.match(source, /if \(pending && !samePayload\(localPayload\(\), pending\.document\)\) \{[\s\S]*?await alignDeviceToCloudAutomatically\(\)/, 'stale offline snapshots are backed up and resolved using the current device snapshot');
