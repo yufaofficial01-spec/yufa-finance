@@ -19,8 +19,11 @@ assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the i
 const menu = html.match(/function renderMenuPage\(\)[\s\S]*?function renderReportsPage/)?.[0] || '';
 const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);
 assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories'], 'menu contains only the six requested features in the requested order');
-for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
-assert.ok(menu.includes("_stage9DreamsActiveTab = 'budgets'"), 'Anggaran menu opens the budget tab');
+for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('budget')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
+assert.ok(menu.includes("navigateToPage('budget')"), 'Anggaran menu opens its own route');
+assert.ok(html.includes('function renderBudgetPage()'), 'Anggaran has a dedicated renderer');
+assert.ok(!html.includes('data-stage9-tab="budgets"'), 'Anggaran tab is absent from Impian');
+assert.ok(html.includes('data-yufa-menu-back'), 'menu feature pages have a back-to-menu control');
 assert.ok(!html.includes('Akses cepat seluruh fitur keuangan'), 'Beranda does not contain the feature shortcut grid');
 assert.ok(html.includes('id="yufa-settings-signout"'), 'logout is located in settings');
 assert.ok(html.includes('id="yufa-settings-cloud-tools"'), 'account sync tools remain reachable in settings');
@@ -33,7 +36,8 @@ assert.ok(auth.includes('signOut: () => cloud.signOut()'), 'settings can sign ou
 assert.ok(!auth.includes('type: \'checkbox\''), 'account sync no longer requires a visible checkbox');
 assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page renderer');
 assert.ok(html.includes("if (page === 'menu') return renderMenuPage();"), 'menu page is routed');
-assert.ok(html.includes("if (page === 'wallets') return renderWalletsPage();"), 'wallet page is routed');
+assert.ok(html.includes("if (page === 'wallets') renderWalletsPage();"), 'wallet page is routed');
+assert.ok(html.includes("else if (page === 'budget') renderBudgetPage();"), 'budget page is routed');
 assert.ok(html.includes("if (page === 'bills') return renderBillsPage();"), 'bill page is routed');
 assert.ok(html.includes("if (page === 'reports') return renderReportsPage();"), 'report page is routed');
 assert.ok(html.includes("if (page === 'categories') return renderCategoriesPage();"), 'category page is routed');
