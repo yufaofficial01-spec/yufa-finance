@@ -175,7 +175,7 @@
       submit.hidden = false;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
       if (email && mode === 'signup') {
-        const emailHint = el('small', { className: 'yufa-auth-hint' }, 'Gunakan alamat email aktif yang terhubung dengan akun Google/Gmail agar dapat menerima verifikasi akun dan tautan pemulihan kata sandi.');
+        const emailHint = el('small', { className: 'yufa-auth-hint' }, 'Gunakan email aktif. Verifikasi email hanya diperlukan satu kali saat membuat akun baru.');
         email.parentNode.appendChild(emailHint);
         email.setAttribute('inputmode', 'email');
       }
@@ -221,7 +221,16 @@
             if (result && result.session) await refreshSession(result.session, true);
           } else if (mode === 'signup') {
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
-            say(result && result.session ? 'Akun dibuat dan sesi tersedia.' : 'Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk.');
+            const identities = result && result.user && Array.isArray(result.user.identities) ? result.user.identities : null;
+            if (result && result.session) {
+              say('Akun baru berhasil dibuat dan sesi tersedia.');
+            } else if (identities && identities.length === 0) {
+              mode = 'login';
+              render();
+              say('Email ini sudah terdaftar. Tidak perlu membuat akun atau verifikasi ulang. Silakan masuk menggunakan kata sandi akun yang sudah ada.');
+            } else {
+              say('Pendaftaran pertama diterima. Verifikasi email satu kali diperlukan sebelum login. Jika email tidak masuk, periksa folder spam atau pengaturan SMTP.');
+            }
           } else if (mode === 'update-password') {
             await cloud.updatePassword({ password: secret });
             password.value = ''; confirmPassword.value = '';
