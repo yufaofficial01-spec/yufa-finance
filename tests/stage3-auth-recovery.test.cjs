@@ -39,6 +39,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /onSessionChange\(signedIn && !recoveryActive/);
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(\)\)/);
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
+  assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
   console.log('stage3-auth-recovery: 12/12 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
