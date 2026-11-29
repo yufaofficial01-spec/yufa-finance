@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const css = fs.readFileSync(path.join(root, 'cloud/auth-panel.css'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+const auth = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8');
 
 assert.match(css, /html\[data-theme="dark"\] \.yufa-auth-panel/);
 assert.match(css, /html\[data-theme="light"\] \.yufa-auth-panel/);
@@ -15,6 +16,10 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v29/);
+assert.match(sw, /yufa-finance-shell-v30/);
+assert.match(auth, /Gunakan alamat email aktif yang terhubung dengan akun Google\/Gmail/);
+assert.match(auth, /Minimal 12 karakter/);
+assert.match(auth, /3–4 kata yang tidak berkaitan/);
+assert.match(auth, /mode === 'signup'/);
 assert.match(sw, /\.\/cloud\/auth-panel\.css/);
-console.log('auth-theme-contrast: 11 assertions passed');
+console.log('auth-theme-contrast-and-signup-guidance: 15 assertions passed');
