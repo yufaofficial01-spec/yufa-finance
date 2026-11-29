@@ -26,6 +26,10 @@ assert.ok(integration.includes('function signOut()') && integration.includes('fu
 assert.ok(html.includes('<details>'), 'settings are presented as expandable sections');
 assert.ok(auth.includes('signOut: () => cloud.signOut()'), 'settings can sign out through the auth adapter');
 assert.ok(!auth.includes('type: \'checkbox\''), 'account sync no longer requires a visible checkbox');
+for (const feature of ['wallets', 'transactions', 'dreams', 'budget', 'bills', 'reports', 'categories', 'analysis']) assert.ok(html.includes(`data-dashboard-nav="${feature}"`), `dashboard exposes ${feature} shortcut`);
+assert.ok(html.includes("if (target === 'budget')"), 'dashboard budget shortcut opens budget tab');
+assert.ok(html.includes("navigateToPage(target)"), 'dashboard shortcuts use the central page router');
+assert.ok(html.includes('Semua fitur utama tersedia langsung dari Beranda.'), 'dashboard labels the all-feature quick access area');
 assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page renderer');
 assert.ok(html.includes("if (page === 'menu') return renderMenuPage();"), 'menu page is routed');
 assert.ok(html.includes("if (page === 'wallets') return renderWalletsPage();"), 'wallet page is routed');
