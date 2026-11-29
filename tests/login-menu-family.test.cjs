@@ -9,7 +9,7 @@ const nav = html.match(/<nav\s+id="app-bottom-nav"[\s\S]*?<\/nav>/)?.[0] || '';
 assert.equal((nav.match(/data-nav-page=/g) || []).length, 5, 'exactly five bottom destinations remain');
 assert.ok(auth.includes("button('Akun Pribadi'"), 'personal account choice is present');
 assert.ok(auth.includes("button('Akun Keluarga'"), 'family account choice is present');
-assert.ok(auth.includes("googleButton.textContent = 'Masuk dengan Google'"), 'Google is the third initial choice');
+assert.ok(!auth.includes('Google') && !auth.includes('OAuth'), 'login panel uses only first-party email/password accounts');
 assert.ok(auth.includes("if (!accountChoice && mode === 'login')"), 'initial unauthenticated state is the choice screen');
 assert.ok(!html.includes('yufa-offline-continue'), 'fourth offline login choice is removed');
 assert.ok(!auth.includes("type: 'checkbox'"), 'Auto Sync checkbox is not rendered');
