@@ -8,6 +8,10 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifes
 const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
 assert.match(html, /navigator\.serviceWorker\.register\('\.\/service-worker\.js'/);
+assert.match(html, /updateViaCache: 'none'/);
+assert.match(html, /yufaSwRegistration\.update\(\)/);
+assert.match(html, /controllerchange/);
+assert.match(html, /5 \* 60 \* 1000/);
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
 assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512'));
@@ -18,7 +22,7 @@ assert.match(sw, /request\.destination/);
 assert.match(sw, /yufa-finance-shell-v38/);
 assert.match(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
-console.log('pwa-package: 11/11 assertions passed');
+console.log('pwa-package: 19/19 assertions passed');
 
 assert.match(html,/beforeinstallprompt/);assert.match(html,/appinstalled/);assert.doesNotMatch(html,/stage13-install-app|stage13-install-status/);
 
