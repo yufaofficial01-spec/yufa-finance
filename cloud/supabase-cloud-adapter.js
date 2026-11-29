@@ -116,15 +116,6 @@
       return result.data;
     }
 
-    async function signInWithGoogle(input) {
-      input = input || {};
-      const options = {};
-      if (input.redirectTo) options.redirectTo = input.redirectTo;
-      const result = await client.auth.signInWithOAuth({ provider: 'google', options });
-      if (result.error) throw cloudError('GOOGLE_SIGN_IN_FAILED', 'Google sign-in failed.', result.error);
-      return result.data;
-    }
-
     async function requestPasswordReset(input) {
       input = input || {};
       if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
@@ -378,7 +369,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, signInWithGoogle, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, listFamilySpaces, createFamilySpace, listFamilyMembers, createFamilyInvitation, acceptFamilyInvitation, fetchFamilyData, saveFamilyData, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, listFamilySpaces, createFamilySpace, listFamilyMembers, createFamilyInvitation, acceptFamilyInvitation, fetchFamilyData, saveFamilyData, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
