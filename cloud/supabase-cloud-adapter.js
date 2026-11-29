@@ -164,11 +164,21 @@
     async function getAdminOverview() {
       const session = await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before opening the admin center.');
-      const result = await client.rpc('yufa_admin_overview');
-      if (result.error) throw cloudError('ADMIN_ACCESS_DENIED', 'Admin Center is not available for this account.', result.error);
-      if (!result.data || typeof result.data !== 'object' || !Array.isArray(result.data.users)) {
-        throw cloudError('ADMIN_INVALID_RESPONSE', 'Admin Center returned an invalid response.');
+      let result = null, lastError = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try { result = await client.rpc('yufa_admin_overview'); if (!result.error) break; lastError = result.error; }
+        catch (error) { lastError = error; }
+        const message = String(lastError && lastError.message || '').toLowerCase();
+        const retryable = lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message);
+        if (!retryable || attempt === 2) break;
+        await sleep([500, 1200][attempt]);
       }
+      if (lastError || !result || result.error) {
+        const message = String(lastError && lastError.message || '');
+        const denied = Number(lastError && (lastError.status || lastError.statusCode) || 0) === 403 || /admin access denied|42501|permission denied/i.test(message);
+        throw cloudError(denied ? 'ADMIN_ACCESS_DENIED' : 'ADMIN_OVERVIEW_UNAVAILABLE', denied ? 'Admin Center tidak tersedia untuk akun ini.' : 'Admin Center gagal terhubung setelah percobaan ulang.', lastError);
+      }
+      if (!result.data || typeof result.data !== 'object' || !Array.isArray(result.data.users)) throw cloudError('ADMIN_INVALID_RESPONSE', 'Admin Center returned an invalid response.');
       return result.data;
     }
 
