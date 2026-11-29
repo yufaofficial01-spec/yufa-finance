@@ -1,8 +1,8 @@
-# YUFA Finance — Engineering Build 1.4.5
+# YUFA Finance — Engineering Build 1.4.6
 
 ## Current account authentication policy
 
-YUFA Finance uses YUFA email/password accounts only. Google sign-in and Google OAuth are not part of the current application. Email confirmation, password recovery/update, personal/family account paths, and Supabase sessions are retained. The service-worker shell cache is v9 so installed clients invalidate previously cached login assets.
+YUFA Finance uses YUFA email/password accounts only. Google sign-in and Google OAuth are not part of the current application. Email confirmation, password recovery/update, one personal-account path, and Supabase sessions are retained. The service-worker shell cache is v10 so installed clients invalidate previously cached login assets.
 
 ## Package contents
 
@@ -11,17 +11,15 @@ Upload the **contents** of this folder to the confirmed Cloudflare Worker `yufa-
 ## Important safety notes
 
 - Supabase project configured in the browser remains `yufa-finance-dev` and uses a publishable key only.
-- Existing personal finance rows remain intact. New family tables are additive and isolated behind RLS.
+- Existing personal finance rows remain intact. Existing personal finance rows remain intact.
 - Auto Sync no longer uses a checkbox. After login, it activates automatically when local and cloud snapshots already match, and it seeds the local snapshot automatically if the cloud account is empty and has no pending offline write. If existing cloud data differs, use the backed-up device-to-cloud alignment action from Settings and review the backup before confirming. Do not restore cloud over local data unless that is explicitly intended.
-- Family data is separate from personal data. The app does not copy personal data into a family workspace unless the user explicitly chooses the family snapshot action.
-- Family invitations store only a SHA-256 digest; the one-time plaintext code is shown to the creator to share privately and expires after 72 hours by default.
-- Do not put service-role/secret keys, VAPID private keys in browser files.
+- - - Do not put service-role/secret keys, VAPID private keys in browser files.
 
 ## Included
 
 - Financial app and existing modules.
 - Supabase Auth, revision-safe personal cloud sync and durable per-account offline outbox.
-- Family workspaces, member roles, one-time invitations and separate shared finance snapshots.
+- Family workspace features are excluded from this release; legacy database schema/data are retained untouched.
 - Verified local backup, migration preflight, PWA shell and offline asset cache.
 - Supabase migrations, QA report, roadmap audit and tests.
 
@@ -44,7 +42,7 @@ This is a client-side package change; no Supabase migration is required. The acc
 ## Update 1.4.0 — navigation and account entry redesign
 
 - Historical 1.4.0 login design was superseded by 1.4.4: current YUFA Finance account access is first-party email/password only. Google OAuth is not part of the current app.
-- Logout is in Settings. Account sync and family workspace tools remain reachable from the account section in Settings.
+- Logout is in Settings. Personal account sync tools remain reachable from Settings.
 - Bottom navigation is now Beranda, Transaksi, Menu, Analisis, and Pengaturan. Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, and Kategori are opened from the center Menu hub.
 - Settings sections use expandable/collapsible disclosure rows.
 - No financial schema, storage keys, calculations, or Supabase migrations were changed for this redesign.
@@ -67,3 +65,7 @@ Use this package as the latest build. It retains the 1.4.1 wallet selector and w
 This revision removes Google sign-in from the application UI and Supabase client adapter. Sign-in and registration use YUFA email/password accounts only; personal/family account paths, password recovery, Supabase cloud sync, and family workspace features remain. The app version is 1.4.4 and the service-worker shell cache is now `yufa-finance-shell-v9` to invalidate previously cached login assets.
 
 This ZIP has **not** been deployed. No Supabase schema or data changes are required. Deploy only after reviewing the repository and accepting the remaining auth/provider and browser verification gates.
+
+
+## Update 1.4.6 — personal account only
+The app now offers a single YUFA Finance account flow: self-registration, email/password login, and password recovery/update. Family account/workspace UI and client API methods are removed. Existing family database migrations/data are retained untouched and are not used by the app. Other finance features are unchanged.
