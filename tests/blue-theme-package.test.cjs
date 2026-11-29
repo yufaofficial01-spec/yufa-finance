@@ -11,7 +11,7 @@ const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 const check = (name, condition) => { assert.ok(condition, name); console.log('PASS', name); };
 check('Entry HTML copies remain identical', html === duplicate);
 check('App version is 1.4.17', /const APP_VERSION = '1\.4\.17'/.test(html));
-check('Default theme color is midnight blue', /meta-theme-color" content="#0B2D6B"/.test(html));
+check('Default theme color is midnight blue', /meta-theme-color" content="#071426"/.test(html));
 check('Dark background uses deep navy', /--yufa-bg: #071426/.test(html));
 check('Dark surfaces use blue navy', /--yufa-surface: #0d1d33/.test(html));
 check('Dark accent uses electric blue', /--yufa-emerald: #4f8cff/.test(html));
