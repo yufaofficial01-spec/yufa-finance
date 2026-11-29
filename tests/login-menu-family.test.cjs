@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const auth = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8');
 const adapter = fs.readFileSync(path.join(root, 'cloud/supabase-cloud-adapter.js'), 'utf8');
-const nav = html.match(/<nav\\s+id="app-bottom-nav"[\\s\\S]*?<\\/nav>/)?.[0] || '';
+const nav = html.match(/<nav\s+id="app-bottom-nav"[\s\S]*?<\/nav>/)?.[0] || '';
 assert.equal((nav.match(/data-nav-page=/g) || []).length, 5);
 assert.ok(auth.includes("button('Buat akun'"), 'self-registration is available');
 assert.ok(auth.includes("button('Lupa kata sandi?'"), 'password recovery is available');
