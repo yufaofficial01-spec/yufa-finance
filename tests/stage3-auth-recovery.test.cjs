@@ -35,7 +35,11 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /cloud\.updatePassword\(\{ password: secret \}\)/);
   assert.match(panelSource, /secret !== String\(confirmPassword\.value \|\| ''\)/);
   assert.match(panelSource, /onSessionChange\(signedIn && !recoveryActive/);
-  assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);\n  assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);\n  assert.match(panelSource, /const result = await cloud\.signIn\(\{ email: address, password: secret \}\)/);\n  assert.match(panelSource, /Membuka ruang keuangan/);\n  assert.doesNotMatch(panelSource, /refreshSession\(\);\s*return Object\.freeze/);
+  assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);
+  assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);
+  assert.match(panelSource, /const result = await cloud\.signIn\(\{ email: address, password: secret \}\)/);
+  assert.match(panelSource, /Membuka ruang keuangan/);
+  assert.doesNotMatch(panelSource, /refreshSession\(\);\s*return Object\.freeze/);
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
