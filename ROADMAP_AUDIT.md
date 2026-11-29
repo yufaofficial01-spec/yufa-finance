@@ -59,3 +59,7 @@ Beranda now provides direct quick access to Dompet, Transaksi, Impian, Anggaran,
 
 ## Menu-only navigation correction — 1.4.8
 Beranda restored to its original layout. The six-item Menu page is the sole location for the requested feature navigation: Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori. Each item routes to its existing page/tab.
+
+
+## Menu-only navigation correction — 1.4.8
+Beranda restored to its original layout. The six-item Menu page is the sole location for the requested feature navigation: Dompet, Impian, Anggaran, Tagihan, Laporan, Kategori. Each item routes to its existing page/tab.
