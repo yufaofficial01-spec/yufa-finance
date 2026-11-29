@@ -287,6 +287,40 @@
       return { ok: true };
     }
 
+    async function subscribeMyDataChanges(callback) {
+      if (typeof callback !== 'function') throw new TypeError('callback must be a function.');
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before subscribing to account changes.');
+      if (typeof client.channel !== 'function') throw cloudError('REALTIME_UNAVAILABLE', 'Supabase Realtime is unavailable in this client.');
+      const channel = client
+        .channel('yufa-user-data:' + session.user.id)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: TABLE,
+          filter: 'user_id=eq.' + session.user.id
+        }, (payload) => {
+          try { callback({ type: 'CHANGE', payload }); } catch (_) { /* Keep the Realtime channel alive. */ }
+        })
+        .subscribe((status, error) => {
+          if (status !== 'SUBSCRIBED') {
+            try { callback({ type: 'STATUS', status, error: error || null }); } catch (_) { /* Status reporting is best-effort. */ }
+          } else {
+            try { callback({ type: 'STATUS', status }); } catch (_) { /* Status reporting is best-effort. */ }
+          }
+        });
+      let closed = false;
+      return async () => {
+        if (closed) return;
+        closed = true;
+        if (typeof client.removeChannel === 'function') {
+          await client.removeChannel(channel);
+        } else if (channel && typeof channel.unsubscribe === 'function') {
+          await channel.unsubscribe();
+        }
+      };
+    }
+
     function onAuthStateChange(callback) {
       if (typeof callback !== 'function') throw new TypeError('callback must be a function.');
       const result = client.auth.onAuthStateChange((event, session) => callback({ event, session }));
@@ -295,7 +329,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
