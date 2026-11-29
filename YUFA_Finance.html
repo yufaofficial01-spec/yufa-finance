@@ -755,6 +755,7 @@
             <p class="text-sm text-yufa-secondary">Masuk untuk melanjutkan ke ruang keuanganmu.</p>
           </div>
           <div id="yufa-login-panel" aria-live="polite"><p class="text-center text-sm text-yufa-secondary">Menyiapkan halaman masuk…</p></div>
+          <div class="rounded-2xl border border-yufa-border bg-yufa-surface p-4"><p class="text-sm font-bold text-yufa-primary">Pasang aplikasi di Android</p><p class="mt-1 text-[11px] text-yufa-secondary">Buka YUFA Finance seperti aplikasi langsung dari layar utama.</p><button id="yufa-login-install-app" class="yufa-dashboard-action mt-3 w-full" type="button">Pasang YUFA Finance</button><p id="yufa-login-install-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite">Jika belum muncul dialog, buka halaman ini di Google Chrome lalu pilih menu ⋮ → Instal aplikasi atau Tambahkan ke layar utama.</p></div>
         </div>
       </div>
     </section>
@@ -8177,16 +8178,25 @@
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       _yufaDeferredInstallPrompt = event;
-      const installButton = document.getElementById('stage13-install-app');
-      if (installButton) { installButton.disabled = false; installButton.textContent = 'Pasang YUFA Finance'; }
+      ['stage13-install-app','yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = false; button.textContent = 'Pasang YUFA Finance'; } });
     });
     window.addEventListener('appinstalled', () => {
       _yufaDeferredInstallPrompt = null;
-      const installStatus = document.getElementById('stage13-install-status');
-      const installButton = document.getElementById('stage13-install-app');
-      if (installStatus) installStatus.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.';
-      if (installButton) { installButton.disabled = true; installButton.textContent = 'Aplikasi sudah terpasang'; }
+      ['stage13-install-status','yufa-login-install-status'].forEach((id) => { const status = document.getElementById(id); if (status) status.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.'; });
+      ['stage13-install-app','yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = true; button.textContent = 'Aplikasi sudah terpasang'; } });
     });
+    async function _yufaRunInstallPrompt(statusElement) {
+      if (_yufaDeferredInstallPrompt) {
+        const promptEvent = _yufaDeferredInstallPrompt; _yufaDeferredInstallPrompt = null;
+        try { await promptEvent.prompt(); const choice = await promptEvent.userChoice; if (statusElement) statusElement.textContent = choice?.outcome === 'accepted' ? 'Pemasangan disetujui. Ikuti petunjuk Android hingga selesai.' : 'Pemasangan belum disetujui. Gunakan menu Chrome ⋮ untuk mencoba lagi.'; }
+        catch (_) { if (statusElement) statusElement.textContent = 'Dialog pemasangan tidak tersedia. Buka menu Chrome ⋮ lalu pilih Instal aplikasi atau Tambahkan ke layar utama.'; }
+      } else if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true) {
+        if (statusElement) statusElement.textContent = 'YUFA Finance sudah berjalan dalam mode aplikasi.';
+      } else if (statusElement) {
+        statusElement.textContent = 'Di Android: buka halaman ini di Google Chrome, tekan menu ⋮ di kanan atas, lalu pilih Instal aplikasi. Jika pilihan itu tidak ada, pilih Tambahkan ke layar utama. Jangan gunakan tab penyamaran.';
+      }
+    }
+    document.getElementById('yufa-login-install-app')?.addEventListener('click', () => _yufaRunInstallPrompt(document.getElementById('yufa-login-install-status')));
 
     function _stage13Download(filename, content, mimeType) {
       try {
@@ -8795,17 +8805,7 @@
       const installStatus=document.getElementById('stage13-install-status');
       if(installButton){
         if(_yufaDeferredInstallPrompt){installButton.textContent='Pasang YUFA Finance';installButton.disabled=false;}
-        installButton.addEventListener('click',async()=>{
-          if(_yufaDeferredInstallPrompt){
-            const promptEvent=_yufaDeferredInstallPrompt;_yufaDeferredInstallPrompt=null;
-            try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(installStatus)installStatus.textContent=choice?.outcome==='accepted'?'Pemasangan disetujui. Ikuti petunjuk Android hingga selesai.':'Pemasangan belum disetujui. Anda masih bisa memasang melalui menu Chrome ⋮.';}
-            catch(error){if(installStatus)installStatus.textContent='Dialog pemasangan tidak tersedia. Buka menu Chrome ⋮ lalu pilih Instal aplikasi atau Tambahkan ke layar utama.';}
-          }else if(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true){
-            if(installStatus)installStatus.textContent='YUFA Finance sudah berjalan dalam mode aplikasi.';
-          }else{
-            if(installStatus)installStatus.textContent='Di Android: buka halaman ini di Google Chrome, tekan menu ⋮ di kanan atas, lalu pilih Instal aplikasi. Jika pilihan itu tidak ada, pilih Tambahkan ke layar utama. Jangan gunakan tab penyamaran.';
-          }
-        });
+        installButton.addEventListener('click',()=>_yufaRunInstallPrompt(installStatus));
       }
       const importFile=document.getElementById('stage13-import-file');
       document.getElementById('stage13-import-pick')?.addEventListener('click',()=>importFile?.click());
