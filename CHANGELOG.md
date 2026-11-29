@@ -1,3 +1,11 @@
+## 1.4.4 — First-party account login only (2026-11-29)
+
+- Removed Google sign-in UI, OAuth event handling, adapter method, and Google-specific button styling.
+- Kept YUFA email/password registration and login, email confirmation, password reset/update, personal/family account choices, Supabase sessions, and cloud sync.
+- Updated authentication tests to assert that third-party OAuth is absent and first-party email/password auth remains available.
+- Bumped app version to 1.4.4 and service-worker shell cache to v8 to refresh installed clients.
+- No Supabase users, finance data, schema, or hosted Auth provider settings were modified.
+
 # Changelog
 
 ## 1.4.2 — Blue & Playful Visual Refresh (2026-11-29)
