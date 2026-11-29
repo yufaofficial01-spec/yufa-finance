@@ -50,9 +50,9 @@ test('Beranda menampilkan persentase, rincian indikator, saran, dan tips finansi
   assert.match(dashboard, /Tabungan & arus kas/);
   assert.match(dashboard, /Kepatuhan anggaran/);
   assert.match(dashboard, /Ketepatan tagihan/);
-  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health\)\.advice/);
+  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health, state\)\.advice/);
   assert.match(dashboard, /Tips & trik finansial/);
-  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health\)\.tips/);
+  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health, state\)\.tips/);
 });
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
