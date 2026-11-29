@@ -8474,6 +8474,34 @@
        Archive is non-financial metadata stored separately; reports are read-only.
        ======================================================================= */
     const STAGE13_REPORTS_KEY='yufa_finance_reports_v1';
+    // Safe, bounded report-archive access. These helpers were missing from the
+    // deployed bundle, causing both report rendering and readable backup export
+    // to throw ReferenceError after authentication.
+    function _stage13ReadReports(){
+      try {
+        const raw=window.localStorage.getItem(STAGE13_REPORTS_KEY);
+        if(raw===null||raw==='')return [];
+        const parsed=JSON.parse(raw);
+        if(!Array.isArray(parsed))throw new Error('Arsip laporan bukan array.');
+        if(parsed.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))throw new Error('Arsip laporan memiliki data yang tidak valid.');
+        return parsed;
+      } catch(error) {
+        console.error('[YUFA Finance] Arsip laporan tidak dapat dibaca; data mentah tetap dipertahankan:',error);
+        window.dispatchEvent(new CustomEvent('yufa:reports-read-error',{detail:{message:String(error&&error.message||error)}}));
+        return [];
+      }
+    }
+    function _stage13WriteReports(reports){
+      if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
+      try {
+        window.localStorage.setItem(STAGE13_REPORTS_KEY,JSON.stringify(reports));
+        window.dispatchEvent(new CustomEvent('yufa:reports-changed'));
+        return true;
+      } catch(error) {
+        console.error('[YUFA Finance] Arsip laporan gagal disimpan:',error);
+        return false;
+      }
+    }
     function _stage13DateOnly(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
     function _stage13ShiftDays(date,n){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()+n);return d;}
     function _stage13PeriodDefs(now=new Date()){
