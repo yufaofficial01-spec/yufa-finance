@@ -13,14 +13,14 @@ assert.ok(nav.includes('data-nav-page="menu"'), 'center destination opens the fe
 assert.ok(!nav.includes('data-nav-page="dreams"'), 'dreams is no longer a direct bottom tab');
 assert.ok(html.includes('id="yufa-login-layer"') && html.includes('id="yufa-login-panel"'), 'login gate appears before the app shell');
 assert.ok(!html.includes('yufa-offline-continue'), 'login gate does not expose a fourth offline option');
-assert.ok(auth.includes('Akun Pribadi') && auth.includes('Akun Keluarga'), 'first login screen offers personal and family account choices');
+assert.ok(auth.includes('Buat akun pribadi YUFA Finance') && auth.includes('Lupa kata sandi?'), 'first login screen offers self-registration and password recovery');
 assert.ok(!auth.includes('Google') && !auth.includes('OAuth'), 'login screen contains no third-party identity provider');
-assert.ok(auth.includes("if (!accountChoice && mode === 'login')"), 'account choice screen is the initial unauthenticated screen');
-for (const feature of ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories', 'family']) assert.ok(html.includes(`data-yufa-menu="${feature}"`), `feature menu includes ${feature}`);
+assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
+for (const feature of ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories']) assert.ok(html.includes(`data-yufa-menu="${feature}"`), `feature menu includes ${feature}`);
 assert.ok(html.includes('id="yufa-settings-signout"'), 'logout is located in settings');
-assert.ok(html.includes('id="yufa-settings-cloud-tools"'), 'account sync and family tools remain reachable in settings');
-assert.ok(html.includes('id="yufa-settings-account-details"'), 'family menu can open the account and family tools section');
-assert.ok(html.includes("if (target === 'family')"), 'family menu tile routes to the family workspace tools');
+assert.ok(html.includes('id="yufa-settings-cloud-tools"'), 'account sync tools remain reachable in settings');
+assert.ok(html.includes('id="yufa-settings-account-details"'), 'personal account details remain in settings');
+assert.ok(!html.includes("if (target === 'family')"), 'family route is removed');
 assert.ok(auth.includes('mountAccountTools(target)'), 'account tools can be moved into settings');
 assert.ok(integration.includes('function signOut()') && integration.includes('function mountAccountTools(target)'), 'integration exposes settings account actions');
 assert.ok(html.includes('<details>'), 'settings are presented as expandable sections');
@@ -32,4 +32,4 @@ assert.ok(html.includes("if (page === 'wallets') return renderWalletsPage();"), 
 assert.ok(html.includes("if (page === 'bills') return renderBillsPage();"), 'bill page is routed');
 assert.ok(html.includes("if (page === 'reports') return renderReportsPage();"), 'report page is routed');
 assert.ok(html.includes("if (page === 'categories') return renderCategoriesPage();"), 'category page is routed');
-console.log('redesign-navigation: updated login choices, five-tab navigation, and family menu assertions passed');
+console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
