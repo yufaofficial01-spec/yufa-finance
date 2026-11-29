@@ -30,3 +30,37 @@ jobs:
           name: YUFA_Finance_1.4.17_Settings_Backup_Reports_2026-11-29
           path: dist/YUFA_Finance_1.4.17_Settings_Backup_Reports_2026-11-29.zip
           if-no-files-found: error
+
+  deploy-production:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout verified source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Stage production static assets
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js _headers dist/
+          cp -R brand cloud icons storage dist/
+      - name: Install Cloudflare CLI
+        run: npm install --global cf@1.0.0-rc.1
+      - name: Verify deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::GitHub repository secret CLOUDFLARE_API_TOKEN is missing. Add a scoped Workers Scripts Write token in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Deploy YUFA Finance production assets
+        run: cf deploy ./dist --message "YUFA Finance 1.4.17 — YUFA Ascend identity"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
