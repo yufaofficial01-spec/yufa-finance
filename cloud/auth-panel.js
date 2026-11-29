@@ -41,7 +41,7 @@
     const pageOrigin = doc && doc.defaultView && doc.defaultView.location ? doc.defaultView.location.origin : '';
     const defaultAuthRedirect = /^https?:\/\//i.test(pageOrigin) ? pageOrigin : undefined;
     if (!container || !doc || typeof doc.createElement !== 'function') throw new TypeError('A DOM container is required.');
-    ['signUp', 'signIn', 'signInWithGoogle', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
+    ['signUp', 'signIn', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
       if (!cloud || typeof cloud[name] !== 'function') throw new TypeError('Cloud adapter method missing: ' + name);
     });
 
@@ -80,7 +80,6 @@
     const nav = el('div', { className: 'yufa-auth-nav' });
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
-    const googleButton = el('button', { type: 'button', className: 'yufa-auth-google-button' }, 'Lanjutkan dengan Google');
     const logout = el('button', { type: 'button' }, 'Keluar');
     logout.hidden = true;
     const syncArea = el('div', { className: 'yufa-cloud-sync-actions' });
@@ -89,7 +88,6 @@
     syncArea.hidden = true;
     form.appendChild(fields);
     form.appendChild(submit);
-    form.appendChild(googleButton);
     panel.appendChild(heading);
     panel.appendChild(intro);
     panel.appendChild(nav);
@@ -122,7 +120,6 @@
     function setBusy(value) {
       busy = value;
       submit.disabled = value;
-      googleButton.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
@@ -132,8 +129,6 @@
       nav.replaceChildren();
       if (!accountChoice && mode === 'login') {
         submit.hidden = true;
-        googleButton.hidden = false;
-        googleButton.textContent = 'Masuk dengan Google';
         intro.textContent = 'Pilih jenis akun untuk melanjutkan.';
         nav.appendChild(button('Akun Pribadi', () => {
           accountChoice = 'personal'; mode = 'login'; say(''); render();
@@ -152,7 +147,6 @@
       if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 12 : 0);
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 12);
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
-      googleButton.hidden = true;
       if (mode !== 'update-password') nav.appendChild(button('Kembali ke pilihan akun', () => { accountChoice = null; mode = 'login'; say(''); render(); }));
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
@@ -209,19 +203,6 @@
         } finally { setBusy(false); }
       };
     }
-    googleButton.addEventListener('click', async () => {
-      if (busy) return;
-      setBusy(true);
-      try {
-        accountChoice = 'google';
-        const redirectTo = options.oauthRedirectTo || defaultAuthRedirect;
-        await cloud.signInWithGoogle({ redirectTo });
-        say('Mengalihkan ke Google untuk verifikasi akun…');
-      } catch (error) {
-        say('Login Google belum tersedia. Pastikan penyedia Google dan URL pengalihan sudah dikonfigurasi di Supabase.', true);
-        if (options.onError) options.onError(error);
-      } finally { setBusy(false); }
-    });
     logout.addEventListener('click', async () => {
       if (busy) return;
       setBusy(true);
