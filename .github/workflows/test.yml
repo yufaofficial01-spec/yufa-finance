@@ -44,10 +44,17 @@ jobs:
           node-version: 22
       - name: Stage production static assets
         run: |
-          rm -rf dist
-          mkdir -p dist
+          rm -rf dist node_modules
+          mkdir -p dist/vendor
           cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js _headers dist/
           cp -R brand cloud icons storage dist/
+      - name: Install pinned Supabase browser SDK
+        run: npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.119.2
+      - name: Bundle Supabase SDK as same-origin asset
+        run: |
+          test -s node_modules/@supabase/supabase-js/dist/umd/supabase.js
+          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
+          test -s dist/vendor/supabase.js
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
       - name: Verify deployment credentials
