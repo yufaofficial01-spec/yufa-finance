@@ -1,10 +1,12 @@
-# Next Required Actions — YUFA Finance 1.4.3
+# Next Required Actions — YUFA Finance 1.4.5
+
+**Global authentication rule (all 11 stages):** YUFA Finance uses first-party YUFA email/password accounts only. Never add Google OAuth, Google sign-in buttons, Google identity SDKs/client IDs, or third-party social-login flows to UI, adapters, tests, deployment configuration, or current-product documentation. Preserve email confirmation, password recovery/update, personal/family account paths, Supabase sessions, and finance data. Service-worker shell cache is v9 to invalidate stale login assets.
 
 Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; Stage 3 IN PROGRESS. Stage 4 must not start until Stage 3 is verified.**
 
 **Global authentication rule (all 11 stages):** YUFA Finance uses first-party YUFA email/password accounts only. Do not add Google OAuth, Google sign-in buttons, Google identity SDKs, Google client IDs, or third-party social-login flows to the UI, adapter, tests, deployment configuration, or roadmap. Preserve email confirmation, password recovery/update, personal/family account paths, and Supabase sessions. The app shell cache was bumped to v9 to invalidate stale login assets.
 
-1. **Finish Stage 3 — Authentication:** verify Supabase Site URL and allowed redirect URLs for the deployed origin; confirm email confirmation and reset templates/SMTP delivery; run real test-account signup/confirmation, sign-in, sign-out, and password reset/update. The code-level password-recovery bug is fixed; 23 test files and 30 tests pass. Hosted Auth configuration and real account round-trips remain external gates. See `docs/STAGE3_AUTH_EXTERNAL_CONFIGURATION_GATE_2026-11-29.md`.
+1. **Finish Stage 3 — Authentication:** verify Supabase Site URL and allowed redirect URLs for the deployed origin; confirm email confirmation and reset templates/SMTP delivery; run real test-account signup/confirmation, sign-in, sign-out, and password reset/update. User confirmed that the reset email arrives; reset-link callback, password update, and login with the new password remain to be verified. The code-level password-recovery bug is fixed; 23 test files and 30 tests pass. Hosted Auth configuration and real account round-trips remain external gates. See `docs/STAGE3_AUTH_EXTERNAL_CONFIGURATION_GATE_2026-11-29.md`.
 2. **Stage 4 — Cloud Sync:** after Stage 3 passes, verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
 3. **Stage 5 — Offline-First:** complete the async mutation boundary, boot/hydration integration, and real-browser quota/abort/reload/tab-concurrency tests before any IndexedDB cutover.
 4. **Stage 6 — Safe Migration:** verify real legacy-data backup, migration, read-back, rollback, and recovery without deleting the legacy source.
