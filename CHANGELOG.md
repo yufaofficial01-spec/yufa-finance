@@ -1,3 +1,10 @@
+## 1.4.7 — Dashboard quick access (2026-11-29)
+- Added a direct Beranda quick-access grid for wallets, transactions, dreams, budgets, recurring bills, reports, categories, and analysis.
+- Dashboard shortcuts now use the central page router; wallet and bill shortcuts no longer route to stale/incorrect render targets.
+- Existing dashboard financial summaries and all underlying finance data/calculations remain unchanged.
+- Bumped the service-worker shell cache to v11 to refresh installed clients.
+- Debt/receivable tracking is not added in this release because the existing app has no dedicated debt module or data model.
+
 ## 1.4.6 — Personal account only (2026-11-29)
 - Simplified Stage 3 to one YUFA Finance personal email/password account flow.
 - First-time users can create an account; existing users can sign in; password recovery and password update remain available.
