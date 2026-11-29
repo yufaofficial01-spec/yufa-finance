@@ -19,7 +19,7 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v40/);
+assert.match(sw, /yufa-finance-shell-v41/);
 assert.match(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 assert.match(html, /window\.YUFA_NOTIFY_DEVICE/);
@@ -30,3 +30,7 @@ assert.doesNotMatch(html,/Pasang aplikasi di Android|yufa-login-install-app|_yuf
 assert.match(html,/unpkg\.com\/@supabase\/supabase-js/);
 assert.match(html,/Layanan login belum dapat dijangkau/);
 assert.match(sw,/if \(!sameOrigin\) return/);
+
+assert.match(html,/\.\/vendor\/supabase\.js/);
+assert.doesNotMatch(html,/cdn\.jsdelivr\.net\/npm\/@supabase/);
+assert.match(sw,/vendor\/supabase\.js/);
