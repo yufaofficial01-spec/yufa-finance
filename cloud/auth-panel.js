@@ -235,7 +235,30 @@
           }
           if (password && mode !== 'update-password') password.value = '';
         } catch (error) {
-          say(mode === 'login' ? 'Belum bisa masuk. Periksa email, kata sandi, dan status verifikasi.' : mode === 'signup' ? 'Pendaftaran belum berhasil. Periksa email dan aturan kata sandi.' : mode === 'update-password' ? 'Kata sandi baru belum berhasil disimpan. Periksa koneksi lalu coba lagi.' : 'Permintaan reset belum berhasil. Coba lagi nanti.', true);
+          const errorCode = error && error.code ? String(error.code) : '';
+          if (mode === 'login' && errorCode === 'EMAIL_NOT_CONFIRMED') {
+            say('Akun ini belum menyelesaikan verifikasi email saat pendaftaran pertama. Akun yang sudah terverifikasi tidak perlu verifikasi lagi untuk login.', true);
+            const resend = button('Kirim ulang verifikasi pendaftaran', async () => {
+              if (busy || typeof cloud.resendSignupConfirmation !== 'function') return;
+              setBusy(true);
+              try {
+                await cloud.resendSignupConfirmation({ email: address, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
+                say('Permintaan pengiriman ulang diterima. Periksa kotak masuk dan folder spam. Jika email tidak tiba, pengiriman SMTP Supabase perlu diperiksa.');
+              } catch (resendError) {
+                say('Email verifikasi belum dapat dikirim: ' + String(resendError && resendError.message || 'kesalahan layanan email'), true);
+                if (options.onError) options.onError(resendError);
+              } finally { setBusy(false); }
+            });
+            nav.appendChild(resend);
+          } else if (mode === 'login' && errorCode === 'INVALID_CREDENTIALS') {
+            say('Email atau kata sandi tidak cocok. Jika email sudah terdaftar, tetap gunakan menu Masuk, bukan Buat akun.', true);
+          } else if (mode === 'login') {
+            say('Login gagal: ' + String(error && error.message || 'periksa koneksi dan coba lagi.'), true);
+          } else if (mode === 'signup') {
+            say('Pendaftaran belum berhasil. Jika email sudah terdaftar, pilih “Sudah punya akun? Masuk”. Verifikasi hanya dilakukan satu kali saat pendaftaran pertama.', true);
+          } else {
+            say(mode === 'update-password' ? 'Kata sandi baru belum berhasil disimpan. Periksa koneksi lalu coba lagi.' : 'Permintaan reset belum berhasil: ' + String(error && error.message || 'coba lagi nanti.'), true);
+          }
           if (options.onError) options.onError(error);
         } finally { setBusy(false); }
       };
