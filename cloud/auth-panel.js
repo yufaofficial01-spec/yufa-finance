@@ -38,6 +38,8 @@
   function mount(container, cloud, options) {
     options = options || {};
     const doc = options.document || (container && container.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+    const pageOrigin = doc && doc.defaultView && doc.defaultView.location ? doc.defaultView.location.origin : '';
+    const defaultAuthRedirect = /^https?:\/\//i.test(pageOrigin) ? pageOrigin : undefined;
     if (!container || !doc || typeof doc.createElement !== 'function') throw new TypeError('A DOM container is required.');
     ['signUp', 'signIn', 'signInWithGoogle', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
       if (!cloud || typeof cloud[name] !== 'function') throw new TypeError('Cloud adapter method missing: ' + name);
@@ -187,7 +189,7 @@
             await cloud.signIn({ email: address, password: secret });
             say('Permintaan masuk berhasil. Memeriksa sesi akun…');
           } else if (mode === 'signup') {
-            const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo });
+            const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             say(result && result.session ? 'Akun dibuat dan sesi tersedia.' : 'Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk.');
           } else if (mode === 'update-password') {
             await cloud.updatePassword({ password: secret });
@@ -197,7 +199,7 @@
             render();
             await refreshSession();
           } else {
-            await cloud.requestPasswordReset({ email: address, redirectTo: options.passwordResetRedirectTo });
+            await cloud.requestPasswordReset({ email: address, redirectTo: options.passwordResetRedirectTo || defaultAuthRedirect });
             say('Jika alamat tersebut terdaftar, instruksi pemulihan akan dikirim melalui email.');
           }
           if (password && mode !== 'update-password') password.value = '';
@@ -212,7 +214,7 @@
       setBusy(true);
       try {
         accountChoice = 'google';
-        const redirectTo = options.oauthRedirectTo || (doc.defaultView && doc.defaultView.location && doc.defaultView.location.origin);
+        const redirectTo = options.oauthRedirectTo || defaultAuthRedirect;
         await cloud.signInWithGoogle({ redirectTo });
         say('Mengalihkan ke Google untuk verifikasi akun…');
       } catch (error) {
