@@ -1,6 +1,22 @@
 # YUFA Finance Android APK
 
-The Android app is a Capacitor shell around the existing YUFA Finance web application. The current web application files are bundled into the APK during the GitHub Actions build; the finance features and Supabase integration remain in the existing application source.
+The Android app is a Capacitor shell around the canonical YUFA Finance production web application.
+
+## Update behavior
+
+- The APK opens `https://yufa-finance.yufaofficial01.workers.dev` over HTTPS instead of using a permanently bundled copy of the app.
+- Application feature releases deployed to the production Worker become available to the Android wrapper on launch/resume and through periodic service-worker update checks.
+- A one-time replacement APK is required to move an already-installed older bundled APK to this remote-update model. Later web feature releases do not require APK reinstallations.
+- The first transition APK remains debug-signed for direct testing. A stable signing key is required before publishing install-over-install updates as a production Android release.
+
+## Android capabilities
+
+- Supabase remains the shared cloud backend; authentication and cloud synchronization require internet access.
+- The service worker can cache the latest application shell after a successful online load.
+- Backup exports use Android's system Save As picker through the native bridge.
+- The native bridge only accepts calls from the trusted production Worker origin (or Capacitor localhost during local development).
+- Backup imports use the standard file picker.
+- Signup verification and password-recovery links return to the production web URL.
 
 ## Build
 
@@ -11,14 +27,3 @@ The workflow builds an installable debug APK and uploads:
 - `SHA256SUMS.txt`
 
 The artifact is available from the successful workflow run for 30 days.
-
-## Android behavior
-
-- The app shell loads the bundled `www/` assets at the secure Capacitor localhost origin.
-- Supabase remains the cloud backend; internet is required for authentication and cloud sync.
-- The web app's existing service worker can cache its application shell after the first successful load.
-- Backup exports use Android's system Save As picker through the native bridge.
-- Backup imports use Capacitor's Android WebChromeClient file picker.
-- Signup verification and password-recovery links return to the production web URL.
-
-This workflow currently builds a debug-signed APK for direct testing and installation. A stable release-signing key is required before distributing updates as a production release.
