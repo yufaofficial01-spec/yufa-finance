@@ -8456,8 +8456,8 @@
       const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
       const weekStart=new Date(today);const day=(weekStart.getDay()+6)%7;weekStart.setDate(weekStart.getDate()-day);
       const weekPrevStart=_stage13ShiftDays(weekStart,-7);const weekPrevEnd=_stage13ShiftDays(today,-7);
-      const monthStart=new Date(today.getFullYear(),today.getMonth(),1);const monthPrevStart=new Date(today.getFullYear(),today.getMonth()-1,1);const monthPrevEnd=_stage13ShiftDays(today,-new Date(today.getFullYear(),today.getMonth(),0).getDate());
-      const yearStart=new Date(today.getFullYear(),0,1);const yearPrevStart=new Date(today.getFullYear()-1,0,1);const yearPrevEnd=_stage13ShiftDays(today,-365);
+      const monthStart=new Date(today.getFullYear(),today.getMonth(),1);const monthPrevStart=new Date(today.getFullYear(),today.getMonth()-1,1);const prevMonthDays=new Date(today.getFullYear(),today.getMonth(),0).getDate();const monthPrevEnd=new Date(today.getFullYear(),today.getMonth()-1,Math.min(today.getDate(),prevMonthDays));
+      const yearStart=new Date(today.getFullYear(),0,1);const yearPrevStart=new Date(today.getFullYear()-1,0,1);const prevYearDays=new Date(today.getFullYear()-1,today.getMonth()+1,0).getDate();const yearPrevEnd=new Date(today.getFullYear()-1,today.getMonth(),Math.min(today.getDate(),prevYearDays));
       return [
         {type:'weekly',label:'Mingguan',start:_stage13DateOnly(weekStart),end:_stage13DateOnly(today),prevStart:_stage13DateOnly(weekPrevStart),prevEnd:_stage13DateOnly(weekPrevEnd),id:'weekly:'+_stage13DateOnly(weekStart)},
         {type:'monthly',label:'Bulanan',start:_stage13DateOnly(monthStart),end:_stage13DateOnly(today),prevStart:_stage13DateOnly(monthPrevStart),prevEnd:_stage13DateOnly(new Date(today.getFullYear(),today.getMonth()-1,today.getDate())),id:'monthly:'+_stage13DateOnly(monthStart).slice(0,7)},
