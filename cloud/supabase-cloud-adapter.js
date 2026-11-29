@@ -173,20 +173,55 @@
     async function fetchMyData() {
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accessing cloud data.');
-      let result = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
       const authFailure = (error) => !!error && (
         Number(error.status || error.statusCode || 0) === 401 ||
         ['PGRST301', 'JWT_EXPIRED', 'invalid_token'].includes(String(error.code || '')) ||
         /jwt expired|invalid jwt|token is expired/i.test(String(error.message || ''))
       );
-      if (result.error && authFailure(result.error) && client.auth && typeof client.auth.refreshSession === 'function') {
+      const networkFailure = (error) => {
+        const message = String(error && error.message || '').toLowerCase();
+        return error instanceof TypeError || /failed to fetch|network|load failed|connection|timeout/.test(message);
+      };
+      const readWithRetry = async () => {
+        let lastError = null;
+        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+          try {
+            const response = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
+            if (!response.error) return response;
+            lastError = response.error;
+          } catch (error) {
+            lastError = error;
+          }
+          if (!isRetryable(lastError) || attempt >= RETRY_DELAYS_MS.length) break;
+          await sleep(RETRY_DELAYS_MS[attempt]);
+        }
+        throw lastError || new Error('Cloud read failed without a response.');
+      };
+
+      let result;
+      try {
+        result = await readWithRetry();
+      } catch (error) {
+        if (!authFailure(error) || !client.auth || typeof client.auth.refreshSession !== 'function') {
+          const code = networkFailure(error) ? 'CLOUD_READ_NETWORK_FAILED' : 'CLOUD_READ_FAILED';
+          throw cloudError(code, 'Tidak dapat membaca data cloud.', error);
+        }
         const refreshed = await client.auth.refreshSession();
         if (refreshed.error || !refreshed.data || !refreshed.data.session) {
-          throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali pada perangkat ini.', refreshed.error || result.error);
+          throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali pada perangkat ini.', refreshed.error || error);
         }
-        result = await client.from(TABLE).select(SELECT_COLUMNS).maybeSingle();
+        try {
+          result = await readWithRetry();
+        } catch (retryError) {
+          const code = networkFailure(retryError) ? 'CLOUD_READ_NETWORK_FAILED' : 'CLOUD_READ_FAILED';
+          throw cloudError(code, 'Tidak dapat membaca data cloud setelah sesi diperbarui.', retryError);
+        }
       }
-      if (result.error) throw cloudError('CLOUD_READ_FAILED', 'Tidak dapat membaca data cloud.', result.error);
+      if (!result || result.error) {
+        const error = result && result.error;
+        const code = networkFailure(error) ? 'CLOUD_READ_NETWORK_FAILED' : 'CLOUD_READ_FAILED';
+        throw cloudError(code, 'Tidak dapat membaca data cloud.', error);
+      }
       if (!result.data) return { exists: false, document: null };
       return {
         exists: true,
