@@ -16,7 +16,12 @@ assert.ok(!html.includes('yufa-offline-continue'), 'login gate does not expose a
 assert.ok(auth.includes('Buat akun pribadi YUFA Finance') && auth.includes('Lupa kata sandi?'), 'first login screen offers self-registration and password recovery');
 assert.ok(!auth.includes('Google') && !auth.includes('OAuth'), 'login screen contains no third-party identity provider');
 assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
-for (const feature of ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories']) assert.ok(html.includes(`data-yufa-menu="${feature}"`), `feature menu includes ${feature}`);
+const menu = html.match(/function renderMenuPage\\(\\)[\\s\\S]*?function renderReportsPage/)?.[0] || '';
+const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);
+assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories'], 'menu contains only the six requested features in the requested order');
+for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
+assert.ok(menu.includes("_stage9DreamsActiveTab = 'budgets'"), 'Anggaran menu opens the budget tab');
+assert.ok(!html.includes('Akses cepat seluruh fitur keuangan'), 'Beranda does not contain the feature shortcut grid');
 assert.ok(html.includes('id="yufa-settings-signout"'), 'logout is located in settings');
 assert.ok(html.includes('id="yufa-settings-cloud-tools"'), 'account sync tools remain reachable in settings');
 assert.ok(html.includes('id="yufa-settings-account-details"'), 'personal account details remain in settings');
@@ -26,10 +31,6 @@ assert.ok(integration.includes('function signOut()') && integration.includes('fu
 assert.ok(html.includes('<details>'), 'settings are presented as expandable sections');
 assert.ok(auth.includes('signOut: () => cloud.signOut()'), 'settings can sign out through the auth adapter');
 assert.ok(!auth.includes('type: \'checkbox\''), 'account sync no longer requires a visible checkbox');
-for (const feature of ['wallets', 'transactions', 'dreams', 'budget', 'bills', 'reports', 'categories', 'analysis']) assert.ok(html.includes(`data-dashboard-nav="${feature}"`), `dashboard exposes ${feature} shortcut`);
-assert.ok(html.includes("if (target === 'budget')"), 'dashboard budget shortcut opens budget tab');
-assert.ok(html.includes("navigateToPage(target)"), 'dashboard shortcuts use the central page router');
-assert.ok(html.includes('Semua fitur utama tersedia langsung dari Beranda.'), 'dashboard labels the all-feature quick access area');
 assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page renderer');
 assert.ok(html.includes("if (page === 'menu') return renderMenuPage();"), 'menu page is routed');
 assert.ok(html.includes("if (page === 'wallets') return renderWalletsPage();"), 'wallet page is routed');
