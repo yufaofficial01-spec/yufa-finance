@@ -2,7 +2,7 @@
 
 Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCESS; Stage 3 IN PROGRESS. Stage 4 must not start until Stage 3 is verified.**
 
-1. **Finish Stage 3 — Authentication:** verify Supabase Site URL and allowed redirect URLs for the deployed origin; confirm email confirmation and reset templates/SMTP delivery; enable/configure Google OAuth credentials and callback URI; run real test-account signup/confirmation, sign-in, sign-out, password reset/update, and Google OAuth round-trip. The code-level password-recovery bug is fixed and browser-tested.
+1. **Finish Stage 3 — Authentication:** verify Supabase Site URL and allowed redirect URLs for the deployed origin; confirm email confirmation and reset templates/SMTP delivery; enable/configure Google OAuth credentials and callback URI; run real test-account signup/confirmation, sign-in, sign-out, password reset/update, and Google OAuth round-trip. The code-level password-recovery bug is fixed; 23 test files and 30 tests pass. Hosted Auth configuration and real account round-trips remain external gates. See `docs/STAGE3_AUTH_EXTERNAL_CONFIGURATION_GATE_2026-11-29.md`.
 2. **Stage 4 — Cloud Sync:** after Stage 3 passes, verify authenticated save/read, optimistic revision conflicts, ambiguous-commit reconciliation, bounded retries, per-account outbox isolation, and two-device convergence.
 3. **Stage 5 — Offline-First:** complete the async mutation boundary, boot/hydration integration, and real-browser quota/abort/reload/tab-concurrency tests before any IndexedDB cutover.
 4. **Stage 6 — Safe Migration:** verify real legacy-data backup, migration, read-back, rollback, and recovery without deleting the legacy source.
