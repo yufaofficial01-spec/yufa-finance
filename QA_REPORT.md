@@ -38,3 +38,11 @@ This is an engineering/audit package, not a production release. The existing Clo
 - Detailed scope and evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md` and `evidence/STAGE1_FINANCIAL_ENGINE_BROWSER_RESULTS.txt`.
 - Separate later-stage failures remain open and are not included in the Stage 1 pass count.
 \n\n## Stage 2 — Data Architecture & Schema (2026-11-29)\n\n- Five YUFA public tables have RLS enabled and 17 policies were inspected.\n- Two authenticated subjects each saw exactly one own personal-data row in rolled-back isolation tests.\n- Applied migration `20261129044535_harden_yufa_public_default_privileges`: removed anonymous grants and unnecessary non-DML privileges; hardened defaults for the `postgres` migration owner. Existing authenticated CRUD grants and RLS policies remain.\n- Data counts unchanged: 2 personal rows and 0 family rows. No finance rows were modified.\n- Browser state/schema suite: 37/37; dedicated Stage 2 assertions: 8/8; full Node suite: 29/29.\n- See `docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md` and `evidence/STAGE2_DATA_ARCHITECTURE_RESULTS.txt`. The internal `supabase_admin` default ACL was not alterable from the connected `postgres` role; family invitation E2E remains Stage 7.\n
+
+## Stage 3 — Authentication recovery code fix (2026-11-29)
+
+- Added a complete password-recovery completion path: `PASSWORD_RECOVERY` event, confirmed new password, `auth.updateUser`, and a gate that keeps the app closed until the update succeeds.
+- Deferred session reads until after the synchronous Supabase Auth callback returns.
+- Bumped service-worker shell cache to v7.
+- Auth recovery tests: 11/11; Chromium recovery workflow: 5/5; full Node suite: 30/30 across 23 files.
+- Stage 3 is not yet verified: live redirect allow-list, email delivery, Google OAuth credentials, and real account round-trips remain untested. No live user, email, or Auth configuration was changed.
