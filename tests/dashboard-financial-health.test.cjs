@@ -57,9 +57,12 @@ test('Beranda menampilkan persentase, rincian indikator, saran, dan tips finansi
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
   const guidance = blockBetween('function getFinancialHealthGuidance(', '/** Pengujian unit murni Financial Engine');
-  assert.match(guidance, /Pengeluaran bulan ini melebihi pemasukan/);
+  assert.match(guidance, /Pengeluaran bulan ini lebih besar daripada pemasukan/);
   assert.match(guidance, /anggaran/);
   assert.match(guidance, /tagihan aktif yang terlambat/);
-  assert.match(guidance, /Belum cukup data bulan ini/);
-  assert.match(guidance, /dana darurat/);
+  assert.match(guidance, /Belum cukup data/);
+  assert.match(guidance, /impian aktif/);
+  assert.match(guidance, /tips.push\(praise\)/);
+  assert.match(guidance, /getTransactionOverview\(source\)/);
+  assert.match(guidance, /pengeluaran terbesar bulan ini/);
 });
