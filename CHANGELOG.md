@@ -126,3 +126,9 @@
 - Added the missing password-recovery completion form and adapter update method, including confirmation and a 12-character minimum. Signup/reset/OAuth now default to the current HTTPS app origin unless overridden.
 - Kept the application gate closed until recovery completes and deferred session reads outside the Supabase Auth callback lock.
 - Bumped service-worker shell cache to v7. Auth code tests 12/12 and Chromium recovery workflow 5/5 pass; live provider settings and OAuth/email acceptance remain pending.
+
+## 1.4.8 — Menu-only navigation correction (2026-11-29)
+- Restored Beranda to its original layout; removed the quick-access feature grid.
+- Kept the Menu page limited to six entries, in order: Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori.
+- Corrected each Menu route, including dedicated Dompet/Tagihan/Laporan/Kategori pages and the Impian/Anggaran tabs.
+- Bumped PWA shell cache to v12.
