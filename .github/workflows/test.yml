@@ -58,6 +58,16 @@ jobs:
             echo "::error::GitHub repository secret CLOUDFLARE_API_TOKEN is missing. Add a scoped Workers Scripts Write token in Settings > Secrets and variables > Actions."
             exit 1
           fi
+      - name: Diagnose Cloudflare token and account access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        run: |
+          set -euo pipefail
+          verify=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          echo "$verify" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);console.log("Token status:",x.result?.status||"unknown");if(!x.success){console.error("Cloudflare rejected this API token:",JSON.stringify(x.errors));process.exit(1)}})'
+          account=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts?per_page=1")
+          echo "$account" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success){console.error("Token cannot access the configured Cloudflare account:",JSON.stringify(x.errors));process.exit(1)}console.log("Cloudflare account access: confirmed")})'
       - name: Deploy YUFA Finance production assets
         run: cf deploy ./dist --message "YUFA Finance 1.4.17 — YUFA Ascend identity"
         env:
