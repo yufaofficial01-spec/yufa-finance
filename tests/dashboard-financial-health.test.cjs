@@ -28,6 +28,12 @@ test('Tombol Kelola Dompet di Beranda membuka halaman Dompet yang sama dengan na
   assert.doesNotMatch(renderer, /navigateToPage\('settings'\)[\s\S]{0,180}stage8-wallets-anchor/);
 });
 
+test('Skor yang belum tersedia memakai tampilan netral, bukan indikator bahaya', () => {
+  const dashboard = blockBetween('function _dashboardHealthMeta(', 'function buildDashboardHTML(');
+  assert.match(dashboard, /score === null \|\| score === undefined/);
+  assert.match(dashboard, /text-yufa-secondary/);
+});
+
 test('Financial health score hanya memakai indikator finansial yang tersedia', () => {
   const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
   assert.match(engine, /savingsRate/);
