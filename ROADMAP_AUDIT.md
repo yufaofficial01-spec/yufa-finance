@@ -4,7 +4,7 @@ Audit basis: the 1.2.4 release candidate, new cloud outbox/family workspace impl
 
 | Stage | Scope | Current status |
 |---|---|---|
-| 1 | Financial engine, calculations, CRUD regression | Existing financial engine retained. Included regression suites pass; browser/device acceptance still needs real-device validation. |
+| 1 | Financial engine, calculations, CRUD regression | **VERIFIED SUCCESS (2026-11-29):** Chromium runtime suites Stage 5–7 passed 62/62 (21 engine, 18 wallet CRUD, 23 transaction CRUD). Evidence: `docs/STAGE1_FINANCIAL_ENGINE_VERIFICATION_2026-11-29.md`. |
 | 2 | Schema/versioning, multi-user/family-ready model | Personal data remains owner-scoped. Additive family spaces, members, invitations, shared finance snapshot tables and role model are now present in Supabase with RLS. |
 | 3 | Supabase Auth | Email registration/login/reset/session and Google OAuth code path are present. Google provider credentials and redirect allow-list remain external configuration. |
 | 4 | Cloud sync, conflicts, retry, status | Revision-guarded cloud writes, bounded retries, explicit baseline confirmation and durable per-account IndexedDB outbox are implemented. Outbox replays on reconnect/sign-in; ambiguous commits are reconciled and revision conflicts are preserved, not overwritten. |
