@@ -86,7 +86,33 @@
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
-  <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.dispatchEvent(new Event('yufa:supabase-sdk-ready'))" onerror="(function(){var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Layanan autentikasi gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'})()"></script>
+  <script>
+    (function () {
+      const sources = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+      let loading = false, loaded = false;
+      function ready() { if (loaded) return; loaded = true; window.YUFA_SUPABASE_SDK_STATUS = 'ready'; window.dispatchEvent(new Event('yufa:supabase-sdk-ready')); }
+      async function loadSdk() {
+        if (loaded || loading || navigator.onLine === false) return;
+        loading = true;
+        for (const src of sources) {
+          const ok = await new Promise((resolve) => {
+            const script = document.createElement('script'); let settled = false;
+            const finish = (success) => { if (settled) return; settled = true; clearTimeout(timeout); script.onload = script.onerror = null; if (!success) script.remove(); resolve(success && window.supabase && typeof window.supabase.createClient === 'function'); };
+            const timeout = setTimeout(() => finish(false), 12000);
+            script.src = src; script.async = true; script.crossOrigin = 'anonymous'; script.onload = () => finish(true); script.onerror = () => finish(false); document.head.appendChild(script);
+          });
+          if (ok) { ready(); loading = false; return; }
+        }
+        loading = false; window.YUFA_SUPABASE_SDK_STATUS = 'unavailable';
+        const panel = document.getElementById('yufa-login-panel');
+        if (panel) panel.textContent = 'Layanan login belum dapat dijangkau. Aplikasi akan mencoba kembali otomatis saat koneksi tersedia.';
+      }
+      window.addEventListener('online', loadSdk); window.addEventListener('focus', loadSdk);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSdk(); });
+      setInterval(() => { if (!loaded && navigator.onLine !== false) loadSdk(); }, 30000);
+      loadSdk();
+    })();
+  </script>
   <script src="cloud/supabase-config.js"></script>
   <script src="storage/cloud-outbox.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
@@ -755,7 +781,6 @@
             <p class="text-sm text-yufa-secondary">Masuk untuk melanjutkan ke ruang keuanganmu.</p>
           </div>
           <div id="yufa-login-panel" aria-live="polite"><p class="text-center text-sm text-yufa-secondary">Menyiapkan halaman masuk…</p></div>
-          <div class="rounded-2xl border border-yufa-border bg-yufa-surface p-4"><p class="text-sm font-bold text-yufa-primary">Pasang aplikasi di Android</p><p class="mt-1 text-[11px] text-yufa-secondary">Buka YUFA Finance seperti aplikasi langsung dari layar utama.</p><button id="yufa-login-install-app" class="yufa-dashboard-action mt-3 w-full" type="button">Pasang YUFA Finance</button><p id="yufa-login-install-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite">Jika belum muncul dialog, buka halaman ini di Google Chrome lalu pilih menu ⋮ → Instal aplikasi atau Tambahkan ke layar utama.</p></div>
         </div>
       </div>
     </section>
@@ -8202,30 +8227,6 @@
        ======================================================================= */
     const STAGE13_EXPORT_FORMAT = 'yufa-finance-backup';
     const STAGE13_EXPORT_VERSION = 1;
-    let _yufaDeferredInstallPrompt = null;
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      _yufaDeferredInstallPrompt = event;
-      ['yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = false; button.textContent = 'Pasang YUFA Finance'; } });
-    });
-    window.addEventListener('appinstalled', () => {
-      _yufaDeferredInstallPrompt = null;
-      ['yufa-login-install-status'].forEach((id) => { const status = document.getElementById(id); if (status) status.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.'; });
-      ['yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = true; button.textContent = 'Aplikasi sudah terpasang'; } });
-    });
-    async function _yufaRunInstallPrompt(statusElement) {
-      if (_yufaDeferredInstallPrompt) {
-        const promptEvent = _yufaDeferredInstallPrompt; _yufaDeferredInstallPrompt = null;
-        try { await promptEvent.prompt(); const choice = await promptEvent.userChoice; if (statusElement) statusElement.textContent = choice?.outcome === 'accepted' ? 'Pemasangan disetujui. Ikuti petunjuk Android hingga selesai.' : 'Pemasangan belum disetujui. Gunakan menu Chrome ⋮ untuk mencoba lagi.'; }
-        catch (_) { if (statusElement) statusElement.textContent = 'Dialog pemasangan tidak tersedia. Buka menu Chrome ⋮ lalu pilih Instal aplikasi atau Tambahkan ke layar utama.'; }
-      } else if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true) {
-        if (statusElement) statusElement.textContent = 'YUFA Finance sudah berjalan dalam mode aplikasi.';
-      } else if (statusElement) {
-        statusElement.textContent = 'Di Android: buka halaman ini di Google Chrome, tekan menu ⋮ di kanan atas, lalu pilih Instal aplikasi. Jika pilihan itu tidak ada, pilih Tambahkan ke layar utama. Jangan gunakan tab penyamaran.';
-      }
-    }
-    document.getElementById('yufa-login-install-app')?.addEventListener('click', () => _yufaRunInstallPrompt(document.getElementById('yufa-login-install-status')));
-
     function _stage13Download(filename, content, mimeType) {
       try {
         if (window.YufaNative && typeof window.YufaNative.saveTextFile === 'function') {
