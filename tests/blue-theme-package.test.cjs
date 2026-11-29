@@ -28,5 +28,5 @@ check('Settings surface visual polish is present', /\.yufa-settings-section[\s\S
 check('Login panel primary accent is blue', /--yufa-primary,#2563eb/.test(css));
 check('PWA browser theme color is blue', manifest.theme_color === '#071426');
 check('PWA splash background color is blue', manifest.background_color === '#071426');
-check('Service worker cache bumped', /yufa-finance-shell-v20/.test(sw));
+check('Service worker cache bumped', /yufa-finance-shell-v21/.test(sw));
 console.log('blue-theme-package: 20/20 assertions passed');
