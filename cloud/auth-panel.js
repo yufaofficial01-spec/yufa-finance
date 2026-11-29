@@ -287,9 +287,20 @@
         syncStatus.textContent = 'Memproses permintaan sinkronisasi…';
         try { await action(); }
         catch (error) {
-          syncStatus.textContent = error && (error.code === 'REVISION_CONFLICT' || /^(ALIGNMENT_|BACKUP_|RESTORE_)/.test(String(error.code || '')))
-            ? error.message
-            : 'Sinkronisasi belum berhasil. Periksa koneksi, sesi, dan kebijakan akses Supabase.';
+          const cause = error && error.cause ? error.cause : null;
+          const code = String(error && error.code || cause && cause.code || 'UNKNOWN_SYNC_ERROR');
+          const detail = String(cause && cause.message || error && error.message || '').trim();
+          if (/^(ALIGNMENT_|BACKUP_|RESTORE_)/.test(code) || code === 'REVISION_CONFLICT') {
+            syncStatus.textContent = detail || 'Proses sinkronisasi perlu diperiksa kembali.';
+          } else if (code === 'AUTH_REQUIRED' || code === 'AUTH_SESSION_FAILED' || code === 'AUTH_SESSION_REFRESH_FAILED') {
+            syncStatus.textContent = 'Sesi akun pada perangkat ini tidak valid atau kedaluwarsa. Masuk kembali, lalu ulangi pemulihan. (' + code + ')';
+          } else if (code === 'CLOUD_READ_FAILED') {
+            syncStatus.textContent = 'Supabase menolak pembacaan data cloud. Periksa sesi dan izin SELECT/RLS. Detail: ' + (detail || code);
+          } else if (code === 'CLOUD_SAVE_FAILED') {
+            syncStatus.textContent = 'Supabase menolak penyimpanan data. Periksa izin RPC/INSERT/UPDATE dan RLS. Detail: ' + (detail || code);
+          } else {
+            syncStatus.textContent = 'Sinkronisasi gagal [' + code + ']. ' + (detail || 'Periksa koneksi internet dan sesi akun.');
+          }
           if (options.onError) options.onError(error);
         } finally { setBusy(false); }
       });
@@ -771,7 +782,9 @@
         if (!latestRemote.exists || Number(latestRemote.document.revision) !== Number(remote.document.revision) || !samePayload(remote.document, latestRemote.document)) {
           throw Object.assign(new Error('Backup cloud berubah saat proses berlangsung. Pemulihan dibatalkan agar tidak memakai snapshot yang kedaluwarsa.'), { code: 'REVISION_CONFLICT' });
         }
-        if (!options.replaceLocalDocument(remote.document)) throw new Error('Local restore failed');
+        if (!options.replaceLocalDocument(remote.document)) {
+          throw Object.assign(new Error('Perangkat gagal menerapkan data cloud ke penyimpanan lokal. Data cloud tidak diubah; cadangan lokal terverifikasi tetap tersedia.'), { code: 'RESTORE_LOCAL_APPLY_FAILED' });
+        }
         if (!samePayload(localPayload(), remote.document)) throw Object.assign(new Error('Data sudah diterapkan tetapi verifikasi lokal belum cocok. Jangan melakukan perubahan lanjutan sebelum memeriksa ulang.'), { code: 'RESTORE_LOCAL_VERIFY_FAILED' });
         await enableAutoSync();
         syncStatus.textContent = 'Backup cloud berhasil dipulihkan dan diverifikasi di perangkat ini. Auto Sync aktif. Revisi cloud: ' + remote.document.revision + '.';
