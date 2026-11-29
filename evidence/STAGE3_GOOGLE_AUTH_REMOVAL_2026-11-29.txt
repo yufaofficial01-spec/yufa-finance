@@ -25,3 +25,9 @@ Not changed / not claimed:
 - Hosted Supabase Google provider dashboard toggle was not modified; the connected interface does not expose hosted Auth provider settings.
 - No users, passwords, email identities, finance rows, schema, or production deployment were modified.
 - Real email delivery and live account lifecycle remain unverified.
+
+
+1.4.5 cache refresh addendum:
+- The uploaded 1.4.4 package still contained service-worker cache v8.
+- Build 1.4.5 changes the shell cache to v9; activation removes prior yufa-finance-* caches and claims clients.
+- This is intended to force installed clients to retrieve the current auth panel. Live deployment and on-device confirmation remain pending.
