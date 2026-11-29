@@ -27,7 +27,7 @@ Production Worker before this patch: yufa-finance / version c9425f2f-64f9-4da7-9
    - Login and Admin Center now use the shared retry classifier for transient HTTP/network failures.
    - Credentials and non-transient invalid-credential responses are not rewritten as network errors.
 
-5. **Deployment verification** — The deployment workflow now checks the Worker health route, homepage, all same-origin vendor assets, and the Supabase Auth health route through the proxy before treating the deployment as healthy.
+5. **Deployment verification** — The deployment workflow checks the Worker health route, homepage, all same-origin vendor assets, and the Supabase Auth health route through the proxy using the existing browser publishable key. The first probe returned HTTP 401 because the health check omitted that required API-key header; the probe was updated to send the same public headers as the app client.
 
 ## Preserved
 

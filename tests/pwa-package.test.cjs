@@ -59,3 +59,6 @@ const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-
 assert.match(pagesWorkflow, /cp worker\.js dist\/_worker\.js/);
 assert.match(pagesWorkflow, /vendor\/supabase\.js/);
 assert.match(pagesWorkflow, /supabase\/auth\/v1\/health/);
+
+assert.ok(workflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
+assert.ok(pagesWorkflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));

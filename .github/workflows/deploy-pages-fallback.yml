@@ -109,7 +109,9 @@ jobs:
             curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
             echo "  OK: $asset"
           done
-          proxy_health=$(curl --fail --silent --show-error --location "$BASE_URL/supabase/auth/v1/health")
+          SUPABASE_PUBLIC_KEY=$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')
+          proxy_health=$(curl --fail --silent --show-error --location -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
+          unset SUPABASE_PUBLIC_KEY
           echo "$proxy_health"
           echo "Pages fallback and same-origin cloud proxy smoke test passed."
 
