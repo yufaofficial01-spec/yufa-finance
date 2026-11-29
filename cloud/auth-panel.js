@@ -416,10 +416,10 @@
       syncStatus.textContent = 'Data cloud berhasil dipulihkan ke perangkat ini. Revisi cloud: ' + remote.document.revision + '.';
     }
     function renderSyncActions() {
+      // Cloud controls are intentionally hidden from the account UI.
+      // Keep the internal alignment/restore handlers and automatic sync lifecycle intact.
       syncArea.replaceChildren();
-      syncButton('Samakan perangkat ke cloud & aktifkan Auto Sync', alignDeviceToCloud);
-      syncButton('Pulihkan data dari cloud (mengganti data perangkat)', restoreCloudToDevice);
-      syncArea.hidden = false;
+      syncArea.hidden = true;
     }
 
     async function refreshSession() {
