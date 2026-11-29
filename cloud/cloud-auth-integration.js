@@ -57,5 +57,9 @@
   function mountAccountTools(target) {
     return !!(mounted && typeof mounted.mountAccountTools === 'function' && mounted.mountAccountTools(target));
   }
-  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, mountAccountTools });
+  function mountAdminTools(target) {
+    if (!mounted || typeof mounted.mountAdminTools !== 'function') return Promise.resolve(false);
+    return Promise.resolve(mounted.mountAdminTools(target));
+  }
+  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, mountAccountTools, mountAdminTools });
 })(typeof window !== 'undefined' ? window : globalThis);
