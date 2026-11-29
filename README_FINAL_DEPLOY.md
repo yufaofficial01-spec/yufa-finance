@@ -1,4 +1,8 @@
-# YUFA Finance — Engineering Build 1.4.1
+# YUFA Finance — Engineering Build 1.4.5
+
+## Current account authentication policy
+
+YUFA Finance uses YUFA email/password accounts only. Google sign-in and Google OAuth are not part of the current application. Email confirmation, password recovery/update, personal/family account paths, and Supabase sessions are retained. The service-worker shell cache is v9 so installed clients invalidate previously cached login assets.
 
 ## Package contents
 
