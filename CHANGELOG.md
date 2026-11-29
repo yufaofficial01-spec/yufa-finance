@@ -1,0 +1,77 @@
+# Changelog
+
+## 1.4.2 — Blue & Playful Visual Refresh (2026-11-29)
+
+- Reworked dark mode into a midnight-blue palette with electric-blue accents and subtle cyan ambience.
+- Reworked light mode into a soft sky-blue palette with clear, high-contrast surfaces.
+- Added restrained gradient depth to the app background, cards, settings sections, and menu tiles.
+- Updated the login panel, browser theme color, PWA manifest colors, and service-worker cache version.
+- Preserved the existing light/dark toggle, application layout, finance semantics, navigation, state model, and all feature modules.
+
+## 1.4.1 (2026-11-29)
+
+- Fixed Smart Paste's Edit Draft Transaction wallet picker: it now shows each actual wallet name, wallet-type icon, identity color, and opening balance instead of exposing internal wallet IDs as labels. The saved transaction still stores the stable wallet ID.
+- Replaced raw hexadecimal wallet-color choices with eight named color options, each shown with a matching circular color swatch and a short description. Existing custom saved colors remain selectable and are labelled as a saved custom color.
+- Kept wallet records, transaction references, financial calculations, storage schema, and Supabase schema unchanged.
+- Bumped the service-worker shell cache to v4 so deployed clients fetch the updated interface.
+- Added 20 UI regression assertions; all 230+ assertions across 16 unique Node test scripts pass.
+
+## 1.4.0 (2026-11-29)
+
+- Added a first-screen account entry with YUFA email/password login and Google OAuth; local-only mode remains available if the user chooses to continue without an account.
+- Moved sign-out to Settings and kept account sync/family tools accessible there after login.
+- Removed the Auto Sync checkbox. Matching local/cloud baselines activate automatic sync after login; an empty cloud account is seeded from the local device automatically when no offline write is pending; mismatches remain protected and require the explicit backed-up device-to-cloud alignment flow.
+- Reorganized the bottom navigation to Beranda, Transaksi, Menu (center), Analisis, and Pengaturan.
+- Moved Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, and Kategori into the center Menu hub.
+- Reorganized settings into collapsible sections and separated application preferences from finance feature pages.
+- Kept existing financial state schema, calculations, local storage keys, and Supabase schema unchanged.
+- Bumped service-worker shell cache to v3 to ensure clients fetch the redesigned app.
+- Added 30 navigation/auth regression assertions; full included test suite passes.
+
+## 1.3.3 (2026-11-29)
+
+- Added a dedicated device-to-cloud alignment action for the confirmed local-device source of truth.
+- Before replacing a different cloud snapshot, downloads one JSON backup containing both the complete local snapshot and the previous cloud snapshot; no cloud write occurs until the user confirms after the download prompt.
+- Verifies the saved cloud payload by reading it back before enabling Auto Sync. Revision changes abort alignment rather than overwrite a newer cloud version.
+- Includes any pending offline outbox snapshot in the combined backup and clears that per-account queue only after the backup download is initiated and the user confirms, preventing stale replay.
+- Existing restore-from-cloud action remains separate and explicitly destructive to local state only after confirmation.
+- Automated test suite: 180 assertions passed. Real authenticated-browser testing and deployment are still outstanding.
+
+## 1.3.2 (2026-11-29)
+
+- Reconcile stale Auto Sync revisions against the current cloud snapshot before pausing. If local and cloud payloads are identical, adopt the latest revision and keep Auto Sync enabled.
+- Keep Auto Sync enabled after transient/network save failures; report the pending state instead of silently unchecking the control.
+- Preserve the safety pause when cloud and local payloads genuinely differ.
+
+# Changelog
+
+## 1.3.0 — 2026-11-29
+
+- Added durable IndexedDB cloud outbox with per-user isolation, replay on reconnect/sign-in, ambiguous-commit reconciliation and conflict preservation.
+- Added family workspaces, role-scoped membership, one-time hashed invitation codes, invitation acceptance and shared finance snapshots with optimistic revision checks.
+- Added additive Supabase migrations and live RLS/permission hardening; existing personal finance rows were preserved.
+- Added service-worker cache v2 and offline caching for the cloud outbox module.
+- Rebuilt the extracted main inline JS artifact from the current HTML entrypoint.
+- Automated verification: 170 assertions pass; JavaScript syntax checks pass.
+
+## 1.2.4 — 2026-11-29
+
+- Retained financial engine, verified backup, migration preflight, Auth panel, manual cloud sync, PWA shell and earlier Auto Sync fixes.
+
+
+## 1.3.1 - Auto Sync continuity fix
+
+- Manual cloud save no longer disables Auto Sync when the user cancels the confirmation.
+- When a manual save proceeds, Auto Sync is paused to prevent concurrent revision writes, then revalidated and re-enabled automatically after the save.
+- If the manual save cannot be reconciled safely, Auto Sync remains off rather than risking an overwrite.
+
+
+## 1.4.3 — Login Choice & Family Menu Access (2026-11-29)
+
+- Added a first-screen account choice flow with exactly three entry options: Akun Pribadi, Akun Keluarga, and Masuk dengan Google.
+- Email/password fields are shown only after choosing a personal or family account. Family sign-in uses the existing Supabase Auth identity and exposes existing family workspace membership tools after sign-in.
+- Removed the fourth local-only continuation option from the login screen, as requested. Existing local financial records are not deleted or reset.
+- Logout returns the login panel to the three-choice screen.
+- Added a Keluarga tile to the Menu hub. It opens the existing account/family workspace section in Settings rather than duplicating family management logic.
+- Bumped the app version to 1.4.3 and the PWA shell cache to v6.
+- No Supabase schema, RLS, production data, or Cloudflare deployment changes.

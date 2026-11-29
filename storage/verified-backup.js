@@ -1,0 +1,15 @@
+/* Stage 1F-C5.1: verified backup envelope. No storage access; caller injects a read-only snapshot. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.YufaVerifiedBackup=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const FORMAT='yufa-finance-verified-legacy-backup';
+const VERSION=2;
+const REQUIRED=['state','reports','onboarding'];
+function fail(code,message){const e=new Error(message);e.code=code;return e;}
+function bytes(text){return new TextEncoder().encode(text);}
+function hex(buffer){return Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('');}
+async function digest(text,cryptoApi){const c=cryptoApi||(typeof crypto!=='undefined'?crypto:null);if(!c||!c.subtle||typeof c.subtle.digest!=='function')throw fail('CRYPTO_UNAVAILABLE','Web Crypto SHA-256 is unavailable in this context.');return 'sha256-'+hex(await c.subtle.digest('SHA-256',bytes(text)));}
+function validateRaw(raw){if(!raw||typeof raw!=='object'||Array.isArray(raw))throw fail('RAW_INVALID','Raw snapshot must be an object.');for(const k of REQUIRED){if(!(k in raw))throw fail('RAW_KEY_MISSING','Snapshot key missing: '+k);if(raw[k]!==null&&typeof raw[k]!=='string')throw fail('RAW_VALUE_INVALID','Snapshot values must be exact strings or null.');}}
+async function build(preflight,cryptoApi){if(!preflight||preflight.ok!==true||!preflight.manifest)throw fail('PREFLIGHT_INVALID','A successful preflight is required.');validateRaw(preflight.raw);const digests={};for(const k of REQUIRED)digests[k]=preflight.raw[k]===null?null:await digest(preflight.raw[k],cryptoApi);const payload={format:FORMAT,version:VERSION,createdAt:new Date().toISOString(),keys:preflight.manifest.keys,manifest:preflight.manifest,raw:preflight.raw,integrity:{algorithm:'SHA-256',digests}};return JSON.stringify(payload,null,2);}
+async function verify(text,cryptoApi){let p;try{p=JSON.parse(text);}catch(_){throw fail('BACKUP_JSON_INVALID','Backup file is not valid JSON.');}if(!p||p.format!==FORMAT||p.version!==VERSION)throw fail('BACKUP_FORMAT_UNSUPPORTED','Backup format or version is not supported.');validateRaw(p.raw);if(!p.integrity||p.integrity.algorithm!=='SHA-256'||!p.integrity.digests)throw fail('BACKUP_DIGEST_MISSING','SHA-256 integrity data is missing.');const actual={};for(const k of REQUIRED){actual[k]=p.raw[k]===null?null:await digest(p.raw[k],cryptoApi);if(actual[k]!==p.integrity.digests[k])throw fail('BACKUP_DIGEST_MISMATCH','Integrity check failed for '+k+'.');const expectedLength=p.manifest&&p.manifest.lengths&&p.manifest.lengths[k];const length=p.raw[k]===null?0:p.raw[k].length;if(expectedLength!==length)throw fail('BACKUP_LENGTH_MISMATCH','Length check failed for '+k+'.');}return Object.freeze({ok:true,format:p.format,version:p.version,createdAt:p.createdAt,algorithm:'SHA-256',verifiedKeys:Object.freeze([...REQUIRED]),digests:Object.freeze(actual),manifest:p.manifest,raw:p.raw});}
+return Object.freeze({FORMAT,VERSION,REQUIRED:Object.freeze([...REQUIRED]),digest,build,verify});
+});

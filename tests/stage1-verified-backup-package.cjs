@@ -1,0 +1,3 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'..');const m=fs.readFileSync(path.join(root,'storage/verified-backup.js'),'utf8'),h=fs.readFileSync(path.join(root,'YUFA_Finance.html'),'utf8'),i=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.match(m,/SHA-256/);assert.match(m,/subtle\.digest/);assert.match(m,/BACKUP_DIGEST_MISMATCH/);assert.match(m,/REQUIRED=\['state','reports','onboarding'\]/);assert.doesNotMatch(m,/localStorage|indexedDB|setItem|removeItem|\.clear\s*\(/);assert.doesNotMatch(h,/verified-backup\.js|YufaVerifiedBackup/);assert.equal(h,i);console.log('stage1-verified-backup-package: 7/7 assertions passed');

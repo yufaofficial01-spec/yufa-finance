@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict');
+const Adapter=require('../cloud/supabase-cloud-adapter.js');
+let queued=null,revision=0,rpcCalls=0,remoteState={a:1};
+const oldOutbox=global.YufaCloudOutbox,oldNavigator=Object.getOwnPropertyDescriptor(global,'navigator');
+global.YufaCloudOutbox={async put(userId,document){queued={userId,document,status:'pending'};return{queuedAt:'now'};},async get(userId){return queued&&queued.userId===userId?queued:null;},async remove(){queued=null;},async mark(userId,status,detail){queued.status=status;queued.detail=detail;return queued;}};
+Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:false}});
+const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}}};}},from(){return{select(){return{maybeSingle:async()=>({data:revision?{state:remoteState,reports:[],onboarding_complete:false,revision,updated_at:'now'}:null,error:null})};}};},async rpc(name,args){rpcCalls++;revision=args.p_expected_revision+1;return{data:{ok:true,revision,updated_at:'now'},error:null};}};
+(async()=>{
+ const cloud=Adapter.create(client),doc={state:{a:1},reports:[],onboardingComplete:false,expectedRevision:0};
+ const offline=await cloud.saveMyData(doc);assert.equal(offline.queued,true);assert.equal(queued.userId,'user-1');assert.equal(rpcCalls,0);
+ const status=await cloud.pendingWriteStatus();assert.equal(status.status,'pending');
+ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true}});
+ const replay=await cloud.replayQueuedWrites();assert.equal(replay.replayed,true);assert.equal(replay.revision,1);assert.equal(queued,null);assert.equal(rpcCalls,1);
+ revision=3;remoteState={a:2};queued={userId:'user-1',document:{...doc,expectedRevision:1},status:'pending'};
+ const conflict=await cloud.replayQueuedWrites();assert.equal(conflict.conflict,true);assert.equal(queued.status,'conflict');
+ remoteState={a:1};queued={userId:'user-1',document:{...doc,expectedRevision:1},status:'pending'};
+ const reconciled=await cloud.replayQueuedWrites();assert.equal(reconciled.alreadyCommitted,true);assert.equal(queued,null);
+ queued={userId:'user-1',document:{...doc,expectedRevision:3},status:'conflict'};
+ const cleared=await cloud.clearPendingWrite();assert.equal(cleared.ok,true);assert.equal(queued,null);
+ assert.equal(typeof cloud.createFamilySpace,'function');assert.equal(typeof cloud.createFamilyInvitation,'function');assert.equal(typeof cloud.acceptFamilyInvitation,'function');
+ console.log('cloud-adapter: 13/13 assertions passed');
+})().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});

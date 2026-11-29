@@ -1,0 +1,65 @@
+# YUFA Finance — Engineering Build 1.4.1
+
+## Package contents
+
+Upload the **contents** of this folder to the confirmed Cloudflare Worker `yufa-finance`, preserving root paths. Do not upload to `yufa-finance1`.
+
+## Important safety notes
+
+- Supabase project configured in the browser remains `yufa-finance-dev` and uses a publishable key only.
+- Existing personal finance rows remain intact. New family tables are additive and isolated behind RLS.
+- Auto Sync no longer uses a checkbox. After login, it activates automatically when local and cloud snapshots already match, and it seeds the local snapshot automatically if the cloud account is empty and has no pending offline write. If existing cloud data differs, use the backed-up device-to-cloud alignment action from Settings and review the backup before confirming. Do not restore cloud over local data unless that is explicitly intended.
+- Family data is separate from personal data. The app does not copy personal data into a family workspace unless the user explicitly chooses the family snapshot action.
+- Family invitations store only a SHA-256 digest; the one-time plaintext code is shown to the creator to share privately and expires after 72 hours by default.
+- Do not put service-role/secret keys, Google client secrets or VAPID private keys in browser files.
+
+## Included
+
+- Financial app and existing modules.
+- Supabase Auth, revision-safe personal cloud sync and durable per-account offline outbox.
+- Family workspaces, member roles, one-time invitations and separate shared finance snapshots.
+- Verified local backup, migration preflight, PWA shell and offline asset cache.
+- Supabase migrations, QA report, roadmap audit and tests.
+
+## Release gates
+
+See `NEXT_REQUIRED_ACTIONS.md`. In particular, the candidate ZIP has not been deployed to Cloudflare; upload the contents to `yufa-finance` once. Enable leaked-password protection and configure Auth redirects after the final HTTPS origin is set. Push notifications and monitoring still need server-side configuration and real-device acceptance.
+
+
+## Update 1.3.2
+Upload the contents of this folder to the existing `yufa-finance` Worker assets. This update changes only client-side Auto Sync conflict handling; it does not require a Supabase migration.
+
+
+## Update 1.3.3 — safe initial Auto Sync alignment
+
+After signing in, if local and cloud data differ, use **Samakan perangkat ke cloud & aktifkan Auto Sync**. The app first downloads a JSON backup containing the current device snapshot, previous cloud snapshot, and any pending offline snapshot. After confirmation, the pending queue is cleared so it cannot replay stale data. Continue only after saving that file. The app then writes the device snapshot to the currently authenticated account, reads it back, verifies full payload equality, and only then enables Auto Sync. A cloud revision race aborts the operation. Offline queued data that differs from the current device snapshot is held rather than replayed.
+
+This is a client-side package change; no Supabase migration is required. The account-specific live flow still needs to be tested in the signed-in browser after upload.
+
+
+## Update 1.4.0 — navigation and account entry redesign
+
+- The first screen now offers YUFA Finance email/password login and Google login. A local-only continuation remains available to preserve offline/local use.
+- Logout is in Settings. Account sync and family workspace tools remain reachable from the account section in Settings.
+- Bottom navigation is now Beranda, Transaksi, Menu, Analisis, and Pengaturan. Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, and Kategori are opened from the center Menu hub.
+- Settings sections use expandable/collapsible disclosure rows.
+- No financial schema, storage keys, calculations, or Supabase migrations were changed for this redesign.
+- Service worker cache is v3. Upload the complete package contents to the existing `yufa-finance` Worker.
+
+
+## Update 1.4.1 — wallet UI consistency
+
+- Smart Paste draft editing displays wallet names, type icons, identity colors, and opening balances using wallet records already stored in the app. The internal wallet ID remains the saved reference and is not displayed as the user-facing label.
+- Wallet color selection uses named swatches: Hijau Zamrud, Biru, Ungu, Jingga, Biru Langit, Merah Muda, Toska, and Abu-abu. Existing custom saved colors are preserved.
+- Service worker cache is v4. Upload the complete package contents to the existing `yufa-finance` Worker. No Supabase migration is required.
+
+## Latest visual update: 1.4.2
+
+Use this package as the latest build. It retains the 1.4.1 wallet selector and wallet color-label improvements, plus the 1.4.0 account/navigation redesign, and adds the blue/fun visual refresh. Upload the complete ZIP contents to the existing Cloudflare Worker `yufa-finance` (not `yufa-finance1`). The service-worker cache was bumped to `yufa-finance-shell-v5`; after deployment, reload the app so the new shell is installed. No deployment is performed by this package build.
+
+
+## Update 1.4.3 — login and family access
+
+This local revision adds the three-choice login entry screen (Akun Pribadi, Akun Keluarga, Masuk dengan Google), removes the extra offline continuation option, returns to the choice screen after logout, and adds a Keluarga tile to the Menu hub. The family tile routes to the existing account/family workspace tools in Settings. The app version is 1.4.3 and the service-worker shell cache is `yufa-finance-shell-v6`.
+
+This ZIP has **not** been deployed. No Supabase schema or data changes are required. Deploy only after reviewing the repository and accepting the remaining auth/provider and browser verification gates.
