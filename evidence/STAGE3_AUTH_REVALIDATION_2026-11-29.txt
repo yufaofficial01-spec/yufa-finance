@@ -8,7 +8,7 @@ Dedicated auth recovery assertions: 12/12
 Live Auth config: NOT VERIFIED (connector does not expose hosted Auth settings)
 Public Auth settings probe: unavailable (execution environment DNS resolution failed)
 Real email delivery: NOT TESTED
-Google OAuth round-trip: NOT TESTED
+Google OAuth: REMOVED FROM APPLICATION; hosted provider toggle not modified
 Real account signup/login/reset/update: NOT TESTED
 No live user, email, Auth configuration, database data, or Cloudflare deployment changed.
 Release status: NOT A PRODUCTION RELEASE; Stage 3 remains IN PROGRESS.
