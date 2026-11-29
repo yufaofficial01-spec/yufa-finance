@@ -43,7 +43,8 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
-  assert.doesNotMatch(panelSource, /Google|OAuth|signInWithGoogle/);
+  assert.doesNotMatch(panelSource, /OAuth|signInWithGoogle/);
+  assert.match(panelSource, /alamat email aktif yang terhubung dengan akun Google\\/Gmail/);
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
