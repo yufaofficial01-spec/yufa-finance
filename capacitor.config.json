@@ -1,0 +1,15 @@
+{
+  "appId": "com.yufa.finance",
+  "appName": "YUFA Finance",
+  "webDir": "www",
+  "server": {
+    "url": "https://yufa-finance.yufaofficial01.workers.dev",
+    "cleartext": false,
+    "allowNavigation": [
+      "yufa-finance.yufaofficial01.workers.dev"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
