@@ -159,6 +159,17 @@
       return { ok: true };
     }
 
+    async function getAdminOverview() {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before opening the admin center.');
+      const result = await client.rpc('yufa_admin_overview');
+      if (result.error) throw cloudError('ADMIN_ACCESS_DENIED', 'Admin Center is not available for this account.', result.error);
+      if (!result.data || typeof result.data !== 'object' || !Array.isArray(result.data.users)) {
+        throw cloudError('ADMIN_INVALID_RESPONSE', 'Admin Center returned an invalid response.');
+      }
+      return result.data;
+    }
+
     async function fetchMyData() {
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accessing cloud data.');
@@ -344,7 +355,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
