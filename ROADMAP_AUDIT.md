@@ -51,3 +51,7 @@ No production Worker was overwritten by this build. No personal finance data was
 ## 1.3.1 continuity patch
 
 Manual cloud save now preserves the user's Auto Sync preference: cancel leaves it untouched; confirmed save pauses background sync to avoid revision races and revalidates/re-enables it automatically after success. If the baseline cannot be verified, Auto Sync stays disabled to protect data.
+
+
+## Dashboard usability follow-up — 1.4.7
+Beranda now provides direct quick access to Dompet, Transaksi, Impian, Anggaran, Tagihan, Laporan, Kategori, and Analisis. Existing calculations and financial records are unchanged. Dedicated debt/receivable tracking remains outside the current app scope.
