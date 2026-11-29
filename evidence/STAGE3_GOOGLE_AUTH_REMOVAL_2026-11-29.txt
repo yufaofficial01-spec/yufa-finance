@@ -1,0 +1,27 @@
+YUFA Finance 1.4.4 — Google sign-in removal
+Date: 2026-11-29
+
+Removed from application source:
+- Google sign-in button and click handler in cloud/auth-panel.js
+- Google OAuth adapter method and export in cloud/supabase-cloud-adapter.js
+- Google-specific auth button CSS
+- Google account wording and obsolete Google Identity Services comments in both HTML entrypoints
+- Google OAuth-specific tests replaced with negative assertions proving no OAuth method is exposed
+
+Retained:
+- YUFA email/password registration and sign-in
+- Email confirmation redirect and password-reset/update flow
+- Personal and family account paths
+- Supabase session persistence and refresh
+- Cloud sync, family workspaces, and all finance data features
+
+Verification:
+- node --test tests/*.test.cjs tests/*.cjs: 30 tests passed, 0 failed
+- cloud/auth-panel.js and cloud/supabase-cloud-adapter.js: node --check passed
+- index.html and YUFA_Finance.html: byte-identical
+- No application source calls signInWithOAuth or exposes signInWithGoogle
+
+Not changed / not claimed:
+- Hosted Supabase Google provider dashboard toggle was not modified; the connected interface does not expose hosted Auth provider settings.
+- No users, passwords, email identities, finance rows, schema, or production deployment were modified.
+- Real email delivery and live account lifecycle remain unverified.
