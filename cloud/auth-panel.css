@@ -18,4 +18,97 @@
 
 .yufa-cloud-auto-sync{display:flex;align-items:center;gap:.55rem;margin-top:.85rem;font-size:.82rem;line-height:1.4;color:var(--yufa-secondary,#94a3b8)}.yufa-cloud-auto-sync input{width:1rem;height:1rem;accent-color:var(--yufa-accent,#4f8cff)}
 
-
+/* Auth theme tokens follow the application's selected theme, not only the OS preference. */
+html[data-theme="dark"] .yufa-auth-panel,
+html[data-theme="dark"] .yufa-auth-panel * {
+  color-scheme: dark;
+}
+html[data-theme="dark"] .yufa-auth-panel {
+  --yufa-surface: #1b2432;
+  --yufa-text: #f1f5f9;
+  --yufa-muted: #c0cada;
+  --yufa-border: #46546a;
+  --yufa-field-bg: #111a28;
+  --yufa-placeholder: #9aa9bd;
+  --yufa-button-bg: #2a374a;
+  --yufa-button-text: #e8eef7;
+  background: var(--yufa-surface);
+  color: var(--yufa-text);
+  border-color: var(--yufa-border);
+}
+html[data-theme="light"] .yufa-auth-panel,
+html:not([data-theme="dark"]) .yufa-auth-panel {
+  color-scheme: light;
+}
+html[data-theme="light"] .yufa-auth-panel,
+html:not([data-theme="dark"]) .yufa-auth-panel {
+  --yufa-surface: #ffffff;
+  --yufa-text: #182230;
+  --yufa-muted: #526176;
+  --yufa-border: #d5dce7;
+  --yufa-field-bg: #f7f9fc;
+  --yufa-placeholder: #66758a;
+  --yufa-button-bg: #eef2f7;
+  --yufa-button-text: #243247;
+  background: var(--yufa-surface);
+  color: var(--yufa-text);
+  border-color: var(--yufa-border);
+}
+.yufa-auth-panel p,
+.yufa-auth-panel .yufa-auth-field {
+  color: var(--yufa-muted, #526176);
+}
+.yufa-auth-panel input {
+  background: var(--yufa-field-bg, #f7f9fc);
+  color: var(--yufa-text, #182230);
+  border-color: var(--yufa-border, #d5dce7);
+  caret-color: var(--yufa-text, #182230);
+}
+.yufa-auth-panel input::placeholder {
+  color: var(--yufa-placeholder, #66758a);
+  opacity: 1;
+}
+.yufa-auth-panel input:-webkit-autofill,
+.yufa-auth-panel input:-webkit-autofill:hover,
+.yufa-auth-panel input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--yufa-text, #182230);
+  transition: background-color 9999s ease-out 0s;
+}
+.yufa-auth-panel button:not(form > button) {
+  background: var(--yufa-button-bg, #eef2f7);
+  color: var(--yufa-button-text, #243247);
+  border-color: var(--yufa-border, #d5dce7);
+}
+.yufa-auth-panel form > button {
+  background: var(--yufa-primary, #2563eb);
+  color: #ffffff;
+  border-color: var(--yufa-primary, #2563eb);
+}
+.yufa-auth-panel input:focus-visible,
+.yufa-auth-panel button:focus-visible {
+  outline: 3px solid #6b9cff;
+  outline-offset: 2px;
+}
+.yufa-auth-panel .yufa-auth-status[data-state="error"] {
+  color: #f87171;
+}
+html[data-theme="light"] .yufa-auth-panel .yufa-auth-status[data-state="error"],
+html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="error"] {
+  color: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .yufa-auth-panel {
+    --yufa-surface: #1b2432;
+    --yufa-text: #f1f5f9;
+    --yufa-muted: #c0cada;
+    --yufa-border: #46546a;
+    --yufa-field-bg: #111a28;
+    --yufa-placeholder: #9aa9bd;
+    --yufa-button-bg: #2a374a;
+    --yufa-button-text: #e8eef7;
+    color-scheme: dark;
+    background: var(--yufa-surface);
+    color: var(--yufa-text);
+    border-color: var(--yufa-border);
+  }
+}
