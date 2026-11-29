@@ -1,8 +1,8 @@
 {
   "id": "./",
   "name": "YUFA Finance",
-  "short_name": "YUFA Finance",
-  "description": "Asisten keuangan pribadi untuk mengelola pemasukan, pengeluaran, dompet, anggaran, impian, dan arus kas.",
+  "short_name": "YUFA",
+  "description": "Kelola keuangan dengan bijak. Raih masa depan lebih baik.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,8 +11,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#071426",
-  "theme_color": "#071426",
+  "background_color": "#0B2D6B",
+  "theme_color": "#0B2D6B",
   "categories": [
     "finance",
     "productivity"
