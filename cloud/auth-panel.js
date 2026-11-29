@@ -294,8 +294,10 @@
             syncStatus.textContent = detail || 'Proses sinkronisasi perlu diperiksa kembali.';
           } else if (code === 'AUTH_REQUIRED' || code === 'AUTH_SESSION_FAILED' || code === 'AUTH_SESSION_REFRESH_FAILED') {
             syncStatus.textContent = 'Sesi akun pada perangkat ini tidak valid atau kedaluwarsa. Masuk kembali, lalu ulangi pemulihan. (' + code + ')';
+          } else if (code === 'CLOUD_READ_NETWORK_FAILED') {
+            syncStatus.textContent = 'Perangkat gagal menjangkau layanan Supabase setelah percobaan ulang. Periksa koneksi, DNS, atau pemblokiran jaringan. Detail: ' + (detail || code);
           } else if (code === 'CLOUD_READ_FAILED') {
-            syncStatus.textContent = 'Supabase menolak pembacaan data cloud. Periksa sesi dan izin SELECT/RLS. Detail: ' + (detail || code);
+            syncStatus.textContent = 'Supabase mengembalikan kesalahan saat membaca data cloud. Periksa sesi dan izin SELECT/RLS. Detail: ' + (detail || code);
           } else if (code === 'CLOUD_SAVE_FAILED') {
             syncStatus.textContent = 'Supabase menolak penyimpanan data. Periksa izin RPC/INSERT/UPDATE dan RLS. Detail: ' + (detail || code);
           } else {
@@ -376,6 +378,8 @@
         autoSyncRevision = remoteRevision;
         lastObservedSignature = syncFingerprint(applied);
         syncStatus.textContent = 'Data terbaru dari perangkat lain berhasil diterapkan otomatis. Revisi cloud: ' + remoteRevision + '.';
+        const notifyDevice = doc.defaultView && doc.defaultView.YUFA_NOTIFY_DEVICE;
+        if (typeof notifyDevice === 'function') Promise.resolve(notifyDevice('YUFA Finance', 'Data akun Anda diperbarui dari perangkat lain.', 'yufa-cloud-update-' + remoteRevision)).catch(() => {});
         return true;
       } catch (error) {
         syncStatus.textContent = 'Pembaruan dari cloud tertunda. Data perangkat tetap dipertahankan; sistem akan mencoba kembali otomatis.';
