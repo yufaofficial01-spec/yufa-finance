@@ -36,7 +36,7 @@ Local revision: 1.4.3
 - Security Advisor: leaked-password protection is disabled (WARN).
 - Performance Advisor: six unused-index informational notices.
 - Health Advisor: no findings.
-- Auth provider/redirect configuration could not be read through the available Supabase connector; Google OAuth remains unverified.
+- Auth URL/SMTP configuration could not be read through the available Supabase connector. The application no longer includes a third-party OAuth login path; the hosted Google provider toggle is not exposed by the connector.
 - No schema, RLS, Auth settings, or data were changed.
 
 ## Source ZIP inspection
@@ -50,7 +50,7 @@ Local revision: 1.4.3
 
 ## Implemented local revision 1.4.3
 
-1. Initial unauthenticated screen now offers exactly three choices: Akun Pribadi, Akun Keluarga, and Masuk dengan Google.
+1. Initial unauthenticated screen now offers two choices: Akun Pribadi and Akun Keluarga.
 2. Email/password fields appear after selecting personal or family account.
 3. Family login uses the existing Supabase Auth identity; family workspace membership remains the existing separate family-space feature.
 4. Removed the fourth local-only continuation button from the login screen. No local records or browser storage were deleted.
@@ -64,7 +64,7 @@ Local revision: 1.4.3
 - JavaScript syntax checks: all cloud/*.js, storage/*.js, service-worker.js, and three inline application scripts passed.
 - index.html and YUFA_Finance.html are byte-identical.
 - Final ZIP archive integrity is checked separately after packaging.
-- No browser/device, authenticated OAuth, family cross-account, or public post-deployment tests were run.
+- No browser/device, family cross-account, or public post-deployment tests were run.
 
 ## Remaining blockers
 
@@ -72,6 +72,6 @@ Local revision: 1.4.3
 2. Confirm whether yufa-finance-dev is the intended non-production project and identify the production project if separate.
 3. Confirm the public app URL and verify it in an actual browser.
 4. Provide an authorized Sentry connector or monitoring access.
-5. Verify Supabase Google OAuth provider and redirect allow-list.
+5. Verify Supabase email confirmation, reset templates, SMTP delivery, and the email/password redirect allow-list.
 6. Review and enable leaked-password protection in Supabase after approval.
 7. Deploy 1.4.3 only after review and explicit approval; no deployment was performed.
