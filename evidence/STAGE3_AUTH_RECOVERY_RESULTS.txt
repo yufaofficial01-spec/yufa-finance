@@ -5,9 +5,10 @@ Code configuration checks:
 - Supabase URL matches live project ref: PASS
 - HTTPS project URL: PASS
 - Publishable key format and non-secret classification: PASS
+- Signup/reset/OAuth redirects default to current HTTPS app origin: PASS
 - persistSession / autoRefreshToken / detectSessionInUrl: PASS
 
-Auth adapter + recovery tests: 11/11 assertions passed
+Auth adapter + recovery tests: 12/12 assertions passed
 Chromium recovery workflow: 5/5 checks passed
 - Recovery form visible and does not require email
 - Password update invoked successfully
