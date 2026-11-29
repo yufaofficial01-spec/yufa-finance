@@ -615,51 +615,84 @@
 
     async function saveDeviceToCloud() {
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
-      // Do not interrupt Auto Sync when the user cancels the confirmation.
-      if (!doc.defaultView.confirm('Simpan data dari perangkat ini ke cloud? Jika data cloud sudah ada, versi cloud akan diganti.')) return;
+      if (!doc.defaultView.confirm('Backup data perangkat ini ke cloud akun yang sama? Jika cloud berisi data berbeda, data cloud akan diganti oleh snapshot perangkat ini.')) return;
       const resumeAutoSync = autoSyncEnabled;
-      if (resumeAutoSync) stopAutoSync('Penyimpanan manual berlangsung. Auto Sync akan dilanjutkan setelah selesai.');
+      if (resumeAutoSync) stopAutoSync('Backup manual berlangsung. Auto Sync akan dilanjutkan setelah verifikasi.');
       try {
-        // Stop the background writer before taking the manual revision to avoid
-        // two concurrent writes racing with the same expected revision.
         while (autoSyncBusy) await new Promise((resolve) => setTimeout(resolve, 50));
+        const local = localPayload();
+        const pending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+        if (pending) throw Object.assign(new Error('Masih ada antrean offline yang belum selesai. Sambungkan internet dan selesaikan sinkronisasi sebelum membuat backup manual.'), { code: 'BACKUP_PENDING_WRITE' });
         const remote = await cloud.fetchMyData();
-        const local = options.getLocalDocument();
+        const backup = await persistAlignmentBackup(buildAlignmentBackup(local, remote.exists ? remote.document : null, null, 'device'));
+        if (!backup || !backup.verified) throw Object.assign(new Error('Cadangan lokal belum berhasil diverifikasi. Cloud tidak diubah.'), { code: 'BACKUP_LOCAL_VERIFY_FAILED' });
+        if (!samePayload(local, localPayload())) throw Object.assign(new Error('Data perangkat berubah saat backup disiapkan. Ulangi backup agar snapshot terbaru yang dikirim.'), { code: 'BACKUP_LOCAL_CHANGED' });
+        const latestRemote = await cloud.fetchMyData();
+        const expectedRevision = remote.exists ? Number(remote.document.revision) : 0;
+        const latestRevision = latestRemote.exists ? Number(latestRemote.document.revision) : 0;
+        if (remote.exists !== latestRemote.exists || expectedRevision !== latestRevision) throw Object.assign(new Error('Data cloud berubah selama proses backup. Tidak ada data cloud yang ditimpa. Ulangi backup.'), { code: 'REVISION_CONFLICT' });
         const result = await cloud.saveMyData({
           state: local.state,
           reports: local.reports,
           onboardingComplete: local.onboardingComplete,
-          expectedRevision: remote.exists ? remote.document.revision : 0
+          expectedRevision
         });
-        if (!result.ok) throw Object.assign(new Error('Cloud revision conflict'), { code: result.code || 'REVISION_CONFLICT' });
-        syncStatus.textContent = 'Berhasil menyimpan data perangkat ke cloud. Revisi: ' + result.revision + '.';
+        if (!result.ok || result.queued) throw Object.assign(new Error(result.queued ? 'Cloud sedang offline. Backup lokal tetap tersimpan; data cloud belum diubah.' : 'Cloud menolak backup karena revisi berubah.'), { code: result.code || 'REVISION_CONFLICT' });
+        const verified = await cloud.fetchMyData();
+        if (!verified.exists || Number(verified.document.revision) !== Number(result.revision) || !samePayload(local, verified.document)) {
+          throw Object.assign(new Error('Verifikasi backup cloud belum cocok. Cadangan lokal tetap tersimpan; pulihkan atau ulangi setelah memeriksa koneksi.'), { code: 'BACKUP_CLOUD_VERIFY_FAILED' });
+        }
+        if (!samePayload(local, localPayload())) throw Object.assign(new Error('Backup cloud berhasil, tetapi data perangkat berubah selama proses. Sinkronisasi otomatis belum dilanjutkan agar perubahan baru tidak tertimpa.'), { code: 'BACKUP_LOCAL_CHANGED' });
+        syncStatus.textContent = 'Backup perangkat berhasil dikirim dan diverifikasi di cloud. Revisi: ' + verified.document.revision + '.';
         if (resumeAutoSync) {
           await enableAutoSync();
-          syncStatus.textContent = 'Berhasil menyimpan data perangkat ke cloud. Auto Sync tetap aktif. Revisi: ' + result.revision + '.';
+          syncStatus.textContent = 'Backup berhasil diverifikasi di cloud. Auto Sync tetap aktif. Revisi: ' + verified.document.revision + '.';
         }
       } catch (error) {
         if (resumeAutoSync) {
           try { await enableAutoSync(); }
-          catch (_) { syncStatus.textContent = 'Penyimpanan manual belum tuntas. Auto Sync tetap nonaktif untuk melindungi data. Periksa kesesuaian data perangkat dan cloud.'; }
+          catch (_) { syncStatus.textContent = 'Backup belum tuntas. Auto Sync tetap nonaktif untuk melindungi data. Cadangan lokal yang sudah terverifikasi tetap dipertahankan.'; }
         }
         throw error;
       }
     }
     async function restoreCloudToDevice() {
-      if (autoSyncEnabled) stopAutoSync('Auto Sync dihentikan karena pemulihan data dimulai.');
       if (typeof options.replaceLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
-      const remote = await cloud.fetchMyData();
-      if (!remote.exists) { syncStatus.textContent = 'Belum ada data tersimpan di cloud untuk akun ini.'; return; }
-      if (!doc.defaultView.confirm('Pulihkan data dari cloud ke perangkat ini? Data lokal yang sekarang ada akan diganti. Pastikan sudah memiliki cadangan jika diperlukan.')) return;
-      const ok = options.replaceLocalDocument(remote.document);
-      if (!ok) throw new Error('Local restore failed');
-      syncStatus.textContent = 'Data cloud berhasil dipulihkan ke perangkat ini. Revisi cloud: ' + remote.document.revision + '.';
+      const wasAutoSyncEnabled = autoSyncEnabled;
+      if (wasAutoSyncEnabled) stopAutoSync('Auto Sync dihentikan sementara karena pemulihan data dimulai.');
+      try {
+        const remote = await cloud.fetchMyData();
+        if (!remote.exists) { syncStatus.textContent = 'Belum ada backup di cloud untuk akun ini.'; return; }
+        const pending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+        if (pending) throw Object.assign(new Error('Masih ada antrean offline pada perangkat ini. Selesaikan antrean terlebih dahulu agar pemulihan tidak menimpa perubahan yang belum terkirim.'), { code: 'RESTORE_PENDING_WRITE' });
+        const local = localPayload();
+        if (!doc.defaultView.confirm('Pulihkan backup dari cloud ke perangkat ini? Data lokal saat ini akan diganti. Sebelum pemulihan, sistem akan membuat cadangan lokal terverifikasi.')) return;
+        const backup = await persistAlignmentBackup(buildAlignmentBackup(local, remote.document, null, 'cloud'));
+        if (!backup || !backup.verified) throw Object.assign(new Error('Cadangan data lokal belum terverifikasi. Pemulihan dibatalkan; data perangkat tidak diubah.'), { code: 'RESTORE_BACKUP_VERIFY_FAILED' });
+        if (!samePayload(local, localPayload())) throw Object.assign(new Error('Data lokal berubah saat cadangan dibuat. Pemulihan dibatalkan.'), { code: 'RESTORE_LOCAL_CHANGED' });
+        const latestRemote = await cloud.fetchMyData();
+        if (!latestRemote.exists || Number(latestRemote.document.revision) !== Number(remote.document.revision) || !samePayload(remote.document, latestRemote.document)) {
+          throw Object.assign(new Error('Backup cloud berubah saat proses berlangsung. Pemulihan dibatalkan agar tidak memakai snapshot yang kedaluwarsa.'), { code: 'REVISION_CONFLICT' });
+        }
+        if (!options.replaceLocalDocument(remote.document)) throw new Error('Local restore failed');
+        if (!samePayload(localPayload(), remote.document)) throw Object.assign(new Error('Data sudah diterapkan tetapi verifikasi lokal belum cocok. Jangan melakukan perubahan lanjutan sebelum memeriksa ulang.'), { code: 'RESTORE_LOCAL_VERIFY_FAILED' });
+        await enableAutoSync();
+        syncStatus.textContent = 'Backup cloud berhasil dipulihkan dan diverifikasi di perangkat ini. Auto Sync aktif. Revisi cloud: ' + remote.document.revision + '.';
+      } catch (error) {
+        if (wasAutoSyncEnabled && !autoSyncEnabled) {
+          try { await enableAutoSync(); }
+          catch (_) { syncStatus.textContent = 'Pemulihan belum tuntas. Auto Sync tetap nonaktif untuk melindungi data; cadangan lokal terverifikasi tetap tersedia.'; }
+        }
+        throw error;
+      }
     }
     function renderSyncActions() {
-      // Cloud controls are intentionally hidden from the account UI.
-      // Keep the internal alignment/restore handlers and automatic sync lifecycle intact.
       syncArea.replaceChildren();
-      syncArea.hidden = true;
+      syncArea.hidden = !sessionActive || recoveryPending;
+      const backupButton = syncButton('Backup data ke cloud', saveDeviceToCloud);
+      backupButton.setAttribute('aria-label', 'Backup data perangkat ini ke cloud akun');
+      const restoreButton = syncButton('Pulihkan data dari cloud', restoreCloudToDevice);
+      restoreButton.setAttribute('aria-label', 'Pulihkan data dari cloud ke perangkat ini');
     }
 
     async function refreshSession(sessionOverride, hasSessionOverride) {
