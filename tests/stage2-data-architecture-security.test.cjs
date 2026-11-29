@@ -48,7 +48,6 @@ check('Application state has explicit schema version and safe future-version rej
   assert.match(html, /code: 'NEWER_VERSION'/);
 });
 console.log(`stage2-data-architecture-security: ${checks.length}/${checks.length} assertions passed`);
-/);
   assert.match(invites, /expires_at > created_at/);
 });
 check('Family identity and revision fields are server-controlled', () => {
