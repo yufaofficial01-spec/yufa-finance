@@ -9562,7 +9562,7 @@
         const nextMonth = _stage9NormalizeMonth(event.target.value);
         if (!nextMonth) return;
         _stage9BudgetMonth = nextMonth;
-        renderBudgetPage();
+        renderStage8Page('budget', getState());
       });
       main.querySelectorAll('[data-stage9-budget-edit]').forEach(button => button.addEventListener('click', () => openBudgetEditor(button.getAttribute('data-stage9-budget-edit'))));
       main.querySelectorAll('[data-stage9-budget-archive]').forEach(button => button.addEventListener('click', () => toggleBudgetArchive(button.getAttribute('data-stage9-budget-archive'))));
