@@ -132,3 +132,11 @@
 - Kept the Menu page limited to six entries, in order: Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori.
 - Corrected each Menu route, including dedicated Dompet/Tagihan/Laporan/Kategori pages and the Impian/Anggaran tabs.
 - Bumped PWA shell cache to v12.
+
+
+## 1.4.17 — YUFA Ascend visual identity
+
+- Introduces the blue YUFA Ascend mark and horizontal/stacked vector wordmarks.
+- Applies the brand to account entry, application header, onboarding, favicon and Android/PWA icons.
+- Updates PWA theme metadata and invalidates the previous shell cache.
+- No finance calculations, storage schemas, Supabase tables, credentials, or sync logic changed.
