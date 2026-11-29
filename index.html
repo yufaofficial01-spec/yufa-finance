@@ -8200,6 +8200,10 @@
 
     function _stage13Download(filename, content, mimeType) {
       try {
+        if (window.YufaNative && typeof window.YufaNative.saveTextFile === 'function') {
+          const accepted = window.YufaNative.saveTextFile(String(filename || 'YUFA_Finance_Backup'), String(content ?? ''), String(mimeType || 'application/octet-stream'));
+          return accepted ? { ok: true, native: true } : { ok: false, error: 'Aplikasi Android tidak dapat membuka penyimpanan file.' };
+        }
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
