@@ -163,8 +163,9 @@
         setBusy(true);
         try {
           if (mode === 'login') {
-            await cloud.signIn({ email: address, password: secret });
-            say('Permintaan masuk berhasil. Memeriksa sesi akun…');
+            const result = await cloud.signIn({ email: address, password: secret });
+            say('Permintaan masuk berhasil. Membuka ruang keuangan…');
+            if (result && result.session) await refreshSession(result.session, true);
           } else if (mode === 'signup') {
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             say(result && result.session ? 'Akun dibuat dan sesi tersedia.' : 'Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk.');
@@ -570,9 +571,12 @@
       syncArea.hidden = true;
     }
 
-    async function refreshSession() {
+    async function refreshSession(sessionOverride, hasSessionOverride) {
       try {
-        const session = await cloud.currentSession();
+        // Supabase supplies the authoritative session with every auth event.
+        // Use it directly instead of calling getSession() during auth-event recovery;
+        // this avoids waiting on the same auth initialization/lock after a successful sign-in.
+        const session = hasSessionOverride ? sessionOverride : await cloud.currentSession();
         const signedIn = !!session;
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
@@ -636,11 +640,10 @@
       } else if (change && change.event === 'SIGNED_OUT') {
         recoveryPending = false;
       }
-      // Supabase auth callbacks run while the auth lock is held. Defer any
-      // getSession/read work until after the synchronous callback has returned.
-      Promise.resolve().then(() => refreshSession());
+      // The session argument is already the current session. Pass it through
+      // instead of calling getSession() again after SIGNED_IN / INITIAL_SESSION.
+      Promise.resolve().then(() => refreshSession(change ? change.session : null, true));
     });
-    refreshSession();
     return Object.freeze({
       refresh: refreshSession,
       signOut: () => cloud.signOut(),
