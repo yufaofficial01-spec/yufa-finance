@@ -89,7 +89,7 @@
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
-  <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.YufaCloudAccount?.mount(document.getElementById('yufa-login-panel'))" onerror="(function(){var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Layanan autentikasi gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'})()"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.dispatchEvent(new Event('yufa:supabase-sdk-ready'))" onerror="(function(){var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Layanan autentikasi gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'})()"></script>
   <script src="cloud/supabase-config.js"></script>
   <script src="storage/cloud-outbox.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
@@ -11454,43 +11454,82 @@
      * 4. Render Workbench, inisialisasi onboarding, & verifikasi runtime library.
      */
     let _yufaAppInitializedAfterGate = false;
+    let _yufaCoreInitialized = false;
+    let _yufaPendingSignedIn = false;
+    let _yufaAuthMountStarted = false;
+
     function enterYufaApp() {
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
-      if (gate) gate.classList.add('hidden');
-      if (shell) shell.classList.remove('hidden');
+      // Inline display is authoritative even if the Tailwind CDN is delayed or unavailable.
+      if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; gate.setAttribute('aria-hidden', 'true'); }
+      if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
+      if (!_yufaCoreInitialized) { _yufaPendingSignedIn = true; return false; }
       if (!_yufaAppInitializedAfterGate) {
         _yufaAppInitializedAfterGate = true;
-        renderStage8Page(getState().ui.activePage || 'dashboard', getState());
-        _stage13GenerateMissingReports(new Date(),getState());
-        initializeOnboarding();
+        try {
+          renderStage8Page(getState().ui.activePage || 'dashboard', getState());
+          _stage13GenerateMissingReports(new Date(),getState());
+          initializeOnboarding();
+        } catch (error) {
+          _yufaAppInitializedAfterGate = false;
+          console.error('[YUFA Finance] Gagal menyiapkan ruang keuangan:', error);
+          const main = document.getElementById('app-main');
+          if (main) main.textContent = 'Akun berhasil masuk, tetapi halaman utama belum siap. Muat ulang aplikasi untuk mencoba kembali.';
+          return false;
+        }
       }
+      _yufaPendingSignedIn = false;
+      return true;
     }
+
     function leaveYufaAppForLogin() {
+      _yufaPendingSignedIn = false;
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
-      if (gate) gate.classList.remove('hidden');
-      if (shell) shell.classList.add('hidden');
+      if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
+      if (shell) { shell.classList.add('hidden'); shell.style.display = 'none'; shell.setAttribute('aria-hidden', 'true'); }
     }
+
+    function handleYufaAuthSessionChange(signedIn) {
+      window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      if (signedIn) {
+        if (_yufaCoreInitialized) enterYufaApp();
+        else _yufaPendingSignedIn = true;
+      } else leaveYufaAppForLogin();
+    }
+
+    function mountYufaAuthPanel() {
+      const loginPanel = document.getElementById('yufa-login-panel');
+      if (!loginPanel || !window.YufaCloudAccount || !window.supabase || typeof window.supabase.createClient !== 'function') return false;
+      if (_yufaAuthMountStarted) return true;
+      if (!window.YUFA_CLOUD_SYNC_OPTIONS || typeof window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange !== 'function') return false;
+      const result = window.YufaCloudAccount.mount(loginPanel);
+      if (result && result.ok) { _yufaAuthMountStarted = true; return true; }
+      return false;
+    }
+
     function initApp() {
+      // Wire the auth gate before any storage/UI initialization can throw.
+      window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
+      window.YUFA_AUTH_SIGNED_IN = false;
+      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
+      window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
+
       try {
         setupEventListeners();
         const loaded = loadState();
         applyTheme(loaded.state.ui.theme);
         verifyFoundationRuntime();
-        window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
-        window.YUFA_AUTH_SIGNED_IN = false;
-        window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => {
-          window.YUFA_AUTH_SIGNED_IN = !!signedIn;
-          if (signedIn) enterYufaApp();
-          else leaveYufaAppForLogin();
-        };
-        const loginPanel = document.getElementById('yufa-login-panel');
-        if (window.YufaCloudAccount && loginPanel) window.YufaCloudAccount.mount(loginPanel);
+        _yufaCoreInitialized = true;
+        if (window.YUFA_AUTH_SIGNED_IN || _yufaPendingSignedIn) enterYufaApp();
+        // Mount only after the app callback and local-state bridge are ready.
+        mountYufaAuthPanel();
       } catch (error) {
         console.error('[YUFA Finance] Kesalahan inisialisasi Tahap 3:', error);
-        const gate = document.getElementById('yufa-login-layer');
-        if (gate) gate.classList.remove('hidden');
+        leaveYufaAppForLogin();
+        const panel = document.getElementById('yufa-login-panel');
+        if (panel && !panel.textContent.trim()) panel.textContent = 'Aplikasi belum siap. Data perangkat tetap dipertahankan; muat ulang untuk mencoba kembali.';
       }
     }
 
