@@ -1,0 +1,13 @@
+YUFA Finance — Latest automated test results
+Date: 2026-11-29
+
+Node test files: 23
+Node test-runner subtests: 30 passed / 30 total / 0 failed
+Dedicated Stage 3 auth recovery assertions: 12/12
+Chromium password-recovery workflow: 5/5 checks passed
+
+JavaScript syntax: cloud/*.js, storage/*.js, service-worker.js PASS
+Inline script syntax: 3/3 in index.html and 3/3 in YUFA_Finance.html PASS
+index.html and YUFA_Finance.html byte-identical: PASS
+
+Stage 3 remains IN PROGRESS pending real Supabase email/Google provider configuration and live account round-trip acceptance.
