@@ -40,5 +40,5 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(\)\)/);
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
-  console.log('stage3-auth-recovery: 11/11 assertions passed');
+  console.log('stage3-auth-recovery: 12/12 assertions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
