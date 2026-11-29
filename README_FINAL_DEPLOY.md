@@ -73,3 +73,7 @@ The app now offers a single YUFA Finance account flow: self-registration, email/
 
 ## Update 1.4.7 — Beranda quick access
 Beranda includes direct shortcuts to Dompet, Transaksi, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori, and Analisis. Existing finance data and calculation logic are preserved. Debt/receivable tracking is not part of this release. Service-worker cache is v11.
+
+
+## Update 1.4.8 — Menu only
+Beranda has been restored to its original layout. The Menu page contains only Dompet, Impian, Anggaran, Tagihan, and Kategori, in that order, with explicit routes to their existing screens. PWA shell cache v12.
