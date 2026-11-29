@@ -27,6 +27,6 @@ assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance'/);
 console.log('pwa-package: update and device-notification assertions passed');
 
 assert.doesNotMatch(html,/Pasang aplikasi di Android|yufa-login-install-app|_yufaRunInstallPrompt/);
-assert.match(html,/unpkg\\.com\\/@supabase\\/supabase-js/);
+assert.match(html,/unpkg\.com\/@supabase\/supabase-js/);
 assert.match(html,/Layanan login belum dapat dijangkau/);
-assert.match(sw,/if \\(!sameOrigin\\) return/);
+assert.match(sw,/if \(!sameOrigin\) return/);
