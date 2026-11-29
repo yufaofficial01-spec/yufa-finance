@@ -18,6 +18,6 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  const reconciled=await cloud.replayQueuedWrites();assert.equal(reconciled.alreadyCommitted,true);assert.equal(queued,null);
  queued={userId:'user-1',document:{...doc,expectedRevision:3},status:'conflict'};
  const cleared=await cloud.clearPendingWrite();assert.equal(cleared.ok,true);assert.equal(queued,null);
- assert.equal(typeof cloud.createFamilySpace,'function');assert.equal(typeof cloud.createFamilyInvitation,'function');assert.equal(typeof cloud.acceptFamilyInvitation,'function');
+ assert.equal(typeof cloud.createFamilySpace,'undefined');assert.equal(typeof cloud.createFamilyInvitation,'undefined');assert.equal(typeof cloud.acceptFamilyInvitation,'undefined');
  console.log('cloud-adapter: 13/13 assertions passed');
 })().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});
