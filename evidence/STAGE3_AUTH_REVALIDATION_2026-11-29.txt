@@ -1,0 +1,14 @@
+YUFA Finance Stage 3 Auth revalidation — 2026-11-29
+Source package: 1.4.3 Stage3 Auth Recovery Fix IN_PROGRESS
+Supabase project: yufa-finance-dev / hepnfyfyxjytwvwmwbqo
+Project status: ACTIVE_HEALTHY
+Node test command: node --test tests/*.test.cjs tests/*.cjs
+Result: 23 test files, 30 tests, 30 passed, 0 failed
+Dedicated auth recovery assertions: 12/12
+Live Auth config: NOT VERIFIED (connector does not expose hosted Auth settings)
+Public Auth settings probe: unavailable (execution environment DNS resolution failed)
+Real email delivery: NOT TESTED
+Google OAuth round-trip: NOT TESTED
+Real account signup/login/reset/update: NOT TESTED
+No live user, email, Auth configuration, database data, or Cloudflare deployment changed.
+Release status: NOT A PRODUCTION RELEASE; Stage 3 remains IN PROGRESS.
