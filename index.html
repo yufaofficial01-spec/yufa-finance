@@ -3032,7 +3032,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.7';
+    const APP_VERSION = '1.4.8';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
@@ -7325,23 +7325,6 @@
             </div>
           </section>
 
-          <section class="space-y-3" aria-label="Akses cepat seluruh fitur keuangan">
-            <div class="flex items-end justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Akses Cepat</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Semua fitur utama tersedia langsung dari Beranda.</p></div>
-              <span class="text-[10px] font-semibold text-yufa-emerald">${(state.wallets || []).length + (state.transactions || []).length + (state.dreams || []).length + (state.budgets || []).length + (state.bills || []).length} data</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="wallets" aria-label="Buka Dompet"><span class="text-xl">👛</span><strong class="text-xs text-yufa-primary">Dompet</strong><span class="text-[10px] text-yufa-secondary">${(state.wallets || []).length} dompet</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="transactions" aria-label="Buka Transaksi"><span class="text-xl">💳</span><strong class="text-xs text-yufa-primary">Transaksi</strong><span class="text-[10px] text-yufa-secondary">Pemasukan & pengeluaran</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="dreams" aria-label="Buka Impian"><span class="text-xl">🌱</span><strong class="text-xs text-yufa-primary">Impian</strong><span class="text-[10px] text-yufa-secondary">${(state.dreams || []).length} target</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="budget" aria-label="Buka Anggaran"><span class="text-xl">🎯</span><strong class="text-xs text-yufa-primary">Anggaran</strong><span class="text-[10px] text-yufa-secondary">${(state.budgets || []).filter(item => item.active !== false && item.isArchived !== true).length} anggaran aktif</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="bills" aria-label="Buka Tagihan Rutin"><span class="text-xl">🧾</span><strong class="text-xs text-yufa-primary">Tagihan</strong><span class="text-[10px] text-yufa-secondary">${(state.bills || []).filter(item => item.isActive !== false).length} tagihan aktif</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="reports" aria-label="Buka Laporan"><span class="text-xl">📊</span><strong class="text-xs text-yufa-primary">Laporan</strong><span class="text-[10px] text-yufa-secondary">Ringkasan & ekspor</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="categories" aria-label="Buka Kategori"><span class="text-xl">🏷️</span><strong class="text-xs text-yufa-primary">Kategori</strong><span class="text-[10px] text-yufa-secondary">Atur kategori</span></button>
-              <button type="button" class="yufa-menu-tile" data-dashboard-nav="analysis" aria-label="Buka Analisis"><span class="text-xl">📈</span><strong class="text-xs text-yufa-primary">Analisis</strong><span class="text-[10px] text-yufa-secondary">Grafik keuangan</span></button>
-            </div>
-          </section>
-
           <section class="grid grid-cols-2 gap-3">
             <article class="yufa-dashboard-card p-3.5">
               <div class="flex items-center justify-between gap-2">
@@ -7474,14 +7457,13 @@
       main.querySelectorAll('[data-dashboard-nav]').forEach((button) => {
         button.addEventListener('click', () => {
           const target = button.getAttribute('data-dashboard-nav');
-          if (target === 'budget') {
-            _stage9DreamsActiveTab = 'budgets';
-            navigateToPage('dreams');
-          } else if (target === 'dreams') {
-            _stage9DreamsActiveTab = 'dreams';
-            navigateToPage('dreams');
-          } else if (['wallets', 'transactions', 'bills', 'reports', 'categories', 'analysis'].includes(target)) {
-            navigateToPage(target);
+          if (target === 'wallets') {
+            navigateToPage('settings');
+            setTimeout(() => document.getElementById('stage8-wallets-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+          } else if (target === 'transactions') {
+            navigateToPage('transactions');
+          } else if (target === 'bills') {
+            openBillsPage();
           }
         });
       });
@@ -8480,9 +8462,12 @@
         </div>`;
       main.querySelectorAll('[data-yufa-menu]').forEach(tile => tile.addEventListener('click', () => {
         const target = tile.dataset.yufaMenu;
-        if (target === 'dreams') { _stage9DreamsActiveTab = 'dreams'; navigateToPage('dreams'); }
+        if (target === 'wallets') navigateToPage('wallets');
+        else if (target === 'dreams') { _stage9DreamsActiveTab = 'dreams'; navigateToPage('dreams'); }
         else if (target === 'budget') { _stage9DreamsActiveTab = 'budgets'; navigateToPage('dreams'); }
-        else navigateToPage(({wallets:'wallets',bills:'bills',reports:'reports',categories:'categories'})[target] || 'menu');
+        else if (target === 'bills') navigateToPage('bills');
+        else if (target === 'reports') navigateToPage('reports');
+        else if (target === 'categories') navigateToPage('categories');
       }));
     }
 
