@@ -1,0 +1,31 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+test('all routed application pages survive state normalization', () => {
+  const match = source.match(/const SUPPORTED_PAGES = Object\.freeze\(\[([\s\S]*?)\]\);/);
+  assert.ok(match, 'SUPPORTED_PAGES must be declared');
+  const supported = [...match[1].matchAll(/'([a-z]+)'/g)].map((item) => item[1]);
+  for (const page of ['dashboard', 'transactions', 'menu', 'dreams', 'wallets', 'bills', 'reports', 'categories', 'analysis', 'settings']) {
+    assert.ok(supported.includes(page), page + ' must be accepted by state normalization');
+  }
+});
+
+test('Menu navigation routes each feature without redirecting to Beranda', () => {
+  const start = source.indexOf('function renderMenuPage()');
+  const end = source.indexOf('function ', start + 20);
+  assert.ok(start >= 0 && end > start, 'renderMenuPage must exist');
+  const menu = source.slice(start, end);
+  for (const route of [
+    "navigateToPage('wallets')",
+    "navigateToPage('dreams')",
+    "navigateToPage('bills')",
+    "navigateToPage('reports')",
+    "navigateToPage('categories')"
+  ]) assert.ok(menu.includes(route), route + ' must remain wired');
+  assert.ok(menu.includes("_stage9DreamsActiveTab = 'budgets'"), 'Anggaran must open the budgets tab');
+  assert.ok(!menu.includes("navigateToPage('dashboard')"), 'Menu actions must not route to Beranda');
+});
