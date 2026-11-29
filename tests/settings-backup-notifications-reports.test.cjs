@@ -11,5 +11,7 @@ assert.match(h,/function _stage13PeriodDefs[\s\S]*?end:_stage13DateOnly\(weekEnd
 assert.match(h,/end:_stage13DateOnly\(monthEnd\)/);assert.match(h,/end:_stage13DateOnly\(yearEnd\)/);
 assert.match(h,/registration\.showNotification/);assert.match(h,/Notification\.requestPermission\(\)/);
 assert.match(h,/openSections\.forEach/);assert.match(h,/const played=_yufaPlaySound\('success',true\)/);
-assert.match(sw,/yufa-finance-shell-v32/);
+assert.match(sw,/yufa-finance-shell-v33/);
 console.log('settings-backup-notifications-reports: all assertions passed');
+assert.match(h,/stage13-export-transfer-json/);assert.match(h,/YUFA_Finance_Transfer_[\s\S]*?application\/json/);assert.match(h,/onboardingComplete: state\?\.ui\?\.onboardingCompleted/);
+assert.match(h,/stage13-install-app/);assert.match(h,/beforeinstallprompt/);assert.match(h,/Tambahkan ke layar utama/);
