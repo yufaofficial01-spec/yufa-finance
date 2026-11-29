@@ -8267,8 +8267,8 @@
       let parsed;
       try {
         let source = raw;
-        if (typeof raw === 'string' && /<html[\\s>]/i.test(raw)) {
-          const embedded = raw.match(/<script[^>]*id=["']yufa-finance-backup-payload["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+        if (typeof raw === 'string' && /<html[\s>]/i.test(raw)) {
+          const embedded = raw.match(/<script[^>]*id=["']yufa-finance-backup-payload["'][^>]*>([\s\S]*?)<\/script>/i);
           if (!embedded) return { ok:false, errors:['File backup tidak memuat data pemulihan yang valid.'] };
           source = embedded[1];
         }
