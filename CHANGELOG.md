@@ -91,3 +91,9 @@
 - Verified Financial Engine calculations, wallet CRUD, and transaction CRUD in Chromium: 62/62 checks passed.
 - Added Stage 1 verification report and browser evidence. No financial code, user data, Supabase data, or Cloudflare deployment was modified.
 \n\n## 2026-11-29 — Stage 2 Data Architecture verified\n\n- Added migration `20261129044535_harden_yufa_public_default_privileges` to remove unnecessary `anon` and non-DML table grants and make future public objects created by the `postgres` migration owner opt-in.\n- Verified five YUFA tables, RLS and 17 policies, two-user personal-data isolation, schema version guard, and migration history.\n- Browser state/schema suite 37/37; Stage 2 architecture assertions 8/8; full Node suite 29/29. No financial rows were changed.\n
+
+## 2026-11-29 — Stage 3 Auth recovery fix (in progress)
+
+- Added the missing password-recovery completion form and adapter update method, including confirmation and a 12-character minimum.
+- Kept the application gate closed until recovery completes and deferred session reads outside the Supabase Auth callback lock.
+- Bumped service-worker shell cache to v7. Auth code tests 11/11 and Chromium recovery workflow 5/5 pass; live provider settings and OAuth/email acceptance remain pending.
