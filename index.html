@@ -27,15 +27,7 @@
   <!-- Ikon Inline SVG (Tanpa Sumber Gambar Eksternal) -->
   <link rel="icon" type="image/svg+xml" href="./brand/yufa-ascend-mark.svg" />
 
-  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- Konfigurasi Tailwind Didefinisikan Sebelum Pemanggilan CDN Tailwind -->
+<!-- Konfigurasi Tailwind Didefinisikan Sebelum Pemanggilan CDN Tailwind -->
   <script>
     window.YUFA_TAILWIND_CONFIG = {
       theme: {
@@ -77,12 +69,12 @@
   <!-- Tailwind CSS CDN (Versi Wajib 3.4.17) + sinkronisasi onload jika CDN mereset window.tailwind -->
   <script
     async
-    src="https://cdn.tailwindcss.com/3.4.17"
+    src="./vendor/tailwind.js"
     onload="if (window.tailwind && window.YUFA_TAILWIND_CONFIG) { window.tailwind.config = window.YUFA_TAILWIND_CONFIG; }"
   ></script>
 
   <!-- Chart.js CDN (Versi Wajib 4.4.4) -->
-  <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="./vendor/chart.umd.min.js"></script>
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
@@ -3041,7 +3033,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.17';
+    const APP_VERSION = '1.4.18';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);

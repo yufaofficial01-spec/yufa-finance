@@ -24,7 +24,7 @@
       return { ok:false, code:'CONFIG_NOT_READY' };
     }
     if (!root.supabase || typeof root.supabase.createClient !== 'function') {
-      container.textContent = 'Pustaka Supabase belum berhasil dimuat. Periksa koneksi internet lalu muat ulang.';
+      container.textContent = 'Pustaka Supabase lokal belum berhasil dimuat. Muat ulang aplikasi setelah koneksi ke server YUFA Finance tersedia.';
       container.setAttribute('data-cloud-state', 'sdk-unavailable');
       return { ok:false, code:'SDK_UNAVAILABLE' };
     }

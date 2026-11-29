@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v41';
+const CACHE_NAME = 'yufa-finance-shell-v42';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const APP_SHELL = [
   './cloud/auth-panel.css',
   './cloud/supabase-config.js',
   './vendor/supabase.js',
+  './vendor/tailwind.js',
+  './vendor/chart.umd.min.js',
   './storage/cloud-outbox.js',
   './cloud/supabase-cloud-adapter.js',
   './cloud/auth-panel.js',
@@ -28,8 +30,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
 
-  // Third-party CDN resources must be fetched directly by the browser.
+  // Only same-origin requests are intercepted. Cloud API calls use the same-origin Worker proxy.
   if (!sameOrigin) return;
+
+  // Never cache authenticated cloud/API responses. A stale cached GET could
+  // otherwise make a disconnected device appear to have newer cloud data.
+  if (url.pathname.startsWith('/supabase/')) {
+    event.respondWith(fetch(new Request(request, { cache: 'no-store' })));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {

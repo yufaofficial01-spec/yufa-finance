@@ -48,6 +48,14 @@
     return /network|fetch failed|failed to fetch|timeout|timed out|connection|temporarily unavailable|load failed/.test(message);
   }
 
+  function isNetworkFailure(error) {
+    if (!error) return false;
+    const status = Number(error.status || error.statusCode || 0);
+    if (error instanceof TypeError || status === 408 || status === 425 || status >= 500) return true;
+    const message = String(error.message || '').toLowerCase();
+    return /network|fetch failed|failed to fetch|timeout|timed out|connection|temporarily unavailable|load failed/.test(message);
+  }
+
   async function waitForOnline(maxWaitMs) {
     const nav = typeof navigator !== 'undefined' ? navigator : null;
     if (!nav || nav.onLine !== false) return true;
@@ -120,7 +128,7 @@
         } catch (error) { lastError = error; }
         if (!lastError) break;
         const message = String(lastError.message || '').toLowerCase();
-        const retryable = lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message);
+        const retryable = isRetryable(lastError);
         if (!retryable || attempt === 2) break;
         await sleep([600, 1400][attempt]);
       }
@@ -129,8 +137,8 @@
         if (code === 'email_not_confirmed') throw cloudError('EMAIL_NOT_CONFIRMED', 'Email verification is required only for the initial account registration.', lastError);
         if (code === 'invalid_credentials') throw cloudError('INVALID_CREDENTIALS', 'Email or password is incorrect.', lastError);
         const message = String(lastError.message || '').toLowerCase();
-        if (lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message)) {
-          throw cloudError('SIGN_IN_NETWORK_FAILED', 'Perangkat belum berhasil menjangkau layanan autentikasi Supabase setelah tiga percobaan.', lastError);
+        if (isNetworkFailure(lastError)) {
+          throw cloudError('SIGN_IN_NETWORK_FAILED', 'Perangkat belum berhasil menjangkau layanan autentikasi melalui server YUFA Finance setelah tiga percobaan.', lastError);
         }
         throw cloudError('SIGN_IN_FAILED', lastError.message || 'Login failed.', lastError);
       }
@@ -185,7 +193,7 @@
         try { result = await client.rpc('yufa_admin_overview'); if (!result.error) break; lastError = result.error; }
         catch (error) { lastError = error; }
         const message = String(lastError && lastError.message || '').toLowerCase();
-        const retryable = lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message);
+        const retryable = isRetryable(lastError);
         if (!retryable || attempt === 2) break;
         await sleep([500, 1200][attempt]);
       }
@@ -208,7 +216,7 @@
       );
       const networkFailure = (error) => {
         const message = String(error && error.message || '').toLowerCase();
-        return error instanceof TypeError || /failed to fetch|network|load failed|connection|timeout/.test(message);
+        return isNetworkFailure(error);
       };
       const readWithRetry = async () => {
         let lastError = null;
