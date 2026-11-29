@@ -959,8 +959,11 @@
           return true;
         } catch (error) {
           target.replaceChildren();
-          target.hidden = true;
-          return false;
+          if (String(error && error.code || '') === 'ADMIN_ACCESS_DENIED') { target.hidden = true; return false; }
+          target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Admin Center belum dapat dimuat. Sistem akan mencoba lagi saat koneksi pulih.'));
+          const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2' }, 'Coba muat Admin Center lagi');
+          retry.addEventListener('click', async () => { retry.disabled = true; await this.mountAdminTools(target); });
+          target.appendChild(retry); target.hidden = false; return false;
         }
       },
       destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
