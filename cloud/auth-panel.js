@@ -386,7 +386,8 @@
         if (alignmentRetryTimer) clearTimeout(alignmentRetryTimer);
         alignmentRetryTimer = setTimeout(() => {
           alignmentRetryTimer = null;
-          if (!alignmentBusy && sessionActive) alignDeviceToCloudAutomatically();
+          if (alignmentBusy) { schedule(); return; }
+          if (sessionActive) alignDeviceToCloudAutomatically();
         }, 900);
       };
       if (typeof options.subscribeLocalChanges === 'function') {
