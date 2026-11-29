@@ -29,10 +29,25 @@
     return stableJson({ state, reports: payload && payload.reports, onboardingComplete: payload && payload.onboardingComplete });
   }
 
-  function buildAlignmentBackup(localDocument, cloudDocument, pendingDocument) {
+  function isPristineLocalDocument(document) {
+    if (!document || !document.state || typeof document.state !== 'object' ||
+        !Array.isArray(document.reports) || document.reports.length !== 0 ||
+        document.onboardingComplete === true) return false;
+    const state = document.state;
+    const collections = ['wallets', 'transactions', 'budgets', 'bills', 'dreams', 'customCategories'];
+    if (collections.some((key) => !Array.isArray(state[key]) || state[key].length !== 0)) return false;
+    const profile = state.profile && typeof state.profile === 'object' ? state.profile : {};
+    if (['name', 'email', 'avatar'].some((key) => String(profile[key] || '').trim() !== '')) return false;
+    if (Number(profile.monthlyIncome || 0) !== 0) return false;
+    if (state.license && state.license.activated === true) return false;
+    return true;
+  }
+
+  function buildAlignmentBackup(localDocument, cloudDocument, pendingDocument, sourceOfTruth) {
     if (!localDocument || !localDocument.state || !Array.isArray(localDocument.reports) || typeof localDocument.onboardingComplete !== 'boolean') throw new TypeError('Local backup payload is invalid.');
     if (cloudDocument && (!cloudDocument.state || !Array.isArray(cloudDocument.reports) || typeof cloudDocument.onboardingComplete !== 'boolean')) throw new TypeError('Cloud backup payload is invalid.');
-    return JSON.stringify({ format: 'yufa-finance-sync-alignment-backup', version: 1, createdAt: new Date().toISOString(), sourceOfTruth: 'device', local: localDocument, cloud: cloudDocument || null, pendingOffline: pendingDocument || null }, null, 2);
+    const authority = ['device', 'cloud', 'conflict'].includes(sourceOfTruth) ? sourceOfTruth : 'device';
+    return JSON.stringify({ format: 'yufa-finance-sync-alignment-backup', version: 1, createdAt: new Date().toISOString(), sourceOfTruth: authority, local: localDocument, cloud: cloudDocument || null, pendingOffline: pendingDocument || null }, null, 2);
   }
 
   function mount(container, cloud, options) {
@@ -361,7 +376,7 @@
       try {
         await new Promise((resolve, reject) => {
           const transaction = db.transaction('backups', 'readwrite');
-          transaction.objectStore('backups').put({ id, createdAt: parsed.createdAt, sourceOfTruth: 'device', serialized });
+          transaction.objectStore('backups').put({ id, createdAt: parsed.createdAt, sourceOfTruth: parsed.sourceOfTruth || 'device', serialized });
           transaction.oncomplete = resolve;
           transaction.onerror = () => reject(transaction.error || new Error('Backup gagal disimpan.'));
           transaction.onabort = () => reject(transaction.error || new Error('Penyimpanan backup dibatalkan.'));
@@ -372,7 +387,7 @@
           request.onsuccess = () => resolve(request.result || null);
           request.onerror = () => reject(request.error || new Error('Backup tidak dapat diverifikasi.'));
         });
-        if (!saved || saved.serialized !== serialized || saved.sourceOfTruth !== 'device') {
+        if (!saved || saved.serialized !== serialized || saved.sourceOfTruth !== (parsed.sourceOfTruth || 'device')) {
           throw new Error('Verifikasi backup lokal gagal. Tidak ada data cloud yang diubah.');
         }
         return { id, verified: true };
@@ -408,6 +423,43 @@
       }
       alignmentRetryOnlineHandler = schedule;
       if (doc.defaultView) doc.defaultView.addEventListener('online', alignmentRetryOnlineHandler);
+    }
+
+    async function restoreCloudToFreshDevice(localSnapshot, remoteSnapshot, pendingSnapshot) {
+      if (!remoteSnapshot || !remoteSnapshot.exists || !remoteSnapshot.document ||
+          typeof options.replaceLocalDocument !== 'function') {
+        throw new Error('Cloud snapshot or local restore bridge is unavailable.');
+      }
+      syncStatus.textContent = 'Perangkat baru terdeteksi. Mencadangkan data lokal dan mengambil data akun dari cloud…';
+      const backupJson = buildAlignmentBackup(localSnapshot, remoteSnapshot.document, pendingSnapshot, 'cloud');
+      const backup = await persistAlignmentBackup(backupJson);
+      if (!backup.verified) throw new Error('Cadangan sebelum pemulihan cloud belum terverifikasi.');
+      if (!samePayload(localSnapshot, localPayload())) {
+        throw Object.assign(new Error('Data lokal berubah saat cadangan dibuat. Pemulihan dibatalkan agar perubahan baru tidak tertimpa.'), { code: 'RESTORE_LOCAL_CHANGED' });
+      }
+
+      const latestRemote = await cloud.fetchMyData();
+      if (!latestRemote.exists ||
+          Number(latestRemote.document.revision) !== Number(remoteSnapshot.document.revision) ||
+          !samePayload(remoteSnapshot.document, latestRemote.document)) {
+        throw Object.assign(new Error('Data cloud berubah saat proses pemulihan. Tidak ada data yang ditimpa; ulangi setelah data stabil.'), { code: 'RESTORE_CLOUD_CHANGED' });
+      }
+      const latestPending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+      if (stableJson(pendingSnapshot) !== stableJson(latestPending)) {
+        throw Object.assign(new Error('Antrean sinkronisasi lokal berubah. Pemulihan ditunda agar antrean tidak hilang.'), { code: 'RESTORE_PENDING_CHANGED' });
+      }
+
+      const restored = options.replaceLocalDocument(latestRemote.document);
+      if (!restored) throw new Error('Data cloud gagal diterapkan ke penyimpanan perangkat.');
+      const localAfterRestore = localPayload();
+      if (!samePayload(localAfterRestore, latestRemote.document)) {
+        throw Object.assign(new Error('Verifikasi data setelah pemulihan tidak cocok. Cadangan lokal tetap dipertahankan.'), { code: 'RESTORE_VERIFY_FAILED' });
+      }
+
+      await enableAutoSync();
+      clearAlignmentRetry();
+      syncStatus.textContent = 'Berhasil: data akun dari cloud sudah dipulihkan ke perangkat baru, diverifikasi, dan Auto Sync aktif. Revisi cloud: ' + autoSyncRevision + '.';
+      return true;
     }
 
     async function alignDeviceToCloudAutomatically() {
@@ -618,7 +670,13 @@
                   syncStatus.textContent = 'Cloud masih kosong tetapi ada antrean offline. Antrean dipertahankan; gunakan penyelarasan setelah memeriksa cadangan.';
                 }
               } else {
-                await alignDeviceToCloudAutomatically();
+                const localBaseline = localPayload();
+                const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+                if (isPristineLocalDocument(localBaseline) && !pendingBaseline) {
+                  await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
+                } else {
+                  await alignDeviceToCloudAutomatically();
+                }
               }
             } catch (_) { syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.'; }
           }
@@ -667,5 +725,5 @@
       destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
-  return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup });
+  return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup, isPristineLocalDocument });
 });
