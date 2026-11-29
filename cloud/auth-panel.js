@@ -284,7 +284,7 @@
       }
       unsubscribeRemote = null;
       if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
-      if (remoteVisibilityHandler && doc.defaultView) doc.defaultView.removeEventListener('visibilitychange', remoteVisibilityHandler);
+      if (remoteVisibilityHandler) doc.removeEventListener('visibilitychange', remoteVisibilityHandler);
       remoteVisibilityHandler = null;
       onlineHandler = null;
       autoSyncRevision = null;
@@ -374,7 +374,7 @@
         remoteVisibilityHandler = () => {
           if (!doc.hidden) scheduleRemotePull(100);
         };
-        doc.defaultView.addEventListener('visibilitychange', remoteVisibilityHandler);
+        doc.addEventListener('visibilitychange', remoteVisibilityHandler);
       }
       scheduleRemotePoll();
     }
@@ -404,8 +404,10 @@
           const replay = await cloud.replayQueuedWrites();
           if (replay && replay.conflict) { await alignDeviceToCloudAutomatically(); return; }
           if (replay && replay.replayed && Number.isInteger(replay.revision)) autoSyncRevision = replay.revision;
-          if (autoSyncEnabled) { autoSyncPending = true; runAutoSync(); }
-          else if (replay && replay.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + replay.revision + '.';
+          if (autoSyncEnabled) {
+            await pullRemoteSnapshot();
+            if (autoSyncEnabled && autoSyncPending) runAutoSync();
+          } else if (replay && replay.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + replay.revision + '.';
         } catch (_) { syncStatus.textContent = 'Koneksi pulih, tetapi antrean belum terkirim. Data lokal tetap dipertahankan.'; }
       };
       if (doc.defaultView) doc.defaultView.addEventListener('online', onlineHandler);
