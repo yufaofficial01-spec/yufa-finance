@@ -8477,14 +8477,16 @@
     function _stage13ShiftDays(date,n){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()+n);return d;}
     function _stage13PeriodDefs(now=new Date()){
       const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-      const weekStart=new Date(today);const day=(weekStart.getDay()+6)%7;weekStart.setDate(weekStart.getDate()-day);
-      const weekPrevStart=_stage13ShiftDays(weekStart,-7);const weekPrevEnd=_stage13ShiftDays(today,-7);
-      const monthStart=new Date(today.getFullYear(),today.getMonth(),1);const monthPrevStart=new Date(today.getFullYear(),today.getMonth()-1,1);const prevMonthDays=new Date(today.getFullYear(),today.getMonth(),0).getDate();const monthPrevEnd=new Date(today.getFullYear(),today.getMonth()-1,Math.min(today.getDate(),prevMonthDays));
-      const yearStart=new Date(today.getFullYear(),0,1);const yearPrevStart=new Date(today.getFullYear()-1,0,1);const prevYearDays=new Date(today.getFullYear()-1,today.getMonth()+1,0).getDate();const yearPrevEnd=new Date(today.getFullYear()-1,today.getMonth(),Math.min(today.getDate(),prevYearDays));
+      const weekStart=new Date(today);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
+      const weekEnd=_stage13ShiftDays(weekStart,6),weekPrevStart=_stage13ShiftDays(weekStart,-7),weekPrevEnd=_stage13ShiftDays(weekStart,-1);
+      const monthStart=new Date(today.getFullYear(),today.getMonth(),1),monthEnd=new Date(today.getFullYear(),today.getMonth()+1,0);
+      const monthPrevStart=new Date(today.getFullYear(),today.getMonth()-1,1),monthPrevEnd=new Date(today.getFullYear(),today.getMonth(),0);
+      const yearStart=new Date(today.getFullYear(),0,1),yearEnd=new Date(today.getFullYear(),11,31);
+      const yearPrevStart=new Date(today.getFullYear()-1,0,1),yearPrevEnd=new Date(today.getFullYear()-1,11,31);
       return [
-        {type:'weekly',label:'Mingguan',start:_stage13DateOnly(weekStart),end:_stage13DateOnly(today),prevStart:_stage13DateOnly(weekPrevStart),prevEnd:_stage13DateOnly(weekPrevEnd),id:'weekly:'+_stage13DateOnly(weekStart)},
-        {type:'monthly',label:'Bulanan',start:_stage13DateOnly(monthStart),end:_stage13DateOnly(today),prevStart:_stage13DateOnly(monthPrevStart),prevEnd:_stage13DateOnly(new Date(today.getFullYear(),today.getMonth()-1,today.getDate())),id:'monthly:'+_stage13DateOnly(monthStart).slice(0,7)},
-        {type:'yearly',label:'Tahunan',start:_stage13DateOnly(yearStart),end:_stage13DateOnly(today),prevStart:_stage13DateOnly(yearPrevStart),prevEnd:_stage13DateOnly(_stage13ShiftDays(today,-365)),id:'yearly:'+String(today.getFullYear())}
+        {type:'weekly',label:'Mingguan',start:_stage13DateOnly(weekStart),end:_stage13DateOnly(weekEnd),prevStart:_stage13DateOnly(weekPrevStart),prevEnd:_stage13DateOnly(weekPrevEnd),id:'weekly:'+_stage13DateOnly(weekStart)},
+        {type:'monthly',label:'Bulanan',start:_stage13DateOnly(monthStart),end:_stage13DateOnly(monthEnd),prevStart:_stage13DateOnly(monthPrevStart),prevEnd:_stage13DateOnly(monthPrevEnd),id:'monthly:'+_stage13DateOnly(monthStart).slice(0,7)},
+        {type:'yearly',label:'Tahunan',start:_stage13DateOnly(yearStart),end:_stage13DateOnly(yearEnd),prevStart:_stage13DateOnly(yearPrevStart),prevEnd:_stage13DateOnly(yearPrevEnd),id:'yearly:'+String(today.getFullYear())}
       ];
     }
     function _stage13PeriodMetrics(state,start,end){
@@ -8645,7 +8647,7 @@
             <div class="mt-3 divide-y divide-yufa-border"><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Notifikasi</strong><small class="block text-yufa-secondary">Notifikasi dalam aplikasi</small></span><input id="stage13-notifications" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Efek suara</strong><small class="block text-yufa-secondary">Audio berbeda untuk aksi</small></span><input id="stage13-sound" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Getaran</strong><small class="block text-yufa-secondary">Jika perangkat mendukung</small></span><input id="stage13-haptic" type="checkbox" class="accent-emerald-500 w-5 h-5"></label></div>
             <button id="yufa-sound-preview" type="button" class="yufa-dashboard-action mt-3 w-full">▶ Pratinjau suara</button><p id="stage13-settings-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p></div></details>
           </section>
-          <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Backup, Export & Restore</strong><small class="block text-[11px] text-yufa-secondary mt-1">Simpan atau pulihkan data finansial.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button id="stage13-export-json" class="yufa-dashboard-action" type="button">Backup lengkap (JSON)</button><button id="stage13-export-verified" class="yufa-dashboard-action" type="button">Backup lengkap terverifikasi (3 penyimpanan)</button><button id="stage13-export-csv" class="yufa-dashboard-action" type="button">Export transaksi (CSV)</button></div><p class="mt-2 text-[10px] text-yufa-secondary">Backup terverifikasi mencakup data utama, arsip laporan, dan penanda onboarding. File hanya dibuat setelah pemeriksaan integritas berhasil.</p><p id="stage13-export-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p><input id="stage13-import-file" type="file" accept=".json,application/json" class="hidden"><button id="stage13-import-pick" class="yufa-dashboard-action mt-3 w-full" type="button">Pilih file backup JSON</button><div id="stage13-import-preview" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></div></div></details></section>
+          <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Backup, Export & Restore</strong><small class="block text-[11px] text-yufa-secondary mt-1">Simpan atau pulihkan data finansial.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button id="stage13-export-json" class="yufa-dashboard-action" type="button">Backup lengkap (JSON)</button><button id="stage13-export-verified" class="yufa-dashboard-action" type="button">Backup lengkap terverifikasi (3 penyimpanan)</button><button id="stage13-export-csv" class="yufa-dashboard-action" type="button">Export transaksi (CSV)</button></div><p class="mt-2 text-[10px] text-yufa-secondary">Backup terverifikasi mencakup data utama, arsip laporan, dan penanda onboarding. File hanya dibuat setelah pemeriksaan integritas berhasil.</p><p id="stage13-export-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p><input id="stage13-import-file" type="file" accept=".html,.json,text/html,application/json" class="hidden"><button id="stage13-import-pick" class="yufa-dashboard-action mt-3 w-full" type="button">Pilih file backup HTML / JSON</button><div id="stage13-import-preview" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></div></div></details></section>
 
 
 
@@ -8659,19 +8661,19 @@
       const refreshOsNotificationStatus = () => {
         if (!('Notification' in window)) { if(osStatus) osStatus.textContent='Browser ini tidak mendukung Web Notifications.'; if(osEnable) osEnable.disabled=true; if(osTest) osTest.disabled=true; return; }
         const permission = Notification.permission;
-        if(osStatus) osStatus.textContent = permission === 'granted' ? 'Izin notifikasi aktif pada browser ini.' : permission === 'denied' ? 'Izin ditolak. Ubah melalui pengaturan situs di browser.' : 'Izin belum diminta. Aktifkan hanya jika memang diperlukan.';
+        if(osStatus) osStatus.textContent = permission === 'granted' ? 'Izin notifikasi aktif. Tombol uji akan mengirim notifikasi melalui layanan perangkat.' : permission === 'denied' ? 'Izin ditolak. Ubah melalui pengaturan situs di browser.' : 'Izin belum diminta. Tekan Izinkan notifikasi untuk mengaktifkannya.';
         if(osEnable) { osEnable.disabled = permission === 'granted' || permission === 'denied'; osEnable.textContent = permission === 'granted' ? 'Izin sudah aktif' : permission === 'denied' ? 'Izin ditolak di browser' : 'Izinkan notifikasi'; }
         if(osTest) osTest.disabled = permission !== 'granted';
       };
       osEnable?.addEventListener('click', async () => {
         if (!('Notification' in window)) return refreshOsNotificationStatus();
-        try { await Notification.requestPermission(); } catch (_) {}
+        try { const permission=await Notification.requestPermission(); if(permission==='granted')showToast('Izin notifikasi perangkat berhasil diaktifkan.','success'); else showToast(permission==='denied'?'Izin notifikasi ditolak pada pengaturan browser.':'Permintaan izin notifikasi belum disetujui.','warning'); } catch (_) { showToast('Browser gagal meminta izin notifikasi.','error'); }
         refreshOsNotificationStatus();
       });
       osTest?.addEventListener('click', () => {
         if (!('Notification' in window) || Notification.permission !== 'granted') return refreshOsNotificationStatus();
-        try { new Notification('YUFA Finance', { body: 'Notifikasi perangkat berhasil diuji.', tag: 'yufa-test-notification' }); showToast('Notifikasi uji dikirim ke browser.','success'); }
-        catch (_) { showToast('Browser gagal menampilkan notifikasi.','error'); }
+        const options={body:'Notifikasi perangkat YUFA Finance berhasil diuji.',tag:'yufa-test-notification',icon:'./icons/yufa-icon-192.png',badge:'./icons/yufa-icon-192.png'};
+        const show=async()=>{try{if('serviceWorker' in navigator){const registration=await navigator.serviceWorker.ready;if(registration?.showNotification){await registration.showNotification('YUFA Finance',options);showToast('Notifikasi uji berhasil dikirim ke perangkat.','success');return;}}if(typeof Notification==='function'){new Notification('YUFA Finance',options);showToast('Notifikasi uji berhasil dikirim ke browser.','success');return;}throw new Error('API notifikasi tidak tersedia');}catch(error){showToast('Notifikasi tidak dapat ditampilkan: '+String(error?.message||error),'error');}};show();
       });
       refreshOsNotificationStatus();
       const settingsPrefs = state.settings || {};
@@ -8686,22 +8688,25 @@
       if(sound) sound.checked=settingsPrefs.soundEnabled===true;
       if(haptic) haptic.checked=settingsPrefs.hapticEnabled!==false;
       const persistPrefs=(event)=>{
+        const openSections=Array.from(document.querySelectorAll('#app-main .yufa-settings-section details')).map((d,i)=>d.open?i:-1).filter(i=>i>=0);
         const values={dateFormat:dateFormat?.value||'DD MMM YYYY',firstDayOfWeek:Number(weekStart?.value||1),
           notificationsEnabled:!!notifications?.checked,soundEnabled:!!sound?.checked,hapticEnabled:!!haptic?.checked};
         const updated=updateState(prev=>({...prev,settings:{...(prev.settings||{}),...values}}),
           {persist:true,immediate:true,reason:'stage13-settings'});
         const status=document.getElementById('stage13-settings-status');
         if(status)status.textContent=updated?'Preferensi tersimpan.':'Gagal menyimpan preferensi.';
-        if(updated && event?.target===sound && sound?.checked){_yufaPlaySound('success',true);triggerHapticFeedback('success');}
+        if(updated){const details=Array.from(document.querySelectorAll('#app-main .yufa-settings-section details'));openSections.forEach(i=>{if(details[i])details[i].open=true;});}
+        if(updated && event?.target===sound && sound?.checked){const played=_yufaPlaySound('success',true);if(!played&&status)status.textContent='Preferensi tersimpan. Browser tidak mendukung audio Web Audio.';triggerHapticFeedback('success');}
+        if(updated && event?.target===haptic && haptic?.checked)triggerHapticFeedback('success');
       };
       [dateFormat,weekStart,notifications,sound,haptic].forEach(el=>el?.addEventListener('change',persistPrefs));
       document.getElementById('stage13-export-json')?.addEventListener('click',()=>{
         const built=_stage13BuildBackup(getState()); const status=document.getElementById('stage13-export-status');
         if(!built.ok){if(status)status.textContent='Export gagal: '+(built.errors||[]).join(' ');showToast('Export gagal, data tidak valid.','error');return;}
         const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-        const result=_stage13Download('YUFA_Finance_Backup_'+stamp+'.json',built.serialized,'application/json;charset=utf-8');
-        if(status)status.textContent=result.ok?'Backup JSON berhasil disiapkan. Simpan file di tempat aman.':'Export gagal: '+result.error;
-        showToast(result.ok?'Backup JSON siap diunduh.':'Export gagal.',''+(result.ok?'success':'error'));
+        const readable=_stage13ReadableBackupHtml(built.payload);const result=_stage13Download('YUFA_Finance_Backup_'+stamp+'.html',readable,'text/html;charset=utf-8');
+        if(status)status.textContent=result.ok?'Backup keuangan yang mudah dibaca berhasil dibuat. Simpan file HTML ini di tempat aman.':'Export gagal: '+result.error;
+        showToast(result.ok?'Backup keuangan siap diunduh.':'Export gagal.',''+(result.ok?'success':'error'));
       });
       document.getElementById('stage13-export-verified')?.addEventListener('click',async()=>{
         const status=document.getElementById('stage13-export-status');
@@ -8730,15 +8735,15 @@
           };
           const digests={};const lengths={};
           for(const name of Object.keys(keys)){digests[name]=await digest(raw[name]);lengths[name]=raw[name]===null?0:raw[name].length;}
-          const payload={format:'yufa-finance-verified-legacy-backup',version:2,createdAt:new Date().toISOString(),keys,manifest:{capturedAt:new Date().toISOString(),keys,presence:Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,v!==null])),lengths,counts:{wallets:Array.isArray(parsedState.wallets)?parsedState.wallets.length:null,transactions:Array.isArray(parsedState.transactions)?parsedState.transactions.length:null,budgets:Array.isArray(parsedState.budgets)?parsedState.budgets.length:null,bills:Array.isArray(parsedState.bills)?parsedState.bills.length:null,dreams:Array.isArray(parsedState.dreams)?parsedState.dreams.length:null,customCategories:Array.isArray(parsedState.customCategories)?parsedState.customCategories.length:null,reports:parsedReports.length}},raw,integrity:{algorithm:'SHA-256',digests}};
+          const payload={format:STAGE13_EXPORT_FORMAT,exportVersion:STAGE13_EXPORT_VERSION,exportedAt:new Date().toISOString(),createdAt:new Date().toISOString(),appVersion:APP_VERSION,schemaVersion:CURRENT_SCHEMA_VERSION,data:_deepClone(parsedState),reports:parsedReports,onboardingComplete:raw.onboarding!==null?raw.onboarding==='true':null,verified:true,integrity:{algorithm:'SHA-256',digests,lengths,counts:{wallets:parsedState.wallets.length,transactions:parsedState.transactions.length,budgets:parsedState.budgets.length,bills:parsedState.bills.length,dreams:parsedState.dreams.length,reports:parsedReports.length}}};
           const serialized=JSON.stringify(payload,null,2);
           const roundTrip=JSON.parse(serialized);
           for(const name of Object.keys(keys)){
-            if(await digest(roundTrip.raw[name])!==roundTrip.integrity.digests[name])throw new Error('Verifikasi integritas gagal pada '+name+'. File tidak dibuat.');
-            if((roundTrip.raw[name]===null?0:roundTrip.raw[name].length)!==roundTrip.manifest.lengths[name])throw new Error('Verifikasi panjang data gagal pada '+name+'. File tidak dibuat.');
+            if(await digest(raw[name])!==roundTrip.integrity.digests[name])throw new Error('Verifikasi integritas gagal pada '+name+'. File tidak dibuat.');
+            if((raw[name]===null?0:raw[name].length)!==roundTrip.integrity.lengths[name])throw new Error('Verifikasi panjang data gagal pada '+name+'. File tidak dibuat.');
           }
           const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-          const result=_stage13Download('YUFA_Finance_Verified_Backup_'+stamp+'.json',serialized,'application/json;charset=utf-8');
+          const readable=_stage13ReadableBackupHtml(payload);const result=_stage13Download('YUFA_Finance_Verified_Backup_'+stamp+'.html',readable,'text/html;charset=utf-8');
           if(!result.ok)throw new Error('Unduhan gagal: '+result.error);
           setStatus('Backup terverifikasi berhasil dibuat. Simpan file di lokasi aman. Data aplikasi tidak diubah.');
           showToast('Backup lengkap terverifikasi siap diunduh.','success');
@@ -8764,7 +8769,7 @@
         try{raw=await file.text();}catch(e){if(preview)preview.textContent='File tidak dapat dibaca: '+String(e?.message||e);return;}
         const parsed=_stage13ParseImport(raw);
         if(!parsed.ok){if(preview)preview.innerHTML='<div class="text-yufa-danger font-bold">File ditolak.</div><ul class="list-disc pl-4 mt-1">'+(parsed.errors||[]).map(e=>'<li>'+escapeHTML(e)+'</li>').join('')+'</ul>';showToast('Import gagal validasi. Data aktif tidak berubah.','error');return;}
-        const counts=['wallets','transactions','budgets','bills','dreams','customCategories'].map(k=>`${k}: ${parsed.state[k]?.length||0}`).join(' · ');
+        const counts=[['Dompet','wallets'],['Transaksi','transactions'],['Anggaran','budgets'],['Tagihan','bills'],['Impian','dreams'],['Kategori khusus','customCategories']].map(([label,k])=>`${label}: ${parsed.state[k]?.length||0}`).join(' · ');
         if(preview)preview.innerHTML='<div class="rounded-lg border border-yufa-emerald/30 bg-yufa-emerald-soft p-2"><strong class="text-yufa-emerald">File valid dan siap dipulihkan.</strong><p class="mt-1">'+escapeHTML(counts)+'</p><p class="mt-1">Tema: '+escapeHTML(parsed.state.ui.theme)+' · Skema: '+escapeHTML(String(parsed.state.meta.schemaVersion))+'</p><button id="stage13-restore-confirm" class="yufa-dashboard-action mt-2 w-full" type="button">Konfirmasi Restore — Ganti Data Aktif</button></div>';
         document.getElementById('stage13-restore-confirm')?.addEventListener('click',async()=>{
           const confirmed=await openConfirmDialog({title:'Pulihkan Backup?',message:'Restore akan mengganti seluruh data aplikasi saat ini. Pastikan Anda memiliki backup data aktif sebelum melanjutkan.',confirmLabel:'Pulihkan Data',variant:'danger'});
