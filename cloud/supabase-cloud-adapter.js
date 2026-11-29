@@ -287,80 +287,6 @@
       return { ok: true };
     }
 
-    async function listFamilySpaces() {
-      const session = await currentSession();
-      if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before reading family spaces.');
-      const result = await client.from('yufa_family_spaces').select('id,name,owner_id,created_at,updated_at').order('created_at', { ascending: true });
-      if (result.error) throw cloudError('FAMILY_READ_FAILED', 'Unable to read family spaces.', result.error);
-      return result.data || [];
-    }
-
-    async function createFamilySpace(name) {
-      const session = await currentSession();
-      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before creating a family space.');
-      const cleanName = String(name || '').trim();
-      if (cleanName.length < 2 || cleanName.length > 80) throw cloudError('FAMILY_NAME_INVALID', 'Family name must contain 2 to 80 characters.');
-      const result = await client.from('yufa_family_spaces').insert({ name: cleanName, owner_id: session.user.id }).select('id,name,owner_id,created_at').single();
-      if (result.error) throw cloudError('FAMILY_CREATE_FAILED', 'Unable to create family space.', result.error);
-      return result.data;
-    }
-
-    async function listFamilyMembers(familyId) {
-      if (!familyId) throw cloudError('FAMILY_ID_REQUIRED', 'Family ID is required.');
-      const result = await client.from('yufa_family_members').select('family_id,user_id,role,joined_at').eq('family_id', familyId).order('joined_at', { ascending: true });
-      if (result.error) throw cloudError('FAMILY_MEMBERS_FAILED', 'Unable to read family members.', result.error);
-      return result.data || [];
-    }
-
-    async function createFamilyInvitation(familyId, role, expiresInHours) {
-      const session = await currentSession();
-      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before creating invitations.');
-      if (!familyId || !['admin','editor','viewer'].includes(role)) throw cloudError('INVITE_INVALID', 'Family and invitation role are required.');
-      const hours = Math.max(1, Math.min(168, Number(expiresInHours) || 72));
-      if (typeof crypto === 'undefined' || !crypto.getRandomValues || !crypto.subtle) throw cloudError('CRYPTO_UNAVAILABLE', 'Secure invitation generation is unavailable.');
-      const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
-      const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-      const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-      const expiresAt = new Date(Date.now() + hours * 3600000).toISOString();
-      const result = await client.from('yufa_family_invitations').insert({ family_id: familyId, token_hash: tokenHash, role, created_by: session.user.id, expires_at: expiresAt }).select('id,family_id,role,expires_at').single();
-      if (result.error) throw cloudError('INVITE_CREATE_FAILED', 'Unable to create family invitation.', result.error);
-      return { invitation: result.data, token };
-    }
-
-    async function acceptFamilyInvitation(token) {
-      const cleanToken = String(token || '').trim().toLowerCase();
-      if (!/^[a-f0-9]{64}$/.test(cleanToken)) throw cloudError('INVITE_INVALID', 'Invitation code is invalid.');
-      const session = await currentSession();
-      if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accepting an invitation.');
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cleanToken));
-      const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-      const result = await client.rpc('yufa_family_accept_invitation', { p_token_hash: tokenHash });
-      if (result.error) throw cloudError('INVITE_ACCEPT_FAILED', 'Unable to accept family invitation.', result.error);
-      return result.data;
-    }
-
-    async function fetchFamilyData(familyId) {
-      if (!familyId) throw cloudError('FAMILY_ID_REQUIRED', 'Family ID is required.');
-      const result = await client.from('yufa_family_data').select('family_id,state,reports,onboarding_complete,revision,updated_by,updated_at').eq('family_id', familyId).maybeSingle();
-      if (result.error) throw cloudError('FAMILY_DATA_READ_FAILED', 'Unable to read shared family data.', result.error);
-      if (!result.data) return { exists: false, document: null };
-      return { exists: true, document: { state: result.data.state, reports: result.data.reports, onboardingComplete: result.data.onboarding_complete, revision: Number(result.data.revision), updatedAt: result.data.updated_at } };
-    }
-
-    async function saveFamilyData(familyId, document) {
-      if (!familyId || !document || !Number.isInteger(document.expectedRevision) || document.expectedRevision < 0 || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports) || typeof document.onboardingComplete !== 'boolean') {
-        throw cloudError('FAMILY_DATA_INVALID', 'Family data or expected revision is invalid.');
-      }
-      const session = await currentSession();
-      if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before saving family data.');
-      const nextRevision = document.expectedRevision + 1;
-      const result = await client.from('yufa_family_data').update({ state: document.state, reports: document.reports, onboarding_complete: document.onboardingComplete, revision: nextRevision, updated_by: session.user.id, updated_at: new Date().toISOString() }).eq('family_id', familyId).eq('revision', document.expectedRevision).select('revision,updated_at').maybeSingle();
-      if (result.error) throw cloudError('FAMILY_DATA_SAVE_FAILED', 'Unable to save shared family data.', result.error);
-      if (!result.data) return { ok: false, conflict: true, code: 'REVISION_CONFLICT' };
-      return { ok: true, revision: Number(result.data.revision), updatedAt: result.data.updated_at };
-    }
-
     function onAuthStateChange(callback) {
       if (typeof callback !== 'function') throw new TypeError('callback must be a function.');
       const result = client.auth.onAuthStateChange((event, session) => callback({ event, session }));
@@ -369,7 +295,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, listFamilySpaces, createFamilySpace, listFamilyMembers, createFamilyInvitation, acceptFamilyInvitation, fetchFamilyData, saveFamilyData, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
