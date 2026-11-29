@@ -78,6 +78,11 @@
     let alignmentRetryUnsubscribeLocal = null;
     let alignmentRetryOnlineHandler = null;
     let alignmentRetryTimer = null;
+    let unsubscribeRemote = null;
+    let remotePollTimer = null;
+    let remotePullTimer = null;
+    let remotePullBusy = false;
+    let remoteVisibilityHandler = null;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -267,15 +272,111 @@
     function stopAutoSync(message) {
       autoSyncEnabled = false;
       if (autoSyncTimer) clearTimeout(autoSyncTimer);
+      if (remotePollTimer) clearTimeout(remotePollTimer);
+      if (remotePullTimer) clearTimeout(remotePullTimer);
       autoSyncTimer = null;
+      remotePollTimer = null;
+      remotePullTimer = null;
       if (typeof unsubscribeLocal === 'function') unsubscribeLocal();
       unsubscribeLocal = null;
+      if (typeof unsubscribeRemote === 'function') {
+        try { unsubscribeRemote(); } catch (_) { /* Channel cleanup is best-effort. */ }
+      }
+      unsubscribeRemote = null;
       if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
+      if (remoteVisibilityHandler && doc.defaultView) doc.defaultView.removeEventListener('visibilitychange', remoteVisibilityHandler);
+      remoteVisibilityHandler = null;
       onlineHandler = null;
       autoSyncRevision = null;
       lastObservedSignature = null;
       autoSyncPending = false;
       if (message) syncStatus.textContent = message;
+    }
+    function scheduleRemotePull(delay) {
+      if (!autoSyncEnabled) return;
+      if (remotePullTimer) clearTimeout(remotePullTimer);
+      remotePullTimer = setTimeout(() => {
+        remotePullTimer = null;
+        pullRemoteSnapshot();
+      }, Number.isFinite(delay) ? delay : 200);
+    }
+    async function pullRemoteSnapshot() {
+      if (!autoSyncEnabled || !sessionActive || remotePullBusy) return false;
+      if (autoSyncBusy || autoSyncPending) {
+        scheduleRemotePull(900);
+        return false;
+      }
+      remotePullBusy = true;
+      try {
+        const remote = await cloud.fetchMyData();
+        if (!remote.exists || !remote.document) return false;
+        const remoteRevision = Number(remote.document.revision) || 0;
+        if (remoteRevision <= Number(autoSyncRevision || 0)) return true;
+        const local = localPayload();
+        if (samePayload(local, remote.document)) {
+          autoSyncRevision = remoteRevision;
+          lastObservedSignature = syncFingerprint(local);
+          return true;
+        }
+        if (autoSyncPending || syncFingerprint(local) !== lastObservedSignature) {
+          await alignDeviceToCloudAutomatically();
+          return false;
+        }
+        if (typeof options.replaceLocalDocument !== 'function' || !options.replaceLocalDocument(remote.document, { reason: 'cloud-realtime' })) {
+          throw Object.assign(new Error('Data cloud baru diterima, tetapi perangkat gagal menerapkannya.'), { code: 'REMOTE_APPLY_FAILED' });
+        }
+        const applied = localPayload();
+        if (!samePayload(applied, remote.document)) {
+          throw Object.assign(new Error('Verifikasi penerapan data cloud ke perangkat tidak cocok.'), { code: 'REMOTE_VERIFY_FAILED' });
+        }
+        autoSyncRevision = remoteRevision;
+        lastObservedSignature = syncFingerprint(applied);
+        syncStatus.textContent = 'Data terbaru dari perangkat lain berhasil diterapkan otomatis. Revisi cloud: ' + remoteRevision + '.';
+        return true;
+      } catch (error) {
+        syncStatus.textContent = 'Pembaruan dari cloud tertunda. Data perangkat tetap dipertahankan; sistem akan mencoba kembali otomatis.';
+        if (options.onError) options.onError(error);
+        return false;
+      } finally {
+        remotePullBusy = false;
+      }
+    }
+    function scheduleRemotePoll() {
+      if (!autoSyncEnabled) return;
+      if (remotePollTimer) clearTimeout(remotePollTimer);
+      remotePollTimer = setTimeout(async () => {
+        remotePollTimer = null;
+        await pullRemoteSnapshot();
+        scheduleRemotePoll();
+      }, 15000);
+    }
+    async function startRemoteSync() {
+      if (!autoSyncEnabled) return;
+      if (typeof cloud.subscribeMyDataChanges === 'function') {
+        try {
+          const stop = await cloud.subscribeMyDataChanges((event) => {
+            if (!autoSyncEnabled || !event) return;
+            if (event.type === 'STATUS') {
+              if (event.status !== 'SUBSCRIBED') {
+                syncStatus.textContent = 'Koneksi realtime sedang dipulihkan. Sinkronisasi tetap berjalan melalui pemeriksaan berkala.';
+              }
+              return;
+            }
+            scheduleRemotePull(180);
+          });
+          if (autoSyncEnabled) unsubscribeRemote = stop;
+          else if (typeof stop === 'function') await stop();
+        } catch (_) {
+          syncStatus.textContent = 'Realtime belum tersambung. Sinkronisasi otomatis tetap berjalan melalui pemeriksaan berkala.';
+        }
+      }
+      if (doc.defaultView) {
+        remoteVisibilityHandler = () => {
+          if (!doc.hidden) scheduleRemotePull(100);
+        };
+        doc.defaultView.addEventListener('visibilitychange', remoteVisibilityHandler);
+      }
+      scheduleRemotePoll();
     }
     async function enableAutoSync() {
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
@@ -308,6 +409,7 @@
         } catch (_) { syncStatus.textContent = 'Koneksi pulih, tetapi antrean belum terkirim. Data lokal tetap dipertahankan.'; }
       };
       if (doc.defaultView) doc.defaultView.addEventListener('online', onlineHandler);
+      await startRemoteSync();
       if (!remote.exists) {
         // A confirmed empty cloud baseline must be seeded once immediately.
         autoSyncPending = true;
@@ -476,6 +578,12 @@
         if (stableJson(pendingSnapshot) !== stableJson(latestPending)) {
           throw Object.assign(new Error('Antrean sinkronisasi lokal berubah. Pemulihan ditunda agar antrean tidak hilang.'), { code: 'RESTORE_PENDING_CHANGED' });
         }
+        if (latestPending) {
+          if (typeof cloud.clearPendingWrite !== 'function') {
+            throw Object.assign(new Error('Antrean offline tidak dapat diamankan untuk pemulihan cloud otomatis.'), { code: 'RESTORE_PENDING_UNSUPPORTED' });
+          }
+          await cloud.clearPendingWrite();
+        }
 
         const restored = options.replaceLocalDocument(latestRemote.document);
         if (!restored) throw new Error('Data cloud gagal diterapkan ke penyimpanan perangkat.');
@@ -486,7 +594,7 @@
 
         await enableAutoSync();
         clearAlignmentRetry();
-        syncStatus.textContent = 'Berhasil: data akun dari cloud sudah dipulihkan ke perangkat baru, diverifikasi, dan Auto Sync aktif. Revisi cloud: ' + autoSyncRevision + '.';
+        syncStatus.textContent = 'Berhasil: data akun dari cloud sudah diterapkan ke perangkat ini, diverifikasi, dan sinkronisasi dua arah aktif. Revisi cloud: ' + autoSyncRevision + '.';
         return true;
       } finally {
         cloudRestoreBusy = false;
@@ -689,11 +797,10 @@
               } else {
                 const localBaseline = localPayload();
                 const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-                if (isPristineLocalDocument(localBaseline) && !pendingBaseline) {
-                  await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
-                } else {
-                  await alignDeviceToCloudAutomatically();
-                }
+                // The signed-in account is the source of truth across devices.
+                // Preserve a verified local snapshot first, then apply the cloud
+                // document so even an older non-empty device joins the same account.
+                await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
               }
             } catch (_) { syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.'; }
           }
