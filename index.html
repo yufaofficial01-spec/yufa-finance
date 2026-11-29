@@ -8178,12 +8178,12 @@
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       _yufaDeferredInstallPrompt = event;
-      ['stage13-install-app','yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = false; button.textContent = 'Pasang YUFA Finance'; } });
+      ['yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = false; button.textContent = 'Pasang YUFA Finance'; } });
     });
     window.addEventListener('appinstalled', () => {
       _yufaDeferredInstallPrompt = null;
-      ['stage13-install-status','yufa-login-install-status'].forEach((id) => { const status = document.getElementById(id); if (status) status.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.'; });
-      ['stage13-install-app','yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = true; button.textContent = 'Aplikasi sudah terpasang'; } });
+      ['yufa-login-install-status'].forEach((id) => { const status = document.getElementById(id); if (status) status.textContent = 'YUFA Finance berhasil dipasang di perangkat ini.'; });
+      ['yufa-login-install-app'].forEach((id) => { const button = document.getElementById(id); if (button) { button.disabled = true; button.textContent = 'Aplikasi sudah terpasang'; } });
     });
     async function _yufaRunInstallPrompt(statusElement) {
       if (_yufaDeferredInstallPrompt) {
@@ -8690,8 +8690,7 @@
 
 
 
-          <section class="yufa-settings-section p-4"><div><strong class="text-sm text-yufa-primary">Pasang aplikasi di perangkat</strong><p class="mt-1 text-[11px] text-yufa-secondary">Pasang YUFA Finance ke layar utama Android agar dapat dibuka seperti aplikasi.</p><button id="stage13-install-app" class="yufa-dashboard-action mt-3 w-full" type="button">Cara memasang YUFA Finance</button><p id="stage13-install-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite">Jika dialog pemasangan tidak muncul, buka YUFA Finance melalui Google Chrome, tekan menu ⋮, lalu pilih Instal aplikasi atau Tambahkan ke layar utama.</p></div></section>
-          <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Informasi aplikasi</strong><small class="block text-[11px] text-yufa-secondary mt-1">Penyimpanan lokal dan status aplikasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3 text-xs text-yufa-secondary space-y-2"><p>YUFA Finance menyimpan data keuangan pada perangkat/browser ini. Backup rutin disarankan untuk menghindari kehilangan data.</p><p>Autentikasi akun menggunakan Supabase. Jika pengguna masuk, sinkronisasi berjalan otomatis setelah data perangkat dan cloud sudah selaras. Jika berbeda, aplikasi meminta penyelarasan yang aman terlebih dahulu.</p></div></details></section>
+<section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Informasi aplikasi</strong><small class="block text-[11px] text-yufa-secondary mt-1">Penyimpanan lokal dan status aplikasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3 text-xs text-yufa-secondary space-y-2"><p>YUFA Finance menyimpan data keuangan pada perangkat/browser ini. Backup rutin disarankan untuk menghindari kehilangan data.</p><p>Autentikasi akun menggunakan Supabase. Jika pengguna masuk, sinkronisasi berjalan otomatis setelah data perangkat dan cloud sudah selaras. Jika berbeda, aplikasi meminta penyelarasan yang aman terlebih dahulu.</p></div></details></section>
         </div>`;
       // Cloud bridge: only meaningful local-document changes are synchronized.
       const osStatus = document.getElementById('yufa-os-notification-status');
@@ -8807,12 +8806,6 @@
         if(status)status.textContent=result.ok?'CSV transaksi berhasil disiapkan.':'Export gagal: '+result.error;
         showToast(result.ok?'CSV transaksi siap diunduh.':'Export gagal.',result.ok?'success':'error');
       });
-      const installButton=document.getElementById('stage13-install-app');
-      const installStatus=document.getElementById('stage13-install-status');
-      if(installButton){
-        if(_yufaDeferredInstallPrompt){installButton.textContent='Pasang YUFA Finance';installButton.disabled=false;}
-        installButton.addEventListener('click',()=>_yufaRunInstallPrompt(installStatus));
-      }
       const importFile=document.getElementById('stage13-import-file');
       document.getElementById('stage13-import-pick')?.addEventListener('click',()=>importFile?.click());
       importFile?.addEventListener('change',async()=>{
