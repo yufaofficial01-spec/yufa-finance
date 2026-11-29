@@ -10,7 +10,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifes
 const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 const check = (name, condition) => { assert.ok(condition, name); console.log('PASS', name); };
 check('Entry HTML copies remain identical', html === duplicate);
-check('App version is 1.4.3', /const APP_VERSION = '1\.4\.3'/.test(html));
+check('App version is 1.4.4', /const APP_VERSION = '1\.4\.4'/.test(html));
 check('Default theme color is midnight blue', /meta-theme-color" content="#071426"/.test(html));
 check('Dark background uses deep navy', /--yufa-bg: #071426/.test(html));
 check('Dark surfaces use blue navy', /--yufa-surface: #0d1d33/.test(html));
@@ -28,5 +28,5 @@ check('Settings surface visual polish is present', /\.yufa-settings-section[\s\S
 check('Login panel primary accent is blue', /--yufa-primary,#2563eb/.test(css));
 check('PWA browser theme color is blue', manifest.theme_color === '#071426');
 check('PWA splash background color is blue', manifest.background_color === '#071426');
-check('Service worker cache bumped', /yufa-finance-shell-v7/.test(sw));
+check('Service worker cache bumped', /yufa-finance-shell-v8/.test(sw));
 console.log('blue-theme-package: 20/20 assertions passed');
