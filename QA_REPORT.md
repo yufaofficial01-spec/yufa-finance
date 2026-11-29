@@ -20,7 +20,7 @@
 
 ## Not verified
 
-- Real user login, password reset, Google OAuth, multi-account family invitation, and cloud save/restore in authenticated browsers.
+- Real user login, password reset, multi-account family invitation, and cloud save/restore in authenticated browsers.
 - Physical-device PWA installation and background/offline behavior.
 - Web Push delivery, scheduled reminders, monitoring, and production browser smoke tests.
 - IndexedDB remains intentionally not activated: synchronous load/save, immediate mutations, autosave, reset, reports, and onboarding still require coordinated async conversion and browser recovery tests.
@@ -45,4 +45,13 @@ This is an engineering/audit package, not a production release. The existing Clo
 - Deferred session reads until after the synchronous Supabase Auth callback returns.
 - Bumped service-worker shell cache to v7.
 - Auth recovery tests: 12/12; Chromium recovery workflow: 5/5; full Node suite: 30/30 across 23 files.
-- Stage 3 is not yet verified: live redirect allow-list, email delivery, Google OAuth credentials, and real account round-trips remain untested. No live user, email, or Auth configuration was changed.
+- Stage 3 is not yet verified: live redirect allow-list, email delivery, and real email/password account round-trips remain untested. No live user, email, or Auth configuration was changed.
+
+
+## 1.4.4 auth-provider removal — 2026-11-29
+
+- Removed third-party Google sign-in from the login UI and Supabase client adapter.
+- Kept first-party YUFA email/password signup, sign-in, email confirmation, password recovery, account sessions, and cloud sync.
+- Full Node suite: 30/30 tests passed after the removal.
+- Hosted Supabase Google provider toggle was not changed; the connected project interface does not expose that Auth dashboard setting. The app no longer calls any third-party OAuth provider.
+- No users, account credentials, finance data, database schema, or deployed Worker were modified.
