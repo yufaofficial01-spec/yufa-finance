@@ -17,3 +17,6 @@ Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCES
 9. **Stage 11 — Production Release:** prove exact source/build provenance, deploy only after all prior stages pass, and run production smoke tests.
 
 Do not skip stages or activate IndexedDB/deploy prematurely. Preserve all personal finance rows and legacy backups.
+
+
+Dashboard 1.4.7 follow-up: verify all eight Beranda shortcuts route to their matching existing pages and confirm the wallet/bill shortcuts no longer use stale render paths. Dedicated debt/receivable feature is not implemented and must not be implied as available.
