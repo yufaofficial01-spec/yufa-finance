@@ -61,21 +61,13 @@ assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved clo
 assert.match(source, /snapshot antrean berbeda dari data perangkat terbaru/, 'stale offline snapshots are not replayed over newer local data');
 assert.match(source, /if \(pending\) await cloud\.clearPendingWrite\(\)/, 'pending offline snapshot is cleared only after it has been included in the downloaded backup and confirmed');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
-assert.match(adapterSource, /signInWithOAuth\(\{ provider: 'google'/, 'Google OAuth adapter path is present');
-assert.match(source, /Lanjutkan dengan Google/, 'Google sign-in is exposed in the login panel');
+assert.doesNotMatch(adapterSource, /signInWithOAuth|signInWithGoogle|provider: 'google'/, 'third-party OAuth is absent from the account adapter');
+assert.doesNotMatch(source, /Google|OAuth/, 'login panel exposes only first-party account access');
 (async () => {
-  let oauthArgs = null;
-  const fakeClient = {
-    auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
-      signInWithOAuth: async (args) => { oauthArgs = args; return { data: { provider: 'google' }, error: null }; }
-    },
-    from: () => ({}),
-    rpc: async () => ({ data: null, error: null })
-  };
+  const fakeClient = { auth: { getSession: async () => ({ data: { session: null }, error: null }) }, from: () => ({}), rpc: async () => ({ data: null, error: null }) };
   const cloud = adapter.create(fakeClient);
-  await cloud.signInWithGoogle({ redirectTo: 'https://app.example.test/' });
-  assert.deepEqual(oauthArgs, { provider: 'google', options: { redirectTo: 'https://app.example.test/' } });
-  assert.equal(typeof cloud.signInWithGoogle, 'function');
+  assert.equal(typeof cloud.signIn, 'function');
+  assert.equal(typeof cloud.signUp, 'function');
+  assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   console.log('cloud-auto-sync: 19+ assertions passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
