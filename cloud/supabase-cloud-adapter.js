@@ -134,6 +134,19 @@
       return { ok: true };
     }
 
+    async function updatePassword(input) {
+      input = input || {};
+      if (typeof input.password !== 'string' || input.password.length < 12) {
+        throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 12 characters.');
+      }
+      if (typeof client.auth.updateUser !== 'function') {
+        throw cloudError('AUTH_UPDATE_UNAVAILABLE', 'Password update is not available in this Auth client.');
+      }
+      const result = await client.auth.updateUser({ password: input.password });
+      if (result.error) throw cloudError('PASSWORD_UPDATE_FAILED', 'Password update failed.', result.error);
+      return result.data || { user: null };
+    }
+
     async function signOut() {
       const result = await client.auth.signOut();
       if (result.error) throw cloudError('SIGN_OUT_FAILED', 'Sign out failed.', result.error);
@@ -365,7 +378,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, signInWithGoogle, requestPasswordReset, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, listFamilySpaces, createFamilySpace, listFamilyMembers, createFamilyInvitation, acceptFamilyInvitation, fetchFamilyData, saveFamilyData, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, signInWithGoogle, requestPasswordReset, updatePassword, signOut, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, listFamilySpaces, createFamilySpace, listFamilyMembers, createFamilyInvitation, acceptFamilyInvitation, fetchFamilyData, saveFamilyData, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
