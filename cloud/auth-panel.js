@@ -494,74 +494,26 @@
     }
 
     async function alignDeviceToCloudAutomatically() {
+      // A device/cloud mismatch is ambiguous: never assume this device is newer.
+      // Preserve both snapshots locally and require an explicit user choice.
       if (alignmentBusy || !sessionActive) return false;
       alignmentBusy = true;
       clearAlignmentRetry();
       stopAutoSync('');
-      syncStatus.textContent = 'Konflik terdeteksi. Mencadangkan data perangkat dan cloud sebelum penyelarasan…';
+      syncStatus.textContent = 'Data perangkat berbeda dari cloud. Membuat cadangan aman tanpa menimpa salah satu versi…';
       try {
-        for (let attempt = 1; attempt <= 3; attempt += 1) {
-          const local = localPayload();
-          const remote = await cloud.fetchMyData();
-          const pending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-          const serializedBackup = buildAlignmentBackup(local, remote.exists ? remote.document : null, pending);
-          const backup = await persistAlignmentBackup(serializedBackup);
-          if (!backup.verified) throw new Error('Backup belum terverifikasi.');
-          if (!samePayload(local, localPayload())) {
-            syncStatus.textContent = 'Data perangkat berubah saat backup dibuat. Backup lama dipertahankan; penyelarasan akan diulang.';
-            continue;
-          }
-
-          const latestRemote = await cloud.fetchMyData();
-          const expectedRevision = remote.exists ? Number(remote.document.revision) : 0;
-          const latestRevision = latestRemote.exists ? Number(latestRemote.document.revision) : 0;
-          if (remote.exists !== latestRemote.exists || expectedRevision !== latestRevision) {
-            syncStatus.textContent = 'Revision cloud berubah setelah backup. Mengambil backup terbaru sebelum mencoba lagi…';
-            continue;
-          }
-          const latestPending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-          if (stableJson(pending) !== stableJson(latestPending)) {
-            syncStatus.textContent = 'Antrean offline berubah setelah backup. Mengambil backup terbaru sebelum mencoba lagi…';
-            continue;
-          }
-
-          const result = await cloud.saveMyData({
-            state: local.state,
-            reports: local.reports,
-            onboardingComplete: local.onboardingComplete,
-            expectedRevision: latestRevision
-          });
-          if (!result.ok || result.queued) {
-            if (result.conflict) continue;
-            throw Object.assign(new Error(result.queued ? 'Cloud sedang offline. Backup tetap tersimpan dan data lokal tidak diubah.' : 'Cloud menolak penyelarasan perangkat.'), { code: 'ALIGNMENT_SAVE_FAILED' });
-          }
-
-          const verified = await cloud.fetchMyData();
-          if (!verified.exists || Number(verified.document.revision) !== Number(result.revision) || !samePayload(local, verified.document)) {
-            syncStatus.textContent = 'Verifikasi revision atau isi cloud belum cocok. Backup dipertahankan; mencoba ulang dengan revision terbaru…';
-            continue;
-          }
-          if (!samePayload(localPayload(), verified.document)) {
-            syncStatus.textContent = 'Data perangkat berubah selama penyimpanan. Backup dipertahankan; menyelaraskan snapshot terbaru…';
-            continue;
-          }
-
-          const pendingAfterSave = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-          if (stableJson(pending) !== stableJson(pendingAfterSave)) {
-            syncStatus.textContent = 'Antrean offline berubah selama penyimpanan. Backup dipertahankan; penyelarasan akan diulang.';
-            continue;
-          }
-          if (pendingAfterSave) await cloud.clearPendingWrite();
-
-          await enableAutoSync();
-          clearAlignmentRetry();
-          syncStatus.textContent = 'Konflik selesai. Backup lokal terverifikasi, data perangkat menjadi sumber utama, cloud sudah diverifikasi pada revision ' + autoSyncRevision + ', dan Auto Sync aktif.';
-          return true;
-        }
-        throw Object.assign(new Error('Revision cloud terus berubah. Tiga percobaan aman telah dilakukan; backup tetap tersimpan dan data perangkat tidak diubah.'), { code: 'ALIGNMENT_RETRY_LIMIT' });
+        const local = localPayload();
+        const remote = await cloud.fetchMyData();
+        const pending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+        const backup = await persistAlignmentBackup(
+          buildAlignmentBackup(local, remote.exists ? remote.document : null, pending, 'conflict')
+        );
+        if (!backup || !backup.verified) throw new Error('Cadangan konflik belum berhasil diverifikasi.');
+        if (!samePayload(local, localPayload())) throw new Error('Data perangkat berubah saat cadangan dibuat. Tidak ada data cloud yang diubah.');
+        syncStatus.textContent = 'Data perangkat dan cloud berbeda. Kedua versi sudah dicadangkan; tidak ada yang ditimpa. Pilih “Pulihkan data dari cloud” untuk memakai data cloud, atau “Backup data ke cloud” hanya jika perangkat ini memang versi terbaru.';
+        return false;
       } catch (error) {
-        syncStatus.textContent = 'Auto Sync menunggu penyelarasan aman: ' + (error && error.message ? error.message : 'kesalahan tidak diketahui') + ' Backup yang berhasil dibuat tetap tersimpan di perangkat.';
-        armAlignmentRetry();
+        syncStatus.textContent = 'Konflik data belum terselesaikan. Tidak ada data cloud yang ditimpa. ' + (error && error.message ? error.message : 'Cadangan aman gagal dibuat.');
         if (options.onError) options.onError(error);
         return false;
       } finally {
