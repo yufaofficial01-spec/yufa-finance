@@ -84,11 +84,11 @@
   ></script>
 
   <!-- Chart.js CDN (Versi Wajib 4.4.4) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.YufaCloudAccount?.mount(document.getElementById('yufa-login-panel'))" onerror="(function(){var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Layanan autentikasi gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'})()"></script>
   <script src="cloud/supabase-config.js"></script>
   <script src="storage/cloud-outbox.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
