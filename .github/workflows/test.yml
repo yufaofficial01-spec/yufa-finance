@@ -20,3 +20,13 @@ jobs:
           node-version: 22
       - name: Run application test suite
         run: node --test tests/*.test.cjs tests/*.cjs
+      - name: Package verified source
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=YUFA_Finance_1.4.10_Device_First_Auto_Sync_2026-11-29/ HEAD > dist/YUFA_Finance_1.4.10_Device_First_Auto_Sync_2026-11-29.zip
+      - name: Upload release ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUFA_Finance_1.4.10_Device_First_Auto_Sync_2026-11-29
+          path: dist/YUFA_Finance_1.4.10_Device_First_Auto_Sync_2026-11-29.zip
+          if-no-files-found: error
