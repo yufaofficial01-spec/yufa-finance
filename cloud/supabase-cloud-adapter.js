@@ -111,12 +111,28 @@
     async function signIn(input) {
       input = input || {};
       if (!input.email || !input.password) throw cloudError('MISSING_CREDENTIALS', 'Email and password are required.');
-      const result = await client.auth.signInWithPassword({ email: input.email, password: input.password });
-      if (result.error) {
-        const code = result.error.code || result.error.error_code || '';
-        if (code === 'email_not_confirmed') throw cloudError('EMAIL_NOT_CONFIRMED', 'Email verification is required only for the initial account registration.', result.error);
-        if (code === 'invalid_credentials') throw cloudError('INVALID_CREDENTIALS', 'Email or password is incorrect.', result.error);
-        throw cloudError('SIGN_IN_FAILED', result.error.message || 'Login failed.', result.error);
+      let result = null;
+      let lastError = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          result = await client.auth.signInWithPassword({ email: input.email, password: input.password });
+          lastError = result && result.error ? result.error : null;
+        } catch (error) { lastError = error; }
+        if (!lastError) break;
+        const message = String(lastError.message || '').toLowerCase();
+        const retryable = lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message);
+        if (!retryable || attempt === 2) break;
+        await sleep([600, 1400][attempt]);
+      }
+      if (lastError) {
+        const code = lastError.code || lastError.error_code || '';
+        if (code === 'email_not_confirmed') throw cloudError('EMAIL_NOT_CONFIRMED', 'Email verification is required only for the initial account registration.', lastError);
+        if (code === 'invalid_credentials') throw cloudError('INVALID_CREDENTIALS', 'Email or password is incorrect.', lastError);
+        const message = String(lastError.message || '').toLowerCase();
+        if (lastError instanceof TypeError || /failed to fetch|network|load failed|timeout|connection/.test(message)) {
+          throw cloudError('SIGN_IN_NETWORK_FAILED', 'Perangkat belum berhasil menjangkau layanan autentikasi Supabase setelah tiga percobaan.', lastError);
+        }
+        throw cloudError('SIGN_IN_FAILED', lastError.message || 'Login failed.', lastError);
       }
       return result.data;
     }
