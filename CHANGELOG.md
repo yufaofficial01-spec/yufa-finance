@@ -75,3 +75,12 @@
 - Added a Keluarga tile to the Menu hub. It opens the existing account/family workspace section in Settings rather than duplicating family management logic.
 - Bumped the app version to 1.4.3 and the PWA shell cache to v6.
 - No Supabase schema, RLS, production data, or Cloudflare deployment changes.
+
+
+## 1.4.3 Stage 1F-C8 — Async boot contract verification (2026-11-29)
+
+- Added eight focused tests for async boot and hydration contracts: IndexedDB preference, concurrent startup coalescing, validated LocalStorage fallback, fail-closed/retry behavior, non-destructive startup, hydration pending/ready boundary, coalesced hydration, and recovery after failure.
+- Added `docs/STAGE1F_C8_ASYNC_BOOT_VERIFICATION.md` and updated QA/next-actions documentation.
+- Full Node suite: 21/21 test files passed; 28/28 subtests passed.
+- All cloud/storage/service-worker JavaScript syntax checks passed; three inline scripts in each HTML entrypoint passed syntax checks; HTML entrypoints remain byte-identical.
+- This is verification-only. IndexedDB remains isolated and is not wired into production startup or mutations. No production data, Supabase schema, or Cloudflare deployment was changed.
