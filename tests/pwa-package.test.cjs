@@ -20,6 +20,6 @@ assert.match(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 console.log('pwa-package: 11/11 assertions passed');
 
-assert.match(html,/beforeinstallprompt/);assert.match(html,/stage13-install-app/);assert.match(html,/appinstalled/);
+assert.match(html,/beforeinstallprompt/);assert.match(html,/appinstalled/);assert.doesNotMatch(html,/stage13-install-app|stage13-install-status/);
 
 assert.match(html,/yufa-login-install-app/);assert.match(html,/_yufaRunInstallPrompt/);
