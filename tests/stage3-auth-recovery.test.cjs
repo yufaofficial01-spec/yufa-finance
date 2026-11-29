@@ -1,0 +1,44 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const adapter = require('../cloud/supabase-cloud-adapter.js');
+const panelSource = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8');
+const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integration.js'), 'utf8');
+
+(async () => {
+  let calls = [];
+  const fakeClient = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      signUp: async (args) => { calls.push(['signUp', args]); return { data: { user: { id: 'u1' }, session: null }, error: null }; },
+      signInWithPassword: async (args) => { calls.push(['signInWithPassword', args]); return { data: { session: { user: { id: 'u1' } } }, error: null }; },
+      signInWithOAuth: async (args) => { calls.push(['signInWithOAuth', args]); return { data: { provider: 'google' }, error: null }; },
+      resetPasswordForEmail: async (email, options) => { calls.push(['resetPasswordForEmail', email, options]); return { data: {}, error: null }; },
+      updateUser: async (args) => { calls.push(['updateUser', args]); return { data: { user: { id: 'u1' } }, error: null }; },
+      signOut: async () => ({ error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const cloud = adapter.create(fakeClient);
+  await cloud.signUp({ email: 'test@example.test', password: 'StrongPassword123', redirectTo: 'https://app.example.test/' });
+  await cloud.signIn({ email: 'test@example.test', password: 'StrongPassword123' });
+  await cloud.signInWithGoogle({ redirectTo: 'https://app.example.test/' });
+  await cloud.requestPasswordReset({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
+  await cloud.updatePassword({ password: 'NewStrongPassword123' });
+  assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','signInWithOAuth','resetPasswordForEmail','updateUser']);
+  assert.deepEqual(calls[4][1], { password: 'NewStrongPassword123' });
+  await assert.rejects(() => cloud.updatePassword({ password: 'short' }), e => e.code === 'INVALID_PASSWORD');
+  assert.match(panelSource, /change\.event === 'PASSWORD_RECOVERY'/);
+  assert.match(panelSource, /mode = 'update-password'/);
+  assert.match(panelSource, /cloud\.updatePassword\(\{ password: secret \}\)/);
+  assert.match(panelSource, /secret !== String\(confirmPassword\.value \|\| ''\)/);
+  assert.match(panelSource, /onSessionChange\(signedIn && !recoveryActive/);
+  assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(\)\)/);
+  assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
+  assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
+  console.log('stage3-auth-recovery: 11/11 assertions passed');
+})().catch(error => { console.error(error); process.exitCode = 1; });
