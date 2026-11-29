@@ -1,0 +1,24 @@
+YUFA Finance — Stage 2 Data Architecture verification
+Date: 2026-11-29
+Project: yufa-finance-dev / PostgreSQL 17.12
+
+Database migrations: 8 applied
+YUFA public tables: 5
+RLS enabled: 5/5
+Policies: 17 (3 personal, 14 family)
+Personal data rows: 2 (schemaVersion=1)
+Family spaces/members/shared-data/invitations: 0/0/0/0
+
+Access control after migration 20261129044535:
+- anon: no table privileges on YUFA tables
+- authenticated: required CRUD only; no TRUNCATE/REFERENCES/TRIGGER/MAINTAIN
+- service_role: no YUFA table grants
+- postgres defaults for future public tables/sequences/functions: revoked for anon/authenticated/service_role/PUBLIC as applicable
+- two authenticated subjects each saw exactly one own personal-data row in rolled-back RLS checks
+
+Browser state/schema suite: 37/37 passed
+Stage 2 static architecture/security assertions: 8/8 passed
+Full Node suite: 29/29 subtests across 22 test files
+
+No finance rows were written, updated, deleted, migrated, or reset. Family E2E acceptance remains Stage 7.
+The connected postgres role could not alter the internal supabase_admin default ACL; YUFA migrations use postgres, whose defaults are hardened.
