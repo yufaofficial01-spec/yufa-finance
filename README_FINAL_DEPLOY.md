@@ -69,3 +69,7 @@ This ZIP has **not** been deployed. No Supabase schema or data changes are requi
 
 ## Update 1.4.6 — personal account only
 The app now offers a single YUFA Finance account flow: self-registration, email/password login, and password recovery/update. Family account/workspace UI and client API methods are removed. Existing family database migrations/data are retained untouched and are not used by the app. Other finance features are unchanged.
+
+
+## Update 1.4.7 — Beranda quick access
+Beranda includes direct shortcuts to Dompet, Transaksi, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori, and Analisis. Existing finance data and calculation logic are preserved. Debt/receivable tracking is not part of this release. Service-worker cache is v11.
