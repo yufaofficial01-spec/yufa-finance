@@ -44,5 +44,5 @@ This is an engineering/audit package, not a production release. The existing Clo
 - Added a complete password-recovery completion path: `PASSWORD_RECOVERY` event, confirmed new password, `auth.updateUser`, and a gate that keeps the app closed until the update succeeds.
 - Deferred session reads until after the synchronous Supabase Auth callback returns.
 - Bumped service-worker shell cache to v7.
-- Auth recovery tests: 11/11; Chromium recovery workflow: 5/5; full Node suite: 30/30 across 23 files.
+- Auth recovery tests: 12/12; Chromium recovery workflow: 5/5; full Node suite: 30/30 across 23 files.
 - Stage 3 is not yet verified: live redirect allow-list, email delivery, Google OAuth credentials, and real account round-trips remain untested. No live user, email, or Auth configuration was changed.
