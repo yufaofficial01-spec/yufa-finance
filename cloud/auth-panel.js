@@ -130,7 +130,30 @@
       const field = el('input', { type, name, autocomplete, required: true });
       if (minLength) field.setAttribute('minlength', String(minLength));
       wrap.appendChild(label);
-      wrap.appendChild(field);
+      if (type === 'password') {
+        const control = el('span', { className: 'yufa-auth-password-control' });
+        const toggle = el('button', {
+          type: 'button',
+          className: 'yufa-auth-password-toggle',
+          ariaLabel: 'Tampilkan kata sandi',
+          title: 'Tampilkan kata sandi'
+        }, 'Lihat');
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.addEventListener('click', () => {
+          const reveal = field.type === 'password';
+          field.type = reveal ? 'text' : 'password';
+          toggle.textContent = reveal ? 'Sembunyikan' : 'Lihat';
+          toggle.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+          toggle.setAttribute('title', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+          toggle.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+          field.focus();
+        });
+        control.appendChild(field);
+        control.appendChild(toggle);
+        wrap.appendChild(control);
+      } else {
+        wrap.appendChild(field);
+      }
       fields.appendChild(wrap);
       return field;
     }
