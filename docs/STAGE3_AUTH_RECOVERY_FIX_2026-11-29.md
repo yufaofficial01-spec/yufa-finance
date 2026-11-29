@@ -17,11 +17,12 @@ The fix:
 - Added a recovery-only form with new-password confirmation.
 - Kept the application shell behind the login gate until password update succeeds; recovery sessions do not trigger cloud sync before completion.
 - Added a cancel-recovery path that signs out.
+- Signup, password-reset, and Google OAuth callbacks default to the current HTTPS app origin unless an explicit redirect is configured. The origin still must be present in Supabase's redirect allow-list.
 - Deferred `refreshSession()` to a microtask after Auth callbacks return, avoiding Auth reads while the Supabase Auth callback lock is held.
 - Bumped the service-worker shell cache from v6 to v7.
 
 ## Verification
-- `tests/stage3-auth-recovery.test.cjs`: 11/11 assertions passed.
+- `tests/stage3-auth-recovery.test.cjs`: 12/12 assertions passed.
 - Chromium browser harness: 5/5 checks passed — recovery form displayed without requiring the email field, update call succeeded, app gate stayed closed during recovery, gate opened after update, and recovery form closed.
 - Full Node suite: 30/30 test-runner subtests passed across 23 files.
 - All cloud/storage/service-worker modules passed `node --check`; all inline scripts in both HTML entrypoints passed; HTML entrypoints remain byte-identical.
