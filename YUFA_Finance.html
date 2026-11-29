@@ -11635,11 +11635,34 @@
   </script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js', { scope: './' })
-          .then(() => console.info('[YUFA Finance] PWA offline shell ready.'))
-          .catch((error) => console.warn('[YUFA Finance] PWA registration unavailable:', error));
-      }, { once: true });
+      let yufaSwRefreshing = false;
+      let yufaSwRegistration = null;
+      const checkYufaAppUpdate = async () => {
+        if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+        try {
+          if (!yufaSwRegistration) {
+            yufaSwRegistration = await navigator.serviceWorker.register('./service-worker.js', {
+              scope: './',
+              updateViaCache: 'none'
+            });
+            console.info('[YUFA Finance] PWA offline shell ready.');
+          }
+          await yufaSwRegistration.update();
+        } catch (error) {
+          console.warn('[YUFA Finance] App update check deferred:', error);
+        }
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (yufaSwRefreshing) return;
+        yufaSwRefreshing = true;
+        window.location.reload();
+      });
+      window.addEventListener('load', () => { checkYufaAppUpdate(); }, { once: true });
+      window.addEventListener('focus', checkYufaAppUpdate, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkYufaAppUpdate();
+      });
+      window.setInterval(checkYufaAppUpdate, 5 * 60 * 1000);
     }
   </script>
 </body>
