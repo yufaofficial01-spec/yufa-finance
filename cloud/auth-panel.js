@@ -881,6 +881,71 @@
         syncStatus.hidden = !sessionActive || recoveryPending;
         return true;
       },
+      async mountAdminTools(target) {
+        if (!target) return false;
+        target.replaceChildren();
+        target.hidden = true;
+        if (!sessionActive || recoveryPending || typeof cloud.getAdminOverview !== 'function') return false;
+        try {
+          const overview = await cloud.getAdminOverview();
+          if (!sessionActive || recoveryPending) return false;
+          const wrap = el('div', { className: 'space-y-3' });
+          const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
+          const titleWrap = el('div', {});
+          titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
+          titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
+          head.appendChild(titleWrap);
+          const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
+          refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
+          head.appendChild(refresh);
+          wrap.appendChild(head);
+
+          const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2' });
+          [
+            ['Total akun', overview.total_users],
+            ['Email terverifikasi', overview.confirmed_users],
+            ['Akun dengan cloud', overview.users_with_cloud_data]
+          ].forEach(([label, value]) => {
+            const card = el('div', { className: 'rounded-xl border border-yufa-border bg-yufa-elevated p-3' });
+            card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, label));
+            card.appendChild(el('p', { className: 'mt-1 text-xl font-extrabold text-yufa-primary' }, String(Number(value) || 0)));
+            stats.appendChild(card);
+          });
+          wrap.appendChild(stats);
+          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
+            'Privasi: dashboard tidak menampilkan kata sandi atau rincian keuangan pribadi pengguna. Ringkasan keuangan individual hanya dapat dibuka melalui alur dukungan dengan persetujuan pemilik data.'));
+
+          const tableWrap = el('div', { className: 'overflow-x-auto rounded-xl border border-yufa-border' });
+          const table = el('table', { className: 'w-full text-left text-[11px]' });
+          const thead = el('thead', { className: 'bg-yufa-elevated text-yufa-secondary' });
+          const headerRow = el('tr', {});
+          ['Email akun', 'Verifikasi', 'Cloud', 'Terdaftar', 'Login terakhir'].forEach((label) => headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
+          thead.appendChild(headerRow); table.appendChild(thead);
+          const tbody = el('tbody', {});
+          (overview.users || []).forEach((user) => {
+            const tr = el('tr', { className: 'border-t border-yufa-border' });
+            const date = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+            [
+              user.email || '—',
+              user.email_confirmed_at ? 'Terverifikasi' : 'Belum',
+              user.has_cloud_data ? 'Aktif' : 'Belum ada',
+              date(user.created_at),
+              date(user.last_sign_in_at)
+            ].forEach((value) => tr.appendChild(el('td', { className: 'p-2 text-yufa-primary whitespace-nowrap' }, String(value))));
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
+          const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
+          target.appendChild(wrap);
+          target.hidden = false;
+          return true;
+        } catch (error) {
+          target.replaceChildren();
+          target.hidden = true;
+          return false;
+        }
+      },
       destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
