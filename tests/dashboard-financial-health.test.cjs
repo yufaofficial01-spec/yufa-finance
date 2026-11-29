@@ -50,7 +50,7 @@ test('Beranda menampilkan persentase, rincian indikator, saran, dan tips finansi
 });
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
-  const guidance = blockBetween('function getFinancialHealthGuidance(', '/* Pengujian unit murni Financial Engine');
+  const guidance = blockBetween('function getFinancialHealthGuidance(', '/** Pengujian unit murni Financial Engine');
   assert.match(guidance, /Pengeluaran bulan ini melebihi pemasukan/);
   assert.match(guidance, /anggaran/);
   assert.match(guidance, /tagihan aktif yang terlambat/);
