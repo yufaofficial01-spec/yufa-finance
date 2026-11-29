@@ -1,0 +1,24 @@
+YUFA Finance — Stage 3 Authentication recovery verification
+Date: 2026-11-29
+
+Code configuration checks:
+- Supabase URL matches live project ref: PASS
+- HTTPS project URL: PASS
+- Publishable key format and non-secret classification: PASS
+- persistSession / autoRefreshToken / detectSessionInUrl: PASS
+
+Auth adapter + recovery tests: 11/11 assertions passed
+Chromium recovery workflow: 5/5 checks passed
+- Recovery form visible and does not require email
+- Password update invoked successfully
+- App gate remains closed during recovery
+- App gate opens only after password update succeeds
+- Recovery form closes after successful update
+
+Full Node suite: 30/30 test-runner subtests passed across 23 files
+JS syntax: cloud/storage/service-worker modules PASS
+HTML inline script syntax: both entrypoints PASS
+HTML entrypoints byte-identical: PASS
+
+Live Auth inventory: 3 users, 3 email-confirmed; 3 email identities, no Google identity observed.
+No live signup, email send, password reset, or OAuth attempt was made. Supabase Auth provider, site URL, redirect allow-list, and SMTP settings remain unverified through the available connector.
