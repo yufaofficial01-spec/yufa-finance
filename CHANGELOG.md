@@ -1,3 +1,11 @@
+## 1.4.6 — Personal account only (2026-11-29)
+- Simplified Stage 3 to one YUFA Finance personal email/password account flow.
+- First-time users can create an account; existing users can sign in; password recovery and password update remain available.
+- Removed family account choice, family workspace UI, invitation/member actions, family adapter methods, and family menu entry.
+- Retained existing finance features, personal cloud sync, sessions, local data, and recovery behavior.
+- Legacy family database migrations/data are left untouched and are no longer exposed by the application client.
+- Bumped service-worker cache to v10 so installed clients refresh the updated account UI.
+
 ## 1.4.5 — Email/password-only cache refresh (2026-11-29)
 - Bumped the service-worker shell cache from v8 to v9 to evict stale cached login UI that could continue displaying the superseded Google sign-in option.
 - Reaffirmed YUFA email/password-only authentication as a product-wide rule across all 11 roadmap stages.
