@@ -23,3 +23,6 @@ Dashboard 1.4.7 follow-up: verify all eight Beranda shortcuts route to their mat
 
 
 1.4.8 UI scope: keep Beranda unchanged/original; only the Menu page contains six requested feature links in order. Validate each destination after deployment.
+
+
+1.4.8 UI scope: keep Beranda unchanged/original; only the Menu page contains six requested feature links in order. Validate each destination after deployment.
