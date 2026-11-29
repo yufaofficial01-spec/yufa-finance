@@ -55,3 +55,7 @@ Manual cloud save now preserves the user's Auto Sync preference: cancel leaves i
 
 ## Dashboard usability follow-up — 1.4.7
 Beranda now provides direct quick access to Dompet, Transaksi, Impian, Anggaran, Tagihan, Laporan, Kategori, and Analisis. Existing calculations and financial records are unchanged. Dedicated debt/receivable tracking remains outside the current app scope.
+
+
+## Menu-only navigation correction — 1.4.8
+Beranda restored to its original layout. The six-item Menu page is the sole location for the requested feature navigation: Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, Kategori. Each item routes to its existing page/tab.
