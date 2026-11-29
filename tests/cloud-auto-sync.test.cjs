@@ -66,6 +66,7 @@ assert.match(source, /Transient errors must not silently turn the user's switch 
 assert.match(source, /async function alignDeviceToCloud\(\)/, 'internal local-source alignment handler remains available');
 assert.match(source, /async function restoreCloudToDevice\(\)/, 'internal cloud restore handler remains available');
 assert.match(source, /async function restoreCloudToFreshDevice\(localSnapshot, remoteSnapshot, pendingSnapshot\)/, 'a pristine new device restores the signed-in account snapshot from cloud');
+assert.match(source, /if \(cloudRestoreBusy\) return false;[\s\S]*?finally \{\s*cloudRestoreBusy = false;/, 'duplicate auth events cannot run concurrent restore and create duplicate Auto Sync subscriptions');
 assert.match(source, /isPristineLocalDocument\(localBaseline\) && !pendingBaseline[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, pendingBaseline\)/, 'cloud is authoritative for a fresh device with no local financial data or offline queue');
 assert.match(source, /sourceOfTruth: authority/, 'alignment backup records which snapshot is authoritative');
 assert.match(source, /sourceOfTruth: parsed\.sourceOfTruth \|\| 'device'/, 'durable backup metadata preserves cloud/device/conflict authority');
