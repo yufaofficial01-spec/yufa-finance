@@ -9,6 +9,9 @@ on:
       - 'capacitor.config.json'
       - 'package.json'
       - 'android-wrapper/**'
+      - 'cloud/**'
+      - 'storage/**'
+      - 'service-worker.js'
       - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
 
