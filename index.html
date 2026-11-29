@@ -5251,48 +5251,53 @@
       };
     }
 
-    function getFinancialHealthGuidance(health) {
-      const components = health?.components || {};
+    function getFinancialHealthGuidance(health, state = getState()) {
+      const source = _isPlainObject(state) ? state : createDefaultState();
+      const components = health && health.components || {};
+      const transactions = getTransactionOverview(source);
+      const month = health && health.month || getCurrentMonthString();
+      const rows = transactions.filter(tx => String(tx.date || '').slice(0,7) === month);
+      const incomeRows = rows.filter(tx => tx.type === 'income');
+      const expenseRows = rows.filter(tx => tx.type === 'expense');
+      const transfers = rows.filter(tx => tx.type === 'transfer');
+      const byCategory = {};
+      expenseRows.forEach(tx => { const key = String(tx.category || 'Tanpa kategori'); byCategory[key] = (byCategory[key] || 0) + Number(tx.amount || 0); });
+      const topExpense = Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0];
+      const wallets = Array.isArray(source.wallets) ? source.wallets : [];
+      const dreams = Array.isArray(source.dreams) ? source.dreams.filter(d => d.isArchived !== true && d.status !== 'completed') : [];
+      const budgets = (Array.isArray(source.budgets) ? source.budgets : []).filter(b => b.active !== false && b.isArchived !== true && (!b.month || b.month === month));
       const advice = [];
       const tips = [];
-      if (health?.score === null || health?.score === undefined) {
-        return {
-          headline: 'Mulai dari pencatatan yang konsisten.',
-          message: 'Belum cukup data bulan ini untuk menghitung persentase kesehatan keuangan secara bertanggung jawab.',
-          advice: ['Catat pemasukan dan pengeluaran secara rutin agar arus kas dapat dianalisis.'],
-          tips: ['Buat anggaran bulanan sederhana berdasarkan pemasukan yang benar-benar diterima.', 'Catat tagihan dan tanggal jatuh temponya agar tidak terlewat.']
-        };
+      let praise = 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
+      if (rows.length) praise = 'Bagus! Anda sudah mencatat ' + rows.length + ' aktivitas keuangan bulan ini; kebiasaan ini membantu keputusan finansial lebih terarah.';
+      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Arus kas bulan ini positif dan pencatatan Anda membantu menjaga kondisi keuangan tetap terpantau.';
+      else if (expenseRows.length && !incomeRows.length) praise = 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
+      tips.push(praise);
+      if (health.score === null || health.score === undefined) {
+        tips.push('Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.');
+        return {headline:'Mulai dari pencatatan yang konsisten.',message:'Belum cukup data untuk menghitung skor secara bertanggung jawab.',advice:['Terus catat aktivitas keuangan yang benar-benar terjadi.'],tips:tips.slice(0,3)};
       }
-      const savings = components.savings;
-      const budget = components.budget;
-      const bills = components.bills;
-      if (savings?.score !== null && savings?.score !== undefined) {
-        if (savings.savingsRate < 0) advice.push('Pengeluaran bulan ini melebihi pemasukan. Tinjau pengeluaran yang bisa ditunda atau dikurangi.');
-        else if (savings.savingsRate < 10) advice.push('Ruang menabung masih terbatas. Coba sisihkan nominal kecil yang realistis setiap menerima pemasukan.');
-        else if (savings.savingsRate < 20) advice.push('Arus kas sudah positif. Tingkatkan tabungan secara bertahap tanpa mengganggu kebutuhan pokok.');
-        else advice.push('Kemampuan menabung sudah kuat. Pertahankan konsistensi dan tujuan keuangan yang terukur.');
+      const savings = components.savings, budget = components.budget, bills = components.bills;
+      if (savings && savings.score !== null && savings.score !== undefined) {
+        if (savings.savingsRate < 0) advice.push('Pengeluaran bulan ini lebih besar daripada pemasukan. Tinjau transaksi yang dapat ditunda.');
+        else if (savings.savingsRate < 10) advice.push('Sisihkan nominal tabungan kecil dan realistis setiap kali menerima pemasukan.');
+        else advice.push('Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
       }
-      if (budget?.score !== null && budget?.score !== undefined) {
-        if (budget.expenseRatio > 1) advice.push('Pengeluaran sudah melewati total anggaran. Evaluasi kategori yang paling banyak menyerap dana.');
-        else if (budget.expenseRatio > 0.8) advice.push('Anggaran mulai menipis. Pantau sisa batas tiap kategori sampai akhir bulan.');
-        else advice.push('Pengeluaran masih berada dalam batas anggaran. Pertahankan disiplin pencatatan.');
-      } else {
-        tips.push('Tambahkan anggaran untuk kebutuhan utama agar pengeluaran dapat dibandingkan dengan batas yang direncanakan.');
-      }
-      if (bills?.score !== null && bills?.score !== undefined) {
-        if (bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Prioritaskan penjadwalan pembayarannya.');
-        else advice.push('Tidak ada tagihan aktif yang terlambat berdasarkan data yang tercatat.');
-      }
-      tips.push('Bangun dana darurat secara bertahap; target umum yang bisa dijadikan acuan adalah 3–6 bulan pengeluaran, disesuaikan dengan situasi masing-masing.');
-      tips.push('Pisahkan kebutuhan, keinginan, dan tabungan sebelum menggunakan sisa uang untuk belanja tambahan.');
-      return {
-        headline: health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Perbaikan kecil yang konsisten bisa memperkuat kondisi keuangan.',
-        message: 'Penilaian ini memakai ' + (health.coverage || 0) + '% bobot indikator yang memiliki data. Lengkapi pencatatan untuk hasil yang lebih menyeluruh.',
-        advice: advice.slice(0, 3),
-        tips: tips.slice(0, 3)
-      };
+      if (budget && budget.score !== null && budget.score !== undefined) {
+        if (budget.expenseRatio > 1) advice.push('Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.');
+        else if (budget.expenseRatio > .8) advice.push('Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.');
+        else advice.push('Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.');
+      } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
+      if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
+      else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
+      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar bulan ini (' + formatRupiah(topExpense[1]) + '). Tinjau transaksi di kategori ini dan tetapkan batas realistis.');
+      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet. Pastikan dompet sumber dan tujuan benar; transfer internal bukan pemasukan atau pengeluaran baru.');
+      if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
+      if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
+      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan bulan ini, pertimbangkan pembagian untuk kebutuhan, tabungan, dan tujuan jangka panjang.');
+      if (tips.length < 2) tips.push('Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
+      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Saran diperbarui dari aktivitas keuangan dan data yang tercatat pada aplikasi.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
     }
-
     /** Pengujian unit murni Financial Engine; tidak menyentuh state maupun Local Storage pengguna. */
     function runStage5AutomatedTests() {
       const state = createDefaultState();
@@ -7457,7 +7462,7 @@
                 <div class="relative w-20 h-20 rounded-full flex items-center justify-center shrink-0" role="img" aria-label="Kesehatan keuangan ${vm.health.score === null ? 'belum dapat dihitung' : vm.health.score + ' persen'}" style="background:conic-gradient(var(--yufa-emerald) ${(vm.health.score || 0) * 3.6}deg,var(--yufa-elevated) 0deg)">
                   <div class="w-[66px] h-[66px] rounded-full bg-yufa-surface flex flex-col items-center justify-center"><p class="text-xl font-extrabold yufa-dashboard-number ${healthMeta.className}">${vm.health.score === null ? '—' : vm.health.score + '%'}</p><p class="text-[9px] text-yufa-secondary">Skor</p></div>
                 </div>
-                <div class="min-w-0 flex-1"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(vm.health.label)}</p><p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${vm.health.coverage ? 'Cakupan indikator: ' + vm.health.coverage + '% bobot tersedia.' : 'Catat transaksi dan anggaran agar penilaian dapat dimulai.'}</p></div>
+                <div class="min-w-0 flex-1"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(vm.health.label)}</p><p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">Penilaian mengikuti data keuangan yang tercatat.</p></div>
               </div>
               <div class="mt-4 space-y-2 border-t border-yufa-border pt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Analisis kondisi</p>
@@ -7471,7 +7476,7 @@
                 ).join('')}
               </div>
               <div class="mt-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
-                <p class="text-[11px] font-bold text-yufa-primary">${escapeHTML(getFinancialHealthGuidance(vm.health).headline)}</p>
+                <p class="text-[11px] font-bold text-yufa-primary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).headline)}</p>
                 <p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${escapeHTML(getFinancialHealthGuidance(vm.health).message)}</p>
                 <ul class="mt-2 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health).advice.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
               </div>
@@ -8558,7 +8563,7 @@
         const target = tile.dataset.yufaMenu;
         if (target === 'wallets') navigateToPage('wallets');
         else if (target === 'dreams') { _stage9DreamsActiveTab = 'dreams'; navigateToPage('dreams'); }
-        else if (target === 'budget') { _stage9DreamsActiveTab = 'budgets'; navigateToPage('dreams'); }
+        else if (target === 'budget') navigateToPage('budget');
         else if (target === 'bills') navigateToPage('bills');
         else if (target === 'reports') navigateToPage('reports');
         else if (target === 'categories') navigateToPage('categories');
@@ -9504,10 +9509,6 @@
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Dana dialokasikan</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${escapeHTML(_stage9Money(totalAllocated))}</p></div>
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(totalRemaining))}</p></div>
         </div>
-        <div class="flex gap-2" role="tablist" aria-label="Pusat Impian dan Anggaran">
-          <button type="button" data-stage9-tab="dreams" class="yufa-stage9-tab ${_stage9DreamsActiveTab === 'dreams' ? 'is-active' : ''}" role="tab" aria-selected="${_stage9DreamsActiveTab === 'dreams'}">${renderIcon('target','w-3.5 h-3.5 inline mr-1')}Impian</button>
-          <button type="button" data-stage9-tab="budgets" class="yufa-stage9-tab ${_stage9DreamsActiveTab === 'budgets' ? 'is-active' : ''}" role="tab" aria-selected="${_stage9DreamsActiveTab === 'budgets'}">${renderIcon('barChart','w-3.5 h-3.5 inline mr-1')}Anggaran</button>
-        </div>
         ${rows.length ? `<div class="grid grid-cols-1 gap-3">${rows.map(_stage9DreamCard).join('')}</div>` : YUFA_UI.emptyState({ icon:'target', title:'Belum Ada Impian', description:'Buat target finansial seperti laptop, dana darurat, pendidikan, atau perjalanan. Progres impian hanya mencatat alokasi dan tidak menambah aset.' })}
       </div>`;
     }
@@ -9544,35 +9545,28 @@
     function renderDreamsPage() {
       const main = document.getElementById('app-main');
       if (!main) return;
-      const state = getState();
-      main.innerHTML = _stage9DreamsActiveTab === 'budgets'
-        ? _stage9RenderBudgetTab(state)
-        : _stage9RenderDreamsTab(state);
-
-      main.querySelectorAll('[data-stage9-tab]').forEach(button => {
-        button.addEventListener('click', () => {
-          _stage9DreamsActiveTab = button.getAttribute('data-stage9-tab') === 'budgets' ? 'budgets' : 'dreams';
-          renderDreamsPage();
-        });
-      });
-
+      main.innerHTML = _stage9RenderDreamsTab(getState());
       main.querySelector('#stage9-add-dream')?.addEventListener('click', () => openDreamEditor());
       main.querySelectorAll('[data-stage9-dream-edit]').forEach(button => button.addEventListener('click', () => openDreamEditor(button.getAttribute('data-stage9-dream-edit'))));
       main.querySelectorAll('[data-stage9-dream-progress]').forEach(button => button.addEventListener('click', () => openDreamContributionEditor(button.getAttribute('data-stage9-dream-progress'))));
       main.querySelectorAll('[data-stage9-dream-delete]').forEach(button => button.addEventListener('click', () => confirmDeleteDream(button.getAttribute('data-stage9-dream-delete'))));
+    }
 
+    function renderBudgetPage() {
+      const main = document.getElementById('app-main');
+      if (!main) return;
+      main.innerHTML = _stage9RenderBudgetTab(getState());
       main.querySelector('#stage9-add-budget')?.addEventListener('click', () => openBudgetEditor());
-      main.querySelector('#stage9-budget-month-picker')?.addEventListener('change', (event) => {
+      main.querySelector('#stage9-budget-month-picker')?.addEventListener('change', event => {
         const nextMonth = _stage9NormalizeMonth(event.target.value);
         if (!nextMonth) return;
         _stage9BudgetMonth = nextMonth;
-        renderDreamsPage();
+        renderBudgetPage();
       });
       main.querySelectorAll('[data-stage9-budget-edit]').forEach(button => button.addEventListener('click', () => openBudgetEditor(button.getAttribute('data-stage9-budget-edit'))));
       main.querySelectorAll('[data-stage9-budget-archive]').forEach(button => button.addEventListener('click', () => toggleBudgetArchive(button.getAttribute('data-stage9-budget-archive'))));
       main.querySelectorAll('[data-stage9-budget-delete]').forEach(button => button.addEventListener('click', () => confirmDeleteBudget(button.getAttribute('data-stage9-budget-delete'))));
     }
-
     function renderStage9TestReport(report) {
       const container = document.getElementById('stage9-test-results');
       if (!container) return;
@@ -9756,7 +9750,7 @@
     }
 
     function updateStage8Nav(activePage) {
-      const menuPages = ['menu','dreams','wallets','bills','reports','categories'];
+      const menuPages = ['menu','dreams','budget','wallets','bills','reports','categories'];
       document.querySelectorAll('[data-nav-page]').forEach((button) => {
         const key = button.getAttribute('data-nav-page');
         const active = key === activePage || (key === 'menu' && menuPages.includes(activePage));
@@ -9768,7 +9762,7 @@
     }
 
     function navigateToPage(page) {
-      const allowed = ['dashboard','transactions','menu','dreams','wallets','bills','reports','categories','analysis','settings'];
+      const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','bills','reports','categories','analysis','settings'];
       const target = allowed.includes(page) ? page : 'dashboard';
       if (getState().ui.activePage === target) {
         renderStage8Page(target, getState());
@@ -9781,16 +9775,28 @@
       updateStage8Nav(page);
       if (page === 'transactions') return renderTransactionsPage();
       if (page === 'menu') return renderMenuPage();
-      if (page === 'wallets') return renderWalletsPage();
-      if (page === 'dreams') return renderDreamsPage();
-      if (page === 'bills') return renderBillsPage();
-      if (page === 'reports') return renderReportsPage();
-      if (page === 'categories') return renderCategoriesPage();
-      if (page === 'analysis') return renderAnalysisPage();
-      if (page === 'settings') return renderSettingsPage();
-      return renderDashboardPage(state);
+      if (page === 'wallets') renderWalletsPage();
+      else if (page === 'dreams') renderDreamsPage();
+      else if (page === 'budget') renderBudgetPage();
+      else if (page === 'bills') renderBillsPage();
+      else if (page === 'reports') renderReportsPage();
+      else if (page === 'categories') renderCategoriesPage();
+      else if (page === 'analysis') return renderAnalysisPage();
+      else if (page === 'settings') return renderSettingsPage();
+      else return renderDashboardPage(state);
+      if (['wallets','dreams','budget','bills','reports','categories'].includes(page)) {
+        const main = document.getElementById('app-main');
+        if (main && !main.querySelector('[data-yufa-menu-back]')) {
+          const back = document.createElement('button');
+          back.type = 'button';
+          back.setAttribute('data-yufa-menu-back', 'true');
+          back.className = 'touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary hover:bg-yufa-elevated';
+          back.innerHTML = renderIcon('arrowLeft','w-4 h-4') + '<span>Kembali ke Menu</span>';
+          back.addEventListener('click', () => navigateToPage('menu'));
+          main.prepend(back);
+        }
+      }
     }
-
     function renderStage8TestReport(report) {
       const container = document.getElementById('stage8-test-results');
       if (!container) return;
