@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   expand-source:
-    if: github.actor != 'github-actions[bot]'
+    if: github.actor != 'github-actions[bot]' && (github.event_name == 'workflow_dispatch' || contains(toJSON(github.event.commits), '.zip'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -21,11 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" -- '*.zip' | grep -E '^YUFA_Finance_.*\.zip$' | head -n 1 || true)"
-          if [[ -z "$archive" ]]; then
-            if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
-              echo "No YUFA Finance ZIP changed in this push; skipping extraction."
-              exit 0
-            fi
+          if [[ -z "$archive" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             archive="$(find . -maxdepth 1 -type f -name 'YUFA_Finance_*.zip' -printf '%f\n' | sort -V | tail -n 1)"
           fi
           test -n "$archive"
@@ -59,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "Expand YUFA Finance source archive"
