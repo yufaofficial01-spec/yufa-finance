@@ -64,6 +64,17 @@ assert.match(source, /downloadAlignmentBackup\(backup\)/, 'cloud and local snaps
 assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved cloud payload before enabling Auto Sync');
 assert.match(source, /snapshot antrean berbeda dari data perangkat terbaru/, 'stale offline snapshots are not replayed over newer local data');
 assert.match(source, /if \(pending\) await cloud\.clearPendingWrite\(\)/, 'pending offline snapshot is cleared only after it has been included in the downloaded backup and confirmed');
+assert.match(source, /async function persistAlignmentBackup\(serialized\)/, 'automatic alignment persists a local backup before any cloud write');
+assert.match(source, /yufa-sync-alignment-backups/, 'alignment backups use a durable IndexedDB store');
+assert.match(source, /async function alignDeviceToCloudAutomatically\(\)/, 'device-first automatic conflict resolution is available');
+const automaticAlignment = source.slice(source.indexOf('async function alignDeviceToCloudAutomatically'), source.indexOf('async function alignDeviceToCloud()'));
+assert.ok(automaticAlignment.indexOf('await persistAlignmentBackup(serializedBackup)') < automaticAlignment.indexOf('await cloud.saveMyData({'), 'backup persistence must precede cloud overwrite');
+assert.ok(automaticAlignment.indexOf('const latestRemote = await cloud.fetchMyData()') < automaticAlignment.indexOf('await cloud.saveMyData({'), 'cloud revision must be re-read immediately before write');
+assert.match(automaticAlignment, /expectedRevision: latestRevision/, 'device-first overwrite uses the latest verified revision');
+assert.ok(automaticAlignment.indexOf('const verified = await cloud.fetchMyData()') > automaticAlignment.indexOf('await cloud.saveMyData({'), 'cloud payload and revision are read back after write');
+assert.ok(automaticAlignment.indexOf('await cloud.clearPendingWrite()') > automaticAlignment.indexOf('const verified = await cloud.fetchMyData()'), 'stale offline writes are cleared only after successful cloud verification');
+assert.match(source, /else\s*\{\s*await alignDeviceToCloudAutomatically\(\);\s*\}/, 'a local/cloud baseline mismatch automatically starts device-first alignment');
+assert.match(source, /if \(!reconciled\) await alignDeviceToCloudAutomatically\(\)/, 'unreconciled revision conflicts use the device-first resolver');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.doesNotMatch(adapterSource, /signInWithOAuth|signInWithGoogle|provider: 'google'/, 'third-party OAuth is absent from the account adapter');
 assert.doesNotMatch(source, /Google|OAuth/, 'login panel exposes only first-party account access');
