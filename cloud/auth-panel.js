@@ -616,6 +616,7 @@
 
     async function saveDeviceToCloud() {
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
+      // Do not interrupt Auto Sync when the user cancels the confirmation.
       if (!doc.defaultView.confirm('Backup data perangkat ini ke cloud akun yang sama? Jika cloud berisi data berbeda, data cloud akan diganti oleh snapshot perangkat ini.')) return;
       const resumeAutoSync = autoSyncEnabled;
       if (resumeAutoSync) stopAutoSync('Backup manual berlangsung. Auto Sync akan dilanjutkan setelah verifikasi.');
