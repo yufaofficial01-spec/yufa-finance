@@ -39,7 +39,7 @@ This is a client-side package change; no Supabase migration is required. The acc
 
 ## Update 1.4.0 — navigation and account entry redesign
 
-- The first screen now offers YUFA Finance email/password login and Google login. A local-only continuation remains available to preserve offline/local use.
+- Historical 1.4.0 login design was superseded by 1.4.4: current YUFA Finance account access is first-party email/password only. Google OAuth is not part of the current app.
 - Logout is in Settings. Account sync and family workspace tools remain reachable from the account section in Settings.
 - Bottom navigation is now Beranda, Transaksi, Menu, Analisis, and Pengaturan. Dompet, Impian, Anggaran, Tagihan Rutin, Laporan, and Kategori are opened from the center Menu hub.
 - Settings sections use expandable/collapsible disclosure rows.
@@ -60,6 +60,6 @@ Use this package as the latest build. It retains the 1.4.1 wallet selector and w
 
 ## Update 1.4.4 — first-party account login
 
-This revision removes Google sign-in from the application UI and Supabase client adapter. Sign-in and registration use YUFA email/password accounts only; personal/family account paths, password recovery, Supabase cloud sync, and family workspace features remain. The app version is 1.4.4 and the service-worker shell cache is `yufa-finance-shell-v8`.
+This revision removes Google sign-in from the application UI and Supabase client adapter. Sign-in and registration use YUFA email/password accounts only; personal/family account paths, password recovery, Supabase cloud sync, and family workspace features remain. The app version is 1.4.4 and the service-worker shell cache is now `yufa-finance-shell-v9` to invalidate previously cached login assets.
 
 This ZIP has **not** been deployed. No Supabase schema or data changes are required. Deploy only after reviewing the repository and accepting the remaining auth/provider and browser verification gates.
