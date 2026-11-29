@@ -38,7 +38,7 @@ assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page
 assert.ok(html.includes("if (page === 'menu') return renderMenuPage();"), 'menu page is routed');
 assert.ok(html.includes("if (page === 'wallets') renderWalletsPage();"), 'wallet page is routed');
 assert.ok(html.includes("else if (page === 'budget') renderBudgetPage();"), 'budget page is routed');
-assert.ok(html.includes("if (page === 'bills') return renderBillsPage();"), 'bill page is routed');
-assert.ok(html.includes("if (page === 'reports') return renderReportsPage();"), 'report page is routed');
-assert.ok(html.includes("if (page === 'categories') return renderCategoriesPage();"), 'category page is routed');
+assert.ok(html.includes("else if (page === 'bills') renderBillsPage();"), 'bill page is routed');
+assert.ok(html.includes("else if (page === 'reports') renderReportsPage();"), 'report page is routed');
+assert.ok(html.includes("else if (page === 'categories') renderCategoriesPage();"), 'category page is routed');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
