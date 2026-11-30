@@ -22,4 +22,4 @@ assert.match(migration, /enable row level security/i);
 assert.match(migration, /auth\.uid\(\).*user_id/i);
 assert.match(migration, /revoke all on public\.yufa_account_devices from anon/i);
 assert.doesNotMatch(migration, /service_role|security definer/i);
-console.log('account-device-history: 16 assertions passed');
+console.log('account-device-history: 15 assertions passed');
