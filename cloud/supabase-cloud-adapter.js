@@ -116,6 +116,77 @@
       return result.data;
     }
 
+
+    const DEVICE_TABLE = 'yufa_account_devices';
+    const DEVICE_COLUMNS = 'device_id,device_name,device_type,browser,operating_system,first_seen_at,last_seen_at';
+
+    function getDeviceIdentity() {
+      const nav = typeof navigator !== 'undefined' ? navigator : {};
+      const win = typeof window !== 'undefined' ? window : null;
+      let deviceId = '';
+      try { deviceId = win && win.localStorage ? String(win.localStorage.getItem('yufa-device-id-v1') || '') : ''; } catch (_) {}
+      if (!/^[a-f0-9-]{32,36}$/i.test(deviceId)) {
+        const cryptoApi = (win && win.crypto) || (typeof crypto !== 'undefined' ? crypto : null);
+        if (cryptoApi && typeof cryptoApi.randomUUID === 'function') deviceId = cryptoApi.randomUUID();
+        else {
+          const bytes = new Uint8Array(16);
+          if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') cryptoApi.getRandomValues(bytes);
+          else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+          deviceId = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+        }
+        try { if (win && win.localStorage) win.localStorage.setItem('yufa-device-id-v1', deviceId); } catch (_) {}
+      }
+      const ua = String(nav.userAgent || '');
+      const platform = String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || '');
+      const source = (ua + ' ' + platform).toLowerCase();
+      const operatingSystem = /android/.test(source) ? 'Android'
+        : /iphone|ipad|ipod|ios/.test(source) ? 'iOS'
+        : /windows/.test(source) ? 'Windows'
+        : /macintosh|mac os/.test(source) ? 'macOS'
+        : /linux/.test(source) ? 'Linux' : 'Tidak diketahui';
+      const deviceType = /ipad|tablet/.test(source) ? 'Tablet'
+        : /mobile|iphone|ipod|android/.test(source) ? 'Ponsel' : 'Desktop';
+      const browser = /edg\//.test(source) ? 'Microsoft Edge'
+        : /opr\//.test(source) ? 'Opera'
+        : /firefox\//.test(source) ? 'Firefox'
+        : /crios\//.test(source) ? 'Chrome (iOS)'
+        : /chrome\//.test(source) ? 'Chrome'
+        : /safari\//.test(source) ? 'Safari' : 'Browser tidak diketahui';
+      return { device_id: deviceId, device_name: operatingSystem + ' · ' + browser, device_type: deviceType, browser, operating_system: operatingSystem };
+    }
+
+    function isVerifiedUser(user) {
+      return !!(user && (user.email_confirmed_at || user.confirmed_at));
+    }
+
+    async function registerCurrentDevice() {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before registering a device.');
+      if (!isVerifiedUser(session.user)) return { ok: false, skipped: true, reason: 'EMAIL_NOT_VERIFIED' };
+      const device = getDeviceIdentity();
+      const response = await client.from(DEVICE_TABLE).upsert({
+        user_id: session.user.id,
+        ...device,
+        last_seen_at: new Date().toISOString()
+      }, { onConflict: 'user_id,device_id' }).select(DEVICE_COLUMNS).single();
+      if (response.error) throw cloudError('DEVICE_REGISTER_FAILED', 'Tidak dapat mencatat perangkat pada akun ini.', response.error);
+      return { ok: true, device: response.data };
+    }
+
+    async function listMyDevices() {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before listing account devices.');
+      if (!isVerifiedUser(session.user)) return [];
+      const response = await client.from(DEVICE_TABLE)
+        .select(DEVICE_COLUMNS)
+        .eq('user_id', session.user.id)
+        .order('last_seen_at', { ascending: false })
+        .limit(50);
+      if (response.error) throw cloudError('DEVICE_LIST_FAILED', 'Tidak dapat memuat daftar perangkat akun.', response.error);
+      const currentId = getDeviceIdentity().device_id;
+      return (response.data || []).map((device) => ({ ...device, is_current: device.device_id === currentId }));
+    }
+
     async function signIn(input) {
       input = input || {};
       if (!input.email || !input.password) throw cloudError('MISSING_CREDENTIALS', 'Email and password are required.');
@@ -141,6 +212,9 @@
           throw cloudError('SIGN_IN_NETWORK_FAILED', 'Perangkat belum berhasil menjangkau layanan autentikasi melalui server YUFA Finance setelah tiga percobaan.', lastError);
         }
         throw cloudError('SIGN_IN_FAILED', lastError.message || 'Login failed.', lastError);
+      }
+      if (result && result.data && result.data.session) {
+        try { await registerCurrentDevice(); } catch (_) { /* Device history is best-effort and must never block login. */ }
       }
       return result.data;
     }
@@ -443,7 +517,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
