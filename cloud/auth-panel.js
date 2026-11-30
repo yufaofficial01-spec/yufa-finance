@@ -832,6 +832,9 @@
         syncStatus.textContent = '';
         intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
+          Promise.resolve().then(() => cloud.registerCurrentDevice()).catch((error) => { if (options.onError) options.onError(error); });
+        }
         if (signedIn && !recoveryActive) {
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
@@ -896,6 +899,51 @@
         if (!target) return false;
         target.replaceChildren();
         target.appendChild(syncArea); target.appendChild(syncStatus);
+
+        const deviceSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
+        const deviceHeader = el('div', { className: 'flex items-center justify-between gap-2' });
+        const deviceTitle = el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Perangkat yang login');
+        const deviceRefresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
+        const deviceList = el('div', { className: 'mt-3 space-y-2', 'aria-live': 'polite' });
+        deviceHeader.appendChild(deviceTitle);
+        deviceHeader.appendChild(deviceRefresh);
+        deviceSection.appendChild(deviceHeader);
+        deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.'));
+        deviceSection.appendChild(deviceList);
+        const formatDeviceDate = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const loadDeviceHistory = async () => {
+          deviceRefresh.disabled = true;
+          deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Memuat daftar perangkat…'));
+          try {
+            if (!sessionActive || recoveryPending || typeof cloud.listMyDevices !== 'function') {
+              deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Daftar perangkat tersedia setelah akun terverifikasi dan login.'));
+              return;
+            }
+            const devices = await cloud.listMyDevices();
+            if (!devices.length) {
+              deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Belum ada riwayat perangkat. Perangkat ini akan tercatat setelah login terverifikasi.'));
+              return;
+            }
+            deviceList.replaceChildren();
+            devices.forEach((device) => {
+              const card = el('div', { className: 'rounded-lg border border-yufa-border bg-yufa-elevated p-3' });
+              const top = el('div', { className: 'flex items-start justify-between gap-2' });
+              const title = el('p', { className: 'text-xs font-semibold text-yufa-primary' }, String(device.device_name || 'Perangkat tidak diketahui'));
+              const marker = el('span', { className: 'text-[9px] font-bold text-yufa-emerald' }, device.is_current ? 'PERANGKAT INI' : String(device.device_type || 'PERANGKAT'));
+              top.appendChild(title); top.appendChild(marker); card.appendChild(top);
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, String(device.device_type || '—') + ' · ' + String(device.browser || '—') + ' · ' + String(device.operating_system || '—')));
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Pertama login: ' + formatDeviceDate(device.first_seen_at)));
+              card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir login: ' + formatDeviceDate(device.last_seen_at)));
+              deviceList.appendChild(card);
+            });
+          } catch (error) {
+            deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Riwayat perangkat belum dapat dimuat. Periksa koneksi dan konfigurasi tabel perangkat.'));
+            if (options.onError) options.onError(error);
+          } finally { deviceRefresh.disabled = false; }
+        };
+        deviceRefresh.addEventListener('click', loadDeviceHistory);
+        target.appendChild(deviceSection);
+        loadDeviceHistory();
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
         return true;
