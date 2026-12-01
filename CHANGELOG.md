@@ -1,3 +1,13 @@
+## 1.4.21 — Calendar & Investment Refinements (2026-12-01)
+- Added Calendar as the eighth Menu tile, with Gregorian month navigation, Hijri estimate, Javanese pasaran, personal agenda create/edit/delete, and a monthly list of selected national/international observances.
+- Added a manual Hijri day adjustment control and an explicit notice that the displayed Hijri calendar is an estimate; final Indonesian month starts and Islamic observances follow LF PBNU rukyat announcements.
+- Improved the investment wallet form spacing and hierarchy; the metal selector now contains only Gold and Silver.
+- Moved manual current-price entry into each investment wallet. Editing a wallet changes the manual quote; clearing the field removes the override and returns valuation to the automatic quote.
+- Added unrealized gain/loss amount and percentage based on the recorded average purchase price per gram and the current valuation.
+- Product price cards now require an explicit 1 g source row; larger-weight product rows are not silently converted or presented as a 1 g source quote.
+- Synced standalone HTML, PWA cache, web deployment, Android packaging, and regression tests.
+- Limitations: the Hijri estimate is not an official NU Online/LF PBNU data feed. Spot silver is not a retail sell/buyback quote, and third-party digital gold/silver quotes are not fabricated where a verified public provider feed is unavailable.
+
 ## 1.4.20 — Gold & Silver Investment Tracking (2026-12-01)
 - Added an Investments page to the main Menu and gold/silver subtypes to Investment wallets.
 - Added gram weight, purity, product identity, and optional average purchase price per gram for metal holdings.
