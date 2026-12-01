@@ -5131,8 +5131,10 @@
         } else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) {
           balances.set(sourceId, balances.get(sourceId) - amount); includedTransactions += 1;
         } else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) {
-          balances.set(sourceId, balances.get(sourceId) - amount);
-          balances.set(destinationId, balances.get(destinationId) + amount); includedTransactions += 1;
+          const adminFee = _engineAmount(tx.adminFee, 0);
+          balances.set(sourceId, balances.get(sourceId) - amount - adminFee);
+          balances.set(destinationId, balances.get(destinationId) + amount);
+          includedTransactions += 1;
         }
       }
       let totalAssets = 0;
