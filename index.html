@@ -5363,7 +5363,7 @@
       })).sort((a,b) => b.value - a.value);
       const activeBillTotal = activeBills.reduce((sum,bill) => sum + Math.max(0,_engineAmount(bill.amount,0)),0);
       return {
-        score, maxScore:100, label, month, asOf, coverage, isProvisional:!hasMeasuredIndicators,
+        score, maxScore:100, label, month, asOf, coverage, isProvisional: !hasMeasuredIndicators,
         components: {
           savings:{ score:savingsScore, max:50, savingsRate, income:lifetime.income, expense:lifetime.expense, netCashflow:lifetime.netCashflow, transactionCount:lifetime.transactionCount },
           budget:{ score:budgetScore, max:30, expenseRatio, budgetLimit, monthlyExpense:monthly.expense, budgetCount:budgetRows.length },
@@ -5740,7 +5740,6 @@
         </label>`;
       }).join('');
       const investmentProducts = _getInvestmentProductCatalog();
-      const selectedMetal = wallet?.investmentMetal || preset.investmentMetal || 'gold';
       let selectedSource = wallet?.investmentSource || preset.investmentSource || (selectedMetal === 'gold' ? 'galeri24' : 'spot');
       let selectedBrand = wallet?.investmentBrand || preset.investmentBrand || (selectedMetal === 'gold' ? 'antam-pegadaian' : 'silver-spot');
       let selectedProductType = wallet?.investmentProduct || preset.investmentProduct || (selectedMetal === 'gold' ? 'gold_bar' : 'reference');
