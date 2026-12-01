@@ -22,12 +22,16 @@ test('investment page is registered, reachable from Menu, and has wallet add/edi
 test('wallet investment form captures metal, product identity, grams, purity, and purchase basis', () => {
   for (const field of [
     'wallet-investment-metal', 'wallet-investment-product', 'wallet-investment-grams',
-    'wallet-investment-purity', 'wallet-investment-buy-price'
+    'wallet-investment-purity', 'wallet-investment-buy-price', 'wallet-investment-manual-price'
   ]) assert.ok(html.includes(field), field + ' is present');
   assert.match(html, /investmentGrams/);
   assert.match(html, /investmentPurity/);
   assert.match(html, /investmentBuyPricePerGram/);
   assert.match(html, /Pilih logam investasi: emas atau perak/);
+  assert.match(html, /investmentManualPricePerGram/);
+  assert.match(html, /investmentUnrealizedGainLossPercent/);
+  assert.match(html, /Kosongkan kolom lalu simpan/);
+  assert.doesNotMatch(html, /investment-manual-form/);
 });
 
 test('metal wallet market value is grams multiplied by spot price adjusted for purity', () => {
@@ -71,6 +75,7 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   assert.ok(Math.abs(result.netWorth - (5000000 + expectedSilver + 103000)) < 0.001);
   assert.equal(gold.isMetalInvestment, true);
   assert.equal(gold.unrealizedGainLoss, 1000000);
+  assert.ok(Math.abs(gold.unrealizedGainLossPercent - 50) < 0.0001);
 });
 
 test('market quote proxy uses fixed sources, validates values, and converts troy ounces to grams', () => {
@@ -140,11 +145,26 @@ test('gold wallets use the selected brand current buyback quote while silver rem
 test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
   assert.match(html, /Pusat Update & Sync Harga/);
   assert.match(html, /Auto-Sync Resmi/);
-  assert.match(html, /Input Manual/);
-  assert.match(html, /Simpan Harga Manual/);
+  assert.match(html, /Harga terkini manual per gram/);
+  assert.match(html, /investment-manual-price/);
   assert.match(html, /Terapkan Harga Ini/);
   assert.match(html, /Harga jual \/ gram/);
   assert.match(html, /Buyback \/ gram/);
   assert.match(html, /Sumber: Galeri24/);
 });
 
+
+
+test('calendar is an eighth menu item with agenda CRUD and annual observances', () => {
+  const calendar = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
+  assert.match(html, /data-yufa-menu="calendar"/);
+  assert.match(html, /page === 'calendar'/);
+  assert.match(html, /'calendar',/);
+  assert.match(calendar, /data-agenda-edit/);
+  assert.match(calendar, /data-agenda-delete/);
+  assert.match(calendar, /Hari Ayah Nasional/);
+  assert.match(calendar, /Hari Ibu/);
+  assert.match(calendar, /Hari Santri Nasional/);
+  assert.match(calendar, /Hari Besar/);
+  assert.doesNotMatch(calendar, /Tab Puasa|data-calendar-tab="fasting"/);
+});
