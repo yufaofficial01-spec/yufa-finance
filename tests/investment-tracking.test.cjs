@@ -140,3 +140,32 @@ test('investment page exposes official product prices, timestamps, manual refere
   assert.match(html, /Buyback \/ gram/);
   assert.match(html, /Sumber: Galeri24/);
 });
+
+test('stale brand buyback prices never override a fresh global spot quote for asset valuation', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
+    _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
+    _engineState: state => state,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
+    getTodayDateString: () => '2026-12-01',
+    Date
+  };
+  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets: [{ id:'gold', name:'Antam', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 }],
+    investmentQuotes: {
+      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T10:00:00.000Z' },
+      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, source:'Galeri24 official price list', sourceDateIso:'2026-08-10', updatedAt:'2026-08-10T10:00:00.000Z' }]
+    },
+    transactions:[]
+  };
+  const gold = context.calculateNetWorth({ state, asOf:'2026-12-01' }).wallets[0];
+  assert.equal(gold.balance, 5000000);
+  assert.equal(gold.valuationBasis, 'spot');
+  assert.equal(gold.quoteStale, false);
+});
