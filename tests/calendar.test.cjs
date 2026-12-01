@@ -31,10 +31,11 @@ test('calendar computes movable international observance dates for each year', (
   assert.ok(june.some(e => e.title === 'Hari Ayah Internasional'));
 });
 
-test('calendar exposes Hijri estimation and explicit adjustment support', () => {
+test('calendar provides automatic Jakarta-time Hijri estimation without manual adjustment', () => {
   assert.equal(typeof calendar.hijriParts, 'function');
   const result = calendar.hijriParts(new Date(2026, 11, 1));
   assert.ok(result && result.day > 0 && result.year);
-  assert.match(source, /calendarHijriOffset/);
-  assert.match(source, /LF PBNU/);
+  assert.match(source, /timeZone:'Asia\/Jakarta'/);
+  assert.match(source, /Umm al-Qura/);
+  assert.doesNotMatch(source, /calendarHijriOffset|Atur Hijriah|window\.prompt/);
 });
