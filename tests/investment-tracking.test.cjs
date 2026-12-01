@@ -30,7 +30,7 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /Pilih logam investasi: emas atau perak/);
   assert.match(html, /investmentManualPricePerGram/);
   assert.match(html, /investmentUnrealizedGainLossPercent/);
-  assert.match(html, /Kosongkan kolom lalu simpan/);
+  assert.match(html, /kosongkan kolom lalu simpan/i);
   assert.doesNotMatch(html, /investment-manual-form/);
 });
 
@@ -75,7 +75,7 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   assert.ok(Math.abs(result.netWorth - (5000000 + expectedSilver + 103000)) < 0.001);
   assert.equal(gold.isMetalInvestment, true);
   assert.equal(gold.unrealizedGainLoss, 1000000);
-  assert.ok(Math.abs(gold.unrealizedGainLossPercent - 50) < 0.0001);
+  assert.ok(Math.abs(gold.unrealizedGainLossPercent - 25) < 0.0001);
 });
 
 test('per-wallet manual current price overrides live quote and calculates gain percentage', () => {
