@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v44';
+const CACHE_NAME = 'yufa-finance-shell-v45';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,6 +36,12 @@ self.addEventListener('fetch', (event) => {
   // Never cache authenticated cloud/API responses. A stale cached GET could
   // otherwise make a disconnected device appear to have newer cloud data.
   if (url.pathname.startsWith('/supabase/')) {
+    event.respondWith(fetch(new Request(request, { cache: 'no-store' })));
+    return;
+  }
+
+  // Market prices are always revalidated; an offline cache must not appear current.
+  if (url.pathname.startsWith('/market-data/')) {
     event.respondWith(fetch(new Request(request, { cache: 'no-store' })));
     return;
   }

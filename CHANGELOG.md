@@ -1,3 +1,15 @@
+## 1.4.20 — Gold & Silver Investment Tracking (2026-12-01)
+- Added an Investments page to the main Menu and gold/silver subtypes to Investment wallets.
+- Added gram weight, purity, product identity, and optional average purchase price per gram for metal holdings.
+- Included metal holdings in net-worth and total-asset calculations using spot IDR/gram quotes adjusted for purity.
+- Added a fixed-origin Cloudflare Worker proxy for XAU/XAG spot prices and USD/IDR conversion; live quote requests bypass service-worker cache and refresh on a local-day basis while the app is foregrounded.
+- Added daily product price ingestion from Galeri24's published tables, including retail and buyback prices, effective IDR/gram normalization, source dates, and product reference weights.
+- Gold wallet valuation now uses the selected product buyback price when available, falling back to global spot if that product has no buyback quote; silver remains spot-valued by purity.
+- Added the Pusat Update & Sync Harga UI with Auto-Sync, manual reference entries, source timestamps, and a product-to-wallet apply action.
+- Added a neutral provisional Financial Health score of 50/100 when no measurable indicators are available; the UI identifies it as an initial score rather than a measured assessment.
+- Brand labels and product prices follow the published Galeri24 catalogue where available; this is a retailer price list, not a direct manufacturer quote. Silver remains a global spot reference unless a separate verified physical-product feed is available.
+- Added automated regression tests and investment data-source documentation.
+
 ## 1.4.7 — Dashboard quick access (2026-11-29)
 - Added a direct Beranda quick-access grid for wallets, transactions, dreams, budgets, recurring bills, reports, categories, and analysis.
 - Dashboard shortcuts now use the central page router; wallet and bill shortcuts no longer route to stale/incorrect render targets.

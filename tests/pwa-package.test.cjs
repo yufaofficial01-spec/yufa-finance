@@ -19,7 +19,7 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v44/);
+assert.match(sw, /yufa-finance-shell-v45/);
 assert.match(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 assert.match(html, /window\.YUFA_NOTIFY_DEVICE/);
@@ -46,7 +46,7 @@ assert.match(sw, /vendor\/chart\.umd\.js/);
 assert.match(sw, /url\.pathname\.startsWith\('\/supabase\/'\)/);
 assert.match(config, /window\.location\.origin \+ '\/supabase'/);
 assert.doesNotMatch(config, /supabase\.co/);
-assert.match(wrangler, /"run_worker_first": \["\/healthz", "\/supabase\/\*"\]/);
+assert.ok(wrangler.includes('"run_worker_first": ["/healthz", "/supabase/*", "/market-data/*"]'));
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
@@ -62,3 +62,9 @@ assert.match(pagesWorkflow, /supabase\/auth\/v1\/health/);
 
 assert.ok(workflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
 assert.ok(pagesWorkflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
+
+assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
+
+assert.ok(workflow.includes('pull_request:'), 'automated test workflow runs for pull requests');
+assert.ok(workflow.includes('YUFA_Finance_1.4.20_Investment_Tracking_2026-12-01'), 'release artifact is named for 1.4.20');
+assert.ok(workflow.includes('dist/YUFA_Finance_1.4.20_Investment_Tracking_2026-12-01.zip'));
