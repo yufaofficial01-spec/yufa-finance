@@ -55,9 +55,10 @@ test('required persistence failure leaves published state unchanged', async () =
 
 test('invalid candidate and invalid report archive are rejected before persistence', async () => {
   const f = fixture();
-  const invalidCandidate = await f.bridge.commitRequired(() => ({ count: 'bad', profile: { name: 'x' } }));
-  assert.equal(invalidCandidate.ok, false);
-  assert.equal(invalidCandidate.code, 'VALIDATION_ERROR');
+  await assert.rejects(
+    f.bridge.commitRequired(() => ({ count: 'bad', profile: { name: 'x' } })),
+    error => error.code === 'VALIDATION_ERROR'
+  );
   assert.equal(f.calls.length, 0);
 
   const badReports = Bridge.create({
@@ -97,7 +98,7 @@ test('deferred mutation exposes durability separately and flush waits for persis
   assert.equal(f.bridge.status().dirty, true);
   let flushed = false;
   const flushing = f.bridge.flush().then(status => { flushed = true; return status; });
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(flushed, false);
   release();
   const durability = await accepted.durability;
