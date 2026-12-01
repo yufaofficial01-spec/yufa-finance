@@ -80,7 +80,7 @@ function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
     const dateMatch = line.match(/Diperbarui\s+(.+)/i);
     if (dateMatch && !sourceDate) sourceDate = dateMatch[1].trim();
     const heading = line.match(/^Harga\s+(.+)$/i);
-    if (heading) {
+    if (heading && !['jual','buyback'].includes(heading[1].trim().toLowerCase())) {
       if (active) sections.push(active);
       active = { label: heading[1].trim(), lines: [] };
       continue;
