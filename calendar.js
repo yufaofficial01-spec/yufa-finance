@@ -46,7 +46,9 @@
     if (!months.length) return { months:[], label:'Hijriah tidak tersedia' };
     const label = months.length === 1
       ? months[0].month + ' ' + months[0].year + ' H'
-      : months.map(item => item.month + ' ' + item.year + ' H').join(' – ');
+      : months.every(item => item.year === months[0].year)
+        ? months.map(item => item.month).join(' – ') + ' ' + months[0].year + ' H'
+        : months.map(item => item.month + ' ' + item.year + ' H').join(' – ');
     return { months, label };
   }
   function pasaran(d) {
