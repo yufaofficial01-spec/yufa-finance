@@ -5076,7 +5076,7 @@
       const productId = String(wallet?.investmentBrand || (metal === 'gold' ? 'antam-pegadaian' : 'silver-spot'));
       const isSpot = provider === 'spot' || productId === 'gold-generic' || productId === 'silver_spot' || productId === 'Perak spot';
       const providerQuote = !isSpot && Array.isArray(quotes.products)
-        ? quotes.products.find(item => item && item.id === productId && item.metal === metal
+        ? quotes.products.find(item => item && item.id === productId && (item.metal === metal || (!item.metal && metal === 'gold'))
           && (item.provider === provider || (!item.provider && provider === 'galeri24' && metal === 'gold')))
         : null;
       const providerPrice = Number(providerQuote?.userSellPricePerGram ?? providerQuote?.buybackPricePerGram ?? 0);
