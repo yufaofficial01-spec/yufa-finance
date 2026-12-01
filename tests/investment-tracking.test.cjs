@@ -96,3 +96,47 @@ test('health score has a numeric initial value without presenting it as measured
   assert.match(block, /coverage/);
   assert.match(html, /\$\{vm\.health\.score\}%/);
 });
+
+
+test('gold wallets use the selected brand current buyback quote while silver remains spot-valued', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
+    _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
+    _engineState: state => state,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
+    getTodayDateString: () => '2026-12-01',
+    Date
+  };
+  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets: [
+      { id:'gold', name:'Antam Pegadaian', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 },
+      { id:'silver', name:'Silver 925', type:'investment', investmentMetal:'silver', investmentBrand:'silver-925', investmentGrams:10, investmentPurity:925 }
+    ],
+    investmentQuotes: {
+      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T10:00:00.000Z' },
+      silver:{ priceIdrPerGram:50000, updatedAt:'2026-12-01T10:00:00.000Z' },
+      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:'2026-12-01', updatedAt:'2026-12-01T10:00:00.000Z' }]
+    },
+    transactions:[]
+  };
+  const result = context.calculateNetWorth({ state, asOf:'2026-12-01' });
+  assert.equal(result.wallets.find(wallet => wallet.id === 'gold').balance, 4400000);
+  assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
+});
+
+test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
+  assert.match(html, /Pusat Update & Sync Harga/);
+  assert.match(html, /Auto-Sync Resmi/);
+  assert.match(html, /Input Manual/);
+  assert.match(html, /Simpan Harga Manual/);
+  assert.match(html, /Terapkan Harga Ini/);
+  assert.match(html, /Harga jual \/ gram/);
+  assert.match(html, /Buyback \/ gram/);
+  assert.match(html, /Galeri24 official price list/);
+});
