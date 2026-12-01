@@ -5814,10 +5814,12 @@
     function _ensureInvestmentRefreshHooks() {
       if (_investmentRefreshHooksInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
       _investmentRefreshHooksInstalled = true;
-      const refreshIfStale = () => {
+      const refreshIfStale = (force = false) => {
         if (document.visibilityState && document.visibilityState !== 'visible') return;
         const quotes = getState().investmentQuotes || {};
-        if (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
+        const lastFetch = Date.parse(quotes.updatedAt || '');
+        const isOlderThanFiveMinutes = !Number.isFinite(lastFetch) || (Date.now() - lastFetch) > 5 * 60 * 1000;
+        if (force || isOlderThanFiveMinutes || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
           refreshInvestmentQuotes().then(result => {
             if (result.ok) {
               const page = getState().ui.activePage;
@@ -5826,9 +5828,9 @@
           });
         }
       };
-      document.addEventListener('visibilitychange', refreshIfStale);
-      window.addEventListener('online', refreshIfStale);
-      window.setInterval(refreshIfStale, 60 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => refreshIfStale(false));
+      window.addEventListener('online', () => refreshIfStale(true));
+      window.setInterval(() => refreshIfStale(false), 5 * 60 * 1000);
       refreshIfStale();
     }
 
@@ -5938,7 +5940,7 @@
       main.querySelector('#investment-auto-sync')?.addEventListener('click', refresh);
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-wallet-edit]').forEach(button => button.addEventListener('click', () => openWalletEditor(button.getAttribute('data-wallet-edit'))));
-      if (!options.skipRefresh && (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products))) {
+      if (!options.skipRefresh && (!quotes.updatedAt || !Number.isFinite(Date.parse(quotes.updatedAt)) || (Date.now() - Date.parse(quotes.updatedAt)) > 5 * 60 * 1000 || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products))) {
         refreshInvestmentQuotes().then(result => { if (result.ok && getState().ui.activePage === 'investments') renderInvestmentsPage({ skipRefresh:true }); });
       }
     }
