@@ -128,6 +128,13 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   const result = context.calculateNetWorth({ state, asOf:'2026-12-01' });
   assert.equal(result.wallets.find(wallet => wallet.id === 'gold').balance, 4400000);
   assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
+  state.investmentQuotes.products[0].sourceDateIso = '2026-08-10';
+  state.investmentQuotes.products[0].updatedAt = '2026-08-10T10:00:00.000Z';
+  const staleResult = context.calculateNetWorth({ state, asOf:'2026-12-01' });
+  const staleGold = staleResult.wallets.find(wallet => wallet.id === 'gold');
+  assert.equal(staleGold.balance, 5000000);
+  assert.equal(staleGold.valuationBasis, 'spot');
+  assert.equal(staleGold.quoteStale, false);
 });
 
 test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
@@ -141,31 +148,3 @@ test('investment page exposes official product prices, timestamps, manual refere
   assert.match(html, /Sumber: Galeri24/);
 });
 
-test('stale brand buyback prices never override a fresh global spot quote for asset valuation', () => {
-  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
-  const end = html.indexOf('    function calculateMonthlySummary(', start);
-  const source = html.slice(start, end);
-  const context = {
-    _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
-    _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
-    _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
-    _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' ? value : null,
-    _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
-    getTodayDateString: () => '2026-12-01',
-    Date
-  };
-  vm.runInNewContext(source + String.fromCharCode(10) + 'this.calculateNetWorth = calculateNetWorth;', context);
-  const state = {
-    wallets: [{ id:'gold', name:'Antam', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 }],
-    investmentQuotes: {
-      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T10:00:00.000Z' },
-      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, source:'Galeri24 official price list', sourceDateIso:'2026-08-10', updatedAt:'2026-08-10T10:00:00.000Z' }]
-    },
-    transactions:[]
-  };
-  const gold = context.calculateNetWorth({ state, asOf:'2026-12-01' }).wallets[0];
-  assert.equal(gold.balance, 5000000);
-  assert.equal(gold.valuationBasis, 'spot');
-  assert.equal(gold.quoteStale, false);
-});
