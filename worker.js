@@ -12,28 +12,28 @@ function _decodeHtmlEntities(value) {
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
 }
 
 function _htmlToPriceLines(html) {
   return _decodeHtmlEntities(String(html || "")
-    .replace(/<(script|style|noscript)[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ")
-    .replace(/<\\s*(?:br\\b|\\/p\\b|\\/div\\b|\\/h[1-6]\\b|\\/tr\\b|\\/td\\b|\\/th\\b|\\/li\\b|\\/section\\b|\\/article\\b)[^>]*>/gi, "\\n")
+    .replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\s*(?:br\b|\/p\b|\/div\b|\/h[1-6]\b|\/tr\b|\/td\b|\/th\b|\/li\b|\/section\b|\/article\b)[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\\r/g, "\\n"))
-    .split(/\\n+/)
-    .map(line => line.replace(/\\s+/g, " ").trim())
+    .replace(/\r/g, "\n"))
+    .split(/\n+/)
+    .map(line => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 }
 
 function _priceNumber(value) {
-  const digits = String(value || "").replace(/[^\\d]/g, "");
+  const digits = String(value || "").replace(/[^\d]/g, "");
   const number = Number(digits);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
 function _weightNumber(value) {
-  const match = String(value || "").match(/^(\\d+(?:[.,]\\d+)?)\\s*(?:gr|gram|g)?$/i);
+  const match = String(value || "").match(/^(\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)?$/i);
   if (!match) return null;
   const number = Number(match[1].replace(",", "."));
   return Number.isFinite(number) && number > 0 && number <= 10000 ? number : null;
@@ -65,7 +65,7 @@ function _galeri24ProductId(label) {
 }
 
 function _indonesianDateIso(value) {
-  const match = String(value || "").match(/(\\d{1,2})\\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\\s+(\\d{4})/i);
+  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
   if (!match) return null;
   const months = { januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12" };
   return match[3] + "-" + months[match[2].toLowerCase()] + "-" + String(Number(match[1])).padStart(2, "0");
@@ -77,9 +77,9 @@ function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
   let active = null;
   let sourceDate = null;
   for (const line of lines) {
-    const dateMatch = line.match(/Diperbarui\\s+(.+)/i);
+    const dateMatch = line.match(/Diperbarui\s+(.+)/i);
     if (dateMatch && !sourceDate) sourceDate = dateMatch[1].trim();
-    const heading = line.match(/^Harga\\s+(.+)$/i);
+    const heading = line.match(/^Harga\s+(.+)$/i);
     if (heading) {
       if (active) sections.push(active);
       active = { label: heading[1].trim(), lines: [] };
