@@ -15,3 +15,5 @@ assert.match(sw,/yufa-finance-shell-v43/);
 console.log('settings-backup-notifications-reports: all assertions passed');
 assert.match(h,/stage13-export-transfer-json/);assert.match(h,/YUFA_Finance_Transfer_[\s\S]*?application\/json/);assert.match(h,/onboardingComplete: state\?\.ui\?\.onboardingCompleted/);
 assert.doesNotMatch(h,/stage13-install-app|stage13-install-status|Pasang aplikasi di perangkat/);
+
+assert.match(h,/stage13-range-start/);assert.match(h,/stage13-range-end/);assert.match(h,/_stage13GenerateRangeReport/);assert.match(h,/id="wb7-admin-fee"/);assert.match(h,/Biaya Admin Transfer/);

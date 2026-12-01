@@ -3033,7 +3033,7 @@
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.18';
+    const APP_VERSION = '1.4.19';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
@@ -5028,6 +5028,8 @@
         destinationId = transaction.toWalletId === undefined || transaction.toWalletId === null
           ? '' : String(transaction.toWalletId).trim();
         if (!destinationId || destinationId === sourceId) return false;
+        const fee = transaction.adminFee === undefined || transaction.adminFee === null ? 0 : transaction.adminFee;
+        if (!_isValidFinancialNumber(fee) || fee < 0) return false;
       }
 
       let walletIds = null;
@@ -5091,7 +5093,8 @@
           balances.set(sourceId, balances.get(sourceId) - amount);
           includedTransactions += 1;
         } else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) {
-          balances.set(sourceId, balances.get(sourceId) - amount);
+          const adminFee = _engineAmount(tx.adminFee, 0);
+          balances.set(sourceId, balances.get(sourceId) - amount - adminFee);
           balances.set(destinationId, balances.get(destinationId) + amount);
           includedTransactions += 1;
         }
@@ -5137,6 +5140,12 @@
           summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + amount;
         } else if (tx.type === 'transfer') {
           summary.transferCount += 1;
+          const adminFee = Math.max(0, _engineAmount(tx.adminFee, 0));
+          if (adminFee > 0) {
+            summary.expense += adminFee;
+            summary.expenseCount += 1;
+            summary.expenseByCategory['Biaya Admin Transfer'] = (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + adminFee;
+          }
         }
       }
       summary.netCashflow = summary.income - summary.expense;
@@ -5165,8 +5174,8 @@
       }, 0);
       const explicitDailyBudget = _engineAmount(opts.dailyBudget, -1);
       const dailyBudget = explicitDailyBudget >= 0 ? explicitDailyBudget : (monthlyBudget > 0 ? monthlyBudget / daysInMonth : 0);
-      const todaysExpenses = _engineTransactions(state, (tx) => tx.type === 'expense' && _engineDateString(tx.date) === date);
-      const spent = todaysExpenses.reduce((sum, tx) => sum + Math.max(0, _engineAmount(tx.amount, 0)), 0);
+      const todaysExpenses = _engineTransactions(state, (tx) => (tx.type === 'expense' || (tx.type === 'transfer' && _engineAmount(tx.adminFee, 0) > 0)) && _engineDateString(tx.date) === date);
+      const spent = todaysExpenses.reduce((sum, tx) => sum + Math.max(0, _engineAmount(tx.type === 'transfer' ? tx.adminFee : tx.amount, 0)), 0);
       const remaining = dailyBudget > 0 ? dailyBudget - spent : null;
       const utilization = dailyBudget > 0 ? (spent / dailyBudget) * 100 : null;
       const status = dailyBudget <= 0 ? 'no-budget' : spent > dailyBudget ? 'exceeded' : utilization >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100 ? 'warning' : 'healthy';
@@ -5258,10 +5267,10 @@
       const month = health && health.month || getCurrentMonthString();
       const rows = transactions.filter(tx => String(tx.date || '').slice(0,7) === month);
       const incomeRows = rows.filter(tx => tx.type === 'income');
-      const expenseRows = rows.filter(tx => tx.type === 'expense');
+      const expenseRows = rows.filter(tx => tx.type === 'expense' || (tx.type === 'transfer' && Number(tx.adminFee || 0) > 0));
       const transfers = rows.filter(tx => tx.type === 'transfer');
       const byCategory = {};
-      expenseRows.forEach(tx => { const key = String(tx.category || 'Tanpa kategori'); byCategory[key] = (byCategory[key] || 0) + Number(tx.amount || 0); });
+      expenseRows.forEach(tx => { const key = tx.type === 'transfer' ? 'Biaya Admin Transfer' : String(tx.category || 'Tanpa kategori'); const value = tx.type === 'transfer' ? Number(tx.adminFee || 0) : Number(tx.amount || 0); byCategory[key] = (byCategory[key] || 0) + value; });
       const topExpense = Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0];
       const wallets = Array.isArray(source.wallets) ? source.wallets : [];
       const dreams = Array.isArray(source.dreams) ? source.dreams.filter(d => d.isArchived !== true && d.status !== 'completed') : [];
@@ -5666,6 +5675,9 @@
       if (!['income', 'expense', 'transfer'].includes(type)) return { ok: false, error: 'Jenis transaksi tidak dikenal.' };
       const amountCheck = validateFinancialAmount(input.amount, { allowZero: false, allowNegative: false });
       if (!amountCheck.isValid) return { ok: false, error: amountCheck.error };
+      const feeInput = input.adminFee === undefined || input.adminFee === null || String(input.adminFee).trim() === '' ? 0 : input.adminFee;
+      const adminFeeCheck = type === 'transfer' ? validateFinancialAmount(feeInput, { allowZero: true, allowNegative: false }) : { isValid: true, value: 0 };
+      if (!adminFeeCheck.isValid) return { ok: false, error: 'Biaya admin harus berupa angka nol atau lebih.' };
       const date = String(input.date || '').trim();
       if (!parseLocalDate(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Tanggal transaksi tidak valid.' };
       const walletId = String(input.walletId || '').trim();
@@ -5684,6 +5696,7 @@
       const normalized = {
         type, amount: amountCheck.value, category, walletId,
         ...(type === 'transfer' ? { toWalletId } : {}),
+        adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
         date, note
       };
       const rows = (state.transactions || []).filter(tx => String(tx.id) !== String(excludeId || ''));
@@ -5759,7 +5772,7 @@
         (!q || [tx.note, tx.category, tx.type, tx.date, tx.amount, (wallets.find(w => String(w.id) === String(tx.walletId)) || {}).name,
           (wallets.find(w => String(w.id) === String(tx.toWalletId)) || {}).name].join(' ').toLocaleLowerCase('id-ID').includes(q)));
       const income = allRows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-      const expense = allRows.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const expense = allRows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
       container.innerHTML = `
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${formatRupiah(income)}</p></div>
@@ -5816,6 +5829,7 @@
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-amount">Nominal</label><input id="wb7-amount" required inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 250.000" value="${tx?escapeHTML(String(tx.amount)) : ''}"></div>
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-wallet">Dompet sumber</label><select id="wb7-wallet" class="yufa-field px-3">${walletOptions}</select></div>
           <div id="wb7-target-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-target">Dompet tujuan</label><select id="wb7-target" class="yufa-field px-3"><option value="">Pilih dompet tujuan</option>${walletOptions}</select></div>
+          <div id="wb7-admin-fee-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-admin-fee">Biaya admin (opsional)</label><input id="wb7-admin-fee" inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 2.500" value="${tx && tx.type==='transfer' && Number(tx.adminFee||0)>0 ? escapeHTML(String(tx.adminFee)) : ''}"><p class="mt-1 text-[10px] text-yufa-secondary">Dipotong dari dompet sumber dan tidak ditambahkan ke dompet tujuan.</p></div>
           <div id="wb7-category-wrap" class="${type==='transfer'?'hidden':''}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-category">Kategori</label><select id="wb7-category" class="yufa-field px-3">${categoryOptions(type==='transfer'?'expense':type, tx?.category || TRANSACTION_CATEGORIES[type==='transfer'?'expense':type][0])}</select></div>
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-date">Tanggal</label><input id="wb7-date" type="date" required class="yufa-field px-3" value="${escapeHTML(tx?.date || today)}"></div>
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-note">Catatan (opsional)</label><input id="wb7-note" maxlength="180" class="yufa-field px-3" placeholder="Contoh: Makan siang" value="${escapeHTML(tx?.note || '')}"></div>
@@ -5832,6 +5846,7 @@
         const kind = typeEl.value;
         const transfer = kind === 'transfer';
         document.getElementById('wb7-target-wrap')?.classList.toggle('hidden', !transfer);
+        document.getElementById('wb7-admin-fee-wrap')?.classList.toggle('hidden', !transfer);
         document.getElementById('wb7-category-wrap')?.classList.toggle('hidden', transfer);
         const category = document.getElementById('wb7-category');
         if (category && !transfer) category.innerHTML = categoryOptions(kind, getAvailableCategories(kind)[0]?.name);
@@ -5843,6 +5858,7 @@
         const payload = {
           type: kind, amount: document.getElementById('wb7-amount').value,
           walletId: walletEl.value, toWalletId: targetEl.value,
+          adminFee: kind === 'transfer' ? (document.getElementById('wb7-admin-fee')?.value || 0) : 0,
           category: kind==='transfer'?'Transfer Antar Dompet':document.getElementById('wb7-category').value,
           date: document.getElementById('wb7-date').value, note: document.getElementById('wb7-note').value
         };
@@ -5887,6 +5903,13 @@
       const transfer = _buildTransactionMutation(expense.state,'create',null,{type:'transfer',amount:100000,walletId:'cash',toWalletId:'bank',date:getTodayDateString()});
       check('Transfer antar dompet',transfer.ok && calculateNetWorth({state:transfer.state}).wallets[0].balance===600000 && calculateNetWorth({state:transfer.state}).wallets[1].balance===1100000,'Saldo sumber berkurang dan tujuan bertambah.');
       check('Transfer netral terhadap total aset',transfer.ok && calculateNetWorth({state:transfer.state}).netWorth===1700000,'Total aset tidak berubah karena transfer internal.');
+      const transferWithFee = _buildTransactionMutation(expense.state,'create',null,{type:'transfer',amount:100000,adminFee:2500,walletId:'cash',toWalletId:'bank',date:getTodayDateString()});
+      const feeBalances = transferWithFee.ok ? calculateNetWorth({state:transferWithFee.state}).wallets : [];
+      check('Biaya admin mengurangi dompet sumber',transferWithFee.ok && feeBalances.find(w=>w.id==='cash')?.balance===597500,'Sumber berkurang sebesar transfer dan biaya admin.');
+      check('Dompet tujuan hanya menerima nominal transfer',transferWithFee.ok && feeBalances.find(w=>w.id==='bank')?.balance===1100000,'Biaya admin tidak masuk ke dompet tujuan.');
+      check('Biaya admin mengurangi total aset',transferWithFee.ok && calculateNetWorth({state:transferWithFee.state}).netWorth===1697500,'Biaya admin merupakan arus keluar.');
+      check('Biaya admin masuk pengeluaran bulanan',transferWithFee.ok && calculateMonthlySummary({state:transferWithFee.state}).expense===52500,'Pengeluaran reguler ditambah biaya admin.');
+      check('Biaya admin negatif ditolak',!_buildTransactionMutation(expense.state,'create',null,{type:'transfer',amount:100000,adminFee:-1,walletId:'cash',toWalletId:'bank',date:getTodayDateString()}).ok,'Biaya admin tidak boleh negatif.');
       check('Nominal nol ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:0}).ok,'Nominal wajib lebih besar dari nol.');
       check('Nominal negatif ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:-1}).ok,'Nominal negatif tidak diterima.');
       check('Nominal tidak valid ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:'abc'}).ok,'Parser nominal harus menghasilkan angka valid.');
@@ -8392,6 +8415,8 @@
       check('Laporan memakai gerbang transaksi Financial Engine',(()=>{const fixture=_deepClone(sample);fixture.transactions.push({id:'report-pending',type:'expense',date:'2026-11-12',amount:900,walletId:'qa-wallet',status:'pending'},{id:'report-orphan',type:'expense',date:'2026-11-13',amount:800,walletId:'missing-wallet',status:'completed'},{id:'report-unknown',type:'refund-like-unknown',date:'2026-11-14',amount:700,walletId:'qa-wallet',status:'completed'},{id:'report-zero',type:'expense',date:'2026-11-15',amount:0,walletId:'qa-wallet',status:'completed'});const met=_stage13PeriodMetrics(fixture,'2026-11-01','2026-11-30');return met.transactionCount===1&&met.expense===500;})(),'Pending, orphan, tipe tidak dikenal, dan nominal nol tidak masuk laporan.');
       check('Kategori khusus tidak merusak agregasi laporan',(()=>{const fixture=_deepClone(sample);fixture.transactions=[{id:'proto',type:'expense',date:'2026-11-10',amount:50,category:'__proto__',walletId:'qa-wallet',status:'completed'},{id:'constructor',type:'expense',date:'2026-11-11',amount:25,category:'constructor',walletId:'qa-wallet',status:'completed'}];const met=_stage13PeriodMetrics(fixture,'2026-11-01','2026-11-30');return met.categoryTotals['__proto__']===50&&met.categoryTotals.constructor===25;})(),'Agregasi kategori memakai dictionary tanpa prototype.');
       check('Report generation read-only',(()=>{const before=JSON.stringify(sample);_stage13GenerateReport(sample,periodDefs[0],new Date('2026-11-28'));return before===JSON.stringify(sample);})(),'Report builder tidak mengubah state input.');
+      check('Laporan rentang manual mempertahankan tanggal',(()=>{const r=_stage13GenerateRangeReport(sample,'2026-11-01','2026-11-30',new Date('2026-12-01'));return r.type==='custom'&&r.start==='2026-11-01'&&r.end==='2026-11-30';})(),'Batas tanggal awal dan akhir tetap sesuai pilihan.');
+      check('CSV laporan memuat kolom biaya admin',_stage13ReportCsv({transactionSnapshot:[{id:'fee',date:'2026-11-01',type:'transfer',amount:100,adminFee:5}]}).includes('adminFee'),'Biaya admin tersedia pada ekspor CSV.');
       check('Report CSV memiliki header dan BOM',_stage13ReportCsv({transactionSnapshot:sample.transactions}).startsWith('\uFEFF"id","date","type"'),'CSV export format spreadsheet.');
       check('Report HTML escaped konten user',_stage13ReportHtml({label:'Weekly',start:'2026-01-01',end:'2026-01-07',metrics:{income:0,expense:0,net:0,savingsRate:null,transactionCount:0,incomeCount:0,expenseCount:0,topCategories:[]},comparison:{income:0,expense:0,net:0},assessment:'<'+'script>alert(1)</'+'script>',suggestions:[],createdAt:'2026-01-08'}).includes('&lt;script&gt;'),'Laporan HTML escape user content.');
       // Regression suite explicitly callable; prior-stage test runners use isolated fixtures.
@@ -8524,10 +8549,14 @@
       // Reports must use the same eligibility gate as balances and monthly summaries.
       const rows=_engineTransactions(state).filter(tx=>tx.date>=start&&tx.date<=end);
       const income=rows.filter(tx=>tx.type==='income').reduce((a,t)=>a+Number(t.amount||0),0);
-      const expense=rows.filter(tx=>tx.type==='expense').reduce((a,t)=>a+Number(t.amount||0),0);
-      const categoryTotals=Object.create(null);rows.filter(tx=>tx.type==='expense').forEach(tx=>{const key=String(tx.category||'Tanpa kategori');categoryTotals[key]=(categoryTotals[key]||0)+Number(tx.amount||0);});
+      const ordinaryExpenses=rows.filter(tx=>tx.type==='expense');
+      const transferFees=rows.filter(tx=>tx.type==='transfer'&&Number(tx.adminFee||0)>0);
+      const expense=ordinaryExpenses.reduce((a,t)=>a+Number(t.amount||0),0)+transferFees.reduce((a,t)=>a+Number(t.adminFee||0),0);
+      const categoryTotals=Object.create(null);
+      ordinaryExpenses.forEach(tx=>{const key=String(tx.category||'Tanpa kategori');categoryTotals[key]=(categoryTotals[key]||0)+Number(tx.amount||0);});
+      transferFees.forEach(tx=>{categoryTotals['Biaya Admin Transfer']=(categoryTotals['Biaya Admin Transfer']||0)+Number(tx.adminFee||0);});
       const categories=Object.entries(categoryTotals).sort((a,b)=>b[1]-a[1]).map(([category,amount])=>({category,amount}));
-      return {income,expense,net:income-expense,savingsRate:income>0?(income-expense)/income:null,transactionCount:rows.length,expenseCount:rows.filter(t=>t.type==='expense').length,incomeCount:rows.filter(t=>t.type==='income').length,topCategories:categories.slice(0,5),categoryTotals,transactions:rows};
+      return {income,expense,net:income-expense,savingsRate:income>0?(income-expense)/income:null,transactionCount:rows.length,expenseCount:ordinaryExpenses.length+transferFees.length,incomeCount:rows.filter(t=>t.type==='income').length,topCategories:categories.slice(0,5),categoryTotals,transactions:rows};
     }
     function _stage13GenerateReport(state,period,createdAt=new Date()){
       const current=_stage13PeriodMetrics(state,period.start,period.end);const previous=_stage13PeriodMetrics(state,period.prevStart,period.prevEnd);
@@ -8540,8 +8569,19 @@
       if(current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
       if(current.transactionCount===0)suggestions.push('Mulai catat transaksi secara konsisten agar evaluasi periode berikutnya lebih akurat.');
       if(expenseChange!==null)suggestions.push(`Pengeluaran ${expenseChange>0?'naik':expenseChange<0?'turun':'stabil'} ${Math.abs(expenseChange*100).toFixed(1)}% dibanding periode sebelumnya.`);
-      return {id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),metrics:{income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories},comparison:{income:previous.income,expense:previous.expense,net:previous.net,expenseChange},assessment,suggestions,transactionSnapshot:current.transactions.map(t=>({id:t.id,date:t.date,type:t.type,amount:Number(t.amount||0),category:t.category||'',walletId:t.walletId,toWalletId:t.toWalletId||'',walletName:(state.wallets||[]).find(w=>String(w.id)===String(t.walletId))?.name||'Dompet tidak diketahui',toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(t.toWalletId))?.name||'',description:t.description||t.note||'',status:t.status||''}))};
+      return {id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),metrics:{income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories},comparison:{income:previous.income,expense:previous.expense,net:previous.net,expenseChange},assessment,suggestions,transactionSnapshot:current.transactions.map(t=>({id:t.id,date:t.date,type:t.type,amount:Number(t.amount||0),category:t.category||'',walletId:t.walletId,toWalletId:t.toWalletId||'',walletName:(state.wallets||[]).find(w=>String(w.id)===String(t.walletId))?.name||'Dompet tidak diketahui',toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(t.toWalletId))?.name||'',adminFee:Number(t.adminFee||0),description:t.description||t.note||'',status:t.status||''}))};
     }
+    function _stage13GenerateRangeReport(state,start,end,createdAt=new Date()){
+      const current=_stage13PeriodMetrics(state,start,end);
+      const assessment=current.net>=0?'Rentang ini menghasilkan surplus.':'Pengeluaran pada rentang ini lebih besar daripada pemasukan.';
+      const suggestions=[];
+      if(current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
+      if(current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
+      if(current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
+      if(current.transactionCount===0)suggestions.push('Tidak ada transaksi valid pada rentang tanggal yang dipilih.');
+      return {id:'custom:'+start+':'+end,type:'custom',label:'Rentang Manual',start,end,createdAt:createdAt.toISOString(),metrics:{income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories},comparison:null,assessment,suggestions,transactionSnapshot:current.transactions.map(t=>({id:t.id,date:t.date,type:t.type,amount:Number(t.amount||0),adminFee:Number(t.adminFee||0),category:t.category||'',walletId:t.walletId,toWalletId:t.toWalletId||'',walletName:(state.wallets||[]).find(w=>String(w.id)===String(t.walletId))?.name||'Dompet tidak diketahui',toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(t.toWalletId))?.name||'',description:t.description||t.note||'',status:t.status||''}))};
+    }
+    let _stage13CustomRangeReport = null;
     function _stage13GenerateMissingReports(now=new Date(),state=getState()){
       const existingReports=_stage13ReadReports();
       const reports=existingReports.slice();
@@ -8566,14 +8606,32 @@
       const m=report.metrics||{};const money=n=>formatRupiah(Number(n||0));
       const categoryRows=(m.topCategories||[]).map(c=>`<tr><td>${escapeHTML(c.category)}</td><td class="right">${escapeHTML(money(c.amount))}</td></tr>`).join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori.</td></tr>';
       const suggestions=(report.suggestions||[]).map(x=>`<li>${escapeHTML(x)}</li>`).join('');
-      const transactionRows=(report.transactionSnapshot||[]).map(tx=>`<tr><td>${escapeHTML(tx.date||'')}</td><td>${escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')}</td><td>${escapeHTML(tx.category||'')}</td><td>${escapeHTML(tx.description||'')}</td><td>${escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)}</td><td class="right">${escapeHTML(money(tx.amount))}</td></tr>`).join('')||'<tr><td colspan="6">Belum ada transaksi pada periode ini.</td></tr>';
-      return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YUFA Finance — ${escapeHTML(report.label)} ${escapeHTML(report.start)}–${escapeHTML(report.end)}</title><style>body{font:15px system-ui,-apple-system,sans-serif;color:#15202b;margin:32px auto;max-width:1000px;padding:0 18px}header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}h1{margin:0;color:#15803d}h2{margin-top:26px;font-size:18px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.card{border:1px solid #d1d5db;border-radius:12px;padding:14px}.label{font-size:12px;color:#64748b}.value{font-size:21px;font-weight:800;margin-top:5px}.positive{color:#15803d}.negative{color:#b91c1c}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.right{text-align:right;white-space:nowrap}li{margin:8px 0}.muted{color:#64748b;font-size:12px}@media print{body{margin:0;max-width:none}.noprint{display:none}tr{break-inside:avoid}}</style></head><body><header><h1>YUFA FINANCE</h1><div>Financial Review · ${escapeHTML(report.label)}</div><p>${escapeHTML(report.start)} — ${escapeHTML(report.end)}</p></header><div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">${escapeHTML(money(m.income))}</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">${escapeHTML(money(m.expense))}</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value ${m.net>=0?'positive':'negative'}">${escapeHTML(money(m.net))}</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">${m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%')}</div></div></div><h2>Ringkasan</h2><p>${escapeHTML(report.assessment||'')}</p><p class="muted">${m.transactionCount||0} transaksi · ${m.incomeCount||0} pemasukan · ${m.expenseCount||0} pengeluaran</p><h2>Kategori Pengeluaran Terbesar</h2><table><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>Rincian Seluruh Aktivitas Keuangan</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th></tr></thead><tbody>${transactionRows}</tbody></table><h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: ${escapeHTML(money(report.comparison?.income))} · Pengeluaran: ${escapeHTML(money(report.comparison?.expense))} · Surplus: ${escapeHTML(money(report.comparison?.net))}</p><h2>Rekomendasi</h2><ul>${suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>'}</ul><p class="muted">Dibuat otomatis oleh YUFA Finance pada ${escapeHTML(report.createdAt||'')} · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p><button class="noprint" onclick="window.print()">Cetak / Simpan PDF</button></body></html>`;
+      const transactionRows=(report.transactionSnapshot||[]).map(tx=>`<tr><td>${escapeHTML(tx.date||'')}</td><td>${escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')}</td><td>${escapeHTML(tx.category||'')}</td><td>${escapeHTML(tx.description||'')}</td><td>${escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)}</td><td class="right">${escapeHTML(money(tx.amount))}</td><td class="right">${tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—'}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
+      return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YUFA Finance — ${escapeHTML(report.label)} ${escapeHTML(report.start)}–${escapeHTML(report.end)}</title><style>body{font:15px system-ui,-apple-system,sans-serif;color:#15202b;margin:32px auto;max-width:1000px;padding:0 18px}header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}h1{margin:0;color:#15803d}h2{margin-top:26px;font-size:18px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.card{border:1px solid #d1d5db;border-radius:12px;padding:14px}.label{font-size:12px;color:#64748b}.value{font-size:21px;font-weight:800;margin-top:5px}.positive{color:#15803d}.negative{color:#b91c1c}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.right{text-align:right;white-space:nowrap}li{margin:8px 0}.muted{color:#64748b;font-size:12px}@media print{body{margin:0;max-width:none}.noprint{display:none}tr{break-inside:avoid}}</style></head><body><header><h1>YUFA FINANCE</h1><div>Financial Review · ${escapeHTML(report.label)}</div><p>${escapeHTML(report.start)} — ${escapeHTML(report.end)}</p></header><div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">${escapeHTML(money(m.income))}</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">${escapeHTML(money(m.expense))}</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value ${m.net>=0?'positive':'negative'}">${escapeHTML(money(m.net))}</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">${m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%')}</div></div></div><h2>Ringkasan</h2><p>${escapeHTML(report.assessment||'')}</p><p class="muted">${m.transactionCount||0} transaksi · ${m.incomeCount||0} pemasukan · ${m.expenseCount||0} pengeluaran</p><h2>Kategori Pengeluaran Terbesar</h2><table><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>Rincian Seluruh Aktivitas Keuangan</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th><th class="right">Biaya admin</th></tr></thead><tbody>${transactionRows}</tbody></table>${report.comparison?`<h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: ${escapeHTML(money(report.comparison.income))} · Pengeluaran: ${escapeHTML(money(report.comparison.expense))} · Surplus: ${escapeHTML(money(report.comparison.net))}</p>`:'<h2>Perbandingan</h2><p>Rentang tanggal manual tidak dibandingkan dengan periode lain.</p>'}<h2>Rekomendasi</h2><ul>${suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>'}</ul><p class="muted">Dibuat otomatis oleh YUFA Finance pada ${escapeHTML(report.createdAt||'')} · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p><button class="noprint" onclick="window.print()">Cetak / Simpan PDF</button></body></html>`;
     }
     function _stage13ReportCsv(report){
-      const cols=['id','date','type','amount','category','walletName','toWalletName','description','status'];const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>cols.map(k=>tx[k]??''))];return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
+      const cols=['id','date','type','amount','adminFee','category','walletName','toWalletName','description','status'];const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>cols.map(k=>tx[k]??''))];return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
     }
     function renderStage13Reports(){
       const container=document.getElementById('stage13-report-archive');if(!container)return;
+      const startInput=document.getElementById('stage13-range-start'),endInput=document.getElementById('stage13-range-end');
+      const generateButton=document.getElementById('stage13-range-generate'),pdfButton=document.getElementById('stage13-range-pdf'),csvButton=document.getElementById('stage13-range-csv');
+      const preview=document.getElementById('stage13-range-preview'),rangeError=document.getElementById('stage13-range-error');
+      const invalidate=()=>{_stage13CustomRangeReport=null;if(preview)preview.innerHTML='';if(pdfButton)pdfButton.disabled=true;if(csvButton)csvButton.disabled=true;if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}};
+      startInput?.addEventListener('change',invalidate);endInput?.addEventListener('change',invalidate);
+      generateButton?.addEventListener('click',()=>{
+        const start=String(startInput?.value||''),end=String(endInput?.value||'');
+        const validDate=value=>{const d=parseLocalDate(value);return /^\d{4}-\d{2}-\d{2}$/.test(value)&&!!d&&_stage13DateOnly(d)===value;};
+        if(!validDate(start)||!validDate(end)){if(rangeError){rangeError.textContent='Pilih tanggal mulai dan akhir yang valid.';rangeError.classList.remove('hidden');}return;}
+        if(start>end){if(rangeError){rangeError.textContent='Tanggal mulai tidak boleh melewati tanggal akhir.';rangeError.classList.remove('hidden');}return;}
+        _stage13CustomRangeReport=_stage13GenerateRangeReport(getState(),start,end);
+        const m=_stage13CustomRangeReport.metrics;
+        if(preview)preview.innerHTML='<div class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><p class="text-xs font-bold text-yufa-primary">'+escapeHTML(start)+' — '+escapeHTML(end)+'</p><div class="mt-2 grid grid-cols-2 gap-2 text-xs"><div><span class="text-yufa-secondary">Pemasukan</span><strong class="block mt-1 text-yufa-emerald">'+escapeHTML(formatRupiah(m.income))+'</strong></div><div><span class="text-yufa-secondary">Pengeluaran termasuk biaya admin</span><strong class="block mt-1 text-yufa-danger">'+escapeHTML(formatRupiah(m.expense))+'</strong></div><div><span class="text-yufa-secondary">Surplus / defisit</span><strong class="block mt-1">'+escapeHTML(formatRupiah(m.net))+'</strong></div><div><span class="text-yufa-secondary">Transaksi valid</span><strong class="block mt-1">'+m.transactionCount+'</strong></div></div></div>';
+        if(pdfButton)pdfButton.disabled=false;if(csvButton)csvButton.disabled=false;
+        if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
+      });
+      pdfButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const win=window.open('','_blank');if(!win){showToast('Popup diblokir. Izinkan popup untuk mencetak laporan.','error');return;}win.document.open();win.document.write(_stage13ReportHtml(_stage13CustomRangeReport));win.document.close();});
+      csvButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const report=_stage13CustomRangeReport;const out=_stage13Download('YUFA_Rentang_'+report.start+'_'+report.end+'.csv',_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');});
       const generated=_stage13GenerateMissingReports();const reports=generated.reports;
       const labelType={weekly:'Mingguan',monthly:'Bulanan',yearly:'Tahunan'};
       container.innerHTML=`<div class="space-y-2">${reports.length?reports.map(r=>`<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(formatRupiah(r.metrics.income))} · Pengeluaran ${escapeHTML(formatRupiah(r.metrics.expense))} · ${r.metrics.transactionCount} transaksi</p></div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`;
@@ -8642,7 +8700,7 @@
 
     function renderReportsPage() {
       const main = document.getElementById('app-main'); if (!main) return;
-      main.innerHTML = `<div class="space-y-4 animate-yufa-in"><section><p class="text-xs text-yufa-secondary">Review berkala</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Laporan Keuangan</h2><p class="mt-1 text-xs text-yufa-secondary">Laporan mingguan, bulanan, tahunan, dan ekspor.</p></section><section class="yufa-settings-section p-4"><div id="stage13-report-archive"></div><p id="stage13-report-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p></section></div>`;
+      main.innerHTML = `<div class="space-y-4 animate-yufa-in"><section><p class="text-xs text-yufa-secondary">Review berkala</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Laporan Keuangan</h2><p class="mt-1 text-xs text-yufa-secondary">Laporan mingguan, bulanan, tahunan, dan ekspor.</p></section><section class="yufa-settings-section p-4" id="stage13-custom-range"><h3 class="text-sm font-bold text-yufa-primary">Ekspor berdasarkan rentang tanggal</h3><p class="mt-1 text-[11px] text-yufa-secondary">Pilih tanggal mulai dan akhir laporan keuangan.</p><div class="mt-3 grid grid-cols-2 gap-2"><div><label for="stage13-range-start" class="block text-xs font-semibold text-yufa-secondary mb-1">Mulai tanggal</label><input id="stage13-range-start" type="date" class="yufa-field px-3" value="${getTodayDateString().slice(0,7)}-01"></div><div><label for="stage13-range-end" class="block text-xs font-semibold text-yufa-secondary mb-1">Sampai tanggal</label><input id="stage13-range-end" type="date" class="yufa-field px-3" value="${getTodayDateString()}"></div></div><button id="stage13-range-generate" type="button" class="mt-3 w-full min-h-[42px] rounded-xl yufa-btn-primary text-sm font-semibold">Tampilkan laporan</button><p id="stage13-range-error" class="hidden mt-2 text-xs text-yufa-danger" role="alert"></p><div id="stage13-range-preview" class="mt-3" aria-live="polite"></div><div class="mt-3 grid grid-cols-2 gap-2"><button id="stage13-range-pdf" type="button" disabled class="yufa-dashboard-action disabled:opacity-40">Cetak / Simpan PDF</button><button id="stage13-range-csv" type="button" disabled class="yufa-dashboard-action disabled:opacity-40">Ekspor CSV</button></div></section><section class="yufa-settings-section p-4"><h3 class="mb-3 text-sm font-bold text-yufa-primary">Review berkala tersimpan</h3><div id="stage13-report-archive"></div><p id="stage13-report-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p></section></div>`;
       renderStage13Reports();
     }
 

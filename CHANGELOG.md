@@ -140,3 +140,10 @@
 - Applies the brand to account entry, application header, onboarding, favicon and Android/PWA icons.
 - Updates PWA theme metadata and invalidates the previous shell cache.
 - No finance calculations, storage schemas, Supabase tables, credentials, or sync logic changed.
+
+
+## 1.4.19 — Manual report range and transfer admin fees (2026-12-01)
+- Added manual start/end date selection to Review Berkala, with report preview and PDF/CSV export.
+- Added optional transfer admin fee; the source wallet is debited by transfer amount plus fee, while the destination receives only the transfer amount.
+- Admin fees are included in expense summaries, daily spending, financial health, and report category totals.
+- No Supabase schema migration is required; the new transaction field is optional and defaults to zero for existing transfers.
