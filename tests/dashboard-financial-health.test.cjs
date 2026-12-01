@@ -60,9 +60,15 @@ test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data 
   assert.match(guidance, /Pengeluaran bulan ini lebih besar daripada pemasukan/);
   assert.match(guidance, /anggaran/);
   assert.match(guidance, /tagihan aktif yang terlambat/);
-  assert.match(guidance, /Belum cukup data/);
+  assert.match(guidance, /Belum ada indikator/);
   assert.match(guidance, /impian aktif/);
   assert.match(guidance, /tips.push\(praise\)/);
   assert.match(guidance, /getTransactionOverview\(source\)/);
   assert.match(guidance, /pengeluaran terbesar bulan ini/);
+});
+
+test('Financial health score empty state returns a stable numeric fallback', () => {
+  const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
+  assert.match(engine, /const score = hasMeasuredIndicators[\\s\\S]*: 50;/);
+  assert.match(engine, /const label = !hasMeasuredIndicators \\? 'Skor Awal'/);
 });
