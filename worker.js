@@ -65,9 +65,9 @@ function _galeri24ProductId(label) {
 }
 
 function _indonesianDateIso(value) {
-  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
+  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Jan|Februari|Feb|Maret|Mar|April|Apr|Mei|May|Juni|Jun|Juli|Jul|Agustus|Agu|Aug|September|Sep|Oktober|Okt|Oct|November|Nov|Desember|Des|Dec)\s+(\d{4})/i);
   if (!match) return null;
-  const months = { januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12" };
+  const months = { januari:"01",jan:"01",februari:"02",feb:"02",maret:"03",mar:"03",april:"04",apr:"04",mei:"05",may:"05",juni:"06",jun:"06",juli:"07",jul:"07",agustus:"08",agu:"08",aug:"08",september:"09",sep:"09",oktober:"10",okt:"10",oct:"10",november:"11",nov:"11",desember:"12",des:"12",dec:"12" };
   return match[3] + "-" + months[match[2].toLowerCase()] + "-" + String(Number(match[1])).padStart(2, "0");
 }
 
@@ -165,6 +165,9 @@ function _sourceDateFromLines(lines) {
 
 function parseLabeledMarketProduct(html, config, fetchedAt = new Date().toISOString()) {
   const lines = _htmlToPriceLines(html);
+  const pageText = lines.join(' ');
+  // Never assume an arbitrary currency value is a gram quote.
+  if (!/(?:\/\s*gram|per\s+gram|\/\s*gr\b|per\s+gr\b)/i.test(pageText)) return null;
   const buy = _extractPriceAfterLabel(lines, config.buyLabels);
   const sell = _extractPriceAfterLabel(lines, config.sellLabels);
   if (!buy && !sell) return null;
