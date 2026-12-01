@@ -115,7 +115,8 @@ test('metal market proxy returns validated per-gram IDR quotes from fixed provid
     assert.deepEqual(requested.sort(), [
       'https://api.gold-api.com/price/XAG',
       'https://api.gold-api.com/price/XAU',
-      'https://open.er-api.com/v6/latest/USD'
+      'https://open.er-api.com/v6/latest/USD',
+      'https://galeri24.co.id/harga-emas/'
     ]);
   } finally { global.fetch = originalFetch; }
 });
@@ -129,5 +130,48 @@ test('metal market proxy is read-only and fails closed for bad upstream data', a
   try {
     const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 502);
+  } finally { global.fetch = originalFetch; }
+});
+
+
+test('Galeri24 official product tables are parsed into daily brand-specific per-gram sell and buyback prices', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const originalFetch = global.fetch;
+  const html = `
+    <html><body>
+      <h2>Harga GALERI 24</h2><p>Diperbarui Senin, 30 November 2026</p>
+      <table><tr><th>Berat</th><th>Harga Jual</th><th>Harga Buyback</th></tr>
+        <tr><td>1</td><td>Rp2.388.000</td><td>Rp2.249.000</td></tr>
+        <tr><td>10</td><td>Rp23.355.000</td><td>Rp22.453.000</td></tr>
+      </table>
+      <h2>Harga ANTAM</h2><p>Diperbarui Senin, 30 November 2026</p>
+      <table><tr><th>Berat</th><th>Harga Jual</th><th>Harga Buyback</th></tr>
+        <tr><td>5</td><td>Rp12.000.000</td><td>Rp11.500.000</td></tr>
+        <tr><td>10</td><td>Rp23.000.000</td><td>Rp22.000.000</td></tr>
+      </table>
+    </body></html>`;
+  global.fetch = async url => {
+    const value = String(url);
+    if (value.endsWith('/price/XAU')) return new Response(JSON.stringify({ price: 4000, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
+    if (value.endsWith('/price/XAG')) return new Response(JSON.stringify({ price: 50, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
+    if (value.includes('open.er-api.com')) return new Response(JSON.stringify({ rates: { IDR: 16000 }, time_last_update_utc: 'Tue, 01 Dec 2026 00:00:01 +0000' }), { status: 200 });
+    if (value === 'https://galeri24.co.id/harga-emas/') return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+    throw new Error('Unexpected upstream: ' + value);
+  };
+  try {
+    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    const galeri = data.products.find(item => item.id === 'galeri24');
+    const antamPegadaian = data.products.find(item => item.id === 'antam-pegadaian');
+    assert.ok(galeri);
+    assert.equal(galeri.sellPricePerGram, 2388000);
+    assert.equal(galeri.buybackPricePerGram, 2249000);
+    assert.equal(galeri.sourceDateIso, '2026-11-30');
+    assert.ok(antamPegadaian);
+    assert.equal(antamPegadaian.sellPricePerGram, 2300000);
+    assert.equal(antamPegadaian.buybackPricePerGram, 2200000);
+    assert.equal(antamPegadaian.sellReferenceWeightGrams, 10);
+    assert.equal(antamPegadaian.buybackReferenceWeightGrams, 10);
   } finally { global.fetch = originalFetch; }
 });
