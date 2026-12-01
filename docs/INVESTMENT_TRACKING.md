@@ -2,37 +2,49 @@
 
 ## Scope
 
-This release adds an Investments page reachable from the main Menu and adds metal details to the existing Investment wallet type. Gold and silver are tracked by quantity in grams, purity, product identity, and optional average purchase price per gram.
+The Investments page is reachable from Menu. Investment wallets record metal type, product identity, grams, purity, and optional average purchase cost per gram.
 
-## Valuation
+## Live and daily price feeds
 
-- Gold: XAU spot price.
-- Silver: XAG spot price.
-- USD prices are converted to IDR using the public USD/IDR rate endpoint.
-- Troy ounces are converted to grams using 31.1034768 g per troy ounce.
-- Purity adjustment: spot IDR/gram × purity / 999.9.
-- Asset value: grams × purity-adjusted IDR/gram.
-- If a current quote is unavailable, the last valid quote is retained. If no quote exists, the optional recorded purchase cost is used as a temporary basis; otherwise the metal asset contributes zero until a quote is available.
-
-## Data sources and limits
-
-The Cloudflare Worker calls fixed upstreams only:
-- Gold-API spot endpoints for XAU and XAG (USD per troy ounce).
+The Cloudflare Worker uses fixed upstreams and validates returned numeric values:
+- Gold-API XAU and XAG endpoints for global spot prices in USD per troy ounce.
 - Open ER API for USD/IDR conversion.
+- Galeri24's published gold price page for product-level Indonesian retail and buyback tables: https://galeri24.co.id/harga-emas/
 
-The app refreshes when the Investments, Wallets, or Dashboard page is entered if the stored quote is from a different local date, when the app becomes visible/online, and at an hourly foreground check. A local-date marker avoids UTC/local-day rollover errors. The Worker caches upstream responses for 60 seconds. The service worker bypasses its offline cache for /market-data/ so cached data is not presented as a fresh quote.
+The app converts spot prices with 31.1034768 grams per troy ounce. Spot quotes are converted to IDR/gram. The product parser reads the Galeri24 page's dated tables, including the listed product weights, selling prices and buyback prices. It selects the 1-gram row when available; otherwise it uses the largest listed weight and divides the published total by that weight to show an effective price per gram. The reference weight remains visible in the UI.
 
-Before production commercial use, confirm the current upstream provider terms and permitted usage volume. If a provider requires a commercial plan or key, use an approved plan and keep any secret on the server side; do not place private API keys in browser code.
+The published Galeri24 table contains product categories such as Galeri24, Antam (Pegadaian), Antam Non-Pegadaian, UBS, Antam Mulia Retro, Lotus Archi, UBS themed products, Baby Series, Batik Series, Dinar G24 and Sentra Buyback. Product coverage follows what the source currently publishes; the app does not invent missing rows.
 
-**Brand identity is not a brand-specific quote.** Antam, Antam via Pegadaian, UBS, UBS via Pegadaian, Galeri24, Lotus Archi, EMASKU/Hartadinata, and generic bullion are available as product labels. Until YUFA has an approved commercial data agreement/API for each issuer, their valuations use the common metal spot reference. Retail premiums, taxes, minting costs, and dealer buyback spreads are not inferred or fabricated. Silver product labels and purity can be customized; spot value does not include a physical-product premium.
+## Asset valuation
+
+- Gold wallets use the selected product's published buyback price per gram, adjusted for the wallet's purity. If that product has no buyback price, valuation falls back to XAU spot; it does not substitute the retail selling price.
+- Silver wallets use XAG spot converted to IDR/gram, adjusted for purity. The spot quote is not represented as a physical brand's retail or buyback price.
+- Formula: grams × price per gram × purity / 999.9.
+- If a current quote is unavailable, the last valid quote is retained and shown with its source date. If no quote exists, the optional recorded purchase cost is a temporary basis; otherwise the metal asset contributes zero until a valid quote arrives.
+
+## Refresh behavior and timestamps
+
+The app refreshes when the Investments, Wallets, or Dashboard page is entered if the local-date marker is stale, when the app becomes visible/online, and at an hourly foreground check. The market request bypasses the service-worker cache. Spot data is cached at the Worker edge for 60 seconds; the Galeri24 HTML response is cached at the edge for 5 minutes. The UI displays source publication dates separately from the fetch timestamp and flags product data older than 72 hours.
+
+This is a daily refresh-on-open/foreground model. It does not claim that a new upstream price is available before the upstream publishes it. Weekends, holidays, delayed updates, upstream outages, or anti-bot blocks can leave the last valid product quote in place; the source date is displayed so the user can see its age.
+
+## Manual references
+
+Manual prices are stored and labelled as manual references. They are not labelled official and are not automatically used as a brand's verified price. Automatic source data remains separate.
+
+## Data source limits
+
+Galeri24's list is a retailer's published selling/buyback price table for products it lists. It is not represented as a direct official quote from every manufacturer or from Antam's own boutique. The official Antam Logam Mulia page can publish its own daily price list; the Worker does not use a page response containing zero/invalid prices as a fallback. Physical silver product prices are not inferred from spot: silver holdings use the global XAG spot reference unless a separate verified product feed is added.
+
+Before commercial production use, confirm upstream provider terms, permitted usage, rate limits, and any required commercial plan. Keep private API keys on the server; never put them in browser code.
 
 ## Financial Health score
 
-When there are no measurable indicators, the UI displays a neutral provisional score of 50/100 with a "Skor Awal" label and zero coverage. This is not represented as a measured health assessment. As data becomes available, the existing weighted indicators are normalized over the available weights and the measured coverage is shown.
+When there are no measurable indicators, the UI displays a neutral provisional score of 50/100 with a "Skor Awal" label and zero coverage. This is not represented as a measured health assessment. As data becomes available, the existing weighted indicators are normalized over available weights and measured coverage is shown.
 
 ## Compatibility
 
-- Existing cash, bank, e-wallet, and savings wallets retain their previous balance calculation.
-- Existing investment wallets without a metal subtype remain editable for backward compatibility.
-- New metal wallets store grams, purity, product identity, and optional purchase cost.
-- Market quotes are stored in the normal application state and therefore follow the existing local/cloud persistence pipeline.
+- Existing cash, bank, e-wallet and savings wallets retain their previous balance calculation.
+- Existing investment wallets without a metal subtype remain editable.
+- New metal wallets store grams, purity, product identity and optional purchase cost.
+- Market quotes use the normal app state and existing local/cloud persistence pipeline.
