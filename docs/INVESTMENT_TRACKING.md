@@ -48,3 +48,7 @@ When there are no measurable indicators, the UI displays a neutral provisional s
 - Existing investment wallets without a metal subtype remain editable.
 - New metal wallets store grams, purity, product identity and optional purchase cost.
 - Market quotes use the normal app state and existing local/cloud persistence pipeline.
+
+
+### Stale product-price protection
+A brand-specific gold buyback quote is used for portfolio valuation only when its published source date is no more than 48 hours old and is not in the future. If the product table is older or its source date is missing, the portfolio falls back to the latest validated XAU spot quote. The product card may still show the older source with a stale warning; its fetch timestamp must not be mistaken for a publication date.
