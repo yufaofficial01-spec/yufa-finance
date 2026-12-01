@@ -16,8 +16,10 @@
   function localDateKey(d) { return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
   function fromKey(key) { const m=String(key||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(Number(m[1]),Number(m[2])-1,Number(m[3])) : new Date(); }
   function esc(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function getState() { return typeof window.getState === 'function' ? window.getState() : (typeof getState === 'function' ? getState() : {}); }
-  function saveState(patch) { if (typeof window.updateState === 'function') return window.updateState(patch,{reason:'calendar-update'}); if (typeof updateState === 'function') return updateState(patch,{reason:'calendar-update'}); return false; }
+  const appGetState = typeof window.getState === 'function' ? window.getState.bind(window) : null;
+  const appUpdateState = typeof window.updateState === 'function' ? window.updateState.bind(window) : null;
+  function getState() { return appGetState ? appGetState() : {}; }
+  function saveState(patch) { return appUpdateState ? appUpdateState(patch,{reason:'calendar-update'}) : false; }
   function hijriParts(d) {
     if (!hijriFormatter) return null;
     try {
