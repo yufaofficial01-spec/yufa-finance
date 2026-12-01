@@ -176,7 +176,7 @@ test('gold wallets use the selected brand current buyback quote while silver rem
 
 test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
   assert.match(html, /Pusat Update & Sync Harga/);
-  assert.match(html, /Auto-Sync Resmi/);
+  assert.match(html, /Auto-Sync Harga Terkini/);
   assert.match(html, /Harga terkini manual per gram/);
   assert.match(html, /investment-manual-price/);
   assert.match(html, /Terapkan Harga Ini/);
