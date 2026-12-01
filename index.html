@@ -5074,7 +5074,7 @@
       const brandQuote = metal === 'gold' && Array.isArray(quotes.products)
         ? quotes.products.find(item => item && item.id === String(wallet.investmentBrand || '')) : null;
       const brandSourceDate = brandQuote?.sourceDateIso
-        ? Date.parse(brandQuote.sourceDateIso + 'T12:00:00+07:00') : NaN;
+        ? Date.parse(brandQuote.sourceDateIso + 'T00:00:00+07:00') : NaN;
       const brandQuoteFresh = Number.isFinite(brandSourceDate)
         && brandSourceDate <= Date.now() + 5 * 60 * 1000
         && (Date.now() - brandSourceDate) <= 48 * 60 * 60 * 1000;
