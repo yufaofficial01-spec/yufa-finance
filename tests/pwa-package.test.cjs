@@ -64,3 +64,7 @@ assert.ok(workflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
 assert.ok(pagesWorkflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
 
 assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
+
+assert.ok(workflow.includes('pull_request:'), 'automated test workflow runs for pull requests');
+assert.ok(workflow.includes('YUFA_Finance_1.4.20_Investment_Tracking_2026-12-01'), 'release artifact is named for 1.4.20');
+assert.ok(workflow.includes('dist/YUFA_Finance_1.4.20_Investment_Tracking_2026-12-01.zip'));
