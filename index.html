@@ -5408,16 +5408,17 @@
       const balanceCheck = validateFinancialAmount(input.balance, { allowZero: true, allowNegative: false });
       if (!balanceCheck.isValid) return { isValid: false, error: balanceCheck.error };
       const color = typeof input.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.color) ? input.color.toLowerCase() : WALLET_TYPES[type].defaultColor;
-      const investmentMetal = type === 'investment' ? String(input.investmentMetal || '') : '';
+      const wallets = Array.isArray(state.wallets) ? state.wallets : [];
+      const existing = excludeId === null || excludeId === undefined ? null : wallets.find(wallet => String(wallet.id) === String(excludeId));
+      const investmentMetal = type === 'investment' ? String(input.investmentMetal || existing?.investmentMetal || '') : '';
       if (investmentMetal && !['gold','silver'].includes(investmentMetal)) return { isValid: false, error: 'Pilih jenis investasi emas atau perak.' };
-      if (type === 'investment' && !investmentMetal) return { isValid: false, error: 'Pilih logam investasi: emas atau perak.' };
+      if (type === 'investment' && !investmentMetal && existing?.type !== 'investment') return { isValid: false, error: 'Pilih logam investasi: emas atau perak.' };
       const grams = Number(String(input.investmentGrams ?? '0').replace(',', '.'));
       const purity = Number(String(input.investmentPurity ?? '999.9').replace(',', '.'));
       const buyPrice = Number(String(input.investmentBuyPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
       if (investmentMetal && (!Number.isFinite(grams) || grams < 0 || grams > 1000000)) return { isValid: false, error: 'Jumlah gram harus berupa angka 0–1.000.000.' };
       if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid: false, error: 'Kadar/kemurnian harus berada pada rentang 1–1000.' };
       if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid: false, error: 'Harga beli per gram tidak valid.' };
-      const wallets = Array.isArray(state.wallets) ? state.wallets : [];
       const duplicate = wallets.find(wallet => String(wallet.id) !== String(excludeId ?? '') &&
         typeof wallet.name === 'string' && wallet.name.trim().toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID'));
       if (duplicate) return { isValid: false, error: 'Nama dompet tersebut sudah digunakan.' };
@@ -5638,7 +5639,7 @@
           <div><label for="wallet-editor-name" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Nama dompet</label><input id="wallet-editor-name" name="name" required maxlength="40" minlength="2" class="yufa-field px-3" placeholder="Contoh: BSI, Tunai, DANA" value="${escapeHTML(wallet?.name || '')}"></div>
           <div><label for="wallet-editor-type" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Jenis dompet</label><select id="wallet-editor-type" name="type" class="yufa-field px-3">${typeOptions}</select></div>
           ${investmentFields}
-          <div><label for="wallet-editor-balance" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Saldo awal</label><input id="wallet-editor-balance" name="balance" inputmode="decimal" required class="yufa-field px-3 font-numeric" placeholder="Contoh: 1500000" value="${wallet ? escapeHTML(String(wallet.balance ?? 0)) : '0'}"><p class="mt-1 text-[11px] text-yufa-secondary">Gunakan angka atau format nominal Indonesia.</p></div>
+          <div id="wallet-editor-balance-wrap"><label for="wallet-editor-balance" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Saldo awal</label><input id="wallet-editor-balance" name="balance" inputmode="decimal" required class="yufa-field px-3 font-numeric" placeholder="Contoh: 1500000" value="${wallet ? escapeHTML(String(wallet.balance ?? 0)) : '0'}"><p class="mt-1 text-[11px] text-yufa-secondary">Gunakan angka atau format nominal Indonesia.</p></div>
           <fieldset><legend class="block text-xs font-semibold text-yufa-secondary mb-2">Warna identitas</legend><div class="grid grid-cols-2 gap-2">${colorOptions}</div><p class="mt-2 text-[10px] text-yufa-secondary">Pilih warna berdasarkan nama dan contoh bulatan warnanya.</p></fieldset>
           <p id="wallet-editor-error" class="hidden text-xs text-yufa-danger" role="alert"></p>
         </form>`,
@@ -5660,6 +5661,7 @@
         const active = typeInput?.value === 'investment';
         document.getElementById('wallet-investment-fields')?.classList.toggle('hidden', !active);
         const metal = metalInput?.value || '';
+        document.getElementById('wallet-editor-balance-wrap')?.classList.toggle('hidden', active && Boolean(metal));
         document.getElementById('wallet-investment-gold-wrap')?.classList.toggle('hidden', metal === 'silver');
         document.getElementById('wallet-investment-silver-wrap')?.classList.toggle('hidden', metal !== 'silver');
       };
@@ -5712,6 +5714,28 @@
     function _investmentMoney(value) { return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0); }
     let _investmentRefreshPromise = null;
     let _investmentLastAttemptAt = 0;
+    let _investmentRefreshHooksInstalled = false;
+
+    function _ensureInvestmentRefreshHooks() {
+      if (_investmentRefreshHooksInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
+      _investmentRefreshHooksInstalled = true;
+      const refreshIfStale = () => {
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
+        const quotes = getState().investmentQuotes || {};
+        if (!quotes.updatedAt || String(quotes.updatedAt).slice(0,10) !== getTodayDateString() || !quotes.gold || !quotes.silver) {
+          refreshInvestmentQuotes().then(result => {
+            if (result.ok) {
+              const page = getState().ui.activePage;
+              if (['dashboard','wallets','investments'].includes(page)) renderStage8Page(page, getState());
+            }
+          });
+        }
+      };
+      document.addEventListener('visibilitychange', refreshIfStale);
+      window.addEventListener('online', refreshIfStale);
+      window.setInterval(refreshIfStale, 60 * 60 * 1000);
+      refreshIfStale();
+    }
 
     async function refreshInvestmentQuotes() {
       if (_investmentRefreshPromise) return _investmentRefreshPromise;
@@ -5759,7 +5783,7 @@
           <section class="yufa-dashboard-card p-4"><h3 class="text-sm font-extrabold text-yufa-primary">Jenis aset yang dapat dicatat</h3><p class="mt-1 text-[10px] text-yufa-secondary">Pilih merek/produk untuk identitas kepemilikan. Valuasi saat ini menggunakan harga spot logam berdasarkan kadar, bukan harga ritel atau buyback resmi tiap merek.</p><div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">${catalog.map(([name,metal]) => `<div class="rounded-lg border border-yufa-border bg-yufa-elevated px-3 py-2"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(name)}</p><p class="text-[10px] text-yufa-secondary">${metal}</p></div>`).join('')}</div></section>
           <section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between"><div><h3 class="text-sm font-extrabold text-yufa-primary">Aset yang dimiliki</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai = gram × harga spot × kadar.</p></div><span class="text-[10px] text-yufa-secondary">${holdings.length} aset</span></div>
             <div class="mt-3 grid grid-cols-2 gap-2"><button type="button" data-investment-add="gold" class="min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">+ Tambah Emas</button><button type="button" data-investment-add="silver" class="min-h-[44px] rounded-xl border border-yufa-border bg-yufa-elevated text-xs font-bold text-yufa-primary">+ Tambah Perak</button></div>
-            ${holdings.length ? `<div class="mt-3 space-y-2">${holdings.map(wallet => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMetal === 'gold' ? 'Emas' : 'Perak'} · ${escapeHTML(wallet.investmentBrand || '')} · ${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram</p></div><p class="text-sm font-extrabold text-yufa-primary yufa-dashboard-number shrink-0">${_investmentMoney(wallet.currentBalance)}</p></div><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMarketPricePerGram ? _investmentMoney(wallet.investmentMarketPricePerGram) + '/gram' : 'Kuotasi belum tersedia; memakai harga beli bila dicatat'} · ${escapeHTML(wallet.investmentQuoteDate || 'belum ada timestamp')}</p><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="mt-2 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit jumlah / detail</button></article>`).join('')}</div>` : '<p class="mt-3 text-xs text-yufa-secondary">Belum ada aset emas atau perak.</p>'}
+            ${holdings.length ? `<div class="mt-3 space-y-2">${holdings.map(wallet => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMetal === 'gold' ? 'Emas' : 'Perak'} · ${escapeHTML(wallet.investmentBrand || '')} · ${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram</p></div><p class="text-sm font-extrabold text-yufa-primary yufa-dashboard-number shrink-0">${_investmentMoney(wallet.currentBalance)}</p></div><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMarketPricePerGram ? _investmentMoney(wallet.investmentMarketPricePerGram) + '/gram' : 'Kuotasi belum tersedia; memakai harga beli bila dicatat'} · ${escapeHTML(wallet.investmentQuoteDate || 'belum ada timestamp')}${wallet.investmentQuoteStale ? ' · data terakhir / belum segar' : ' · terbaru'}</p><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="mt-2 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit jumlah / detail</button></article>`).join('')}</div>` : '<p class="mt-3 text-xs text-yufa-secondary">Belum ada aset emas atau perak.</p>'}
           </section>
           <p class="text-[10px] text-yufa-secondary">Sumber harga spot: Gold-API (USD per troy ounce) dan kurs USD/IDR publik, dikonversi ke rupiah per gram. Harga spot bukan harga jual/buyback Antam, UBS, Pegadaian, atau dealer. Harga produk fisik dapat berbeda karena premi, pajak, biaya cetak, dan spread.</p>
         </div>`;
@@ -10007,6 +10031,7 @@
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
       updateStage8Nav(page);
+      if (['dashboard','wallets','investments'].includes(page)) _ensureInvestmentRefreshHooks();
       if (page === 'transactions') return renderTransactionsPage();
       if (page === 'menu') return renderMenuPage();
       if (page === 'wallets') renderWalletsPage();
