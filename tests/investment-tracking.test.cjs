@@ -196,7 +196,7 @@ test('investment market catalogue is unified across physical and digital provide
   assert.match(html, /marketCards\('gold'\)/);
   assert.match(html, /marketCards\('silver'\)/);
   assert.doesNotMatch(html, /Terapkan Harga Ini/);
-  assert.doesNotMatch(html, /Emas Dunia · Spot 999,9<\\/p><p class="mt-3/);
+  assert.ok(!html.includes('const goldPrice = Number(quotes.gold?.priceIdrPerGram'), 'spot prices are no longer rendered as separate cards');
   assert.match(html, /Harga referensi \/ gram/);
 });
 
