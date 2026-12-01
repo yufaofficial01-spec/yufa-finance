@@ -28,10 +28,11 @@ test('Tombol Kelola Dompet di Beranda membuka halaman Dompet yang sama dengan na
   assert.doesNotMatch(renderer, /navigateToPage\('settings'\)[\s\S]{0,180}stage8-wallets-anchor/);
 });
 
-test('Skor yang belum tersedia memakai tampilan netral, bukan indikator bahaya', () => {
-  const dashboard = blockBetween('function _dashboardHealthMeta(', 'function buildDashboardHTML(');
-  assert.match(dashboard, /score === null \|\| score === undefined/);
-  assert.match(dashboard, /text-yufa-secondary/);
+test('Skor awal tetap numerik ketika belum ada indikator dan ditandai provisional', () => {
+  const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
+  assert.match(engine, /const score = hasMeasuredIndicators[\\s\\S]*: 50;/);
+  assert.match(engine, /isProvisional: !hasMeasuredIndicators/);
+  assert.match(engine, /coverage/);
 });
 
 test('Financial health score hanya memakai indikator finansial yang tersedia', () => {
