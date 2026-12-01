@@ -92,3 +92,42 @@ test('ordinary static assets continue through the Cloudflare Assets binding', as
   );
   assert.equal(await response.text(), 'manifest');
 });
+
+test('metal market proxy returns validated per-gram IDR quotes from fixed providers', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const originalFetch = global.fetch;
+  const requested = [];
+  global.fetch = async (url) => {
+    requested.push(String(url));
+    if (String(url).endsWith('/price/XAU')) return new Response(JSON.stringify({ price: 4000, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
+    if (String(url).endsWith('/price/XAG')) return new Response(JSON.stringify({ price: 50, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
+    return new Response(JSON.stringify({ rates: { IDR: 16000 }, time_last_update_utc: 'Tue, 01 Dec 2026 00:00:01 +0000' }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    const perGram = 16000 / 31.1034768;
+    assert.ok(Math.abs(data.gold.priceIdrPerGram - 4000 * perGram) < 0.0001);
+    assert.ok(Math.abs(data.silver.priceIdrPerGram - 50 * perGram) < 0.0001);
+    assert.equal(data.gold.currency, 'IDR');
+    assert.equal(data.silver.unit, 'gram');
+    assert.deepEqual(requested.sort(), [
+      'https://api.gold-api.com/price/XAG',
+      'https://api.gold-api.com/price/XAU',
+      'https://open.er-api.com/v6/latest/USD'
+    ]);
+  } finally { global.fetch = originalFetch; }
+});
+
+test('metal market proxy is read-only and fails closed for bad upstream data', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const methodResponse = await worker.fetch(new Request('https://app.example/market-data/spot', { method: 'POST' }), { ASSETS: { fetch: () => new Response('asset') } });
+  assert.equal(methodResponse.status, 405);
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(JSON.stringify({ price: 0, rates: {} }), { status: 200 });
+  try {
+    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    assert.equal(response.status, 502);
+  } finally { global.fetch = originalFetch; }
+});
