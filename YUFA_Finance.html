@@ -3083,7 +3083,7 @@
         verificationMethod: 'local-allowlist-v1'
       }),
       wallets: Object.freeze([]),
-      investmentQuotes: Object.freeze({ gold: null, silver: null, updatedAt: null }),
+      investmentQuotes: Object.freeze({ gold: null, silver: null, products: Object.freeze([]), updatedAt: null, productSourceDate: null }),
       customCategories: Object.freeze([]),
       transactions: Object.freeze([]),
       budgets: Object.freeze([]),
@@ -5071,17 +5071,21 @@
       const grams = _engineAmount(wallet?.investmentGrams, 0);
       const purity = Math.max(1, Math.min(1000, _engineAmount(wallet?.investmentPurity, 999.9)));
       if (!['gold','silver'].includes(metal) || grams <= 0) return null;
-      const quote = metal === 'gold' ? quotes.gold : quotes.silver;
+      const brandQuote = metal === 'gold' && Array.isArray(quotes.products)
+        ? quotes.products.find(item => item && item.id === String(wallet.investmentBrand || '')) : null;
+      const quote = metal === 'gold' && Number(brandQuote?.buybackPricePerGram) > 0
+        ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.updatedAt, source: brandQuote.source, basis: 'brand-buyback' }
+        : (metal === 'gold' ? quotes.gold : quotes.silver);
       const rawPrice = Number(quote?.priceIdrPerGram || 0);
       if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
-      const updatedAt = String(quote?.updatedAt || '');
+      const updatedAt = String(brandQuote?.sourceDateIso ? brandQuote.sourceDateIso + 'T12:00:00+07:00' : (quote?.updatedAt || ''));
       return {
         metal, grams, purity, pricePerGram: rawPrice * purity / 999.9,
         value: grams * rawPrice * purity / 999.9,
-        basis: 'spot', source: String(quote?.source || 'gold-api.com'),
+        basis: quote?.basis || 'spot', source: String(quote?.source || 'Gold-API spot'),
         brand: String(wallet.investmentBrand || metal + ' spot'),
         quoteDate: updatedAt || null,
-        isStale: !updatedAt || (Date.now() - Date.parse(updatedAt)) > 36 * 60 * 60 * 1000
+        isStale: !updatedAt || (Date.now() - Date.parse(updatedAt)) > 48 * 60 * 60 * 1000 || Boolean(brandQuote && !brandQuote.sourceDateIso)
       };
     }
 
@@ -5637,7 +5641,8 @@
         </label>`;
       }).join('');
       const investmentProducts = _getInvestmentProductCatalog();
-      const selectedProduct = [wallet?.investmentSource || 'logammulia', wallet?.investmentBrand || 'antam', wallet?.investmentProduct || 'gold_bar'].join('|');
+      const selectedSource = wallet?.investmentSource === 'spot' ? 'galeri24' : (wallet?.investmentSource || preset.investmentSource || 'galeri24');
+      const selectedProduct = [selectedSource, wallet?.investmentBrand || preset.investmentBrand || 'antam-pegadaian', wallet?.investmentProduct || preset.investmentProduct || 'gold_bar'].join('|');
       const investmentProductOptions = investmentProducts.map(item => `<option value="${escapeHTML(item.value)}" ${selectedProduct === item.value ? 'selected' : ''}>${escapeHTML(item.label)}</option>`).join('');
       const investmentFields = `<fieldset id="wallet-investment-fields" class="${selectedType === 'investment' ? '' : 'hidden'} rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-3"><legend class="px-1 text-xs font-bold text-yufa-primary">Detail aset investasi</legend><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Jenis logam</span><select id="wallet-investment-metal" class="yufa-field px-3"><option value="" ${selectedMetal ? '' : 'selected'}>Pilih emas atau perak</option><option value="gold" ${selectedMetal === 'gold' ? 'selected' : ''}>Emas</option><option value="silver" ${selectedMetal === 'silver' ? 'selected' : ''}>Perak</option></select></label><div id="wallet-investment-gold-wrap" class="${selectedMetal === 'silver' ? 'hidden' : ''}"><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Merek / sumber harga emas</span><select id="wallet-investment-product" class="yufa-field px-3">${investmentProductOptions}</select></label></div><div id="wallet-investment-silver-wrap" class="${selectedMetal === 'silver' ? '' : 'hidden'}"><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Nama produk / merek perak (opsional)</span><input id="wallet-investment-silver-brand" class="yufa-field px-3" maxlength="60" placeholder="Contoh: Perak batangan" value="${escapeHTML(wallet?.investmentMetal === 'silver' ? wallet.investmentBrand || '' : '')}"></label><p class="mt-1 text-[10px] text-yufa-secondary">Valuasi menggunakan harga spot; premi produk fisik tidak termasuk.</p></div><div class="grid grid-cols-2 gap-2"><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Berat (gram)</span><input id="wallet-investment-grams" type="number" min="0" max="1000000" step="0.0001" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentGrams ?? '0'))}"></label><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Kadar / kemurnian (‰)</span><input id="wallet-investment-purity" type="number" min="1" max="1000" step="0.1" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentPurity ?? '999.9'))}"></label></div><label class="block"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Harga beli rata-rata per gram (opsional)</span><input id="wallet-investment-buy-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentBuyPricePerGram ?? ''))}" placeholder="Untuk menghitung untung / rugi"></label><p class="text-[10px] text-yufa-secondary">Berat gram tetap; nilai rupiah berubah mengikuti kuotasi yang diperbarui.</p></fieldset>`;
       openModal({
@@ -5688,7 +5693,7 @@
           balance: document.getElementById('wallet-editor-balance')?.value || '0',
           color: document.querySelector('#wallet-editor-form input[name="color"]:checked')?.value || WALLET_TYPES[type || 'cash'].defaultColor,
           investmentMetal: type === 'investment' ? metal : '',
-          investmentSource: metal === 'gold' ? (parts[0] || '') : 'spot',
+          investmentSource: metal === 'gold' ? (parts[0] || 'galeri24') : 'spot',
           investmentBrand: metal === 'gold' ? (parts[1] || '') : (document.getElementById('wallet-investment-silver-brand')?.value || 'Perak spot'),
           investmentProduct: metal === 'gold' ? (parts[2] || 'gold_bar') : 'silver_spot',
           investmentGrams: document.getElementById('wallet-investment-grams')?.value || '0',
@@ -5710,18 +5715,34 @@
 
     function _getInvestmentProductCatalog() {
       return [
-        { value:'spot|antam|gold_bar', label:'Antam · Logam Mulia' },
-        { value:'spot|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
-        { value:'spot|ubs|gold_bar', label:'UBS · UBS Lifestyle' },
-        { value:'spot|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
-        { value:'spot|galeri24|gold_bar', label:'Galeri24' },
-        { value:'spot|lotus-archi|gold_bar', label:'Lotus Archi' },
-        { value:'spot|emasku|gold_bar', label:'EMASKU · Hartadinata' },
-        { value:'spot|gold-generic|gold_bar', label:'Emas batangan lainnya' }
+        { value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
+        { value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
+        { value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
+        { value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
+        { value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
+        { value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
+        { value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
+        { value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
+        { value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
+        { value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
+        { value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
+        { value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
+        { value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
+        { value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
+        { value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
+        { value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
+        { value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
+        { value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback (harga buyback)' },
+        { value:'spot|gold-generic|gold_bar', label:'Emas lainnya · harga spot' }
       ];
     }
 
     function _investmentMoney(value) { return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0); }
+    function _formatInvestmentTimestamp(value) {
+      if (!value) return 'belum diperbarui';
+      const date = new Date(value);
+      return Number.isFinite(date.getTime()) ? date.toLocaleString('id-ID', { dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Jakarta' }) + ' WIB' : String(value);
+    }
     let _investmentRefreshPromise = null;
     let _investmentLastAttemptAt = 0;
     let _investmentRefreshHooksInstalled = false;
@@ -5732,7 +5753,7 @@
       const refreshIfStale = () => {
         if (document.visibilityState && document.visibilityState !== 'visible') return;
         const quotes = getState().investmentQuotes || {};
-        if (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver) {
+        if (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
           refreshInvestmentQuotes().then(result => {
             if (result.ok) {
               const page = getState().ui.activePage;
@@ -5760,7 +5781,11 @@
           if (!validQuote(data.gold) || !validQuote(data.silver)) throw new Error('Respons harga emas/perak tidak lengkap.');
           const saved = updateState({
             investmentQuotes: {
+              ...getState().investmentQuotes,
               gold: data.gold, silver: data.silver, usdIdr: data.usdIdr || null,
+              products: Array.isArray(data.products) && data.products.length ? data.products : (getState().investmentQuotes?.products || []),
+              productSourceDate: data.productSourceDate || getState().investmentQuotes?.productSourceDate || null,
+              productCatalogUpdatedAt: data.productCatalogUpdatedAt || getState().investmentQuotes?.productCatalogUpdatedAt || null,
               updatedAt: new Date().toISOString(), refreshedOn: getTodayDateString()
             }
           }, { reason:'investment-market-refresh' });
@@ -5778,34 +5803,85 @@
       const state = getState(), quotes = state.investmentQuotes || {};
       const holdings = getWalletOverview(state).filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
       const goldPrice = Number(quotes.gold?.priceIdrPerGram || 0), silverPrice = Number(quotes.silver?.priceIdrPerGram || 0);
-      const catalog = [
-        ['Antam · Logam Mulia','Emas'],['Antam · Pegadaian','Emas'],['UBS · UBS Lifestyle','Emas'],
-        ['UBS · Pegadaian','Emas'],['Galeri24','Emas'],['Lotus Archi','Emas'],['EMASKU · Hartadinata','Emas'],
-        ['Emas batangan lainnya','Emas'],['Perak murni 999,9','Perak'],['Perak 925 / sterling','Perak'],['Perak kadar lain','Perak']
-      ];
+      const products = Array.isArray(quotes.products) ? quotes.products : [];
+      const catalog = _getInvestmentProductCatalog().filter(item => item.value.startsWith('galeri24|'));
+      const productCards = products.map(product => {
+        const label = catalog.find(item => item.value.split('|')[1] === product.id)?.label || product.label;
+        const stale = !product.sourceDate || (() => {
+          const match = String(product.sourceDate).match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
+          if (!match) return false;
+          const months = { januari:0,februari:1,maret:2,april:3,mei:4,juni:5,juli:6,agustus:7,september:8,oktober:9,november:10,desember:11 };
+          const date = new Date(Number(match[3]), months[match[2].toLowerCase()], Number(match[1]));
+          return Number.isFinite(date.getTime()) && (Date.now() - date.getTime()) > 72 * 60 * 60 * 1000;
+        })();
+        return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
+          <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(label)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Sumber: Galeri24 · ${escapeHTML(product.sourceDate || 'tanggal sumber tidak tersedia')}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[9px] ${stale ? 'bg-yufa-warning-soft text-yufa-warning' : 'bg-yufa-emerald-soft text-yufa-emerald'}">${stale ? 'Periksa tanggal' : 'Data sumber'}</span></div>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div><p class="text-[10px] text-yufa-secondary">Harga jual / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${product.sellPricePerGram ? _investmentMoney(product.sellPricePerGram) : '—'}</p><p class="text-[9px] text-yufa-secondary">${product.sellReferenceWeightGrams ? 'Acuan '+product.sellReferenceWeightGrams+' g' : 'Tidak tersedia'}</p></div>
+            <div><p class="text-[10px] text-yufa-secondary">Buyback / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${product.buybackPricePerGram ? _investmentMoney(product.buybackPricePerGram) : '—'}</p><p class="text-[9px] text-yufa-secondary">${product.buybackReferenceWeightGrams ? 'Acuan '+product.buybackReferenceWeightGrams+' g' : 'Tidak tersedia'}</p></div>
+          </div>
+          <button type="button" data-investment-use-product="${escapeHTML(product.id)}" class="mt-3 w-full min-h-[40px] rounded-lg yufa-btn-primary text-[11px] font-bold">✦ Terapkan Harga Ini</button>
+        </article>`;
+      }).join('');
+      const manualCards = (Array.isArray(quotes.manualProducts) ? quotes.manualProducts : []).map(item => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(item.label || 'Produk manual')}</p><p class="mt-1 text-[10px] text-yufa-secondary">Input manual · ${escapeHTML(item.sourceDate || '')}</p></div><span class="rounded-full bg-yufa-warning-soft px-2 py-1 text-[9px] font-bold text-yufa-warning">Manual</span></div><div class="mt-2 grid grid-cols-2 gap-2"><div><p class="text-[10px] text-yufa-secondary">Harga jual / gram</p><p class="text-sm font-bold text-yufa-primary">${item.sellPricePerGram ? _investmentMoney(item.sellPricePerGram) : '—'}</p></div><div><p class="text-[10px] text-yufa-secondary">Buyback / gram</p><p class="text-sm font-bold text-yufa-primary">${item.buybackPricePerGram ? _investmentMoney(item.buybackPricePerGram) : '—'}</p></div></div></article>`).join('');
+      const allProductCards = productCards + manualCards;
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-4">
-          <section class="flex items-start justify-between gap-3"><div><p class="text-xs text-yufa-secondary">Asset Tracking</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Investasi</h2><p class="mt-1 text-xs text-yufa-secondary">Pantau jumlah gram dan estimasi nilai pasar emas maupun perak.</p></div><button id="investment-refresh" type="button" class="touch-target rounded-xl border border-yufa-border bg-yufa-surface px-3 text-xs font-semibold text-yufa-primary">↻ Perbarui</button></section>
-          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Emas · spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${goldPrice > 0 ? _investmentMoney(goldPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Estimasi rupiah per gram · ${escapeHTML(quotes.gold?.updatedAt || 'belum diperbarui')}</p></article>
-            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Perak · spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${silverPrice > 0 ? _investmentMoney(silverPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Estimasi rupiah per gram · ${escapeHTML(quotes.silver?.updatedAt || 'belum diperbarui')}</p></article>
+          <section class="flex items-start justify-between gap-3"><div><p class="text-xs text-yufa-secondary">Asset Tracking</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Investasi</h2><p class="mt-1 text-xs text-yufa-secondary">Pantau harga emas, perak, dan nilai aset berdasarkan data pasar terbaru.</p></div><button id="investment-refresh" type="button" class="touch-target rounded-xl border border-yufa-border bg-yufa-surface px-3 text-xs font-semibold text-yufa-primary">↻ Auto-Sync</button></section>
+          <section class="yufa-dashboard-card p-4">
+            <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-yufa-primary">Pusat Update & Sync Harga</h3><p class="mt-1 text-[10px] text-yufa-secondary">Harga sumber resmi dan acuan pasar, diperbarui otomatis saat data terbaru tersedia.</p></div><span class="rounded-full bg-yufa-emerald-soft px-2 py-1 text-[9px] font-bold text-yufa-emerald">${quotes.updatedAt ? 'Sinkronisasi tersimpan' : 'Menunggu sinkronisasi'}</span></div>
+            <div class="mt-3 grid grid-cols-2 gap-2"><button id="investment-auto-sync" type="button" class="min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">↻ Auto-Sync Resmi</button><button id="investment-manual-toggle" type="button" class="min-h-[44px] rounded-xl border border-yufa-border bg-yufa-elevated text-xs font-bold text-yufa-primary">✎ Input Manual</button></div>
+            <div id="investment-manual-panel" class="hidden mt-3 rounded-xl border border-yufa-border bg-yufa-elevated p-3">
+              <p class="text-xs font-bold text-yufa-primary">Catat harga manual</p><p class="mt-1 text-[10px] text-yufa-secondary">Untuk produk yang belum tersedia di sumber otomatis. Harga manual tidak diberi label sebagai harga resmi.</p>
+              <form id="investment-manual-form" class="mt-3 space-y-2">
+                <label class="block text-[10px] font-semibold text-yufa-secondary">Nama produk<input id="investment-manual-name" required maxlength="60" class="yufa-field mt-1 px-3" placeholder="Contoh: Perak batangan 999"></label>
+                <div class="grid grid-cols-2 gap-2"><label class="block text-[10px] font-semibold text-yufa-secondary">Harga jual / gram<input id="investment-manual-sell" type="number" min="0" step="1" class="yufa-field mt-1 px-3" placeholder="Opsional"></label><label class="block text-[10px] font-semibold text-yufa-secondary">Harga buyback / gram<input id="investment-manual-buy" type="number" min="0" step="1" class="yufa-field mt-1 px-3" placeholder="Opsional"></label></div>
+                <button type="submit" class="w-full min-h-[42px] rounded-lg yufa-btn-primary text-xs font-bold">Simpan Harga Manual</button>
+              </form>
+            </div>
+            <p class="mt-2 text-[10px] text-yufa-secondary">Sinkronisasi terakhir: ${escapeHTML(_formatInvestmentTimestamp(quotes.updatedAt))} · Daftar harga merek mengikuti tanggal sumber masing-masing.</p>
           </section>
-          <section class="yufa-dashboard-card p-4"><h3 class="text-sm font-extrabold text-yufa-primary">Jenis aset yang dapat dicatat</h3><p class="mt-1 text-[10px] text-yufa-secondary">Pilih merek/produk untuk identitas kepemilikan. Valuasi saat ini menggunakan harga spot logam berdasarkan kadar, bukan harga ritel atau buyback resmi tiap merek.</p><div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">${catalog.map(([name,metal]) => `<div class="rounded-lg border border-yufa-border bg-yufa-elevated px-3 py-2"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(name)}</p><p class="text-[10px] text-yufa-secondary">${metal}</p></div>`).join('')}</div></section>
-          <section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between"><div><h3 class="text-sm font-extrabold text-yufa-primary">Aset yang dimiliki</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai = gram × harga spot × kadar.</p></div><span class="text-[10px] text-yufa-secondary">${holdings.length} aset</span></div>
+          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Emas Dunia · Spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${goldPrice > 0 ? _investmentMoney(goldPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Acuan pasar IDR per gram · ${escapeHTML(_formatInvestmentTimestamp(quotes.gold?.updatedAt))}</p></article>
+            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Perak Dunia · Spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${silverPrice > 0 ? _investmentMoney(silverPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Acuan pasar IDR per gram · ${escapeHTML(_formatInvestmentTimestamp(quotes.silver?.updatedAt))}</p></article>
+          </section>
+          <section class="space-y-3"><div><h3 class="text-sm font-extrabold text-yufa-primary">Harga Emas per Merek / Produk</h3><p class="mt-1 text-[10px] text-yufa-secondary">Harga jual dan buyback dari daftar harga Galeri24. Nilai aset emas menggunakan buyback per gram bila tersedia.</p></div>
+            ${allProductCards || '<div class="yufa-dashboard-card p-4"><p class="text-xs text-yufa-secondary">Daftar harga produk belum berhasil diambil. Harga spot tetap tersedia. Coba Auto-Sync kembali.</p><a class="mt-2 inline-block text-xs font-semibold text-yufa-primary underline" href="https://galeri24.co.id/harga-emas/" target="_blank" rel="noopener">Buka sumber harga Galeri24</a></div>'}
+          </section>
+          <section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between"><div><h3 class="text-sm font-extrabold text-yufa-primary">Aset yang dimiliki</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai emas memakai buyback merek jika tersedia; perak memakai spot sesuai kadar.</p></div><span class="text-[10px] text-yufa-secondary">${holdings.length} aset</span></div>
             <div class="mt-3 grid grid-cols-2 gap-2"><button type="button" data-investment-add="gold" class="min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">+ Tambah Emas</button><button type="button" data-investment-add="silver" class="min-h-[44px] rounded-xl border border-yufa-border bg-yufa-elevated text-xs font-bold text-yufa-primary">+ Tambah Perak</button></div>
             ${holdings.length ? `<div class="mt-3 space-y-2">${holdings.map(wallet => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMetal === 'gold' ? 'Emas' : 'Perak'} · ${escapeHTML(wallet.investmentBrand || '')} · ${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram</p></div><p class="text-sm font-extrabold text-yufa-primary yufa-dashboard-number shrink-0">${_investmentMoney(wallet.currentBalance)}</p></div><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMarketPricePerGram ? _investmentMoney(wallet.investmentMarketPricePerGram) + '/gram' : 'Kuotasi belum tersedia; memakai harga beli bila dicatat'} · ${escapeHTML(wallet.investmentQuoteDate || 'belum ada timestamp')}${wallet.investmentQuoteStale ? ' · data terakhir / belum segar' : ' · terbaru'}</p><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="mt-2 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit jumlah / detail</button></article>`).join('')}</div>` : '<p class="mt-3 text-xs text-yufa-secondary">Belum ada aset emas atau perak.</p>'}
           </section>
-          <p class="text-[10px] text-yufa-secondary">Sumber harga spot: Gold-API (USD per troy ounce) dan kurs USD/IDR publik, dikonversi ke rupiah per gram. Harga spot bukan harga jual/buyback Antam, UBS, Pegadaian, atau dealer. Harga produk fisik dapat berbeda karena premi, pajak, biaya cetak, dan spread.</p>
+          <p class="text-[10px] text-yufa-secondary">Harga Galeri24 adalah harga jual/buyback pada sumber Galeri24, bukan harga resmi butik Antam/UBS masing-masing. Harga perak yang ditampilkan sebagai spot adalah acuan pasar, bukan harga jual produk fisik. Sumber spot: Gold-API dan kurs USD/IDR publik.</p>
         </div>`;
-      main.querySelector('#investment-refresh')?.addEventListener('click', async () => {
-        const button = main.querySelector('#investment-refresh'); if (button) { button.disabled = true; button.textContent = 'Memuat…'; }
+      const refresh = async () => {
         const result = await refreshInvestmentQuotes();
         if (getState().ui.activePage === 'investments') renderInvestmentsPage({ skipRefresh:true });
-        if (!result.ok) showToast('Kuotasi belum berhasil diperbarui. Data terakhir tetap dipakai.', 'warning');
+        if (!result.ok) showToast('Harga belum berhasil diperbarui. Data terakhir tetap dipakai.', 'warning');
+      };
+      main.querySelector('#investment-refresh')?.addEventListener('click', refresh);
+      main.querySelector('#investment-auto-sync')?.addEventListener('click', refresh);
+      main.querySelector('#investment-manual-toggle')?.addEventListener('click', () => main.querySelector('#investment-manual-panel')?.classList.toggle('hidden'));
+      main.querySelector('#investment-manual-form')?.addEventListener('submit', event => {
+        event.preventDefault();
+        const name = main.querySelector('#investment-manual-name')?.value.trim() || '';
+        const sell = Number(main.querySelector('#investment-manual-sell')?.value || 0);
+        const buy = Number(main.querySelector('#investment-manual-buy')?.value || 0);
+        if (!name || (!(sell > 0) && !(buy > 0)) || ![sell,buy].every(Number.isFinite)) return showToast('Isi nama produk dan minimal satu harga per gram yang valid.', 'warning');
+        const current = getState().investmentQuotes || {};
+        const manual = Array.isArray(current.manualProducts) ? current.manualProducts.slice() : [];
+        manual.unshift({ id:'manual-' + Date.now(), label:name, metal:'custom', sellPricePerGram:sell || null, buybackPricePerGram:buy || null, source:'Input manual', sourceDate:new Date().toLocaleDateString('id-ID'), updatedAt:new Date().toISOString() });
+        const saved = updateState({ investmentQuotes:{ ...current, manualProducts:manual.slice(0,50) } }, { reason:'investment-manual-quote' });
+        if (saved) { showToast('Harga manual tersimpan sebagai referensi, bukan harga resmi.', 'success'); renderInvestmentsPage({ skipRefresh:true }); }
       });
+      main.querySelectorAll('[data-investment-use-product]').forEach(button => button.addEventListener('click', () => {
+        const product = products.find(item => item.id === button.getAttribute('data-investment-use-product'));
+        if (!product) return;
+        openWalletEditor(null, { type:'investment', investmentMetal:'gold', investmentSource:'galeri24', investmentBrand:product.id, investmentProduct:'gold_bar' });
+      }));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-wallet-edit]').forEach(button => button.addEventListener('click', () => openWalletEditor(button.getAttribute('data-wallet-edit'))));
-      if (!options.skipRefresh && (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver)) {
+      if (!options.skipRefresh && (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products))) {
         refreshInvestmentQuotes().then(result => { if (result.ok && getState().ui.activePage === 'investments') renderInvestmentsPage({ skipRefresh:true }); });
       }
     }
