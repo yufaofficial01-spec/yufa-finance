@@ -5895,7 +5895,7 @@
         }
       };
       document.addEventListener('visibilitychange', () => refreshIfStale(false));
-      window.addEventListener('online', () => refreshIfStale(true));
+      window.addEventListener('online', () => { _investmentLastAttemptAt = 0; refreshIfStale(true); });
       window.setInterval(() => refreshIfStale(false), 5 * 60 * 1000);
       refreshIfStale();
     }
