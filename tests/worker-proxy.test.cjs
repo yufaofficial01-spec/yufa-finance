@@ -115,8 +115,8 @@ test('metal market proxy returns validated per-gram IDR quotes from fixed provid
     assert.deepEqual(requested.sort(), [
       'https://api.gold-api.com/price/XAG',
       'https://api.gold-api.com/price/XAU',
-      'https://open.er-api.com/v6/latest/USD',
-      'https://galeri24.co.id/harga-emas/'
+      'https://galeri24.co.id/harga-emas/',
+      'https://open.er-api.com/v6/latest/USD'
     ]);
   } finally { global.fetch = originalFetch; }
 });
