@@ -19,3 +19,9 @@ assert.match(html,/summary\.expenseByCategory\['Biaya Admin Transfer'\]/);
 assert.match(html,/stage13-range-pdf/);
 assert.match(html,/stage13-range-csv/);
 console.log('custom-range-transfer-fee: all assertions passed');
+
+const buildScript=fs.readFileSync(path.join(root,'scripts','build-pages.sh'),'utf8');
+assert.match(buildScript,/dist\/_worker\.js/);
+assert.match(buildScript,/vendor\/supabase\.js/);
+assert.match(buildScript,/vendor\/chart\.umd\.js/);
+assert.match(buildScript,/vendor\/tailwind\.js/);
