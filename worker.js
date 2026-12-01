@@ -64,6 +64,13 @@ function _galeri24ProductId(label) {
   return map[key] || null;
 }
 
+function _indonesianDateIso(value) {
+  const match = String(value || "").match(/(\\d{1,2})\\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\\s+(\\d{4})/i);
+  if (!match) return null;
+  const months = { januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12" };
+  return match[3] + "-" + months[match[2].toLowerCase()] + "-" + String(Number(match[1])).padStart(2, "0");
+}
+
 function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
   const lines = _htmlToPriceLines(html);
   const sections = [];
@@ -106,7 +113,7 @@ function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
     const buyRef = chooseReference(buyRows);
     products.push({
       id, label: section.label, metal: "gold", source: "Galeri24 official price list",
-      sourceUrl: GALERI24_PRICE_URL, sourceDate,
+      sourceUrl: GALERI24_PRICE_URL, sourceDate, sourceDateIso: _indonesianDateIso(sourceDate),
       updatedAt: fetchedAt,
       referenceWeightGrams: sellRef?.grams || buyRef?.grams || null,
       sellPricePerGram: sellRef ? sellRef.sellTotal / sellRef.grams : null,
