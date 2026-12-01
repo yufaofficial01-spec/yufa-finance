@@ -119,7 +119,7 @@ test('gold wallets use the selected brand current buyback quote while silver rem
       { id:'silver', name:'Silver 925', type:'investment', investmentMetal:'silver', investmentBrand:'silver-925', investmentGrams:10, investmentPurity:925 }
     ],
     investmentQuotes: {
-      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T10:00:00.000Z' },
+      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T00:00:00.000Z' },
       silver:{ priceIdrPerGram:50000, updatedAt:'2026-12-01T10:00:00.000Z' },
       products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:'2026-12-01', updatedAt:'2026-12-01T10:00:00.000Z' }]
     },
@@ -128,6 +128,13 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   const result = context.calculateNetWorth({ state, asOf:'2026-12-01' });
   assert.equal(result.wallets.find(wallet => wallet.id === 'gold').balance, 4400000);
   assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
+  state.investmentQuotes.products[0].sourceDateIso = '2026-08-10';
+  state.investmentQuotes.products[0].updatedAt = '2026-08-10T10:00:00.000Z';
+  const staleResult = context.calculateNetWorth({ state, asOf:'2026-12-01' });
+  const staleGold = staleResult.wallets.find(wallet => wallet.id === 'gold');
+  assert.equal(staleGold.balance, 5000000);
+  assert.equal(staleGold.valuationBasis, 'spot');
+  assert.equal(staleGold.quoteStale, false);
 });
 
 test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
@@ -140,3 +147,4 @@ test('investment page exposes official product prices, timestamps, manual refere
   assert.match(html, /Buyback \/ gram/);
   assert.match(html, /Sumber: Galeri24/);
 });
+

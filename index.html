@@ -5073,19 +5073,29 @@
       if (!['gold','silver'].includes(metal) || grams <= 0) return null;
       const brandQuote = metal === 'gold' && Array.isArray(quotes.products)
         ? quotes.products.find(item => item && item.id === String(wallet.investmentBrand || '')) : null;
-      const quote = metal === 'gold' && Number(brandQuote?.buybackPricePerGram) > 0
-        ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.updatedAt, source: brandQuote.source, basis: 'brand-buyback' }
+      const brandSourceDate = brandQuote?.sourceDateIso
+        ? Date.parse(brandQuote.sourceDateIso + 'T00:00:00+07:00') : NaN;
+      const brandQuoteFresh = Number.isFinite(brandSourceDate)
+        && brandSourceDate <= Date.now() + 5 * 60 * 1000
+        && (Date.now() - brandSourceDate) <= 48 * 60 * 60 * 1000;
+      const useBrandBuyback = metal === 'gold' && brandQuoteFresh
+        && Number(brandQuote?.buybackPricePerGram) > 0;
+      const quote = useBrandBuyback
+        ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.sourceDateIso + 'T00:00:00+07:00', source: brandQuote.source, basis: 'brand-buyback' }
         : (metal === 'gold' ? quotes.gold : quotes.silver);
       const rawPrice = Number(quote?.priceIdrPerGram || 0);
       if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
-      const updatedAt = String(brandQuote?.sourceDateIso ? brandQuote.sourceDateIso + 'T12:00:00+07:00' : (quote?.updatedAt || ''));
+      const updatedAt = String(quote?.updatedAt || '');
+      const quoteTimestamp = Date.parse(updatedAt);
+      const isStale = !Number.isFinite(quoteTimestamp)
+        || quoteTimestamp > Date.now() + 5 * 60 * 1000
+        || (Date.now() - quoteTimestamp) > 48 * 60 * 60 * 1000;
       return {
         metal, grams, purity, pricePerGram: rawPrice * purity / 999.9,
         value: grams * rawPrice * purity / 999.9,
         basis: quote?.basis || 'spot', source: String(quote?.source || 'Gold-API spot'),
-        brand: String(wallet.investmentBrand || metal + ' spot'),
-        quoteDate: updatedAt || null,
-        isStale: !updatedAt || (Date.now() - Date.parse(updatedAt)) > 48 * 60 * 60 * 1000 || Boolean(brandQuote && !brandQuote.sourceDateIso)
+        brand: useBrandBuyback ? String(wallet.investmentBrand) : metal + ' spot',
+        quoteDate: updatedAt || null, isStale
       };
     }
 
