@@ -5805,7 +5805,7 @@
       const productCards = products.map(product => {
         const label = catalog.find(item => item.value.split('|')[1] === product.id)?.label || product.label;
         const stale = !product.sourceDate || (() => {
-          const match = String(product.sourceDate).match(/(\\d{1,2})\\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\\s+(\\d{4})/i);
+          const match = String(product.sourceDate).match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
           if (!match) return false;
           const months = { januari:0,februari:1,maret:2,april:3,mei:4,juni:5,juli:6,agustus:7,september:8,oktober:9,november:10,desember:11 };
           const date = new Date(Number(match[3]), months[match[2].toLowerCase()], Number(match[1]));
