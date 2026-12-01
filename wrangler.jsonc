@@ -7,6 +7,11 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/healthz", "/supabase/*", "/market-data/*"]
-  }
+    "run_worker_first": [
+      "/healthz",
+      "/supabase/*",
+      "/market-data/*"
+    ]
+  },
+  "previews": {}
 }
