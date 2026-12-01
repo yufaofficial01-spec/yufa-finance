@@ -119,7 +119,7 @@ test('gold wallets use the selected brand current buyback quote while silver rem
       { id:'silver', name:'Silver 925', type:'investment', investmentMetal:'silver', investmentBrand:'silver-925', investmentGrams:10, investmentPurity:925 }
     ],
     investmentQuotes: {
-      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T10:00:00.000Z' },
+      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T00:00:00.000Z' },
       silver:{ priceIdrPerGram:50000, updatedAt:'2026-12-01T10:00:00.000Z' },
       products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:'2026-12-01', updatedAt:'2026-12-01T10:00:00.000Z' }]
     },
