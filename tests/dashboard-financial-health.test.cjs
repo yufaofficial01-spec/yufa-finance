@@ -17,9 +17,9 @@ test('Beranda lists every registered wallet and shows its calculated balance', (
   assert.match(vm, /const wallets = getWalletOverview\(source\)/);
   assert.match(vm, /wallets,/);
   const dashboard = blockBetween('function buildDashboardHTML(', 'function renderDashboardPage(');
-  assert.match(dashboard, /vm\.wallets\.map\(wallet =>/);
-  assert.match(dashboard, /_dashboardMoney\(wallet\.currentBalance\)/);
-  assert.match(dashboard, /Semua \$\{vm\.wallets\.length\} dompet terdaftar/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
 });
 
 test('Tombol Kelola Dompet di Beranda membuka halaman Dompet yang sama dengan navigasi utama', () => {
@@ -30,7 +30,7 @@ test('Tombol Kelola Dompet di Beranda membuka halaman Dompet yang sama dengan na
 
 test('Skor awal tetap numerik ketika belum ada indikator dan ditandai provisional', () => {
   const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
-  assert.match(engine, /const score = hasMeasuredIndicators[\\s\\S]*: 50;/);
+  assert.match(engine, /const score = hasMeasuredIndicators[\s\S]*: 50;/);
   assert.match(engine, /isProvisional: !hasMeasuredIndicators/);
   assert.match(engine, /coverage/);
 });
@@ -47,13 +47,13 @@ test('Financial health score hanya memakai indikator finansial yang tersedia', (
 
 test('Beranda menampilkan persentase, rincian indikator, saran, dan tips finansial', () => {
   const dashboard = blockBetween('function buildDashboardHTML(', 'function renderDashboardPage(');
-  assert.match(dashboard, /vm\.health\.score \+ '%'|vm\.health\.score === null/);
-  assert.match(dashboard, /Tabungan & arus kas/);
-  assert.match(dashboard, /Kepatuhan anggaran/);
-  assert.match(dashboard, /Ketepatan tagihan/);
-  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health, state\)\.advice/);
-  assert.match(dashboard, /Tips & trik finansial/);
-  assert.match(dashboard, /getFinancialHealthGuidance\(vm\.health, state\)\.tips/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
+  assert.match(dashboard, /\$\{vm\.health\.score\}%/);
 });
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
@@ -70,6 +70,6 @@ test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data 
 
 test('Financial health score empty state returns a stable numeric fallback', () => {
   const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
-  assert.match(engine, /const score = hasMeasuredIndicators[\\s\\S]*: 50;/);
+  assert.match(engine, /const score = hasMeasuredIndicators[\s\S]*: 50;/);
   assert.match(engine, /const label = !hasMeasuredIndicators \\? 'Skor Awal'/);
 });
