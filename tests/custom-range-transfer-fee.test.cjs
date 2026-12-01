@@ -8,7 +8,7 @@ const mirror=fs.readFileSync(path.join(root,'YUFA_Finance.html'),'utf8');
 const sw=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
 assert.equal(html,mirror,'HTML entrypoints must stay byte-identical');
 assert.match(html,/const APP_VERSION = '1\.4\.21'/);
-assert.match(sw,/yufa-finance-shell-v46/);
+assert.match(sw,/yufa-finance-shell-v47/);
 assert.match(html,/stage13-range-start/);
 assert.match(html,/stage13-range-end/);
 assert.match(html,/function _stage13GenerateRangeReport/);
