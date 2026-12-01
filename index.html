@@ -5672,10 +5672,14 @@
         </label>`;
       }).join('');
       const investmentProducts = _getInvestmentProductCatalog();
-      const selectedSource = wallet?.investmentSource === 'spot' ? 'galeri24' : (wallet?.investmentSource || preset.investmentSource || 'galeri24');
-      const selectedProduct = [selectedSource, wallet?.investmentBrand || preset.investmentBrand || 'antam-pegadaian', wallet?.investmentProduct || preset.investmentProduct || 'gold_bar'].join('|');
-      const investmentProductOptions = investmentProducts.map(item => `<option value="${escapeHTML(item.value)}" ${selectedProduct === item.value ? 'selected' : ''}>${escapeHTML(item.label)}</option>`).join('');
-      const investmentFields = `<section id="wallet-investment-fields" class="${selectedType === 'investment' ? '' : 'hidden'} rounded-xl border border-yufa-border bg-yufa-elevated p-4 space-y-4"><h3 class="text-sm font-bold text-yufa-primary">Detail Aset Investasi</h3><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Jenis logam</span><select id="wallet-investment-metal" class="yufa-field px-3"><option value="gold" ${selectedMetal === 'gold' ? 'selected' : ''}>Emas</option><option value="silver" ${selectedMetal === 'silver' ? 'selected' : ''}>Perak</option></select></label><div id="wallet-investment-gold-wrap" class="${selectedMetal === 'silver' ? 'hidden' : ''}"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Merek / sumber harga emas</span><select id="wallet-investment-product" class="yufa-field px-3">${investmentProductOptions}</select></label></div><div id="wallet-investment-silver-wrap" class="${selectedMetal === 'silver' ? '' : 'hidden'}"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Nama produk / merek perak (opsional)</span><input id="wallet-investment-silver-brand" class="yufa-field px-3" maxlength="60" placeholder="Contoh: Perak batangan" value="${escapeHTML(wallet?.investmentMetal === 'silver' ? wallet.investmentBrand || '' : '')}"></label><p class="mt-1 text-[10px] text-yufa-secondary">Valuasi otomatis memakai harga spot per gram; premi produk fisik tidak termasuk.</p></div><div class="grid grid-cols-2 gap-3"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Berat (gram)</span><input id="wallet-investment-grams" type="number" min="0" max="1000000" step="0.0001" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentGrams ?? '0'))}"></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Kadar / kemurnian (‰)</span><input id="wallet-investment-purity" type="number" min="1" max="1000" step="0.1" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentPurity ?? '999.9'))}"></label></div><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga beli rata-rata per gram (opsional)</span><input id="wallet-investment-buy-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentBuyPricePerGram ?? ''))}" placeholder="Harga perolehan saat membeli"><p class="mt-1 text-[10px] text-yufa-secondary">Dipakai untuk menghitung selisih dan persentase untung/rugi.</p></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga terkini manual per gram (opsional)</span><input id="wallet-investment-manual-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentManualPricePerGram ?? ''))}" placeholder="Kosongkan untuk memakai harga otomatis"><p class="mt-1 text-[10px] text-yufa-secondary">Harga manual hanya berlaku untuk aset ini. Untuk menghapusnya, kosongkan kolom lalu simpan. Semua nominal menggunakan Rp/gram.</p></label></section>`;
+      const selectedMetal = wallet?.investmentMetal || preset.investmentMetal || 'gold';
+      let selectedSource = wallet?.investmentSource || preset.investmentSource || (selectedMetal === 'gold' ? 'galeri24' : 'spot');
+      let selectedBrand = wallet?.investmentBrand || preset.investmentBrand || (selectedMetal === 'gold' ? 'antam-pegadaian' : 'silver-spot');
+      let selectedProductType = wallet?.investmentProduct || preset.investmentProduct || (selectedMetal === 'gold' ? 'gold_bar' : 'reference');
+      if (selectedSource === 'spot' && selectedMetal === 'gold' && selectedBrand === 'gold-generic') { selectedBrand = 'gold-spot'; selectedProductType = 'reference'; }
+      if (selectedSource === 'spot' && selectedMetal === 'silver' && ['silver_spot','Perak spot'].includes(selectedBrand)) { selectedBrand = 'silver-spot'; selectedProductType = 'reference'; }
+      const selectedProduct = [selectedSource, selectedBrand, selectedProductType].join('|');
+      const investmentFields = `<section id="wallet-investment-fields" class="${selectedType === 'investment' ? '' : 'hidden'} rounded-xl border border-yufa-border bg-yufa-elevated p-4 space-y-4"><h3 class="text-sm font-bold text-yufa-primary">Detail Aset Investasi</h3><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Jenis logam</span><select id="wallet-investment-metal" class="yufa-field px-3"><option value="gold" ${selectedMetal === 'gold' ? 'selected' : ''}>Emas</option><option value="silver" ${selectedMetal === 'silver' ? 'selected' : ''}>Perak</option></select></label><div><label class="block"><span id="wallet-investment-product-label" class="block mb-1.5 text-xs font-semibold text-yufa-secondary">${selectedMetal === 'silver' ? 'Merek / sumber harga perak' : 'Merek / sumber harga emas'}</span><select id="wallet-investment-product" class="yufa-field px-3" required></select><p class="mt-1 text-[10px] text-yufa-secondary">Pilihan produk disamakan dengan katalog harga pasar. Harga yang tidak tersedia dari sumbernya akan ditandai, bukan diganti angka perkiraan.</p></div><div class="grid grid-cols-2 gap-3"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Berat (gram)</span><input id="wallet-investment-grams" type="number" min="0" max="1000000" step="0.0001" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentGrams ?? '0'))}"></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Kadar / kemurnian (‰)</span><input id="wallet-investment-purity" type="number" min="1" max="1000" step="0.1" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentPurity ?? '999.9'))}"></label></div><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga beli rata-rata per gram (opsional)</span><input id="wallet-investment-buy-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentBuyPricePerGram ?? ''))}" placeholder="Harga perolehan saat membeli"><p class="mt-1 text-[10px] text-yufa-secondary">Dipakai untuk menghitung selisih dan persentase untung/rugi.</p></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga terkini manual per gram (opsional)</span><input id="wallet-investment-manual-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentManualPricePerGram ?? ''))}" placeholder="Kosongkan untuk memakai harga otomatis"><p class="mt-1 text-[10px] text-yufa-secondary">Harga manual hanya berlaku untuk aset ini. Untuk menghapusnya, kosongkan kolom lalu simpan. Semua nominal menggunakan Rp/gram.</p></label></section>`;
       openModal({
         title: isEdit ? 'Edit Dompet' : 'Tambah Dompet',
         subtitle: 'Saldo awal menjadi titik awal perhitungan saldo aktual melalui transaksi.',
@@ -5703,13 +5707,25 @@
       }));
       const typeInput = document.getElementById('wallet-editor-type');
       const metalInput = document.getElementById('wallet-investment-metal');
+      const productInput = document.getElementById('wallet-investment-product');
+      const productLabel = document.getElementById('wallet-investment-product-label');
+      const renderInvestmentProductOptions = () => {
+        if (!productInput) return;
+        const metal = metalInput?.value || 'gold';
+        const options = investmentProducts.filter(item => item.metal === metal);
+        const current = productInput.value;
+        const chosen = options.some(item => item.value === current) ? current
+          : (options.some(item => item.value === selectedProduct) ? selectedProduct : (options[0]?.value || ''));
+        productInput.innerHTML = options.map(item => `<option value="${escapeHTML(item.value)}">${escapeHTML(item.label)}${item.kind === 'digital' ? ' · Digital' : item.kind === 'physical' ? ' · Fisik' : ' · Referensi'}</option>`).join('');
+        productInput.value = chosen;
+      };
       const syncInvestmentFields = () => {
         const active = typeInput?.value === 'investment';
         document.getElementById('wallet-investment-fields')?.classList.toggle('hidden', !active);
         const metal = metalInput?.value || '';
         document.getElementById('wallet-editor-balance-wrap')?.classList.toggle('hidden', active && Boolean(metal));
-        document.getElementById('wallet-investment-gold-wrap')?.classList.toggle('hidden', metal === 'silver');
-        document.getElementById('wallet-investment-silver-wrap')?.classList.toggle('hidden', metal !== 'silver');
+        if (productLabel) productLabel.textContent = metal === 'silver' ? 'Merek / sumber harga perak' : 'Merek / sumber harga emas';
+        renderInvestmentProductOptions();
       };
       typeInput?.addEventListener('change', syncInvestmentFields);
       metalInput?.addEventListener('change', syncInvestmentFields);
@@ -5724,9 +5740,9 @@
           balance: document.getElementById('wallet-editor-balance')?.value || '0',
           color: document.querySelector('#wallet-editor-form input[name="color"]:checked')?.value || WALLET_TYPES[type || 'cash'].defaultColor,
           investmentMetal: type === 'investment' ? metal : '',
-          investmentSource: metal === 'gold' ? (parts[0] || 'galeri24') : 'spot',
-          investmentBrand: metal === 'gold' ? (parts[1] || '') : (document.getElementById('wallet-investment-silver-brand')?.value || 'Perak spot'),
-          investmentProduct: metal === 'gold' ? (parts[2] || 'gold_bar') : 'silver_spot',
+          investmentSource: type === 'investment' ? (parts[0] || 'spot') : '',
+          investmentBrand: type === 'investment' ? (parts[1] || '') : '',
+          investmentProduct: type === 'investment' ? (parts[2] || '') : '',
           investmentGrams: document.getElementById('wallet-investment-grams')?.value || '0',
           investmentPurity: document.getElementById('wallet-investment-purity')?.value || '999.9',
           investmentBuyPricePerGram: document.getElementById('wallet-investment-buy-price')?.value || '0',
@@ -5747,25 +5763,41 @@
 
     function _getInvestmentProductCatalog() {
       return [
-        { value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
-        { value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
-        { value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
-        { value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
-        { value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
-        { value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
-        { value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
-        { value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
-        { value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
-        { value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
-        { value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
-        { value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
-        { value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
-        { value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
-        { value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
-        { value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
-        { value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
-        { value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback (harga buyback)' },
-        { value:'spot|gold-generic|gold_bar', label:'Emas lainnya · harga spot' }
+        { metal:'gold', provider:'galeri24', id:'antam-pegadaian', kind:'physical', value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'antam', kind:'physical', value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'ubs-pegadaian', kind:'physical', value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'galeri24', kind:'physical', value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
+        { metal:'gold', provider:'galeri24', id:'antam-retro', kind:'physical', value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
+        { metal:'gold', provider:'galeri24', id:'lotus-archi', kind:'physical', value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
+        { metal:'gold', provider:'galeri24', id:'ubs-disney', kind:'physical', value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
+        { metal:'gold', provider:'galeri24', id:'ubs-elsa', kind:'physical', value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
+        { metal:'gold', provider:'galeri24', id:'ubs-anna', kind:'physical', value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
+        { metal:'gold', provider:'galeri24', id:'ubs-mickey', kind:'physical', value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
+        { metal:'gold', provider:'galeri24', id:'lotus-archi-gift', kind:'physical', value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
+        { metal:'gold', provider:'galeri24', id:'ubs-hello-kitty', kind:'physical', value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
+        { metal:'gold', provider:'galeri24', id:'baby-series-tumbuhan', kind:'physical', value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
+        { metal:'gold', provider:'galeri24', id:'baby-series-investasi', kind:'physical', value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
+        { metal:'gold', provider:'galeri24', id:'batik-series', kind:'physical', value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
+        { metal:'gold', provider:'galeri24', id:'dinar-g24', kind:'physical', value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
+        { metal:'gold', provider:'galeri24', id:'baby-galeri24', kind:'physical', value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
+        { metal:'gold', provider:'galeri24', id:'sentra-buyback', kind:'physical', value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback' },
+        { metal:'gold', provider:'indogold', id:'indogold-gold-digital', kind:'digital', value:'indogold|indogold-gold-digital|digital', label:'IndoGold · Emas Digital' },
+        { metal:'gold', provider:'treasury', id:'treasury-gold-digital', kind:'digital', value:'treasury|treasury-gold-digital|digital', label:'Treasury · Emas Digital' },
+        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-digital', kind:'digital', value:'shariacoin|shariacoin-gold-digital|digital', label:'ShariaCoin · Emas Digital' },
+        { metal:'gold', provider:'ibank', id:'ibank-goldsaving', kind:'digital', value:'ibank|ibank-goldsaving|digital', label:'iBank · GoldSaving' },
+        { metal:'gold', provider:'antam', id:'antam-gold-physical', kind:'physical', value:'antam|antam-gold-physical|physical', label:'ANTAM Logam Mulia · Fisik' },
+        { metal:'gold', provider:'antam', id:'antam-gold-buyback', kind:'physical', value:'antam|antam-gold-buyback|physical', label:'ANTAM · Buyback' },
+        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-physical', kind:'physical', value:'shariacoin|shariacoin-gold-physical|physical', label:'ShariaCoin · Emas Fisik' },
+        { metal:'gold', provider:'spot', id:'gold-spot', kind:'reference', value:'spot|gold-spot|reference', label:'Emas Dunia · Spot 999,9' },
+        { metal:'silver', provider:'spot', id:'silver-spot', kind:'reference', value:'spot|silver-spot|reference', label:'Perak Dunia · Spot 999,9' },
+        { metal:'silver', provider:'shariacoin', id:'shariacoin-silver-digital', kind:'digital', value:'shariacoin|shariacoin-silver-digital|digital', label:'ShariaCoin · Perak Digital' },
+        { metal:'silver', provider:'ibank', id:'ibank-silversaving', kind:'digital', value:'ibank|ibank-silversaving|digital', label:'iBank · SilverSaving' },
+        { metal:'silver', provider:'indogold', id:'perak-indogold', kind:'physical', value:'indogold|perak-indogold|physical', label:'IndoGold · Perak Fisik' },
+        { metal:'silver', provider:'indogold', id:'perak-indogold-batik', kind:'physical', value:'indogold|perak-indogold-batik|physical', label:'IndoGold · Perak Batik' },
+        { metal:'silver', provider:'indogold', id:'perak-kuda-api-indogold', kind:'physical', value:'indogold|perak-kuda-api-indogold|physical', label:'IndoGold · Perak Kuda Api' },
+        { metal:'silver', provider:'antam', id:'antam-silver-physical', kind:'physical', value:'antam|antam-silver-physical|physical', label:'ANTAM · Perak Fisik' },
+        { metal:'silver', provider:'shariacoin', id:'shariacoin-silver-physical', kind:'physical', value:'shariacoin|shariacoin-silver-physical|physical', label:'ShariaCoin · Perak Fisik' },
+        { metal:'silver', provider:'harga-emas.org', id:'silver-market-reference', kind:'reference', value:'harga-emas.org|silver-market-reference|reference', label:'Harga-Emas.org · Referensi Perak' }
       ];
     }
 
