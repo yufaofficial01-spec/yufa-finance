@@ -5726,9 +5726,7 @@
           if (!validQuote(data.gold) || !validQuote(data.silver)) throw new Error('Respons harga emas/perak tidak lengkap.');
           const saved = updateState({
             investmentQuotes: {
-              gold: data.gold,
-              silver: data.silver,
-              usdIdr: data.usdIdr || null,
+              gold: data.gold, silver: data.silver, usdIdr: data.usdIdr || null,
               updatedAt: new Date().toISOString()
             }
           }, { reason:'investment-market-refresh' });
@@ -5745,13 +5743,11 @@
       if (!main) return;
       const state = getState(), quotes = state.investmentQuotes || {};
       const holdings = getWalletOverview(state).filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
-      const goldPrice = Number(quotes.gold?.priceIdrPerGram || 0);
-      const silverPrice = Number(quotes.silver?.priceIdrPerGram || 0);
+      const goldPrice = Number(quotes.gold?.priceIdrPerGram || 0), silverPrice = Number(quotes.silver?.priceIdrPerGram || 0);
       const catalog = [
         ['Antam · Logam Mulia','Emas'],['Antam · Pegadaian','Emas'],['UBS · UBS Lifestyle','Emas'],
-        ['UBS · Pegadaian','Emas'],['Galeri24','Emas'],['Lotus Archi','Emas'],
-        ['EMASKU · Hartadinata','Emas'],['Emas batangan lainnya','Emas'],
-        ['Perak murni 999,9','Perak'],['Perak 925 / sterling','Perak'],['Perak kadar lain','Perak']
+        ['UBS · Pegadaian','Emas'],['Galeri24','Emas'],['Lotus Archi','Emas'],['EMASKU · Hartadinata','Emas'],
+        ['Emas batangan lainnya','Emas'],['Perak murni 999,9','Perak'],['Perak 925 / sterling','Perak'],['Perak kadar lain','Perak']
       ];
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-4">
@@ -5760,12 +5756,12 @@
             <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Emas · spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${goldPrice > 0 ? _investmentMoney(goldPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Estimasi rupiah per gram · ${escapeHTML(quotes.gold?.updatedAt || 'belum diperbarui')}</p></article>
             <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Perak · spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${silverPrice > 0 ? _investmentMoney(silverPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Estimasi rupiah per gram · ${escapeHTML(quotes.silver?.updatedAt || 'belum diperbarui')}</p></article>
           </section>
-          <section class="yufa-dashboard-card p-4"><h3 class="text-sm font-extrabold text-yufa-primary">Jenis aset yang dapat dicatat</h3><p class="mt-1 text-[10px] text-yufa-secondary">Pilih merek/produk untuk identitas kepemilikan. Semua valuasi otomatis saat ini menggunakan harga spot logam berdasarkan kadar, bukan harga ritel atau buyback resmi tiap merek.</p><div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">${catalog.map(([name,metal]) => `<div class="rounded-lg border border-yufa-border bg-yufa-elevated px-3 py-2"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(name)}</p><p class="text-[10px] text-yufa-secondary">${metal}</p></div>`).join('')}</div></section>
+          <section class="yufa-dashboard-card p-4"><h3 class="text-sm font-extrabold text-yufa-primary">Jenis aset yang dapat dicatat</h3><p class="mt-1 text-[10px] text-yufa-secondary">Pilih merek/produk untuk identitas kepemilikan. Valuasi saat ini menggunakan harga spot logam berdasarkan kadar, bukan harga ritel atau buyback resmi tiap merek.</p><div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">${catalog.map(([name,metal]) => `<div class="rounded-lg border border-yufa-border bg-yufa-elevated px-3 py-2"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(name)}</p><p class="text-[10px] text-yufa-secondary">${metal}</p></div>`).join('')}</div></section>
           <section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between"><div><h3 class="text-sm font-extrabold text-yufa-primary">Aset yang dimiliki</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai = gram × harga spot × kadar.</p></div><span class="text-[10px] text-yufa-secondary">${holdings.length} aset</span></div>
             <div class="mt-3 grid grid-cols-2 gap-2"><button type="button" data-investment-add="gold" class="min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">+ Tambah Emas</button><button type="button" data-investment-add="silver" class="min-h-[44px] rounded-xl border border-yufa-border bg-yufa-elevated text-xs font-bold text-yufa-primary">+ Tambah Perak</button></div>
             ${holdings.length ? `<div class="mt-3 space-y-2">${holdings.map(wallet => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMetal === 'gold' ? 'Emas' : 'Perak'} · ${escapeHTML(wallet.investmentBrand || '')} · ${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram</p></div><p class="text-sm font-extrabold text-yufa-primary yufa-dashboard-number shrink-0">${_investmentMoney(wallet.currentBalance)}</p></div><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMarketPricePerGram ? _investmentMoney(wallet.investmentMarketPricePerGram) + '/gram' : 'Kuotasi belum tersedia; memakai harga beli bila dicatat'} · ${escapeHTML(wallet.investmentQuoteDate || 'belum ada timestamp')}</p><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="mt-2 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit jumlah / detail</button></article>`).join('')}</div>` : '<p class="mt-3 text-xs text-yufa-secondary">Belum ada aset emas atau perak.</p>'}
           </section>
-          <p class="text-[10px] text-yufa-secondary">Sumber harga spot: Gold-API (USD per troy ounce) dan kurs USD/IDR publik; dikonversi ke rupiah per gram. Harga spot bukan harga jual/buyback Antam, UBS, Pegadaian, atau dealer. Harga produk fisik dapat berbeda karena premi, pajak, biaya cetak, dan spread.</p>
+          <p class="text-[10px] text-yufa-secondary">Sumber harga spot: Gold-API (USD per troy ounce) dan kurs USD/IDR publik, dikonversi ke rupiah per gram. Harga spot bukan harga jual/buyback Antam, UBS, Pegadaian, atau dealer. Harga produk fisik dapat berbeda karena premi, pajak, biaya cetak, dan spread.</p>
         </div>`;
       main.querySelector('#investment-refresh')?.addEventListener('click', async () => {
         const button = main.querySelector('#investment-refresh'); if (button) { button.disabled = true; button.textContent = 'Memuat…'; }
@@ -5778,6 +5774,2547 @@
       if (!options.skipRefresh && (!quotes.updatedAt || String(quotes.updatedAt).slice(0,10) !== getTodayDateString() || !quotes.gold || !quotes.silver)) {
         refreshInvestmentQuotes().then(result => { if (result.ok && getState().ui.activePage === 'investments') renderInvestmentsPage({ skipRefresh:true }); });
       }
+    }
+
+    async function confirmDeleteWallet(walletId) {
+      const wallet = getState().wallets.find(item => String(item.id) === String(walletId));
+      if (!wallet) return showToast('Dompet tidak ditemukan.', 'error');
+      const result = await openConfirmDialog({
+        title: 'Hapus Dompet?',
+        message: `Dompet "${wallet.name}" akan dihapus. Penghapusan hanya dapat dilakukan jika tidak ada transaksi atau data lain yang masih merujuk dompet ini.`,
+        confirmLabel: 'Hapus Dompet',
+        variant: 'danger'
+      });
+      if (!result) return;
+      const deleted = deleteWallet(walletId);
+      if (!deleted.ok) return showToast(deleted.error, 'warning');
+      renderWalletManagementPanel();
+      triggerHapticFeedback('success');
+      showToast('Dompet berhasil dihapus.', 'success');
+    }
+
+
+
+    /* =======================================================================
+       TAHAP 7 — TRANSACTION MANAGEMENT
+       CRUD transaksi, transfer internal, validasi saldo, pencarian & riwayat.
+       ======================================================================= */
+
+    const TRANSACTION_MANAGEMENT_CONFIG = Object.freeze({
+      maxNoteLength: 180,
+      pageSize: 100
+    });
+    let _transactionFilters = { query: '', type: 'all' };
+
+    function _validateTransactionInput(input, state, excludeId = null) {
+      if (!_isPlainObject(input)) return { ok: false, error: 'Data transaksi tidak valid.' };
+      const type = String(input.type || '').trim();
+      if (!['income', 'expense', 'transfer'].includes(type)) return { ok: false, error: 'Jenis transaksi tidak dikenal.' };
+      const amountCheck = validateFinancialAmount(input.amount, { allowZero: false, allowNegative: false });
+      if (!amountCheck.isValid) return { ok: false, error: amountCheck.error };
+      const date = String(input.date || '').trim();
+      if (!parseLocalDate(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Tanggal transaksi tidak valid.' };
+      const walletId = String(input.walletId || '').trim();
+      const source = (state.wallets || []).find(w => String(w.id) === walletId);
+      if (!source) return { ok: false, error: 'Dompet sumber tidak ditemukan.' };
+      const toWalletId = type === 'transfer' ? String(input.toWalletId || '').trim() : null;
+      if (type === 'transfer') {
+        if (!toWalletId) return { ok: false, error: 'Pilih dompet tujuan transfer.' };
+        if (toWalletId === walletId) return { ok: false, error: 'Dompet sumber dan tujuan harus berbeda.' };
+        if (!(state.wallets || []).some(w => String(w.id) === toWalletId)) return { ok: false, error: 'Dompet tujuan tidak ditemukan.' };
+      }
+      const category = type === 'transfer' ? 'Transfer Antar Dompet' : String(input.category || '').trim();
+      if (!getAvailableCategories(type, state).some(c=>c.name===category)) return { ok: false, error: 'Kategori transaksi tidak valid untuk jenis yang dipilih.' };
+      const note = String(input.note || '').trim();
+      if (note.length > TRANSACTION_MANAGEMENT_CONFIG.maxNoteLength) return { ok: false, error: `Catatan maksimal ${TRANSACTION_MANAGEMENT_CONFIG.maxNoteLength} karakter.` };
+      const normalized = {
+        type, amount: amountCheck.value, category, walletId,
+        ...(type === 'transfer' ? { toWalletId } : {}),
+        date, note
+      };
+      const rows = (state.transactions || []).filter(tx => String(tx.id) !== String(excludeId || ''));
+      const candidate = { ...state, transactions: rows.concat([{ id: '__candidate__', ...normalized, status: 'completed' }]) };
+      if (date <= getTodayDateString()) {
+        const beforeBalances = calculateNetWorth({ state }).wallets;
+        const afterBalances = calculateNetWorth({ state: candidate }).wallets;
+        const affectedIds = new Set([walletId, ...(type === 'transfer' ? [toWalletId] : [])]);
+        for (const walletIdToCheck of affectedIds) {
+          const before = beforeBalances.find(w => String(w.id) === String(walletIdToCheck));
+          const after = afterBalances.find(w => String(w.id) === String(walletIdToCheck));
+          // Jangan membuat saldo yang sebelumnya aman menjadi negatif atau memperburuk saldo negatif lama.
+          if (after && after.balance < 0 && (!before || after.balance < before.balance)) {
+            return { ok: false, error: `Saldo ${after.name} tidak mencukupi. Saldo setelah transaksi: ${formatRupiah(after.balance)}.` };
+          }
+        }
+      }
+      return { ok: true, value: normalized };
+    }
+
+    function _buildTransactionMutation(state, action, transactionId, input) {
+      if (!_isPlainObject(state) || !Array.isArray(state.transactions) || !Array.isArray(state.wallets)) return { ok: false, error: 'State transaksi tidak tersedia.' };
+      const rows = state.transactions.slice();
+      if (action === 'create' || action === 'update') {
+        const existing = action === 'update' ? rows.find(tx => String(tx.id) === String(transactionId)) : null;
+        if (action === 'update' && !existing) return { ok: false, error: 'Transaksi yang akan diubah tidak ditemukan.' };
+        const checked = _validateTransactionInput(input, state, action === 'update' ? transactionId : null);
+        if (!checked.ok) return checked;
+        const now = new Date().toISOString();
+        const transaction = action === 'create'
+          ? { id: _stage9UniqueId(state, 'tx'), ...checked.value, status: 'completed', createdAt: now, updatedAt: now }
+          : { ...existing, ...checked.value, updatedAt: now, status: existing.status || 'completed' };
+        const nextRows = action === 'create' ? rows.concat([transaction]) : rows.map(tx => String(tx.id) === String(transactionId) ? transaction : tx);
+        return { ok: true, transaction, state: { ...state, transactions: nextRows } };
+      }
+      if (action === 'delete') {
+        const existing = rows.find(tx => String(tx.id) === String(transactionId));
+        if (!existing) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+        return { ok: true, transaction: existing, state: { ...state, transactions: rows.filter(tx => String(tx.id) !== String(transactionId)) } };
+      }
+      return { ok: false, error: 'Aksi transaksi tidak dikenal.' };
+    }
+
+    function _commitTransactionMutation(result, reason) {
+      if (!result.ok) return result;
+      const updated = updateState({ transactions: result.state.transactions }, { reason });
+      return updated ? { ...result, state: updated } : { ok: false, error: 'Perubahan transaksi gagal diterapkan ke state.' };
+    }
+
+    function createTransaction(input) {
+      return _commitTransactionMutation(_buildTransactionMutation(getState(), 'create', null, input), 'transaction-create');
+    }
+    function updateTransaction(transactionId, input) {
+      return _commitTransactionMutation(_buildTransactionMutation(getState(), 'update', transactionId, input), 'transaction-update');
+    }
+    function deleteTransaction(transactionId) {
+      return _commitTransactionMutation(_buildTransactionMutation(getState(), 'delete', transactionId, null), 'transaction-delete');
+    }
+
+    function getTransactionOverview(state = getState()) {
+      const rows = _engineTransactions(state);
+      return rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    }
+
+    function renderTransactionManagementPanel() {
+      const container = document.getElementById('wb7-transaction-management');
+      if (!container) return;
+      const state = getState();
+      const wallets = state.wallets || [];
+      const allRows = getTransactionOverview(state);
+      const q = _transactionFilters.query.toLocaleLowerCase('id-ID');
+      const rows = allRows.filter(tx => (_transactionFilters.type === 'all' || tx.type === _transactionFilters.type) &&
+        (!q || [tx.note, tx.category, tx.type, tx.date, tx.amount, (wallets.find(w => String(w.id) === String(tx.walletId)) || {}).name,
+          (wallets.find(w => String(w.id) === String(tx.toWalletId)) || {}).name].join(' ').toLocaleLowerCase('id-ID').includes(q)));
+      const income = allRows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const expense = allRows.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      container.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${formatRupiah(income)}</p></div>
+          <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${formatRupiah(expense)}</p></div>
+        </div>
+        ${wallets.length ? '' : `<div class="rounded-xl border border-yufa-warning/30 bg-yufa-warning-soft p-3 text-xs text-yufa-warning">Tambahkan dompet pada Tahap 6 sebelum mencatat transaksi.</div>`}
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+          <input id="wb7-search" class="yufa-field px-3" placeholder="Cari catatan, kategori, dompet..." value="${escapeHTML(_transactionFilters.query)}" aria-label="Cari transaksi">
+          <select id="wb7-filter-type" class="yufa-field px-3" aria-label="Filter jenis transaksi">
+            ${[['all','Semua jenis'],['income','Pemasukan'],['expense','Pengeluaran'],['transfer','Transfer']].map(([v,l])=>`<option value="${v}" ${_transactionFilters.type===v?'selected':''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div class="yufa-transaction-history-header flex items-center justify-between gap-2"><p class="text-xs font-semibold text-yufa-primary">Riwayat transaksi <span class="text-yufa-secondary font-normal">(${rows.length})</span></p>
+          <button type="button" id="wb7-add-transaction" class="min-h-[44px] px-3 rounded-xl yufa-btn-primary text-xs font-bold" ${wallets.length?'':'disabled'}>${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah transaksi</button>
+        </div>
+        ${rows.length ? `<div class="space-y-2">${rows.slice(0, TRANSACTION_MANAGEMENT_CONFIG.pageSize).map(tx => {
+          const source = wallets.find(w => String(w.id) === String(tx.walletId));
+          const target = wallets.find(w => String(w.id) === String(tx.toWalletId));
+          const meta = getCategoryMeta(tx.category, state, tx.type);
+          const label = tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer';
+          const sign = tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄';
+          const color = tx.type === 'income' ? 'text-yufa-emerald' : tx.type === 'expense' ? 'text-yufa-danger' : 'text-yufa-info';
+          return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 flex items-start gap-3">
+            <span class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
+            <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(tx.note || tx.category || label)}</p><p class="text-xs font-bold font-numeric ${color} whitespace-nowrap">${sign} ${formatRupiah(tx.amount)}</p></div>
+              <p class="mt-1 text-[11px] text-yufa-secondary">${escapeHTML(formatDateID(tx.date))} · ${escapeHTML(label)} · ${escapeHTML(tx.category || '')}</p>
+              <p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type==='transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
+              <div class="mt-2 flex gap-2"><button type="button" data-tx-edit="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg border border-yufa-border text-[11px] font-semibold text-yufa-primary">${renderIcon('edit','w-3 h-3 inline mr-1')}Edit</button><button type="button" data-tx-delete="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg bg-yufa-danger-soft text-yufa-danger text-[11px] font-semibold">${renderIcon('trash','w-3 h-3 inline mr-1')}Hapus</button></div>
+            </div></article>`;
+        }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'transactions', title: 'Belum Ada Transaksi', description: 'Catat pemasukan, pengeluaran, atau transfer untuk mulai membangun riwayat keuangan.' })}
+      `;
+      container.querySelector('#wb7-search')?.addEventListener('input', e => { _transactionFilters.query = e.target.value; renderTransactionManagementPanel(); const el=document.getElementById('wb7-search'); if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);} });
+      container.querySelector('#wb7-filter-type')?.addEventListener('change', e => { _transactionFilters.type = e.target.value; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-add-transaction')?.addEventListener('click', () => openTransactionEditor());
+      container.querySelectorAll('[data-tx-edit]').forEach(btn => btn.addEventListener('click', () => openTransactionEditor(btn.getAttribute('data-tx-edit'))));
+      container.querySelectorAll('[data-tx-delete]').forEach(btn => btn.addEventListener('click', () => confirmDeleteTransaction(btn.getAttribute('data-tx-delete'))));
+    }
+
+    function openTransactionEditor(transactionId = null) {
+      const state = getState();
+      const tx = transactionId ? state.transactions.find(item => String(item.id) === String(transactionId)) : null;
+      if (transactionId && !tx) return showToast('Transaksi tidak ditemukan.', 'error');
+      if (!state.wallets.length) return showToast('Tambahkan dompet terlebih dahulu.', 'warning');
+      const type = tx?.type || 'expense';
+      const walletOptions = state.wallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
+      const categoryOptions = (kind, selected) => getAvailableCategories(kind).map(c => `<option value="${escapeHTML(c.name)}" ${selected===c.name?'selected':''}>${escapeHTML(c.name)}</option>`).join('');
+      const today = getTodayDateString();
+      openModal({
+        title: tx ? 'Edit Transaksi' : 'Tambah Transaksi',
+        subtitle: 'Setiap transaksi yang valid langsung memengaruhi saldo aktual dompet.',
+        variant: 'sheet', size: 'md',
+        contentHtml: `<form id="wb7-transaction-form" class="p-5 space-y-3">
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-type">Jenis transaksi</label><select id="wb7-type" class="yufa-field px-3">${['income','expense','transfer'].map(v=>`<option value="${v}" ${type===v?'selected':''}>${v==='income'?'Pemasukan':v==='expense'?'Pengeluaran':'Transfer antar dompet'}</option>`).join('')}</select></div>
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-amount">Nominal</label><input id="wb7-amount" required inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 250.000" value="${tx?escapeHTML(String(tx.amount)) : ''}"></div>
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-wallet">Dompet sumber</label><select id="wb7-wallet" class="yufa-field px-3">${walletOptions}</select></div>
+          <div id="wb7-target-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-target">Dompet tujuan</label><select id="wb7-target" class="yufa-field px-3"><option value="">Pilih dompet tujuan</option>${walletOptions}</select></div>
+          <div id="wb7-category-wrap" class="${type==='transfer'?'hidden':''}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-category">Kategori</label><select id="wb7-category" class="yufa-field px-3">${categoryOptions(type==='transfer'?'expense':type, tx?.category || TRANSACTION_CATEGORIES[type==='transfer'?'expense':type][0])}</select></div>
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-date">Tanggal</label><input id="wb7-date" type="date" required class="yufa-field px-3" value="${escapeHTML(tx?.date || today)}"></div>
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-note">Catatan (opsional)</label><input id="wb7-note" maxlength="180" class="yufa-field px-3" placeholder="Contoh: Makan siang" value="${escapeHTML(tx?.note || '')}"></div>
+          <p id="wb7-error" class="hidden text-xs text-yufa-danger" role="alert"></p>
+        </form>`,
+        footerHtml: `<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl bg-yufa-elevated border border-yufa-border text-yufa-primary text-sm font-semibold">Batal</button><button type="submit" form="wb7-transaction-form" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary text-sm font-semibold">${tx?'Simpan Perubahan':'Simpan Transaksi'}</button></div>`
+      });
+      const typeEl = document.getElementById('wb7-type');
+      const walletEl = document.getElementById('wb7-wallet');
+      const targetEl = document.getElementById('wb7-target');
+      if (walletEl && tx) walletEl.value = tx.walletId;
+      if (targetEl && tx?.toWalletId) targetEl.value = tx.toWalletId;
+      const refreshFields = () => {
+        const kind = typeEl.value;
+        const transfer = kind === 'transfer';
+        document.getElementById('wb7-target-wrap')?.classList.toggle('hidden', !transfer);
+        document.getElementById('wb7-category-wrap')?.classList.toggle('hidden', transfer);
+        const category = document.getElementById('wb7-category');
+        if (category && !transfer) category.innerHTML = categoryOptions(kind, getAvailableCategories(kind)[0]?.name);
+      };
+      typeEl?.addEventListener('change', refreshFields);
+      document.getElementById('wb7-transaction-form')?.addEventListener('submit', event => {
+        event.preventDefault();
+        const kind = typeEl.value;
+        const payload = {
+          type: kind, amount: document.getElementById('wb7-amount').value,
+          walletId: walletEl.value, toWalletId: targetEl.value,
+          category: kind==='transfer'?'Transfer Antar Dompet':document.getElementById('wb7-category').value,
+          date: document.getElementById('wb7-date').value, note: document.getElementById('wb7-note').value
+        };
+        const result = tx ? updateTransaction(tx.id, payload) : createTransaction(payload);
+        if (!result.ok) {
+          const error = document.getElementById('wb7-error');
+          if (error) { error.textContent = result.error; error.classList.remove('hidden'); }
+          return;
+        }
+        closeModal('transaction-saved');
+        renderTransactionManagementPanel(); renderWalletManagementPanel();
+        triggerHapticFeedback('success');
+        showToast(tx?'Transaksi berhasil diperbarui.':'Transaksi berhasil dicatat.','success');
+      });
+      refreshFields();
+    }
+
+    async function confirmDeleteTransaction(transactionId) {
+      const tx = getState().transactions.find(item => String(item.id) === String(transactionId));
+      if (!tx) return showToast('Transaksi tidak ditemukan.', 'error');
+      const confirmed = await openConfirmDialog({ title:'Hapus Transaksi?', message:`Transaksi ${formatRupiah(tx.amount)} tanggal ${formatDateID(tx.date)} akan dihapus dan saldo dompet dihitung ulang.`, confirmLabel:'Hapus Transaksi', variant:'danger' });
+      if (!confirmed) return;
+      const result = deleteTransaction(transactionId);
+      if (!result.ok) return showToast(result.error,'error');
+      renderTransactionManagementPanel(); renderWalletManagementPanel();
+      showToast('Transaksi dihapus dan saldo diperbarui.','success');
+    }
+
+    function runStage7AutomatedTests() {
+      const tests = [];
+      const check = (name, passed, detail) => tests.push({ name, passed:Boolean(passed), detail });
+      const state = createDefaultState();
+      state.wallets = [
+        { id:'cash', name:'Tunai', type:'cash', balance:500000, color:'#10b981' },
+        { id:'bank', name:'Bank', type:'bank', balance:1000000, color:'#3b82f6' }
+      ];
+      const input = { type:'income', amount:250000, category:'Gaji & Upah', walletId:'cash', date:getTodayDateString(), note:'Gaji' };
+      const income = _buildTransactionMutation(state,'create',null,input);
+      check('Mencatat pemasukan',income.ok && calculateNetWorth({state:income.state}).wallets[0].balance===750000,'Saldo tunai bertambah sesuai pemasukan.');
+      const expense = _buildTransactionMutation(income.state,'create',null,{type:'expense',amount:50000,category:'Makanan & Minuman',walletId:'cash',date:getTodayDateString(),note:'Makan'});
+      check('Mencatat pengeluaran',expense.ok && calculateNetWorth({state:expense.state}).wallets[0].balance===700000,'Saldo tunai berkurang sesuai pengeluaran.');
+      const transfer = _buildTransactionMutation(expense.state,'create',null,{type:'transfer',amount:100000,walletId:'cash',toWalletId:'bank',date:getTodayDateString()});
+      check('Transfer antar dompet',transfer.ok && calculateNetWorth({state:transfer.state}).wallets[0].balance===600000 && calculateNetWorth({state:transfer.state}).wallets[1].balance===1100000,'Saldo sumber berkurang dan tujuan bertambah.');
+      check('Transfer netral terhadap total aset',transfer.ok && calculateNetWorth({state:transfer.state}).netWorth===1700000,'Total aset tidak berubah karena transfer internal.');
+      check('Nominal nol ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:0}).ok,'Nominal wajib lebih besar dari nol.');
+      check('Nominal negatif ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:-1}).ok,'Nominal negatif tidak diterima.');
+      check('Nominal tidak valid ditolak',!_buildTransactionMutation(state,'create',null,{...input,amount:'abc'}).ok,'Parser nominal harus menghasilkan angka valid.');
+      check('Dompet tidak dikenal ditolak',!_buildTransactionMutation(state,'create',null,{...input,walletId:'missing'}).ok,'Referensi dompet harus ada.');
+      check('Transfer ke dompet yang sama ditolak',!_buildTransactionMutation(state,'create',null,{...input,type:'transfer',toWalletId:'cash',category:'Transfer Antar Dompet'}).ok,'Dompet sumber dan tujuan tidak boleh sama.');
+      check('Transfer tanpa tujuan ditolak',!_buildTransactionMutation(state,'create',null,{...input,type:'transfer',toWalletId:'',category:'Transfer Antar Dompet'}).ok,'Tujuan transfer wajib dipilih.');
+      check('Saldo tidak mencukupi ditolak',!_buildTransactionMutation(state,'create',null,{...input,type:'expense',amount:600000,category:'Makanan & Minuman'}).ok,'Pengeluaran tidak boleh membuat saldo dompet negatif.');
+      check('Tanggal tidak valid ditolak',!_buildTransactionMutation(state,'create',null,{...input,date:'2026-02-31'}).ok,'Validasi tanggal kalender ketat.');
+      check('Kategori tidak sesuai jenis ditolak',!_buildTransactionMutation(state,'create',null,{...input,category:'Gaji & Upah',type:'expense'}).ok,'Kategori pemasukan tidak bisa dipakai untuk pengeluaran.');
+      const updated = _buildTransactionMutation(income.state,'update',income.transaction.id,{...input,amount:300000,note:'Gaji revisi'});
+      check('Edit transaksi mempertahankan ID',updated.ok && updated.transaction.id===income.transaction.id && updated.transaction.amount===300000,'Update hanya mengganti properti transaksi yang divalidasi.');
+      check('Update tidak memutasi state sumber',income.state.transactions[0].amount===250000,'Mutation builder bersifat immutable.');
+      const deleted = _buildTransactionMutation(income.state,'delete',income.transaction.id,null);
+      check('Hapus transaksi',deleted.ok && deleted.state.transactions.length===0,'Transaksi dihapus dari koleksi.');
+      check('Edit transaksi tidak ditemukan ditolak',!_buildTransactionMutation(state,'update','missing',input).ok,'ID transaksi harus dikenal.');
+      check('Hapus transaksi tidak ditemukan ditolak',!_buildTransactionMutation(state,'delete','missing',null).ok,'ID transaksi harus dikenal.');
+      const future = _buildTransactionMutation(state,'create',null,{...input,date:'2099-01-01'});
+      check('Transaksi masa depan tidak mengubah saldo saat ini',future.ok && calculateNetWorth({state:future.state}).netWorth===1500000,'Financial Engine mengikuti tanggal as-of hari ini.');
+      const pendingState={...state,transactions:[{id:'pending',type:'income',amount:999999,walletId:'cash',date:getTodayDateString(),status:'pending'}]};
+      check('Status pending tidak memengaruhi saldo',calculateNetWorth({state:pendingState}).netWorth===1500000,'Transaksi pending tetap dikecualikan mesin keuangan.');
+      check('Filter riwayat mengabaikan status void',getTransactionOverview({...state,transactions:[{...input,id:'void',status:'void'}]}).length===0,'Riwayat hanya memuat transaksi aktif.');
+      check('Catatan terlalu panjang ditolak',!_buildTransactionMutation(state,'create',null,{...input,note:'x'.repeat(181)}).ok,'Batas catatan diterapkan.');
+      check('Transfer tidak dihitung sebagai pemasukan',calculateMonthlySummary({state:transfer.state}).income===250000,'Transfer internal tidak menggembungkan arus kas.');
+      return { total:tests.length, passed:tests.filter(t=>t.passed).length, failed:tests.filter(t=>!t.passed).length, tests };
+    }
+
+    /* =======================================================================
+       BAGIAN 5 — SMART PASTE PARSER
+       (Akan diimplementasikan lengkap pada Tahap 12)
+       ======================================================================= */
+
+    /* =======================================================================
+       BAGIAN 6 — CHART.JS MANAGEMENT
+       (Akan diimplementasikan lengkap pada Tahap 11)
+       ======================================================================= */
+
+    /* =======================================================================
+       BAGIAN 7 — UI RENDERING
+       (Workbench Tahap 2 dipertahankan + diperluas untuk pengujian Tahap 3;
+        akan digantikan tampilan produksi mulai Tahap 6–13)
+       ======================================================================= */
+
+    let _workbenchStateUnsubscribe = null;
+
+    /**
+     * Memperbarui panel inspeksi live appState & Local Storage di Workbench
+     * tanpa perlu merender ulang seluruh halaman setiap kali state berubah.
+     * @param {Object} [stateSnapshot=getState()]
+     */
+    function updateStage3StateInspector(stateSnapshot = getState()) {
+      const themeEl = document.getElementById('wb3-state-theme');
+      const schemaEl = document.getElementById('wb3-state-schema');
+      const profileNameEl = document.getElementById('wb3-state-name');
+      const profileIncomeEl = document.getElementById('wb3-state-income');
+      const savedAtEl = document.getElementById('wb3-state-saved-at');
+      const storageStatusEl = document.getElementById('wb3-storage-status');
+      const jsonPreviewEl = document.getElementById('wb3-json-preview');
+
+      if (!themeEl) return;
+
+      const stored = hasStoredState();
+      let storedBytes = 0;
+      if (stored) {
+        try {
+          const raw = _getStorageBackend()?.getItem(STORAGE_KEY) || '';
+          storedBytes = raw.length;
+        } catch (_) {
+          storedBytes = 0;
+        }
+      }
+
+      themeEl.textContent = `${stateSnapshot.ui.theme} (${THEME_CONFIG[stateSnapshot.ui.theme]?.label || '-'})`;
+      if (schemaEl) {
+        schemaEl.textContent = `v${stateSnapshot.meta.schemaVersion} • App ${stateSnapshot.meta.appVersion}`;
+      }
+      if (profileNameEl) {
+        profileNameEl.textContent = stateSnapshot.profile.name || '(Belum diisi)';
+      }
+      if (profileIncomeEl) {
+        profileIncomeEl.textContent = formatRupiah(stateSnapshot.profile.monthlyIncome);
+      }
+      if (savedAtEl) {
+        savedAtEl.textContent = stateSnapshot.meta.lastSavedAt || 'Belum tersimpan';
+      }
+      if (storageStatusEl) {
+        storageStatusEl.textContent = stored === null
+          ? 'Tidak dapat dipastikan — akses baca bermasalah'
+          : stored
+            ? `Tersimpan (${storedBytes} karakter)`
+            : 'Kosong (Default State)';
+      }
+      if (jsonPreviewEl) {
+        jsonPreviewEl.textContent = JSON.stringify(stateSnapshot, null, 2);
+      }
+    }
+
+    /**
+     * Menjalankan 12 pengujian otomatis Tahap 3 secara terisolasi.
+     * Mencadangkan state & Local Storage pengguna sebelum uji berjalan, dan memulihkannya
+     * kembali di blok finally sehingga data pengguna tidak terganggu.
+     * Pengujian simulasi ditandai secara eksplisit dengan label [SIMULASI].
+     */
+    async function runStage3AutomatedTests() {
+      const resultsContainer = document.getElementById('wb3-test-results');
+      if (!resultsContainer) return;
+
+      resultsContainer.innerHTML = YUFA_UI.loadingState({
+        label: 'Menjalankan 37 pengujian Tahap 3–4...',
+        variant: 'spinner'
+      });
+
+      // Cadangkan state & storage asli sebelum pengujian terisolasi dimulai
+      const originalAppState = getState();
+      const originalPersistenceStatus = { ..._persistenceStatus };
+      const originalBackend = _storageBackend;
+      let originalRawStorage = null;
+      try {
+        originalRawStorage = _getStorageBackend()?.getItem(STORAGE_KEY) ?? null;
+      } catch (_) {
+        originalRawStorage = null;
+      }
+
+      // Semua tes berjalan pada adapter in-memory terisolasi. Storage asli hanya
+      // dibaca untuk snapshot/verifikasi dan tidak pernah ditulis atau dihapus.
+      const isolatedData = new Map();
+      if (originalRawStorage !== null) isolatedData.set(STORAGE_KEY, originalRawStorage);
+      const isolatedBackend = {
+        getItem(key) { return isolatedData.has(key) ? isolatedData.get(key) : null; },
+        setItem(key, value) { isolatedData.set(key, String(value)); },
+        removeItem(key) { isolatedData.delete(key); }
+      };
+      _storageBackend = isolatedBackend;
+
+      const report = [];
+      const recordTest = (no, title, passed, detail, isSimulation = false) => {
+        report.push({
+          no,
+          title: isSimulation ? `${title} [SIMULASI]` : title,
+          passed: Boolean(passed),
+          detail: String(detail || '')
+        });
+      };
+
+      try {
+        // 1. Membuat default state
+        const defState = createDefaultState();
+        const defValid = validateState(defState);
+        const test1Pass =
+          defValid.isValid &&
+          defState.meta.schemaVersion === 1 &&
+          defState.ui.theme === 'dark' &&
+          Array.isArray(defState.wallets) &&
+          Array.isArray(defState.transactions) &&
+          Array.isArray(defState.budgets) &&
+          Array.isArray(defState.bills) &&
+          Array.isArray(defState.dreams);
+        recordTest(
+          1,
+          'Membuat default state',
+          test1Pass,
+          test1Pass
+            ? 'Struktur DEFAULT_APP_STATE lengkap, schemaVersion=1, array kosong valid.'
+            : `Validasi gagal: ${defValid.errors.join(', ')}`
+        );
+
+        // 2. Menyimpan state ke Local Storage
+        clearStoredState();
+        const candidateSave = createDefaultState();
+        candidateSave.profile.name = 'Pengguna Uji Tahap 3';
+        candidateSave.profile.monthlyIncome = 8500000;
+        const saveRes = saveState(candidateSave, { force: true, silent: true });
+        const rawAfterSave = _getStorageBackend()?.getItem(STORAGE_KEY) || '';
+        const test2Pass =
+          saveRes.ok &&
+          typeof saveRes.savedAt === 'string' &&
+          rawAfterSave.includes('Pengguna Uji Tahap 3');
+        recordTest(
+          2,
+          'Menyimpan state',
+          test2Pass,
+          test2Pass
+            ? `Tersimpan ke key "${STORAGE_KEY}" (${saveRes.bytes} karakter), lastSavedAt diperbarui.`
+            : `Gagal menyimpan: ${saveRes.error}`
+        );
+
+        // 3. Memuat state dari Local Storage
+        appState = createDefaultState(); // Reset memori sementara sebelum memuat ulang
+        const loadRes = loadState({ silent: true, commitToAppState: true });
+        const test3Pass =
+          loadRes.ok &&
+          loadRes.source === 'storage' &&
+          getState().profile.name === 'Pengguna Uji Tahap 3' &&
+          getState().profile.monthlyIncome === 8500000;
+        recordTest(
+          3,
+          'Memuat state',
+          test3Pass,
+          test3Pass
+            ? 'Data berhasil dimuat dari Local Storage dan dipulihkan ke appState.'
+            : `Gagal memuat: ${loadRes.error}`
+        );
+
+        // 4. Memperbarui state (updateState & setState)
+        const updated = updateState(
+          {
+            profile: { name: 'Budi Santoso', monthlyIncome: 12000000 },
+            ui: { activePage: 'transactions' }
+          },
+          { persist: false }
+        );
+        const test4Pass =
+          Boolean(updated) &&
+          getState().profile.name === 'Budi Santoso' &&
+          getState().profile.monthlyIncome === 12000000 &&
+          getState().ui.activePage === 'transactions' &&
+          Array.isArray(getState().wallets);
+        recordTest(
+          4,
+          'Memperbarui state',
+          test4Pass,
+          test4Pass
+            ? 'updateState() memperbarui nested object secara immutable tanpa menghapus bagian lain.'
+            : 'updateState() gagal memperbarui properti yang diharapkan.'
+        );
+
+        // 5. Memastikan subscriber menerima perubahan
+        let receivedCount = 0;
+        let lastReceivedName = '';
+        const unsubTest5 = subscribe((curr) => {
+          receivedCount += 1;
+          lastReceivedName = curr.profile.name;
+        });
+        updateState({ profile: { name: 'Subscriber Aktif' } }, { persist: false });
+        const test5Pass = receivedCount === 1 && lastReceivedName === 'Subscriber Aktif';
+        unsubTest5();
+        recordTest(
+          5,
+          'Memastikan subscriber menerima perubahan',
+          test5Pass,
+          test5Pass
+            ? 'Listener menerima snapshot terbaru saat state berubah.'
+            : `Jumlah panggilan tidak sesuai: ${receivedCount}`
+        );
+
+        // 6. Memastikan unsubscribe bekerja
+        let callsAfterUnsub = 0;
+        const unsubTest6 = subscribe(() => {
+          callsAfterUnsub += 1;
+        });
+        unsubTest6();
+        unsubTest6(); // Uji idempotensi
+        updateState({ profile: { name: 'Setelah Unsubscribe' } }, { persist: false });
+        const test6Pass = callsAfterUnsub === 0;
+        recordTest(
+          6,
+          'Memastikan unsubscribe bekerja',
+          test6Pass,
+          test6Pass
+            ? 'Listener berhenti menerima notifikasi setelah unsubscribe() dipanggil.'
+            : `Listener masih terpanggil ${callsAfterUnsub} kali setelah unsubscribe.`
+        );
+
+        // 7. Menguji autosave dengan debounce
+        clearStoredState();
+        updateState({ profile: { name: 'Autosave Pertama' } }, { persist: true });
+        updateState({ profile: { name: 'Autosave Terakhir' } }, { persist: true });
+        const immediateCheckBeforeTimer = hasStoredState();
+        await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DEBOUNCE_MS + 90));
+        const rawAutosaved = _getStorageBackend()?.getItem(STORAGE_KEY) || '';
+        const test7Pass =
+          immediateCheckBeforeTimer === false &&
+          rawAutosaved.includes('Autosave Terakhir') &&
+          !rawAutosaved.includes('Autosave Pertama');
+        recordTest(
+          7,
+          'Menguji autosave (debounce 400ms)',
+          test7Pass,
+          test7Pass
+            ? 'Perubahan beruntun ditahan selama debounce dan hanya menyimpan kondisi terakhir.'
+            : 'Perilaku debounce autosave tidak sesuai ekspektasi.'
+        );
+
+        // 8. Menguji normalisasi data
+        const partialDirty = {
+          meta: { schemaVersion: 1, createdAt: '2026-11-27T01:00:00.000Z' },
+          ui: { theme: 'invalid-theme', currency: 'idr' },
+          profile: { name: 'Ani', monthlyIncome: NaN },
+          wallets: [],
+          customExtraField: 'tetap-dipertahankan'
+        };
+        const valDirty = validateState(partialDirty);
+        const normClean = normalizeState(partialDirty);
+        const test8Pass =
+          valDirty.isValid === false &&
+          normClean.ui.theme === 'dark' &&
+          normClean.ui.currency === 'IDR' &&
+          normClean.profile.name === 'Ani' &&
+          normClean.profile.monthlyIncome === 0 &&
+          Array.isArray(normClean.wallets) &&
+          normClean.meta.createdAt === '2026-11-27T01:00:00.000Z' &&
+          normClean.customExtraField === 'tetap-dipertahankan';
+        recordTest(
+          8,
+          'Menguji normalisasi & validasi data',
+          test8Pass,
+          test8Pass
+            ? 'Properti hilang diisi default, angka NaN & array rusak diamankan, timestamp & extra field dipertahankan.'
+            : 'Normalisasi tidak menghasilkan struktur bersih yang diharapkan.'
+        );
+
+        // 9. Menguji data JSON rusak (tidak menimpa data lama)
+        const corruptPayload = '{ "meta": { "schemaVersion": 1 }, "ui": BROKEN_JSON ';
+        _getStorageBackend()?.setItem(STORAGE_KEY, corruptPayload);
+        const corruptLoad = loadState({ silent: true, commitToAppState: true });
+        const afterCorruptRaw = _getStorageBackend()?.getItem(STORAGE_KEY);
+        const test9Pass =
+          corruptLoad.ok === false &&
+          corruptLoad.code === 'CORRUPT_JSON' &&
+          afterCorruptRaw === corruptPayload &&
+          _persistenceStatus.preserveExistingStorage === true;
+        recordTest(
+          9,
+          'Menguji data JSON rusak',
+          test9Pass,
+          test9Pass
+            ? 'JSON rusak terdeteksi aman, aplikasi fallback ke default tanpa menimpa data lama di storage.'
+            : 'Penanganan JSON rusak tidak mempertahankan data lama.'
+        );
+
+        // 10. Menguji versi skema berbeda (versi lebih baru & versi lebih lama)
+        const newerSchemaObj = createDefaultState();
+        newerSchemaObj.meta.schemaVersion = CURRENT_SCHEMA_VERSION + 5;
+        const newerRes = migrateState(newerSchemaObj);
+        const olderSchemaObj = createDefaultState();
+        olderSchemaObj.meta.schemaVersion = 0;
+        const invalidOlderRes = migrateState(olderSchemaObj);
+        const test10Pass =
+          newerRes.success === false &&
+          newerRes.code === 'NEWER_VERSION' &&
+          invalidOlderRes.success === false &&
+          invalidOlderRes.code === 'INVALID_SCHEMA';
+        recordTest(
+          10,
+          'Menguji versi skema berbeda',
+          test10Pass,
+          test10Pass
+            ? `Skema v${CURRENT_SCHEMA_VERSION + 5} ditolak aman (NEWER_VERSION) tanpa menimpa data.`
+            : 'Deteksi versi skema berbeda gagal.'
+        );
+
+        // 11. Menguji reset data dengan dialog konfirmasi
+        _persistenceStatus.preserveExistingStorage = false;
+        updateState({ profile: { name: 'Sebelum Reset' } }, { persist: true, immediate: true });
+        const resetPromise = resetAppData({
+          title: 'Konfirmasi Uji Reset (Otomatis)',
+          message: 'Pengujian otomatis menekan tombol konfirmasi pada dialog ini.'
+        });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const confirmBtn = document.getElementById('confirm-dialog-ok');
+        if (confirmBtn) {
+          confirmBtn.click();
+        } else {
+          closeModal('cancel');
+        }
+        const resetOutcome = await resetPromise;
+        const test11Pass =
+          resetOutcome.reset === true &&
+          getState().profile.name === '' &&
+          hasStoredState() === true;
+        recordTest(
+          11,
+          'Menguji reset data (via openConfirmDialog)',
+          test11Pass,
+          test11Pass
+            ? 'Reset memerlukan konfirmasi dialog, lalu menyinkronkan default state ke memori & Local Storage.'
+            : 'Alur konfirmasi reset tidak berjalan lengkap.'
+        );
+
+        // 12. Menguji kegagalan Local Storage (Simulasi QuotaExceededError & Blocked)
+        const quotaStorageMock = {
+          getItem() {
+            return null;
+          },
+          setItem() {
+            const err = new DOMException('Quota exceeded', 'QuotaExceededError');
+            throw err;
+          },
+          removeItem() {}
+        };
+        _storageBackend = quotaStorageMock;
+        const quotaSaveRes = saveState(createDefaultState(), { force: true, silent: true });
+
+        // Simulasi kedua: storage dapat diprobe, tetapi pembacaan data ditolak browser.
+        const blockedReadStorageMock = {
+          getItem() {
+            throw new DOMException('Blocked by browser policy', 'SecurityError');
+          },
+          setItem() {},
+          removeItem() {}
+        };
+        _storageBackend = blockedReadStorageMock;
+        const blockedReadRes = loadState({ silent: true, commitToAppState: false });
+        _storageBackend = isolatedBackend;
+
+        const test12Pass =
+          quotaSaveRes.ok === false &&
+          quotaSaveRes.code === 'QUOTA_EXCEEDED' &&
+          quotaSaveRes.savedAt === null &&
+          blockedReadRes.ok === false &&
+          blockedReadRes.code === 'STORAGE_READ_ERROR';
+        recordTest(
+          12,
+          'Menguji kegagalan Local Storage',
+          test12Pass,
+          test12Pass
+            ? 'Simulasi QuotaExceededError saat menulis dan SecurityError saat membaca ditangani tanpa crash; data tidak diklaim tersimpan.'
+            : `Hasil simulasi tidak sesuai: write=${quotaSaveRes.code}, read=${blockedReadRes.code}.`,
+          true
+        );
+
+        // 13. Data lama tetap dapat dibaca ketika penulisan gagal karena kuota penuh.
+        const quotaReadableState = createDefaultState();
+        quotaReadableState.profile.name = 'Data Lama Tetap Terbaca';
+        const quotaReadableRaw = JSON.stringify(quotaReadableState);
+        let quotaReadableWrites = 0;
+        _storageBackend = {
+          getItem(key) { return key === STORAGE_KEY ? quotaReadableRaw : null; },
+          setItem() {
+            quotaReadableWrites += 1;
+            throw new DOMException('Quota penuh', 'QuotaExceededError');
+          },
+          removeItem() {}
+        };
+        const quotaReadableLoad = loadState({ silent: true, commitToAppState: false });
+        const quotaReadableSave = saveState(quotaReadableLoad.state, { silent: true });
+        const test13Pass =
+          quotaReadableLoad.ok &&
+          quotaReadableLoad.source === 'storage' &&
+          quotaReadableLoad.state.profile.name === 'Data Lama Tetap Terbaca' &&
+          quotaReadableSave.ok === false &&
+          quotaReadableSave.code === 'QUOTA_EXCEEDED' &&
+          quotaReadableWrites === 1;
+        recordTest(
+          13,
+          'Data lama tetap terbaca saat storage penuh',
+          test13Pass,
+          test13Pass
+            ? 'getItem() berhasil memulihkan data lama; kegagalan setItem() tidak menghalangi pembacaan.'
+            : `load=${quotaReadableLoad.code}, save=${quotaReadableSave.code}, writes=${quotaReadableWrites}.`,
+          true
+        );
+
+        // 14. Kegagalan baca bukan berarti storage kosong dan tidak mengganti appState.
+        const beforeReadFailureState = appState;
+        _storageBackend = {
+          getItem() { throw new DOMException('Read ditolak', 'SecurityError'); },
+          setItem() { throw new Error('Tidak boleh ada write setelah read gagal'); },
+          removeItem() {}
+        };
+        const failedReadPresence = hasStoredState();
+        const failedReadLoad = loadState({ silent: true, commitToAppState: true });
+        const test14Pass =
+          failedReadPresence === null &&
+          failedReadLoad.ok === false &&
+          failedReadLoad.code === 'STORAGE_READ_ERROR' &&
+          appState === beforeReadFailureState &&
+          _persistenceStatus.preserveExistingStorage === true;
+        recordTest(
+          14,
+          'Kegagalan baca tidak dianggap storage kosong',
+          test14Pass,
+          test14Pass
+            ? 'hasStoredState() menghasilkan null (status tidak diketahui), appState tidak diganti dan proteksi data aktif.'
+            : `presence=${String(failedReadPresence)}, load=${failedReadLoad.code}.`,
+          true
+        );
+
+        // 15. Autosave tidak menulis saat status penyimpanan belum aman.
+        const protectedRaw = JSON.stringify({ preserved: 'DO NOT OVERWRITE' });
+        let protectedWriteCount = 0;
+        _storageBackend = {
+          getItem() { return protectedRaw; },
+          setItem() { protectedWriteCount += 1; },
+          removeItem() {}
+        };
+        _persistenceStatus.preserveExistingStorage = true;
+        _persistenceStatus.available = false;
+        const scheduledWhileUnsafe = scheduleAutosave();
+        const flushedWhileUnsafe = flushAutosave();
+        await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DEBOUNCE_MS + 80));
+        const test15Pass =
+          scheduledWhileUnsafe === false &&
+          flushedWhileUnsafe.code === 'AUTOSAVE_BLOCKED_UNSAFE_STORAGE' &&
+          protectedWriteCount === 0 &&
+          protectedRaw === JSON.stringify({ preserved: 'DO NOT OVERWRITE' });
+        recordTest(
+          15,
+          'Autosave ditahan saat storage bermasalah',
+          test15Pass,
+          test15Pass
+            ? 'Tidak ada timer autosave maupun setItem(); payload lama pada adapter tetap tidak berubah.'
+            : `scheduled=${scheduledWhileUnsafe}, flush=${flushedWhileUnsafe.code}, writes=${protectedWriteCount}.`,
+          true
+        );
+
+        // 16. Timestamp ISO yang benar diterima.
+        const validTimestamps = [
+          '2024-02-29T12:00:00Z',
+          '2026-11-27T12:00:00+07:00'
+        ];
+        const validTimestampPass = validTimestamps.every((value) => _isValidIsoTimestamp(value));
+        recordTest(
+          16,
+          'Validasi timestamp valid',
+          validTimestampPass,
+          validTimestampPass
+            ? 'Tanggal kabisat dan timestamp dengan offset +07:00 diterima.'
+            : 'Satu atau lebih timestamp valid ditolak.'
+        );
+
+        // 17. Timestamp kalender/jam/zona waktu yang tidak valid ditolak.
+        const invalidTimestamps = [
+          '2026-02-30T12:00:00Z',
+          '2026-13-01T12:00:00Z',
+          '2026-11-27T25:00:00Z',
+          '2026-11-27T12:00:00+24:00',
+          '2026-11-27T12:00:00+14:01',
+          '2026-11-27T12:60:00Z',
+          '2026-11-27T12:00:60Z'
+        ];
+        const invalidTimestampPass = invalidTimestamps.every((value) => !_isValidIsoTimestamp(value));
+        recordTest(
+          17,
+          'Validasi timestamp tidak valid',
+          invalidTimestampPass,
+          invalidTimestampPass
+            ? 'Tanggal mustahil, bulan/jam/menit/detik di luar rentang, dan offset zona waktu berlebih ditolak.'
+            : 'Ada timestamp tidak valid yang masih diterima.'
+        );
+
+        // 18. Setiap koleksi menolak elemen non-plain-object; normalisasi tidak memfilter.
+        const collectionKeysForTest = ['wallets', 'transactions', 'budgets', 'bills', 'dreams', 'customCategories'];
+        let collectionRejections = 0;
+        for (const key of collectionKeysForTest) {
+          const invalidCollectionState = createDefaultState();
+          invalidCollectionState[key] = [{ id: 'valid' }, 'string', 42, null];
+          const validationResult = validateState(invalidCollectionState);
+          let normalizationRejected = false;
+          try {
+            normalizeState(invalidCollectionState);
+          } catch (_) {
+            normalizationRejected = true;
+          }
+          if (!validationResult.isValid && validationResult.errors.some((error) => error.includes(`${key}[1]`)) &&
+              normalizationRejected) {
+            collectionRejections += 1;
+          }
+        }
+        const test18Pass = collectionRejections === collectionKeysForTest.length;
+        recordTest(
+          18,
+          'Validasi lima koleksi array keuangan',
+          test18Pass,
+          `${collectionRejections}/${collectionKeysForTest.length} koleksi menolak elemen string/angka/null dan membatalkan normalisasi tanpa filter().`
+        );
+
+        // 19. Payload mentah dengan elemen koleksi invalid tetap ada di storage.
+        const invalidRawState = createDefaultState();
+        invalidRawState.wallets = [{ id: 'wallet-ok' }, 'corrupt-item', null];
+        const invalidRawPayload = JSON.stringify(invalidRawState);
+        let invalidRawWrites = 0;
+        _storageBackend = {
+          getItem(key) { return key === STORAGE_KEY ? invalidRawPayload : null; },
+          setItem() { invalidRawWrites += 1; },
+          removeItem() {}
+        };
+        const invalidRawLoad = loadState({ silent: true, commitToAppState: false });
+        const invalidRawAfter = _storageBackend.getItem(STORAGE_KEY);
+        const test19Pass =
+          invalidRawLoad.ok === false &&
+          invalidRawLoad.code === 'INVALID_SCHEMA' &&
+          invalidRawAfter === invalidRawPayload &&
+          invalidRawWrites === 0 &&
+          _persistenceStatus.preserveExistingStorage === true;
+        recordTest(
+          19,
+          'Data mentah dipertahankan saat validasi gagal',
+          test19Pass,
+          test19Pass
+            ? 'Payload asli tidak diubah; tidak ada setItem/removeItem dan autosave dilindungi.'
+            : `load=${invalidRawLoad.code}, writes=${invalidRawWrites}, unchanged=${invalidRawAfter === invalidRawPayload}.`,
+          true
+        );
+
+        // Tahap 4: seluruh tes berikut memakai backend in-memory terisolasi.
+        _persistenceStatus.available = true;
+        _persistenceStatus.preserveExistingStorage = false;
+        _persistenceStatus.lastError = null;
+        _storageBackend = isolatedBackend;
+        // 20. Pengguna baru diarahkan ke onboarding.
+        const freshForOnboarding = createDefaultState();
+        recordTest(20, 'Pengguna baru melihat onboarding',
+          shouldShowOnboarding(freshForOnboarding) === true,
+          'onboardingCompleted=false menghasilkan onboarding tampil.');
+        // 21. Pengguna lama langsung ke aplikasi.
+        const existingForOnboarding = createDefaultState();
+        existingForOnboarding.ui.onboardingCompleted = true;
+        recordTest(21, 'Pengguna lama melewati onboarding',
+          shouldShowOnboarding(existingForOnboarding) === false,
+          'onboardingCompleted=true tidak menampilkan onboarding.');
+        // 22. Navigasi empat langkah dan tombol kembali.
+        const stepBefore = _onboardingStep;
+        const navOk = setOnboardingStep('profile') && _onboardingStep === 'profile' &&
+          setOnboardingStep('complete') && _onboardingStep === 'complete';
+        setOnboardingStep(stepBefore);
+        recordTest(22, 'Navigasi onboarding tanpa lisensi',
+          navOk && ONBOARDING_STEPS.length === 3 && !ONBOARDING_STEPS.includes('license'),
+          'Alur onboarding hanya welcome, profile, complete.');
+        // 23. Nama kosong.
+        recordTest(23, 'Validasi nama kosong',
+          validateOnboardingProfile({ name: ' ', email: '', monthlyIncome: '' }).code === 'NAME_REQUIRED',
+          'Nama kosong ditolak.');
+        // 24. Email tidak valid.
+        recordTest(24, 'Validasi format email',
+          validateOnboardingProfile({ name: 'Uji', email: 'bukan-email', monthlyIncome: '' }).code === 'INVALID_EMAIL',
+          'Email opsional; jika diisi harus memiliki format email yang wajar.');
+        // 25. Income invalid.
+        recordTest(25, 'Validasi penghasilan bulanan',
+          validateOnboardingProfile({ name: 'Uji', email: '', monthlyIncome: '-1' }).code === 'INVALID_INCOME' &&
+          validateOnboardingProfile({ name: 'Uji', email: '', monthlyIncome: 'abc' }).code === 'INVALID_INCOME',
+          'Nilai negatif dan non-angka ditolak; kolom kosong dianggap nol.');
+        // 26–28. Tidak ada verifikasi lisensi dalam onboarding pengguna.
+        recordTest(26, 'Onboarding tidak memuat kontrol lisensi',
+          !ONBOARDING_STEPS.includes('license') && !document.getElementById('onboarding-license-key'),
+          'Tidak ada input, demo key, atau tombol aktivasi lisensi pada flow pengguna.');
+        recordTest(27, 'Akun baru tidak membuat dompet dummy',
+          createDefaultState().wallets.length === 0,
+          'State awal tidak berisi dompet atau saldo seed.');
+        recordTest(28, 'Akun baru tidak membuat transaksi dummy',
+          createDefaultState().transactions.length === 0,
+          'State awal tidak berisi transaksi seed.');
+        // 29. completeOnboarding memperbarui profil.
+        appState = createDefaultState();
+        const onboardProfile = { name: 'Pengguna QA', email: 'qa@example.com', monthlyIncome: 2500000 };
+        const completeResult = completeOnboarding({ profile: onboardProfile, silent: true });
+        recordTest(29, 'completeOnboarding memperbarui profil',
+          completeResult.ok && getState().profile.name === 'Pengguna QA' &&
+          getState().profile.email === 'qa@example.com' &&
+          getState().profile.monthlyIncome === 2500000,
+          'Profil disimpan melalui updateState() lalu saveState().',
+          true);
+        // 30. onboardingCompleted berubah true.
+        recordTest(30, 'completeOnboarding memperbarui onboardingCompleted',
+          getState().ui.onboardingCompleted === true,
+          'Flag onboardingCompleted hanya true setelah penulisan storage berhasil.',
+          true);
+        // 31. Data onboarding tersimpan.
+        const savedOnboarding = JSON.parse(_storageBackend.getItem(STORAGE_KEY) || '{}');
+        recordTest(31, 'Data onboarding tersimpan',
+          savedOnboarding.profile?.name === 'Pengguna QA' &&
+          savedOnboarding.ui?.onboardingCompleted === true,
+          'Payload pada storage in-memory memuat profil dan status selesai.',
+          true);
+        // 32. Reload tidak menampilkan onboarding.
+        const reloadOnboarding = loadState({ silent: true, commitToAppState: true });
+        recordTest(32, 'Onboarding tidak muncul setelah reload',
+          reloadOnboarding.ok && shouldShowOnboarding(reloadOnboarding.state) === false,
+          'State hasil load kembali menandai onboarding selesai.',
+          true);
+        // 33. Storage write failure harus rollback dan tidak menyelesaikan onboarding.
+        const savedBackendForFailure = _storageBackend;
+        _storageBackend = {
+          getItem() { return null; },
+          setItem() { const err = new Error('simulated write failure'); err.name = 'SecurityError'; throw err; },
+          removeItem() {}
+        };
+        _persistenceStatus.available = true;
+        _persistenceStatus.preserveExistingStorage = false;
+        appState = createDefaultState();
+        const failureResult = completeOnboarding({ profile: { name: 'Tidak Tersimpan' }, silent: true });
+        const failureSafe = !failureResult.ok && getState().ui.onboardingCompleted === false &&
+          getState().profile.name === '';
+        _storageBackend = savedBackendForFailure;
+        _persistenceStatus.available = true;
+        _persistenceStatus.preserveExistingStorage = false;
+        recordTest(33, 'Kegagalan Local Storage ditangani',
+          failureSafe,
+          'Simulasi SecurityError menyebabkan rollback; onboarding tidak ditandai selesai.',
+          true);
+        // 35-36. Tema dark/light tetap dapat diterapkan dan dikembalikan.
+        applyTheme('dark');
+        const darkOk = getActiveTheme() === 'dark';
+        applyTheme('light');
+        const lightOk = getActiveTheme() === 'light';
+        applyTheme(originalAppState.ui.theme);
+        recordTest(34, 'Tema dark tetap berfungsi', darkOk,
+          'applyTheme(dark) tetap bekerja; tema asli dipulihkan setelah uji.', true);
+        recordTest(35, 'Tema light tetap berfungsi', lightOk,
+          'applyTheme(light) tetap bekerja; tema asli dipulihkan setelah uji.', true);
+        // 36. Normalisasi state lama tanpa license tetap kompatibel.
+        const legacyState = createDefaultState();
+        delete legacyState.license;
+        const normalizedLegacy = normalizeState(legacyState);
+        recordTest(36, 'Kompatibilitas state lama tanpa license',
+          normalizedLegacy.license?.activated === false &&
+          validateState(normalizedLegacy).isValid,
+          'Properti lisensi ditambahkan dengan default tanpa mengubah data finansial lama.',
+          true);
+      } catch (unexpectedErr) {
+        console.error('[YUFA Finance] Error tak terduga saat pengujian Tahap 3:', unexpectedErr);
+        recordTest(0, 'Eksekusi Test Runner', false, unexpectedErr.message || 'Error tak terduga');
+      } finally {
+        // Pulihkan backend, flag proteksi, state asli, dan Local Storage asli
+        scheduleAutosave.cancel();
+        _storageBackend = originalBackend;
+        Object.assign(_persistenceStatus, originalPersistenceStatus);
+
+        // Tidak ada pemulihan dengan setItem/removeItem karena storage asli
+        // sejak awal tidak pernah dipakai sebagai backend pengujian.
+        try {
+          const actualStorage = originalBackend || (typeof window !== 'undefined' ? window.localStorage : null);
+          const rawAfterTests = actualStorage ? actualStorage.getItem(STORAGE_KEY) : null;
+          const originalUnchanged = rawAfterTests === originalRawStorage;
+          recordTest(
+            37,
+            'Memastikan pengujian tidak mengubah storage asli',
+            originalUnchanged,
+            originalUnchanged
+              ? 'Seluruh pengujian memakai adapter in-memory; nilai STORAGE_KEY asli tetap identik.'
+              : 'Nilai STORAGE_KEY pada storage asli berubah selama pengujian.'
+          );
+        } catch (verifyErr) {
+          recordTest(37, 'Memastikan pengujian tidak mengubah storage asli', false,
+            `Tidak dapat memverifikasi storage asli: ${verifyErr.message || verifyErr}`);
+        }
+
+        appState = normalizeState(originalAppState);
+        applyTheme(appState.ui.theme);
+        notifySubscribers(originalAppState, getState(), { reason: 'test-restore' });
+      }
+
+      const passedCount = report.filter((r) => r.passed).length;
+      const allPassed = passedCount === report.length && report.length === 37;
+
+      resultsContainer.innerHTML = `
+        <div class="rounded-xl border ${allPassed ? 'border-yufa-emerald/40 bg-yufa-emerald-soft' : 'border-yufa-danger/40 bg-yufa-danger-soft'} p-3 mb-3 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold ${allPassed ? 'text-yufa-emerald' : 'text-yufa-danger'}">
+            Hasil Pengujian Otomatis Tahap 3–4: ${passedCount}/${report.length} Lulus
+          </span>
+          ${YUFA_UI.badge({
+            label: allPassed ? 'SEMUA LULUS' : 'PERLU PERIKSA',
+            variant: allPassed ? 'emerald' : 'danger'
+          })}
+        </div>
+        <div class="space-y-2">
+          ${report
+            .map(
+              (item) => `
+                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3 flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-yufa-primary">
+                      ${item.no}. ${escapeHTML(item.title)}
+                    </p>
+                    <p class="mt-0.5 text-xs text-yufa-secondary leading-relaxed">
+                      ${escapeHTML(item.detail)}
+                    </p>
+                  </div>
+                  <div class="shrink-0">
+                    ${YUFA_UI.badge({
+                      label: item.passed ? 'LULUS' : 'GAGAL',
+                      variant: item.passed ? 'emerald' : 'danger'
+                    })}
+                  </div>
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    /**
+     * Merender Workbench Tahap 3 (mempertahankan seluruh komponen pengujian Tahap 2
+     * serta menambahkan State Inspector, kontrol State/Reset, dan 12-Point Test Runner).
+     */
+    function renderStage3Workbench() {
+      const mainEl = document.getElementById('app-main');
+      if (!mainEl) return;
+
+      if (typeof _workbenchStateUnsubscribe === 'function') {
+        _workbenchStateUnsubscribe();
+        _workbenchStateUnsubscribe = null;
+      }
+
+      const todayStr = getTodayDateString();
+      const currentState = getState();
+
+      const sampleCategoriesHtml = TRANSACTION_CATEGORIES.expense
+        .slice(0, 6)
+        .map((cat) => {
+          const meta = getCategoryMeta(cat, currentState, 'expense');
+          return `
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-yufa-elevated border border-yufa-border">
+              <span
+                class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style="background-color: ${meta.softBg}; color: ${meta.color};"
+              >
+                ${renderIcon(meta.icon, 'w-4 h-4')}
+              </span>
+              <span class="text-xs font-medium text-yufa-primary truncate">${escapeHTML(cat)}</span>
+            </div>
+          `;
+        })
+        .join('');
+
+      const walletTypesHtml = Object.values(WALLET_TYPES)
+        .map(
+          (wt) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-yufa-elevated border border-yufa-border text-xs font-medium text-yufa-primary">
+              <span style="color: ${wt.defaultColor};">${renderIcon(wt.icon, 'w-3.5 h-3.5')}</span>
+              <span>${escapeHTML(wt.shortLabel)}</span>
+            </span>
+          `
+        )
+        .join('');
+
+      mainEl.innerHTML = `
+        <div class="space-y-4 animate-yufa-in">
+
+          <!-- Kartu Status Fondasi Tahap 1–3 -->
+          ${YUFA_UI.card({
+            id: 'foundation-status-panel',
+            title: 'Tahap 3 — State Management & Local Storage',
+            subtitle: 'Single source of truth appState, validasi & normalisasi skema, versioning/migrasi, debounced autosave, integrasi tema, serta reset data terkonfirmasi.',
+            actionHtml: YUFA_UI.badge({ label: 'Tahap 3/14', variant: 'emerald', dot: true }),
+            contentHtml: `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
+                  <p class="text-xs text-yufa-secondary">Tanggal Lokal Aktif</p>
+                  <p class="mt-1 text-sm font-semibold text-yufa-primary">${escapeHTML(formatDateID(todayStr, 'full'))}</p>
+                </div>
+                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
+                  <p class="text-xs text-yufa-secondary">Tema Aktif (appState.ui.theme)</p>
+                  <p id="foundation-theme-label" class="mt-1 text-sm font-semibold text-yufa-emerald">${escapeHTML(THEME_CONFIG[getActiveTheme()].label)}</p>
+                </div>
+                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
+                  <p class="text-xs text-yufa-secondary">Status Library CDN</p>
+                  <p id="foundation-lib-status" class="mt-1 text-sm font-semibold text-yufa-primary">Memeriksa...</p>
+                </div>
+              </div>
+            `
+          })}
+
+          <!-- Panel Inspeksi & Kontrol State Management Tahap 3 -->
+          ${YUFA_UI.card({
+            id: 'wb3-state-panel',
+            title: 'Inspektor appState & Local Storage',
+            subtitle: `Storage Key: ${STORAGE_KEY} • Autosave Debounce: ${AUTOSAVE_DEBOUNCE_MS} ms`,
+            actionHtml: YUFA_UI.button({
+              id: 'wb3-run-tests',
+              label: 'Jalankan 37 Uji Tahap 3–4',
+              variant: 'primary',
+              size: 'sm',
+              icon: 'checkCircle'
+            }),
+            contentHtml: `
+              <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Versi Skema & Aplikasi</p>
+                    <p id="wb3-state-schema" class="mt-1 text-xs font-numeric font-semibold text-yufa-primary">v${currentState.meta.schemaVersion} • App ${escapeHTML(currentState.meta.appVersion)}</p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Sinkronisasi Tema</p>
+                    <p id="wb3-state-theme" class="mt-1 text-xs font-numeric font-semibold text-yufa-emerald">${escapeHTML(currentState.ui.theme)}</p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Profil Pengguna (appState.profile)</p>
+                    <p class="mt-1 text-xs font-semibold text-yufa-primary truncate">
+                      <span id="wb3-state-name">${escapeHTML(currentState.profile.name || '(Belum diisi)')}</span>
+                      •
+                      <span id="wb3-state-income" class="font-numeric text-yufa-emerald">${escapeHTML(formatRupiah(currentState.profile.monthlyIncome))}</span>
+                    </p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Status Penyimpanan & Last Saved</p>
+                    <p id="wb3-storage-status" class="mt-1 text-xs font-semibold text-yufa-info">-</p>
+                    <p id="wb3-state-saved-at" class="mt-0.5 text-[11px] font-numeric text-yufa-secondary truncate">${escapeHTML(currentState.meta.lastSavedAt || 'Belum tersimpan')}</p>
+                  </div>
+                </div>
+
+                <!-- Form Simulasi Update State Terkontrol -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  ${YUFA_UI.input({
+                    id: 'wb3-profile-name-input',
+                    label: 'Uji updateState() — Nama Profil',
+                    value: currentState.profile.name,
+                    placeholder: 'Masukkan nama contoh...'
+                  })}
+                  ${YUFA_UI.input({
+                    id: 'wb3-profile-income-input',
+                    label: 'Uji updateState() — Penghasilan Bulanan',
+                    prefix: 'Rp',
+                    value: currentState.profile.monthlyIncome > 0 ? String(currentState.profile.monthlyIncome) : '',
+                    placeholder: 'Contoh: 7500000 atau 7,5jt',
+                    numeric: true
+                  })}
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  ${YUFA_UI.button({
+                    id: 'wb3-btn-apply-profile',
+                    label: 'Perbarui State (Autosave)',
+                    variant: 'primary',
+                    size: 'sm',
+                    icon: 'edit'
+                  })}
+                  ${YUFA_UI.button({
+                    id: 'wb3-btn-save-now',
+                    label: 'Simpan Sekarang',
+                    variant: 'secondary',
+                    size: 'sm',
+                    icon: 'download'
+                  })}
+                  ${YUFA_UI.button({
+                    id: 'wb3-btn-reload',
+                    label: 'Muat Ulang dari Storage',
+                    variant: 'secondary',
+                    size: 'sm',
+                    icon: 'refresh'
+                  })}
+                  ${YUFA_UI.button({
+                    id: 'wb3-btn-reset',
+                    label: 'Reset Data (Konfirmasi)',
+                    variant: 'danger',
+                    size: 'sm',
+                    icon: 'trash'
+                  })}
+                </div>
+
+                <!-- Hasil Pengujian Otomatis Tahap 3–4 -->
+                <div id="wb3-test-results"></div>
+
+                <!-- Pratinjau Struktur JSON appState -->
+                <details class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                  <summary class="text-xs font-semibold text-yufa-secondary cursor-pointer select-none">
+                    Lihat Struktur JSON appState Terkini
+                  </summary>
+                  <pre id="wb3-json-preview" class="mt-2.5 text-[11px] font-numeric text-yufa-primary overflow-x-auto leading-relaxed">${escapeHTML(JSON.stringify(currentState, null, 2))}</pre>
+                </details>
+              </div>
+            `
+          })}
+
+          <!-- Panel Pengujian Financial Engine Tahap 5 -->
+          ${YUFA_UI.card({
+            id: 'wb5-financial-engine-panel',
+            title: 'Tahap 5 — Financial Engine',
+            subtitle: 'Pengujian perhitungan aset bersih, arus kas bulanan, batas pengeluaran harian, estimasi impian, dan skor kesehatan finansial. Semua uji memakai data simulasi dan tidak mengubah data pengguna.',
+            actionHtml: YUFA_UI.button({
+              id: 'wb5-run-tests',
+              label: 'Jalankan 17 Uji Financial Engine',
+              variant: 'primary',
+              size: 'sm',
+              icon: 'calculator'
+            }),
+            contentHtml: `
+              <div class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Saldo dompet</p>
+                    <p class="mt-1 text-xs font-semibold text-yufa-primary">Saldo dasar + transaksi yang valid</p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Transfer antar dompet</p>
+                    <p class="mt-1 text-xs font-semibold text-yufa-primary">Tidak mengubah total aset</p>
+                  </div>
+                </div>
+                <div id="wb5-test-results" aria-live="polite"></div>
+              </div>
+            `
+          })}
+
+          <!-- Panel Tahap 6 — Wallet Management -->
+          ${YUFA_UI.card({
+            id: 'wb6-wallet-panel',
+            title: 'Tahap 6 — Wallet Management',
+            subtitle: 'Kelola dompet tunai, rekening bank, e-wallet, tabungan, dan investasi. Saldo aktual dihitung dari saldo awal serta transaksi oleh Financial Engine.',
+            actionHtml: YUFA_UI.button({ id: 'wb6-add-wallet', label: 'Tambah Dompet', variant: 'primary', size: 'sm', icon: 'plus' }),
+            contentHtml: `
+              <div class="space-y-3">
+                <div id="wb6-wallet-management" class="space-y-3" aria-live="polite"></div>
+                <div class="rounded-xl bg-yufa-info-soft border border-yufa-info/20 p-3">
+                  <p class="text-xs font-semibold text-yufa-info">Perlindungan data</p>
+                  <p class="mt-1 text-[11px] text-yufa-secondary">Dompet yang masih dirujuk transaksi, tagihan, anggaran, atau impian tidak dapat dihapus. Ubah saldo awal dengan hati-hati karena nilai ini menjadi dasar perhitungan saldo aktual.</p>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[11px] text-yufa-secondary">Pengujian terisolasi · tidak mengubah data pengguna</p>
+                  ${YUFA_UI.button({ id: 'wb6-run-tests', label: 'Jalankan 18 Uji Tahap 6', variant: 'secondary', size: 'sm', icon: 'checkCircle' })}
+                </div>
+                <div id="wb6-test-results" aria-live="polite"></div>
+              </div>
+            `
+          })}
+
+
+          <!-- Panel Tahap 7 — Transaction Management -->
+          ${YUFA_UI.card({
+            id: 'wb7-transaction-panel',
+            title: 'Tahap 7 — Transaction Management',
+            subtitle: 'Catat pemasukan, pengeluaran, dan transfer. Setiap perubahan divalidasi dan saldo aktual dihitung ulang oleh Financial Engine.',
+            actionHtml: YUFA_UI.button({ id: 'wb7-add-transaction-top', label: 'Tambah Transaksi', variant: 'primary', size: 'sm', icon: 'plus' }),
+            contentHtml: `
+              <div class="space-y-3">
+                <div id="wb7-transaction-management" class="space-y-3" aria-live="polite"></div>
+                <div class="rounded-xl bg-yufa-info-soft border border-yufa-info/20 p-3">
+                  <p class="text-xs font-semibold text-yufa-info">Integritas saldo</p>
+                  <p class="mt-1 text-[11px] text-yufa-secondary">Saldo awal dompet tidak ditimpa. Pemasukan menambah saldo, pengeluaran mengurangi saldo, dan transfer memindahkan dana tanpa mengubah total aset. Transaksi yang menyebabkan saldo negatif ditolak.</p>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[11px] text-yufa-secondary">Pengujian terisolasi · tidak mengubah data pengguna</p>
+                  ${YUFA_UI.button({ id: 'wb7-run-tests', label: 'Jalankan 23 Uji Tahap 7', variant: 'secondary', size: 'sm', icon: 'checkCircle' })}
+                </div>
+                <div id="wb7-test-results" aria-live="polite"></div>
+              </div>
+            `
+          })}
+
+          <!-- Pengujian Interaktif Utilitas Finansial (Tahap 2 Dipertahankan) -->
+          ${YUFA_UI.card({
+            title: 'Uji Parser Nominal & Format Rupiah',
+            subtitle: 'Coba format: 25.000, Rp 1.500.000,50, 999.999.999.999.999, 50rb, 1,5jt, atau -15000',
+            contentHtml: `
+              <div class="space-y-3">
+                ${YUFA_UI.input({
+                  id: 'wb-amount-input',
+                  label: 'Input Nominal Mentah',
+                  prefix: 'Rp',
+                  value: '1.500.000,50',
+                  placeholder: 'Contoh: Rp 250.000 atau 999.999.999.999.999',
+                  numeric: true
+                })}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Hasil parseSmartAmount()</p>
+                    <p id="wb-parsed-raw" class="mt-1 text-sm font-numeric font-semibold text-yufa-primary break-all">-</p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Hasil formatRupiah()</p>
+                    <p id="wb-formatted-rp" class="mt-1 text-sm font-numeric font-semibold text-yufa-emerald break-all">-</p>
+                  </div>
+                  <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                    <p class="text-[11px] text-yufa-secondary">Mode Ringkas (Compact)</p>
+                    <p id="wb-formatted-compact" class="mt-1 text-sm font-numeric font-semibold text-yufa-info">-</p>
+                  </div>
+                </div>
+                <p id="wb-amount-status" class="text-xs text-yufa-secondary"></p>
+              </div>
+            `
+          })}
+
+          <!-- Pengujian Interaktif Toast, Haptic & Modal/Bottom Sheet (Tahap 2 Dipertahankan) -->
+          ${YUFA_UI.card({
+            title: 'Uji Notifikasi Toast & Sistem Modal',
+            subtitle: 'Termasuk Promise openConfirmDialog(), focus trap selaras Toast, tombol Escape, dan pemulihan scroll.',
+            contentHtml: `
+              <div class="space-y-3">
+                <div class="flex flex-wrap gap-2">
+                  ${YUFA_UI.button({ id: 'wb-toast-success', label: 'Toast Sukses', variant: 'primary', size: 'sm', icon: 'checkCircle' })}
+                  ${YUFA_UI.button({ id: 'wb-toast-error', label: 'Toast Error', variant: 'danger', size: 'sm', icon: 'alertCircle' })}
+                  ${YUFA_UI.button({ id: 'wb-toast-warning', label: 'Toast Peringatan', variant: 'secondary', size: 'sm', icon: 'alertTriangle' })}
+                  ${YUFA_UI.button({ id: 'wb-toast-info', label: 'Toast Info', variant: 'secondary', size: 'sm', icon: 'info' })}
+                  ${YUFA_UI.button({ id: 'wb-toast-undo', label: 'Toast + Aksi Undo', variant: 'secondary', size: 'sm', icon: 'undo' })}
+                </div>
+                ${YUFA_UI.divider({ label: 'Modal & Dialog' })}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${YUFA_UI.button({ id: 'wb-open-sheet', label: 'Buka Bottom Sheet / Modal', variant: 'secondary', icon: 'plus', fullWidth: true })}
+                  ${YUFA_UI.button({ id: 'wb-open-confirm', label: 'Buka Dialog Konfirmasi', variant: 'danger', icon: 'trash', fullWidth: true })}
+                </div>
+              </div>
+            `
+          })}
+
+          <!-- Pratinjau Komponen Design System & Ikon Kategori (Tahap 2 Dipertahankan) -->
+          ${YUFA_UI.card({
+            title: 'Pratinjau Komponen & Sistem Ikon',
+            subtitle: 'Seluruh komponen mengikuti token Dark/Light Mode dan siap dipakai di Tahap 4–14.',
+            contentHtml: `
+              <div class="space-y-4">
+                <div class="flex flex-wrap gap-2">
+                  ${YUFA_UI.badge({ label: 'Pemasukan', variant: 'emerald', icon: 'arrowDownLeft' })}
+                  ${YUFA_UI.badge({ label: 'Pengeluaran', variant: 'danger', icon: 'arrowUpRight' })}
+                  ${YUFA_UI.badge({ label: 'Transfer', variant: 'info', icon: 'arrowLeftRight' })}
+                  ${YUFA_UI.badge({ label: 'Waspada 82%', variant: 'warning', dot: true })}
+                  ${YUFA_UI.badge({ label: 'Netral', variant: 'neutral' })}
+                </div>
+
+                <div class="space-y-3">
+                  ${YUFA_UI.progressBar({ value: 65, max: 100, variant: 'emerald', labelLeft: 'Contoh Progress Impian', showPercent: true })}
+                  ${YUFA_UI.progressBar({ value: 120, max: 100, variant: 'danger', labelLeft: 'Contoh Anggaran Melebihi Batas (ARIA Clamped)', labelRight: '120% (Rp 1.200.000 / Rp 1.000.000)' })}
+                </div>
+
+                ${YUFA_UI.divider({ label: 'Mapping Ikon Kategori & Jenis Dompet' })}
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${sampleCategoriesHtml}
+                </div>
+
+                <div class="flex flex-wrap gap-2 pt-1">
+                  ${walletTypesHtml}
+                </div>
+
+                ${YUFA_UI.divider({ label: 'Loading & Empty State' })}
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  ${YUFA_UI.loadingState({ variant: 'skeleton', lines: 3, label: 'Contoh kerangka muat' })}
+                  ${YUFA_UI.emptyState({
+                    icon: 'inbox',
+                    title: 'Belum Ada Transaksi',
+                    description: 'Komponen empty state reusable untuk daftar transaksi, impian, dan grafik kosong.'
+                  })}
+                </div>
+              </div>
+            `
+          })}
+
+        </div>
+      `;
+
+      // Berlangganan perubahan appState agar inspektor selalu sinkron secara real-time
+      _workbenchStateUnsubscribe = subscribe((latestState) => {
+        updateStage3StateInspector(latestState);
+        renderTransactionManagementPanel();
+      }, { immediate: true });
+
+      bindStage3WorkbenchEvents();
+      renderWalletManagementPanel();
+      renderTransactionManagementPanel();
+    }
+
+    function bindStage3WorkbenchEvents() {
+      const bindClick = (id, handler) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', handler);
+      };
+
+      bindClick('wb6-add-wallet', () => openWalletEditor());
+      bindClick('wb7-add-transaction-top', () => openTransactionEditor());
+      bindClick('wb7-run-tests', () => {
+        const container = document.getElementById('wb7-test-results');
+        if (!container) return;
+        const report = runStage7AutomatedTests();
+        const allPassed = report.failed === 0;
+        container.innerHTML = `
+          <div class="rounded-xl border ${allPassed ? 'border-yufa-emerald/40 bg-yufa-emerald-soft' : 'border-yufa-danger/40 bg-yufa-danger-soft'} p-3 mb-3 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold ${allPassed ? 'text-yufa-emerald' : 'text-yufa-danger'}">Transaction Management: ${report.passed}/${report.total} Uji Lulus</span>
+            ${YUFA_UI.badge({ label: allPassed ? 'SEMUA LULUS' : 'PERLU PERIKSA', variant: allPassed ? 'emerald' : 'danger' })}
+          </div>
+          <div class="space-y-2">${report.tests.map((item, index) => `
+            <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3 flex items-start justify-between gap-3">
+              <div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${index + 1}. ${escapeHTML(item.name)}</p><p class="mt-0.5 text-xs text-yufa-secondary">${escapeHTML(item.detail)}</p></div>
+              <div class="shrink-0">${YUFA_UI.badge({ label: item.passed ? 'LULUS' : 'GAGAL', variant: item.passed ? 'emerald' : 'danger' })}</div>
+            </div>`).join('')}</div>`;
+        showToast(allPassed ? 'Seluruh pengujian Transaction Management lulus.' : 'Ada pengujian transaksi yang perlu diperiksa.', allPassed ? 'success' : 'warning');
+      });
+
+      bindClick('wb6-run-tests', () => {
+        const container = document.getElementById('wb6-test-results');
+        if (!container) return;
+        const report = runStage6AutomatedTests();
+        const allPassed = report.failed === 0;
+        container.innerHTML = `
+          <div class="rounded-xl border ${allPassed ? 'border-yufa-emerald/40 bg-yufa-emerald-soft' : 'border-yufa-danger/40 bg-yufa-danger-soft'} p-3 mb-3 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold ${allPassed ? 'text-yufa-emerald' : 'text-yufa-danger'}">Wallet Management: ${report.passed}/${report.total} Uji Lulus</span>
+            ${YUFA_UI.badge({ label: allPassed ? 'SEMUA LULUS' : 'PERLU PERIKSA', variant: allPassed ? 'emerald' : 'danger' })}
+          </div>
+          <div class="space-y-2">${report.tests.map((item, index) => `
+            <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3 flex items-start justify-between gap-3">
+              <div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${index + 1}. ${escapeHTML(item.name)}</p><p class="mt-0.5 text-xs text-yufa-secondary">${escapeHTML(item.detail)}</p></div>
+              <div class="shrink-0">${YUFA_UI.badge({ label: item.passed ? 'LULUS' : 'GAGAL', variant: item.passed ? 'emerald' : 'danger' })}</div>
+            </div>`).join('')}</div>
+        `;
+        showToast(allPassed ? 'Seluruh pengujian Wallet Management lulus.' : 'Ada pengujian Wallet Management yang perlu diperiksa.', allPassed ? 'success' : 'warning');
+      });
+
+      // --- Event Kontrol Tahap 3 ---
+      bindClick('wb3-run-tests', () => {
+        triggerHapticFeedback('light');
+        runStage3AutomatedTests();
+      });
+
+      bindClick('wb5-run-tests', () => {
+        triggerHapticFeedback('light');
+        const container = document.getElementById('wb5-test-results');
+        if (!container) return;
+        const report = runStage5AutomatedTests();
+        const allPassed = report.failed === 0;
+        container.innerHTML = `
+          <div class="rounded-xl border ${allPassed ? 'border-yufa-emerald/40 bg-yufa-emerald-soft' : 'border-yufa-danger/40 bg-yufa-danger-soft'} p-3 mb-3 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold ${allPassed ? 'text-yufa-emerald' : 'text-yufa-danger'}">Financial Engine: ${report.passed}/${report.total} Uji Lulus</span>
+            ${YUFA_UI.badge({ label: allPassed ? 'SEMUA LULUS' : 'PERLU PERIKSA', variant: allPassed ? 'emerald' : 'danger' })}
+          </div>
+          <div class="space-y-2">${report.tests.map((item, index) => `
+            <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3 flex items-start justify-between gap-3">
+              <div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${index + 1}. ${escapeHTML(item.name)}</p><p class="mt-0.5 text-xs text-yufa-secondary">${escapeHTML(item.detail)}</p></div>
+              <div class="shrink-0">${YUFA_UI.badge({ label: item.passed ? 'LULUS' : 'GAGAL', variant: item.passed ? 'emerald' : 'danger' })}</div>
+            </div>`).join('')}</div>
+        `;
+        showToast(allPassed ? 'Seluruh pengujian Financial Engine lulus.' : 'Ada pengujian Financial Engine yang perlu diperiksa.', allPassed ? 'success' : 'warning');
+      });
+
+      bindClick('wb3-btn-apply-profile', () => {
+        const nameInput = document.getElementById('wb3-profile-name-input');
+        const incomeInput = document.getElementById('wb3-profile-income-input');
+        const nextName = nameInput ? nameInput.value.trim() : '';
+        const rawIncome = incomeInput ? incomeInput.value.trim() : '';
+
+        let nextIncome = 0;
+        if (rawIncome !== '') {
+          const valCheck = validateFinancialAmount(rawIncome, { allowZero: true, allowNegative: false });
+          if (!valCheck.isValid) {
+            triggerHapticFeedback('error');
+            showToast(valCheck.error, 'error');
+            return;
+          }
+          nextIncome = valCheck.value;
+        }
+
+        const updated = updateState(
+          {
+            profile: {
+              name: nextName,
+              monthlyIncome: nextIncome
+            }
+          },
+          { reason: 'workbench-profile-update' }
+        );
+
+        if (updated) {
+          triggerHapticFeedback('success');
+          showToast('State profil diperbarui (autosave dijadwalkan 400 ms).', 'info');
+          setTimeout(() => {
+            updateStage3StateInspector();
+          }, AUTOSAVE_DEBOUNCE_MS + 60);
+        }
+      });
+
+      bindClick('wb3-btn-save-now', () => {
+        triggerHapticFeedback('light');
+        const res = saveState(appState, { force: true, notifySuccess: true });
+        if (res.ok) {
+          updateStage3StateInspector();
+        }
+      });
+
+      bindClick('wb3-btn-reload', () => {
+        triggerHapticFeedback('light');
+        const res = loadState({ silent: false, commitToAppState: true });
+        if (res.ok) {
+          const nameInput = document.getElementById('wb3-profile-name-input');
+          const incomeInput = document.getElementById('wb3-profile-income-input');
+          if (nameInput) nameInput.value = res.state.profile.name || '';
+          if (incomeInput) {
+            incomeInput.value =
+              res.state.profile.monthlyIncome > 0 ? String(res.state.profile.monthlyIncome) : '';
+          }
+          showToast(
+            res.source === 'storage'
+              ? 'State berhasil dimuat ulang dari Local Storage.'
+              : 'Local Storage kosong; default state dimuat.',
+            'info'
+          );
+        }
+      });
+
+      bindClick('wb3-btn-reset', async () => {
+        triggerHapticFeedback('warning');
+        const result = await resetAppData();
+        if (result.reset) {
+          const nameInput = document.getElementById('wb3-profile-name-input');
+          const incomeInput = document.getElementById('wb3-profile-income-input');
+          if (nameInput) nameInput.value = '';
+          if (incomeInput) incomeInput.value = '';
+        }
+      });
+
+      // --- Event Tahap 2 (Dipertahankan) ---
+      const amountInput = document.getElementById('wb-amount-input');
+      const parsedRawEl = document.getElementById('wb-parsed-raw');
+      const formattedRpEl = document.getElementById('wb-formatted-rp');
+      const formattedCompactEl = document.getElementById('wb-formatted-compact');
+      const statusEl = document.getElementById('wb-amount-status');
+
+      const updateAmountPreview = () => {
+        if (!amountInput) return;
+        const raw = amountInput.value;
+        const validation = validateFinancialAmount(raw, { allowZero: true, allowNegative: true });
+
+        if (!Number.isFinite(validation.value)) {
+          parsedRawEl.textContent = 'NaN (Tidak valid)';
+          formattedRpEl.textContent = '-';
+          formattedCompactEl.textContent = '-';
+          statusEl.textContent = validation.error;
+          statusEl.className = 'text-xs text-yufa-danger';
+        } else {
+          parsedRawEl.textContent = String(validation.value);
+          formattedRpEl.textContent = formatRupiah(validation.value);
+          formattedCompactEl.textContent = formatRupiah(validation.value, { compact: true });
+          statusEl.textContent = `Valid — ID contoh: ${generateId('tx')}`;
+          statusEl.className = 'text-xs text-yufa-emerald';
+        }
+      };
+
+      if (amountInput) {
+        updateAmountPreview();
+        amountInput.addEventListener('input', debounce(updateAmountPreview, 120));
+      }
+
+      bindClick('wb-toast-success', () => {
+        triggerHapticFeedback('success');
+        showToast('Nominal berhasil diverifikasi dengan format Rupiah.', 'success');
+      });
+
+      bindClick('wb-toast-error', () => {
+        triggerHapticFeedback('error');
+        showToast('Format input tidak valid. Periksa kembali angka Anda.', 'error');
+      });
+
+      bindClick('wb-toast-warning', () => {
+        triggerHapticFeedback('warning');
+        showToast('Pengeluaran mendekati batas anggaran harian.', 'warning');
+      });
+
+      bindClick('wb-toast-info', () => {
+        triggerHapticFeedback('light');
+        showToast('Tema tampilan tersinkronisasi melalui appState.ui.theme.', 'info');
+      });
+
+      bindClick('wb-toast-undo', () => {
+        triggerHapticFeedback('medium');
+        showToast('Contoh notifikasi hapus dengan tombol aksi Undo.', 'warning', {
+          duration: 5000,
+          actionLabel: 'Urungkan',
+          onAction: () => {
+            showToast('Callback Undo berhasil dipicu.', 'success');
+          }
+        });
+      });
+
+      bindClick('wb-open-sheet', () => {
+        triggerHapticFeedback('light');
+        openModal({
+          title: 'Contoh Bottom Sheet & Form',
+          subtitle: 'Tampil dari bawah pada perangkat mobile dan terpusat pada desktop.',
+          variant: 'sheet',
+          contentHtml: `
+            <div class="space-y-3.5">
+              ${YUFA_UI.select({
+                id: 'demo-sheet-category',
+                label: 'Kategori Pengeluaran',
+                options: TRANSACTION_CATEGORIES.expense,
+                value: 'Makanan & Minuman'
+              })}
+              ${YUFA_UI.input({
+                id: 'demo-sheet-amount',
+                label: 'Nominal Contoh',
+                prefix: 'Rp',
+                placeholder: '50.000',
+                numeric: true,
+                inputMode: 'decimal'
+              })}
+              ${YUFA_UI.textarea({
+                id: 'demo-sheet-note',
+                label: 'Catatan',
+                placeholder: 'Tulis catatan singkat...',
+                rows: 2
+              })}
+            </div>
+          `,
+          footerHtml: `
+            <div class="grid grid-cols-2 gap-2.5">
+              ${YUFA_UI.button({ id: 'demo-sheet-cancel', label: 'Tutup', variant: 'secondary', fullWidth: true })}
+              ${YUFA_UI.button({ id: 'demo-sheet-test', label: 'Uji Validasi', variant: 'primary', fullWidth: true })}
+            </div>
+          `,
+          onOpen: (panel) => {
+            if (!panel) return;
+            const cancelBtn = panel.querySelector('#demo-sheet-cancel');
+            const testBtn = panel.querySelector('#demo-sheet-test');
+            if (cancelBtn) cancelBtn.addEventListener('click', () => closeModal('cancel'));
+            if (testBtn) {
+              testBtn.addEventListener('click', () => {
+                const rawVal = panel.querySelector('#demo-sheet-amount')?.value || '';
+                const res = validateFinancialAmount(rawVal);
+                if (!res.isValid) {
+                  triggerHapticFeedback('error');
+                  showToast(res.error, 'error');
+                  return;
+                }
+                triggerHapticFeedback('success');
+                closeModal('submit');
+                showToast(`Validasi sukses: ${formatRupiah(res.value)}`, 'success');
+              });
+            }
+          }
+        });
+      });
+
+      bindClick('wb-open-confirm', async () => {
+        triggerHapticFeedback('light');
+        const confirmed = await openConfirmDialog({
+          title: 'Konfirmasi Contoh Dialog',
+          message: 'Uji tombol konfirmasi, batal, tombol X, klik backdrop, atau tekan Escape untuk memverifikasi Promise dan pemulihan fokus.',
+          confirmLabel: 'Ya, Konfirmasi',
+          cancelLabel: 'Batal',
+          variant: 'danger'
+        });
+
+        if (confirmed) {
+          showToast('Hasil Promise: true (Konfirmasi diterima).', 'success');
+        } else {
+          showToast('Hasil Promise: false (Konfirmasi dibatalkan / ditutup).', 'info');
+        }
+      });
+    }
+
+
+    /* =======================================================================
+       TAHAP 8 — DASHBOARD & FINANCIAL OVERVIEW
+       Dashboard produksi memakai Financial Engine + State Management.
+       ======================================================================= */
+
+    let _dashboardStateUnsubscribe = null;
+    let _dashboardBalanceVisible = true;
+
+    function _dashboardMoney(value) {
+      return _dashboardBalanceVisible ? formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0) : '••••••';
+    }
+
+    function _dashboardPercent(value) {
+      return Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}%` : '—';
+    }
+
+    function _dashboardDateTime(tx) {
+      const date = tx?.date ? formatDateID(tx.date) : 'Tanggal tidak diketahui';
+      const created = tx?.createdAt ? new Date(tx.createdAt) : null;
+      const time = created && Number.isFinite(created.getTime())
+        ? created.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      return time ? `${date} · ${time}` : date;
+    }
+
+    function getDashboardViewModel(state = getState()) {
+      const source = _isPlainObject(state) ? state : createDefaultState();
+      const netWorth = calculateNetWorth({ state: source });
+      const monthly = calculateMonthlySummary({ state: source });
+      const daily = calculateDailySpendingStatus({ state: source });
+      const health = calculateHealthScore({ state: source });
+      const wallets = getWalletOverview(source);
+      const recentTransactions = getTransactionOverview(source).slice(0, 8);
+      return Object.freeze({
+        netWorth,
+        monthly,
+        daily,
+        health,
+        wallets,
+        recentTransactions,
+        activeWalletCount: wallets.length
+      });
+    }
+
+    function _dashboardStatusMeta(status) {
+      if (status === 'healthy') return { label: 'Dalam batas wajar', icon: 'checkCircle', className: 'text-yufa-emerald', bg: 'bg-yufa-emerald-soft', border: 'border-yufa-emerald/20' };
+      if (status === 'warning') return { label: 'Mendekati batas', icon: 'alertTriangle', className: 'text-yufa-warning', bg: 'bg-yufa-warning-soft', border: 'border-yufa-warning/20' };
+      if (status === 'exceeded') return { label: 'Melebihi batas', icon: 'alertCircle', className: 'text-yufa-danger', bg: 'bg-yufa-danger-soft', border: 'border-yufa-danger/20' };
+      return { label: 'Batas belum ditentukan', icon: 'info', className: 'text-yufa-secondary', bg: 'bg-yufa-elevated', border: 'border-yufa-border' };
+    }
+
+    function _dashboardHealthMeta(score) {
+      if (score === null || score === undefined) return { className: 'text-yufa-secondary', bg: 'bg-yufa-elevated', border: 'border-yufa-border' };
+      if (score >= 80) return { className: 'text-yufa-emerald', bg: 'bg-yufa-emerald-soft', border: 'border-yufa-emerald/20' };
+      if (score >= 60) return { className: 'text-yufa-info', bg: 'bg-yufa-info-soft', border: 'border-yufa-info/20' };
+      if (score >= 40) return { className: 'text-yufa-warning', bg: 'bg-yufa-warning-soft', border: 'border-yufa-warning/20' };
+      return { className: 'text-yufa-danger', bg: 'bg-yufa-danger-soft', border: 'border-yufa-danger/20' };
+    }
+
+    function buildDashboardHTML(state = getState()) {
+      const vm = getDashboardViewModel(state);
+      const monthLabel = INDONESIAN_MONTHS[Number(vm.monthly.month.slice(5, 7)) - 1] || vm.monthly.month;
+      const dailyMeta = _dashboardStatusMeta(vm.daily.status);
+      const healthMeta = _dashboardHealthMeta(vm.health.score);
+      const spendingRatio = vm.daily.utilization === null ? 0 : Math.min(100, Math.max(0, vm.daily.utilization));
+      const netPositive = vm.monthly.netCashflow >= 0;
+      const savingsText = vm.monthly.savingsRate === null ? '—' : _dashboardPercent(vm.monthly.savingsRate);
+
+      return `
+        <div class="space-y-4 animate-yufa-in">
+          <section class="yufa-dashboard-hero rounded-2xl border border-yufa-border p-4 sm:p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-yufa-secondary">${escapeHTML(INDONESIAN_DAYS[new Date().getDay()])}, ${escapeHTML(formatDateID(vm.netWorth.asOf || getTodayDateString()))}</p>
+                <h2 class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-yufa-primary">Ringkasan Keuangan</h2>
+                <p class="mt-1 text-xs sm:text-sm text-yufa-secondary">Kondisi finansial Anda berdasarkan data aktual YUFA Finance.</p>
+              </div>
+              <button id="dashboard-balance-toggle" type="button" class="touch-target shrink-0 rounded-xl border border-yufa-border bg-yufa-surface/70 text-yufa-secondary hover:text-yufa-primary flex items-center justify-center" aria-label="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}" title="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}">
+                ${renderIcon(_dashboardBalanceVisible ? 'eye' : 'eyeOff', 'w-5 h-5')}
+              </button>
+            </div>
+            <div class="mt-5">
+              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">Total Kekayaan Bersih</p>
+              <p id="dashboard-net-worth" class="mt-1 text-3xl sm:text-4xl font-extrabold yufa-dashboard-number ${vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.netWorth.netWorth)}</p>
+              <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
+                <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">${vm.netWorth.walletCount} dompet aktif</span>
+                <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">Saldo seluruh dompet: ${_dashboardMoney(vm.netWorth.totalAssets)}</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="grid grid-cols-2 gap-3">
+            <article class="yufa-dashboard-card p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] font-semibold text-yufa-secondary">Pemasukan ${escapeHTML(monthLabel)}</p>
+                <span class="w-8 h-8 rounded-lg bg-yufa-emerald-soft text-yufa-emerald flex items-center justify-center">${renderIcon('arrowDownLeft','w-4 h-4')}</span>
+              </div>
+              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-emerald">${_dashboardMoney(vm.monthly.income)}</p>
+              <p class="mt-1 text-[10px] text-yufa-secondary">${vm.monthly.incomeCount} transaksi valid</p>
+            </article>
+            <article class="yufa-dashboard-card p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] font-semibold text-yufa-secondary">Pengeluaran ${escapeHTML(monthLabel)}</p>
+                <span class="w-8 h-8 rounded-lg bg-yufa-danger-soft text-yufa-danger flex items-center justify-center">${renderIcon('arrowUpRight','w-4 h-4')}</span>
+              </div>
+              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-danger">${_dashboardMoney(vm.monthly.expense)}</p>
+              <p class="mt-1 text-[10px] text-yufa-secondary">${vm.monthly.expenseCount} transaksi valid</p>
+            </article>
+          </section>
+
+          <section class="yufa-dashboard-card p-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-yufa-primary">Arus Kas Bulan Ini</p>
+                <p class="mt-0.5 text-[11px] text-yufa-secondary">Transfer internal dan transaksi tidak valid dikecualikan.</p>
+              </div>
+              <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${netPositive ? 'bg-yufa-emerald-soft text-yufa-emerald' : 'bg-yufa-danger-soft text-yufa-danger'}">${netPositive ? 'Surplus' : 'Defisit'}</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div><p class="text-[10px] text-yufa-secondary">Selisih</p><p class="mt-1 text-sm font-bold yufa-dashboard-number ${netPositive ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.monthly.netCashflow)}</p></div>
+              <div><p class="text-[10px] text-yufa-secondary">Rasio pengeluaran</p><p class="mt-1 text-sm font-bold yufa-dashboard-number text-yufa-primary">${vm.monthly.income > 0 ? _dashboardPercent((vm.monthly.expense / vm.monthly.income) * 100) : '—'}</p></div>
+              <div><p class="text-[10px] text-yufa-secondary">Savings rate</p><p class="mt-1 text-sm font-bold yufa-dashboard-number ${vm.monthly.savingsRate !== null && vm.monthly.savingsRate < 0 ? 'text-yufa-danger' : 'text-yufa-primary'}">${savingsText}</p></div>
+            </div>
+          </section>
+
+          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <article class="yufa-dashboard-card p-4">
+              <div class="flex items-start justify-between gap-3">
+                <div><p class="text-xs font-bold text-yufa-primary">Pengeluaran Hari Ini</p><p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeHTML(formatDateID(vm.daily.date))}</p></div>
+                <span class="w-8 h-8 rounded-lg ${dailyMeta.bg} ${dailyMeta.className} flex items-center justify-center">${renderIcon(dailyMeta.icon,'w-4 h-4')}</span>
+              </div>
+              <p class="mt-3 text-xl font-bold yufa-dashboard-number text-yufa-primary">${_dashboardMoney(vm.daily.spent)}</p>
+              <div class="mt-3 ${dailyMeta.bg} ${dailyMeta.border} border rounded-xl p-3">
+                <div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">${vm.daily.dailyBudget > 0 ? 'Batas harian' : 'Anggaran harian'}</span><span class="font-bold ${dailyMeta.className}">${vm.daily.dailyBudget > 0 ? _dashboardMoney(vm.daily.dailyBudget) : 'Belum ditentukan'}</span></div>
+                ${vm.daily.dailyBudget > 0 ? `<div class="mt-2 yufa-dashboard-progress"><span style="width:${spendingRatio}%;background:var(--yufa-${vm.daily.status === 'exceeded' ? 'danger' : vm.daily.status === 'warning' ? 'warning' : 'emerald'});"></span></div>
+                <div class="mt-2 flex justify-between gap-2 text-[10px]"><span class="${dailyMeta.className} font-semibold">${escapeHTML(dailyMeta.label)}</span><span class="text-yufa-secondary">${vm.daily.remaining >= 0 ? `Sisa ${_dashboardMoney(vm.daily.remaining)}` : `Melebihi ${_dashboardMoney(Math.abs(vm.daily.remaining))}`}</span></div>` : `<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada batas pengeluaran harian dari budget yang tersedia.</p>`}
+              </div>
+            </article>
+
+            <article class="yufa-dashboard-card p-4">
+              <div class="flex items-start justify-between gap-3">
+                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Analisis berdasarkan data keuangan bulan ini</p></div>
+                <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
+              </div>
+              <div class="mt-4 flex items-center gap-4">
+                <div class="relative w-20 h-20 rounded-full flex items-center justify-center shrink-0" role="img" aria-label="Kesehatan keuangan ${vm.health.score} persen" style="background:conic-gradient(var(--yufa-emerald) ${(vm.health.score || 0) * 3.6}deg,var(--yufa-elevated) 0deg)">
+                  <div class="w-[66px] h-[66px] rounded-full bg-yufa-surface flex flex-col items-center justify-center"><p class="text-xl font-extrabold yufa-dashboard-number ${healthMeta.className}">${vm.health.score}%</p><p class="text-[9px] text-yufa-secondary">Skor</p></div>
+                </div>
+                <div class="min-w-0 flex-1"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(vm.health.label)}</p><p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${vm.health.isProvisional ? 'Skor awal sementara; belum ada indikator yang dapat dinilai.' : `Cakupan indikator terukur: ${vm.health.coverage}% dari bobot penilaian.`}</p></div>
+              </div>
+              <div class="mt-4 space-y-2 border-t border-yufa-border pt-3">
+                <p class="text-[11px] font-bold text-yufa-primary">Analisis kondisi</p>
+                ${[
+                  ['Tabungan & arus kas', vm.health.components.savings, 50],
+                  ['Kepatuhan anggaran', vm.health.components.budget, 30],
+                  ['Ketepatan tagihan', vm.health.components.bills, 20]
+                ].map(([label, component, max]) => component.score === null
+                  ? '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + label + '</span><span class="text-yufa-secondary">Belum ada data</span></div>'
+                  : '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + label + '</span><span class="font-semibold text-yufa-primary">' + Math.round(component.score / max * 100) + '%</span></div>'
+                ).join('')}
+              </div>
+              <div class="mt-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                <p class="text-[11px] font-bold text-yufa-primary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).headline)}</p>
+                <p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).message)}</p>
+                <ul class="mt-2 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).advice.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+              </div>
+              <div class="mt-3">
+                <p class="text-[11px] font-bold text-yufa-primary">Tips & trik finansial</p>
+                <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+              </div>
+            </article>
+          </section>
+
+          <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills">
+            <div class="flex items-center justify-between gap-2">
+              <div><p class="text-xs font-bold text-yufa-primary">Tagihan Rutin</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Pantau tagihan aktif, jatuh tempo, dan pembayaran.</p></div>
+              <button type="button" data-dashboard-nav="bills" class="yufa-dashboard-action">${renderIcon('receipt','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+            </div>
+            ${(() => {
+              const billVm = getBillOverview(state);
+              const overdue = billVm.filter(b => b.status === 'overdue').length;
+              const todayBills = billVm.filter(b => b.status === 'today').length;
+              const upcoming = billVm.filter(b => b.status === 'upcoming').sort((a,b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))).slice(0,2);
+              return `<div class="mt-3 grid grid-cols-3 gap-2">
+                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><p class="text-[9px] text-yufa-secondary">Aktif</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-primary">${billVm.filter(b => b.effectiveActive).length}</p></div>
+                <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Terlambat</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${overdue}</p></div>
+                <div class="rounded-xl bg-yufa-warning-soft border border-yufa-warning/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Hari ini</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-warning">${todayBills}</p></div>
+              </div>
+              ${upcoming.length ? `<div class="mt-3 space-y-2">${upcoming.map(b => `<div class="flex items-center justify-between gap-2 rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><div class="min-w-0"><p class="text-[11px] font-bold text-yufa-primary truncate">${escapeHTML(b.title)}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatDateID(b.nextDueDate))}</p></div><p class="text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(b.amount))}</p></div>`).join('')}</div>` : `<p class="mt-3 text-[10px] text-yufa-secondary">Belum ada tagihan aktif mendatang.</p>`}`;
+            })()}
+          </section>
+
+          <section class="yufa-dashboard-card p-4">
+            <div class="flex items-center justify-between gap-2">
+              <div><p class="text-xs font-bold text-yufa-primary">Dompet</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Semua ${vm.wallets.length} dompet terdaftar</p></div>
+              <button type="button" data-dashboard-nav="wallets" class="yufa-dashboard-action">${renderIcon('wallet','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+            </div>
+            ${vm.wallets.length ? `<div class="mt-3 space-y-2">${vm.wallets.map(wallet => {
+              const meta = getWalletTypeMeta(wallet.type);
+              const color = wallet.color || meta.defaultColor;
+              return `<div class="flex items-center gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon,'w-4 h-4')}</span>
+                <div class="min-w-0 flex-1"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · ${wallet.transactionCount} transaksi</p></div>
+                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${_dashboardMoney(wallet.currentBalance)}</p>
+              </div>`;
+            }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet untuk mulai melihat saldo aktual dan kondisi kekayaan bersih.' })}
+          </section>
+
+          <section class="yufa-dashboard-card p-4">
+            <div class="flex items-center justify-between gap-2">
+              <div><p class="text-xs font-bold text-yufa-primary">Transaksi Terbaru</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Maksimal 8 transaksi valid terbaru.</p></div>
+              <button type="button" data-dashboard-nav="transactions" class="yufa-dashboard-action">${renderIcon('chevronRight','w-3.5 h-3.5 inline mr-1')} Lihat semua</button>
+            </div>
+            ${vm.recentTransactions.length ? `<div class="mt-3 space-y-2">${vm.recentTransactions.map(tx => {
+              const source = vm.wallets.find(w => String(w.id) === String(tx.walletId));
+              const target = vm.wallets.find(w => String(w.id) === String(tx.toWalletId));
+              const meta = getCategoryMeta(tx.category, state, tx.type);
+              const typeMeta = TRANSACTION_TYPES[tx.type] || TRANSACTION_TYPES.expense;
+              const title = tx.note || tx.category || typeMeta.label;
+              return `<div class="flex items-start gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
+                <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(title)}</p><p class="text-xs font-bold yufa-dashboard-number whitespace-nowrap ${typeMeta.key === 'income' ? 'text-yufa-emerald' : typeMeta.key === 'expense' ? 'text-yufa-danger' : 'text-yufa-info'}">${typeMeta.sign} ${_dashboardMoney(tx.amount)}</p></div>
+                  <p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(meta.type === 'transfer' ? 'Transfer' : typeMeta.label)} · ${escapeHTML(tx.category || '')} · ${escapeHTML(_dashboardDateTime(tx))}</p>
+                  <p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type === 'transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
+                </div>
+              </div>`;
+            }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'inbox', title: 'Belum Ada Transaksi', description: 'Belum ada aktivitas transaksi valid. Tambahkan pemasukan, pengeluaran, atau transfer untuk melihat aktivitas di sini.' })}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderDashboardPage(state = getState()) {
+      const main = document.getElementById('app-main');
+      if (!main) return;
+      main.innerHTML = buildDashboardHTML(state);
+      main.querySelector('#dashboard-balance-toggle')?.addEventListener('click', () => {
+        _dashboardBalanceVisible = !_dashboardBalanceVisible;
+        renderDashboardPage(getState());
+      });
+      main.querySelectorAll('[data-dashboard-nav]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const target = button.getAttribute('data-dashboard-nav');
+          if (target === 'wallets') {
+            navigateToPage('wallets');
+          } else if (target === 'transactions') {
+            navigateToPage('transactions');
+          } else if (target === 'bills') {
+            openBillsPage();
+          }
+        });
+      });
+    }
+
+
+    /* =======================================================================
+       TAHAP 12 — SMART PASTE SYSTEM (local-only drafts; no auto mutation)
+       ======================================================================= */
+    const SMART_PASTE_LIMIT = 50000;
+    let _smartPasteDrafts = [];
+    let _smartPasteInput = '';
+
+    function normalizeSmartPasteInput(value) {
+      return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
+    }
+    function splitSmartPasteLines(value) {
+      return normalizeSmartPasteInput(value).split('\n').map(line => line.trim()).filter(Boolean);
+    }
+    function _smartLocalDate(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    function _smartValidDate(y,m,d) {
+      const date = new Date(y,m-1,d);
+      return date.getFullYear()===y && date.getMonth()===m-1 && date.getDate()===d
+        ? `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}` : null;
+    }
+    // Stage 12 patch: single category registry, backward-compatible with legacy string categories.
+    const CATEGORY_ICON_OPTIONS = ['☕','🤲','🧴','📚','📈','🐱','💻','🍽️','🚗','🛍️','🏠','🎮','💊','🎁','💰','🧾','🚌','🧹','🐾','🎓','🪙','💡','🧰','🌱'];
+    function getAvailableCategories(type, state=getState()) {
+      const builtins=(TRANSACTION_CATEGORIES[type]||[]).map(name=>({id:'builtin:'+type+':'+name,name,type,icon:CATEGORY_META[name]?.icon||'tag',builtin:true}));
+      const custom=(state.customCategories||[]).filter(c=>c.type===type).map(c=>({...c,builtin:false}));
+      return [...builtins,...custom];
+    }
+    function getCategoryById(id,type,state=getState()) {
+      return getAvailableCategories(type,state).find(c=>String(c.id)===String(id)||c.name===id)||null;
+    }
+    function createCustomCategory(name,type,icon='🏷️') {
+      const clean=String(name||'').trim(); if(!clean) return {ok:false,error:'Nama kategori wajib diisi.'};
+      if(!['income','expense'].includes(type)) return {ok:false,error:'Jenis kategori tidak valid.'};
+      const state=getState(); if(getAvailableCategories(type,state).some(c=>c.name.toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'))) return {ok:false,error:'Nama kategori sudah digunakan pada jenis ini.'};
+      const now=new Date().toISOString(), category={id:generateId('cat'),name:clean,type,icon:CATEGORY_ICON_OPTIONS.includes(icon)?icon:'🏷️',createdAt:now,updatedAt:now};
+      const result=updateState(prev=>({customCategories:[...(prev.customCategories||[]),category]}),{reason:'createCustomCategory',immediate:true});
+      return result?{ok:true,category}:{ok:false,error:'Kategori gagal disimpan.'};
+    }
+    function updateCustomCategory(id,changes={}) {
+      const state=getState(), current=(state.customCategories||[]).find(c=>String(c.id)===String(id));
+      if(!current)return {ok:false,error:'Kategori tidak ditemukan.'};
+      const name=String(changes.name??current.name).trim(), icon=changes.icon??current.icon;
+      if(!name)return {ok:false,error:'Nama kategori wajib diisi.'};
+      if(getAvailableCategories(current.type,state).some(c=>String(c.id)!==String(id)&&c.name.toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))return {ok:false,error:'Nama kategori sudah digunakan pada jenis ini.'};
+      const next={...current,name,icon:CATEGORY_ICON_OPTIONS.includes(icon)?icon:'🏷️',updatedAt:new Date().toISOString()};
+      const result=updateState(prev=>({
+        customCategories:(prev.customCategories||[]).map(c=>String(c.id)===String(id)?next:c),
+        transactions:(prev.transactions||[]).map(t=>t.category===current.name && t.type===current.type ? {...t,category:name} : t),
+        budgets:current.type==='expense' ? (prev.budgets||[]).map(b=>b.category===current.name ? {...b,category:name} : b) : (prev.budgets||[]),
+        bills:current.type==='expense' ? (prev.bills||[]).map(b=>b.category===current.name ? {...b,category:name} : b) : (prev.bills||[])
+      }),{reason:'updateCustomCategory',immediate:true});
+      return result?{ok:true,category:next}:{ok:false,error:'Perubahan kategori gagal disimpan.'};
+    }
+    function deleteCustomCategory(id) {
+      const state=getState(), category=(state.customCategories||[]).find(c=>String(c.id)===String(id));
+      if(!category)return {ok:false,error:'Kategori tidak ditemukan.'};
+      const usedTx=(state.transactions||[]).filter(t=>t.category===category.name && t.type===category.type);
+      const usedBudgets=category.type==='expense' ? (state.budgets||[]).filter(b=>b.category===category.name) : [];
+      const usedBills=category.type==='expense' ? (state.bills||[]).filter(b=>b.category===category.name) : [];
+      if(usedTx.length||usedBudgets.length||usedBills.length)return {ok:false,error:`Kategori masih digunakan: ${usedTx.length} transaksi, ${usedBudgets.length} anggaran, ${usedBills.length} tagihan. Pindahkan referensi terlebih dahulu.`};
+      const result=updateState(prev=>({customCategories:(prev.customCategories||[]).filter(c=>String(c.id)!==String(id))}),{reason:'deleteCustomCategory',immediate:true});
+      return result?{ok:true}:{ok:false,error:'Kategori gagal dihapus.'};
+    }
+    function renderCategoryIcon(icon) {
+      return CATEGORY_ICON_OPTIONS.includes(icon)?icon:'🏷️';
+    }
+    function renderCustomCategoryManager() {
+      const host=document.getElementById('stage12-category-manager'); if(!host)return;
+      const state=getState(), all=['expense','income'].flatMap(t=>getAvailableCategories(t,state));
+      host.innerHTML=`<div class="space-y-3"><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="cc-name" class="yufa-field px-3" maxlength="48" placeholder="Nama kategori"><select id="cc-type" class="yufa-field px-3"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select><button id="cc-add" class="yufa-btn-primary rounded-xl px-3 font-bold">Tambah</button></div><div class="grid grid-cols-6 sm:grid-cols-12 gap-2" id="cc-icons">${CATEGORY_ICON_OPTIONS.map((ic,i)=>`<button type="button" data-cc-icon="${ic}" aria-pressed="${i===0}" class="rounded-lg border border-yufa-border p-2 text-xl ${i===0?'ring-2 ring-emerald-500':''}">${ic}</button>`).join('')}</div><p id="cc-msg" class="text-xs text-yufa-secondary"></p><div class="space-y-2">${['expense','income'].map(type=>`<div><p class="text-xs font-bold mb-2">${type==='expense'?'Pengeluaran':'Pemasukan'}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${all.filter(c=>c.type===type).map(c=>`<div class="flex items-center gap-2 rounded-xl border border-yufa-border p-2"><span class="text-lg">${renderCategoryIcon(c.icon)}</span><span class="min-w-0 flex-1 text-xs">${escapeHTML(c.name)}${c.builtin?'<small class="block text-yufa-secondary">Bawaan</small>':''}</span>${c.builtin?'':`<button data-cc-edit="${c.id}" class="yufa-dashboard-action">Edit</button><button data-cc-delete="${c.id}" class="yufa-dashboard-action">Hapus</button>`}</div>`).join('')}</div></div>`).join('')}</div></div>`;
+      let selectedIcon='☕'; host.querySelectorAll('[data-cc-icon]').forEach(btn=>btn.addEventListener('click',()=>{selectedIcon=btn.dataset.ccIcon;host.querySelectorAll('[data-cc-icon]').forEach(b=>{b.setAttribute('aria-pressed',String(b===btn));b.classList.toggle('ring-2',b===btn);b.classList.toggle('ring-emerald-500',b===btn);});}));
+      host.querySelector('#cc-add')?.addEventListener('click',()=>{const r=createCustomCategory(host.querySelector('#cc-name').value,host.querySelector('#cc-type').value,selectedIcon);host.querySelector('#cc-msg').textContent=r.ok?'Kategori ditambahkan.':r.error;renderCustomCategoryManager();});
+      host.querySelectorAll('[data-cc-edit]').forEach(btn=>btn.addEventListener('click',()=>{const c=(getState().customCategories||[]).find(x=>String(x.id)===btn.dataset.ccEdit);if(!c)return;let selected=c.icon;openModal({title:'Edit Kategori',variant:'sheet',size:'md',contentHtml:`<form id="stage12-edit-category" class="space-y-3"><label class="block text-xs font-semibold">Nama kategori</label><input id="stage12-edit-name" maxlength="48" class="yufa-field px-3" value="${escapeHTML(c.name)}"><p class="text-xs text-yufa-secondary">Jenis: ${c.type==='expense'?'Pengeluaran':'Pemasukan'} (tidak dapat diubah)</p><div class="grid grid-cols-6 sm:grid-cols-12 gap-2">${CATEGORY_ICON_OPTIONS.map(ic=>`<button type="button" data-edit-icon="${ic}" aria-pressed="${ic===selected}" class="rounded-lg border border-yufa-border p-2 text-xl ${ic===selected?'ring-2 ring-emerald-500':''}">${ic}</button>`).join('')}</div><p id="stage12-edit-error" class="text-xs text-yufa-danger"></p></form>`,footerHtml:`<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border">Batal</button><button id="stage12-edit-save" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary">Simpan</button></div>`,onOpen:()=>{const modal=document.getElementById('modal-layer');modal.querySelectorAll('[data-edit-icon]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.editIcon;modal.querySelectorAll('[data-edit-icon]').forEach(x=>{x.setAttribute('aria-pressed',String(x===b));x.classList.toggle('ring-2',x===b);x.classList.toggle('ring-emerald-500',x===b)});}));modal.querySelector('#stage12-edit-save')?.addEventListener('click',()=>{const r=updateCustomCategory(c.id,{name:modal.querySelector('#stage12-edit-name').value,icon:selected});if(!r.ok){modal.querySelector('#stage12-edit-error').textContent=r.error;return;}closeModal();renderCustomCategoryManager();});}});}));
+      host.querySelectorAll('[data-cc-delete]').forEach(btn=>btn.addEventListener('click',()=>{if(!confirm('Hapus kategori kustom ini?'))return;const r=deleteCustomCategory(btn.dataset.ccDelete);if(!r.ok)alert(r.error);renderCustomCategoryManager();}));
+    }
+
+    function parseSmartPasteDate(text, inheritedDate = null) {
+      const raw=String(text||'').trim(), now=new Date();
+      const today=_smartLocalDate(now);
+      if(/\bhari ini\b/i.test(raw)) return {date:today,explicit:true,relative:true};
+      if(/\bkemarin\b/i.test(raw)) return {date:_smartLocalDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),explicit:true,relative:true};
+      let m;
+      if((m=raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/))) return {date:_smartValidDate(+m[1],+m[2],+m[3]),explicit:true};
+      if((m=raw.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?\b/))) {
+        const y=m[3]?+m[3]:now.getFullYear(); let date=_smartValidDate(y,+m[2],+m[1]);
+        if(!m[3]&&date&&date>today) date=_smartValidDate(y-1,+m[2],+m[1]);
+        return {date,explicit:true};
+      }
+      const months=Object.fromEntries(INDONESIAN_MONTHS.map((n,i)=>[n.toLocaleLowerCase('id-ID'),i+1]));
+      if((m=raw.match(/\b(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?\b/i))) {
+        const month=months[m[2].toLocaleLowerCase('id-ID')];
+        if(month){const y=m[3]?+m[3]:now.getFullYear();let date=_smartValidDate(y,month,+m[1]);if(!m[3]&&date&&date>today)date=_smartValidDate(y-1,month,+m[1]);return {date,explicit:true};}
+      }
+      return {date:inheritedDate||today,explicit:false,defaulted:!inheritedDate,inherited:!!inheritedDate};
+    }
+    function parseSmartPasteAmount(text) {
+      let s=String(text||'').trim().toLocaleLowerCase('id-ID').replace(/\brp\.?\s*/g,'').replace(/\s+/g,'');
+      const multiplier = /(?:rb|ribu)$/.test(s)?1000:/(?:jt|juta)$/.test(s)?1000000:1;
+      s=s.replace(/(?:rb|ribu|jt|juta)$/,'').replace(/[^\d.,+-]/g,'');
+      if (!s || !/\d/.test(s) || /[+-]/.test(s)) return { value:null, ambiguous:false };
+      let n;
+      if (s.includes('.') && s.includes(',')) {
+        const dec=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.';
+        const thousands=dec===','?'.':',';
+        s=s.split(thousands).join('').replace(dec,'.'); n=Number(s);
+      } else if (s.includes(',') || s.includes('.')) {
+        const sep=s.includes(',')?',':'.', parts=s.split(sep);
+        if(parts.length>2) { n=Number(parts.join('')); }
+        else if(parts[1].length===3) n=Number(parts.join(''));
+        else if(multiplier!==1) n=Number(parts.join('.'));
+        else if(parts[1].length===1||parts[1].length===2) return {value:null,ambiguous:true};
+        else n=Number(parts.join(''));
+      } else n=Number(s);
+      n*=multiplier;
+      return { value:Number.isFinite(n)&&n>0&&n<=MAX_SAFE_FINANCIAL_AMOUNT?n:null, ambiguous:false };
+    }
+    function detectSmartPasteType(description,state=getState()) {
+      const s=String(description||'').toLocaleLowerCase('id-ID');
+      const custom=(state.customCategories||[]).filter(c=>String(c.name||'').trim()&&s.includes(String(c.name).toLocaleLowerCase('id-ID')));
+      const customTypes=new Set(custom.map(c=>c.type)); if(customTypes.size===1)return [...customTypes][0]; if(customTypes.size>1)return null;
+      const income=/\b(gaji|bonus|honor|freelance|pendapatan|penjualan|transfer masuk|hadiah|pemasukan)\b/.test(s);
+      const expense=/\b(makan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pembelian|pembayaran|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan)\b/.test(s);
+      if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
+    }
+    function detectSmartPasteCategory(description,type,state=getState()) {
+      const s=String(description||'').toLocaleLowerCase('id-ID');
+      if(!['income','expense'].includes(type)) return null;
+      const custom=(state.customCategories||[]).filter(c=>c.type===type && String(c.name||'').trim()).map(c=>({...c,normalized:String(c.name).toLocaleLowerCase('id-ID')})).filter(c=>s.includes(c.normalized));
+      if(custom.length) { const longest=Math.max(...custom.map(c=>c.normalized.length)); const best=custom.filter(c=>c.normalized.length===longest); return best.length===1?best[0].name:null; }
+      const maps= type==='income' ? [
+        [/gaji|upah/,'Gaji & Upah'],[/bonus|tunjangan/,'Bonus & Tunjangan'],[/freelance|honor|usaha|penjualan|pendapatan/,'Usaha & Freelance'],[/investasi|dividen/,'Investasi & Dividen'],[/hadiah/,'Hadiah & Pemberian']
+      ] : [
+        [/beli\s+buku|buku|kuliah|sekolah/,'Pendidikan'],[/jajan|makan|minum|kopi|restoran/,'Makanan & Minuman'],[/bensin|bbm|transport|ojek|parkir/,'Transportasi'],[/belanja|pakaian|barang|perlengkapan|pembelian kebutuhan/,'Belanja & Kebutuhan'],[/bayar\s+internet|tagihan|listrik|air|internet|langganan/,'Tagihan & Langganan'],[/hiburan|nongkrong|bioskop/,'Hiburan & Nongkrong'],[/dokter|obat|kesehatan/,'Kesehatan & Lainnya'],[/sedekah/,'Lainnya']
+      ];
+      const found=maps.find(([re])=>re.test(s))?.[1];
+      return found && getAvailableCategories(type,state).some(c=>c.name===found) ? found : null;
+    }
+    function detectSmartPasteWallet(text,state=getState()) {
+      const s=String(text||'').toLocaleLowerCase('id-ID');
+      const matches=(state.wallets||[]).filter(w=>w.name && s.includes(String(w.name).toLocaleLowerCase('id-ID'))).sort((a,b)=>String(b.name).length-String(a.name).length);
+      if(matches.length) return matches[0];
+      const alias=(state.wallets||[]).find(w=>/\b(cash|tunai)\b/i.test(s) && /tunai|cash/i.test(w.name) || /\b(bsi|bca|bri|bni|mandiri)\b/i.test(s) && s.includes(String(w.name).toLowerCase()));
+      return alias||null;
+    }
+    function parseSmartPasteTransaction(line, inheritedDate=null, state=getState()) {
+      const text=String(line||'').trim();
+      const dateInfo=parseSmartPasteDate(text,inheritedDate);
+      const stripDates=value=>String(value||'')
+        .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g,' ')
+        .replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ')
+        .replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ')
+        .replace(/\b(hari ini|kemarin)\b/ig,' ');
+      const amountSource=stripDates(text);
+      const amountMatch=amountSource.match(/(?:rp\.?\s*)?\d[\d.,]*(?:\s*(?:rb|ribu|jt|juta))?/i);
+      const amountInfo=amountMatch?parseSmartPasteAmount(amountMatch[0]):{value:null,ambiguous:false};
+      let description=stripDates(text);
+      if(amountMatch) description=description.replace(amountMatch[0],' ');
+      description=description.replace(/\s+/g,' ').replace(/^[-–—,;:]+|[-–—,;:]+$/g,'').trim();
+      const wallet=detectSmartPasteWallet(text,state);
+      if(wallet) description=description.replace(new RegExp(wallet.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig'),'').replace(/\b(dari|pakai|menggunakan)\b/ig,'').trim();
+      const type=detectSmartPasteType(description,state);
+      const category=type?detectSmartPasteCategory(description,type,state):null;
+      const draft={id:generateId('smart'),date:dateInfo.date,dateDefaulted:!!dateInfo.defaulted,note:description,type,category,amount:amountInfo.value,walletId:wallet?.id||'',selected:true,warnings:[]};
+      if(dateInfo.defaulted) draft.warnings.push('Tanggal memakai tanggal default aplikasi; periksa kembali.');
+      if(amountInfo.ambiguous) draft.warnings.push('Format nominal ambigu.');
+      if(!type) draft.warnings.push('Jenis transaksi belum dikenali.');
+      if(!category) draft.warnings.push('Kategori belum dikenali.');
+      if(!wallet) draft.warnings.push('Dompet belum dikenali.');
+      draft.validation=validateSmartPasteDraft(draft,state);
+      return draft;
+    }
+    function validateSmartPasteDraft(draft,state=getState()) {
+      const errors=[];
+      if(!draft || !parseLocalDate(String(draft.date||'')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(draft.date||''))) errors.push('Tanggal tidak valid.');
+      if(!Number.isFinite(Number(draft?.amount))||Number(draft.amount)<=0||Number(draft.amount)>MAX_SAFE_FINANCIAL_AMOUNT) errors.push('Nominal harus lebih besar dari nol dan dalam batas aman.');
+      if(!String(draft?.note||'').trim()) errors.push('Deskripsi wajib diisi.');
+      if(!['income','expense','transfer'].includes(draft?.type)) errors.push('Jenis transaksi belum valid.');
+      if(!getAvailableCategories(draft?.type,state).some(c=>c.name===draft?.category)) errors.push('Kategori tidak sesuai jenis transaksi.');
+      if(!(state.wallets||[]).some(w=>String(w.id)===String(draft?.walletId))) errors.push('Pilih dompet yang tersedia.');
+      return errors;
+    }
+    function detectSmartPasteDuplicates(drafts) {
+      const key=d=>[d.date,Number(d.amount),String(d.note||'').toLowerCase().replace(/\s+/g,' ').trim(),d.type,d.walletId].join('|');
+      const seen=new Set();
+      return drafts.map(d=>{const k=key(d), duplicate=seen.has(k);seen.add(k);return {...d,duplicate};});
+    }
+    function parseSmartPasteBatch(input,state=getState()) {
+      const lines=splitSmartPasteLines(input),drafts=[]; let inherited=null;
+      const stripDate=value=>String(value||'').replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g,' ').replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ').replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ').replace(/\b(hari ini|kemarin)\b/ig,' ').trim();
+      for(const line of lines) {
+        const date=parseSmartPasteDate(line,inherited), withoutDate=stripDate(line);
+        if(date.explicit&&date.date&&!/\d/.test(withoutDate)){inherited=date.date;continue;}
+        if(!/\d/.test(line))continue;
+        const draft=parseSmartPasteTransaction(line,inherited,state);
+        if(draft.date)inherited=draft.date;
+        if(draft.amount!==null||draft.note)drafts.push(draft);
+      }
+      return detectSmartPasteDuplicates(drafts);
+    }
+    function getSmartPasteSummary(drafts) {
+      const selected=drafts.filter(d=>d.selected);
+      return { count:selected.length, income:selected.filter(d=>d.type==='income').reduce((a,d)=>a+Number(d.amount||0),0),
+        expense:selected.filter(d=>d.type==='expense').reduce((a,d)=>a+Number(d.amount||0),0) };
+    }
+    function resetSmartPasteState() { _smartPasteDrafts=[]; _smartPasteInput=''; }
+    function renderSmartPastePanel() {
+      const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      const rows=_smartPasteDrafts.map((d,i)=>{
+        const errors=validateSmartPasteDraft(d);
+        const status=errors.length?'Tidak valid':d.warnings.length||d.duplicate?'Perlu diperiksa':'Valid';
+        const cls=errors.length?'text-yufa-danger bg-yufa-danger-soft':status==='Valid'?'text-yufa-emerald bg-yufa-emerald-soft':'text-yufa-warning bg-yufa-warning-soft';
+        const wallet=getState().wallets.find(w=>String(w.id)===String(d.walletId));
+        return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2">
+          <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
+          <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date||'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
+          <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}</p>
+          ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
+          <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
+      }).join('');
+      host.innerHTML=`<section class="yufa-dashboard-card p-4 space-y-3">
+        <div><p class="text-sm font-bold">Smart Paste</p><p class="text-xs text-yufa-secondary mt-1">Tempelkan catatan transaksi kamu di sini. YUFA Finance akan mencoba mengenali tanggal, nominal, keterangan, kategori, dan jenis transaksi.</p></div>
+        <textarea id="stage12-smart-input" maxlength="${SMART_PASTE_LIMIT}" rows="6" class="yufa-field p-3 text-sm" placeholder="28 November 2026&#10;Makan siang 25.000&#10;Beli bensin 30rb&#10;Belanja bulanan Rp250.000&#10;Gaji freelance 1.500.000&#10;Bayar listrik Rp175.000">${escapeHTML(_smartPasteInput)}</textarea>
+        <p class="text-[11px] text-yufa-secondary">Analisis berjalan lokal di perangkat. Teks tidak dikirim ke layanan eksternal.</p>
+        <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold">Analisis Teks</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
+        <div id="stage12-results" class="space-y-2">${rows}</div>
+        ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
+      </section>`;
+      host.querySelector('#stage12-smart-input')?.addEventListener('input',e=>{_smartPasteInput=e.target.value;});
+      host.querySelector('#stage12-example')?.addEventListener('click',()=>{_smartPasteInput='28 November 2026\nMakan siang 25.000\nBeli bensin 30rb\nBelanja bulanan Rp250.000\nGaji freelance 1.500.000\nBayar listrik Rp175.000';renderSmartPastePanel();});
+      host.querySelector('#stage12-clear')?.addEventListener('click',()=>{resetSmartPasteState();renderSmartPastePanel();});
+      host.querySelector('#stage12-analyze')?.addEventListener('click',()=>{
+        if(!_smartPasteInput.trim()) return showToast('Tempelkan teks transaksi terlebih dahulu.','warning');
+        if(_smartPasteInput.length>SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.','warning');
+        _smartPasteDrafts=parseSmartPasteBatch(_smartPasteInput);
+        renderSmartPastePanel();
+        if(!_smartPasteDrafts.length) showToast('Tidak ditemukan kandidat transaksi.','warning');
+      });
+      host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
+      host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
+      host.querySelector('#stage12-save')?.addEventListener('click',saveSmartPasteTransactions);
+    }
+    function openSmartPasteEditor(index) {
+      const d=_smartPasteDrafts[index]; if(!d)return;
+      const state=getState(), wallets=state.wallets||[];
+      const options=(arr,selected)=>arr.map(v=>`<option value="${escapeHTML(v)}" ${v===selected?'selected':''}>${escapeHTML(v)}</option>`).join('');
+      const walletCards = wallets.map(w => {
+        const meta = getWalletTypeMeta(w.type);
+        const color = /^#[0-9a-f]{6}$/i.test(w.color || '') ? w.color : meta.defaultColor;
+        const checked = String(w.id) === String(d.walletId);
+        return `<label class="flex items-center gap-3 min-h-[58px] rounded-xl border ${checked ? 'border-yufa-emerald bg-yufa-emerald-soft' : 'border-yufa-border bg-yufa-surface'} px-3 py-2 cursor-pointer">
+          <input type="radio" name="sp-wallet" value="${escapeHTML(w.id)}" ${checked ? 'checked' : ''} required class="accent-emerald-500" aria-label="Pilih dompet ${escapeHTML(w.name)}">
+          <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon, 'w-4 h-4')}</span>
+          <span class="min-w-0 flex-1"><span class="block text-xs font-semibold text-yufa-primary truncate">${escapeHTML(w.name)}</span><span class="block text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · Saldo awal ${formatRupiah(w.balance || 0)}</span></span>
+          <span data-wallet-selected class="text-[10px] font-bold text-yufa-emerald">${checked ? 'Dipilih' : ''}</span>
+        </label>`;
+      }).join('');
+      openModal({title:'Edit Draft Transaksi',subtitle:'Periksa data sebelum disimpan melalui validasi transaksi resmi.',variant:'sheet',size:'md',
+        contentHtml:`<form id="stage12-edit-form" class="p-4 space-y-3">
+          <label class="block text-xs">Tanggal<input id="sp-date" type="date" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.date||'')}"></label>
+          <label class="block text-xs">Deskripsi<input id="sp-note" maxlength="180" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.note||'')}"></label>
+          <label class="block text-xs">Nominal<input id="sp-amount" inputmode="decimal" required class="yufa-field px-3 mt-1" value="${escapeHTML(String(d.amount??''))}"></label>
+          <label class="block text-xs">Jenis<select id="sp-type" class="yufa-field px-3 mt-1">${options(['income','expense'],d.type)}</select></label>
+          <label class="block text-xs">Kategori<select id="sp-category" class="yufa-field px-3 mt-1">${options(getAvailableCategories(d.type).map(c=>c.name),d.category)}</select></label>
+          <fieldset class="space-y-2"><legend class="block text-xs font-semibold text-yufa-secondary mb-1">Pilih dompet</legend><div id="sp-wallet-list" class="space-y-2 max-h-56 overflow-y-auto">${walletCards}</div></fieldset>
+          <p id="sp-error" class="text-xs text-yufa-danger"></p></form>`,
+        footerHtml:`<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border">Batal</button><button type="submit" form="stage12-edit-form" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary font-bold">Terapkan</button></div>`});
+      document.querySelectorAll('#stage12-edit-form input[name="sp-wallet"]').forEach(radio => radio.addEventListener('change', () => {
+        document.querySelectorAll('#stage12-edit-form input[name="sp-wallet"]').forEach(input => {
+          const label = input.closest('label');
+          label?.classList.toggle('border-yufa-emerald', input.checked);
+          label?.classList.toggle('bg-yufa-emerald-soft', input.checked);
+          label?.classList.toggle('border-yufa-border', !input.checked);
+          label?.classList.toggle('bg-yufa-surface', !input.checked);
+          const badge = label?.querySelector('[data-wallet-selected]');
+          if (badge) badge.textContent = input.checked ? 'Dipilih' : '';
+        });
+      }));
+      document.getElementById('sp-type')?.addEventListener('change',e=>{const c=document.getElementById('sp-category');c.innerHTML=getAvailableCategories(e.target.value).map(c=>c.name).map(v=>`<option>${escapeHTML(v)}</option>`).join('');});
+      document.getElementById('stage12-edit-form')?.addEventListener('submit',e=>{
+        e.preventDefault();
+        const type=document.getElementById('sp-type').value;
+        const amount=parseSmartPasteAmount(document.getElementById('sp-amount').value).value;
+        const selectedWallet=document.querySelector('#stage12-edit-form input[name="sp-wallet"]:checked');
+        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',warnings:[]};
+        const errors=validateSmartPasteDraft(next);
+        if(errors.length){document.getElementById('sp-error').textContent=errors.join(' ');return;}
+        _smartPasteDrafts[index]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
+      });
+    }
+    function saveSmartPasteTransactions() {
+      const chosen=_smartPasteDrafts.filter(d=>d.selected);
+      if(!chosen.length)return showToast('Pilih minimal satu draft.','warning');
+      const invalid=chosen.map((d,i)=>({d,i,errors:validateSmartPasteDraft(d)})).filter(x=>x.errors.length);
+      if(invalid.length){const msg=invalid.map(x=>`${x.i+1}. ${x.d.note||'Tanpa deskripsi'}: ${x.errors.join(' ')}`).join('\n');const out=document.getElementById('stage12-save-result');if(out)out.textContent=msg;return showToast('Ada draft terpilih yang belum valid.','error');}
+      const summary=getSmartPasteSummary(_smartPasteDrafts);
+      const recap=chosen.map((d,i)=>`${i+1}. ${d.date} — ${d.note} — ${formatRupiah(d.amount)}`).join('\n');
+      if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\n\n${recap}`))return;
+      const savedIds=new Set(), failures=[];
+      chosen.forEach(d=>{
+        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,date:d.date,note:d.note});
+        if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
+      });
+      _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
+      renderTransactionManagementPanel();renderWalletManagementPanel();renderSmartPastePanel();
+      const out=document.getElementById('stage12-save-result');
+      if(out)out.textContent=`Berhasil ${savedIds.size} transaksi.${failures.length?' Gagal: '+failures.join(' | '):''}`;
+      showToast(`${savedIds.size} transaksi berhasil disimpan${failures.length?`; ${failures.length} gagal`:''}.`,'success');
+    }
+    // QA entry point: explicit invocation only; never runs on app startup.
+    // Protect live app state, storage, and temporary Smart Paste drafts.
+    function runStage12AutomatedTests() {
+      let stateSnapshot, storageBackend, storageSnapshot, draftsSnapshot, persistenceSnapshot;
+      let stateSnapshotOk=false, storageSnapshotOk=false, draftsSnapshotOk=false, persistenceSnapshotOk=false;
+      const persistenceObject = _persistenceStatus;
+
+      try { stateSnapshot=JSON.stringify(getState()); stateSnapshotOk=true; } catch (_) {}
+      try {
+        storageBackend=_getStorageBackend();
+        storageSnapshot=storageBackend ? storageBackend.getItem(STORAGE_KEY) : null;
+        storageSnapshotOk=true;
+      } catch (_) {}
+      try {
+        draftsSnapshot=Array.isArray(_smartPasteDrafts)
+          ? _smartPasteDrafts.map(d => d && typeof d === 'object' ? {...d} : d)
+          : [];
+        draftsSnapshotOk=true;
+      } catch (_) {}
+      try {
+        persistenceSnapshot={..._persistenceStatus};
+        persistenceSnapshotOk=true;
+      } catch (_) {}
+
+      let report;
+      try {
+        report=runStage12AutomatedTestsCore();
+      } catch (error) {
+        report={
+          total:1, passed:0, failed:1,
+          tests:[{
+            name:'Runner Tahap 12 tidak melempar exception',
+            passed:false,
+            detail:String(error?.stack||error)
+          }]
+        };
+      } finally {
+        // Pulihkan state secara langsung agar snapshot tidak dinormalisasi atau ditulis ulang.
+        try {
+          if(stateSnapshotOk) {
+            const restored=JSON.parse(stateSnapshot);
+            const previous=getState();
+            appState=restored;
+            if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme);
+            if(typeof notifySubscribers==='function') {
+              notifySubscribers(previous,getState(),{reason:'stage12-qa-final-restore'});
+            }
+          }
+        } catch (_) {
+          try {
+            if(stateSnapshotOk) {
+              const previous=getState();
+              appState=JSON.parse(stateSnapshot);
+              if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme);
+              if(typeof notifySubscribers==='function') {
+                notifySubscribers(previous,getState(),{reason:'stage12-qa-final-restore-fallback'});
+              }
+            }
+          } catch (_) {}
+        }
+
+        try {
+          if(storageBackend && storageSnapshotOk) {
+            if(storageSnapshot===null) storageBackend.removeItem(STORAGE_KEY);
+            else storageBackend.setItem(STORAGE_KEY,storageSnapshot);
+          }
+        } catch (_) {}
+
+        try { if(draftsSnapshotOk) _smartPasteDrafts=draftsSnapshot; } catch (_) {}
+
+        // Pertahankan identitas objek persistence karena dapat direferensikan modul lain.
+        try {
+          if(persistenceObject && persistenceSnapshotOk) {
+            Object.assign(persistenceObject,persistenceSnapshot);
+            for(const key of Object.keys(persistenceObject)) {
+              if(!Object.prototype.hasOwnProperty.call(persistenceSnapshot,key)) {
+                delete persistenceObject[key];
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const stateRestored=(()=>{try{return stateSnapshotOk && JSON.stringify(getState())===stateSnapshot;}catch(_){return false;}})();
+      const storageRestored=(()=>{try{return storageSnapshotOk && (storageBackend ? storageBackend.getItem(STORAGE_KEY) : null)===storageSnapshot;}catch(_){return false;}})();
+      const draftsRestored=(()=>{try{return draftsSnapshotOk && JSON.stringify(_smartPasteDrafts)===JSON.stringify(draftsSnapshot);}catch(_){return false;}})();
+      const persistenceRestored=(()=>{
+        try {
+          if(!persistenceSnapshotOk || _persistenceStatus!==persistenceObject) return false;
+          const currentKeys=Object.keys(_persistenceStatus).sort();
+          const snapshotKeys=Object.keys(persistenceSnapshot).sort();
+          return currentKeys.length===snapshotKeys.length
+            && currentKeys.every((key,index)=>key===snapshotKeys[index] && Object.is(_persistenceStatus[key],persistenceSnapshot[key]));
+        } catch (_) { return false; }
+      })();
+
+      report.tests.push(
+        {name:'State aplikasi dipulihkan setelah QA',passed:stateRestored,detail:stateRestored?'Snapshot state sama persis':'State tidak cocok dengan snapshot awal'},
+        {name:'LocalStorage dipulihkan setelah QA',passed:storageRestored,detail:storageRestored?'Nilai STORAGE_KEY sama persis':'Storage tidak cocok dengan snapshot awal'},
+        {name:'Smart Paste drafts dipulihkan setelah QA',passed:draftsRestored,detail:draftsRestored?'Snapshot drafts sama persis':'Drafts tidak cocok dengan snapshot awal'},
+        {name:'Persistence status dipulihkan setelah QA',passed:persistenceRestored,detail:persistenceRestored?'Seluruh properti dan referensi objek sama seperti sebelum QA':'Persistence status berbeda dari snapshot awal atau referensi objek berubah'}
+      );
+      report.total=report.tests.length;
+      report.passed=report.tests.filter(t=>t.passed).length;
+      report.failed=report.total-report.passed;
+      return report;
+    }
+
+        function runStage12AutomatedTestsCore() {
+      const tests=[], check=(name,pass,detail)=>tests.push({name,passed:!!pass,detail:detail || (pass?'OK':'Tidak sesuai hasil yang diharapkan')});
+      const state=createDefaultState(); state.wallets=[{id:'cash',name:'Cash',type:'cash',balance:500000,color:'#10b981'}];
+      const amt=v=>parseSmartPasteAmount(v).value;
+      check('01 input kosong',normalizeSmartPasteInput('')==='');
+      check('02 normalisasi CRLF',normalizeSmartPasteInput('a\r\nb')==='a\nb');
+      check('03 baris kosong diabaikan',splitSmartPasteLines('a\n\nb').length===2);
+      check('04 multiline',splitSmartPasteLines('a\nb\nc').length===3);
+      check('05 karakter khusus aman',normalizeSmartPasteInput('<scr'+'ipt>').includes('<scr'+'ipt>'));
+      check('06 batas panjang input',normalizeSmartPasteInput('x'.repeat(51000)).length===SMART_PASTE_LIMIT);
+      check('07 nominal polos',amt('25000')===25000);
+      check('08 nominal titik ribuan',amt('25.000')===25000);
+      check('09 nominal koma ribuan',amt('25,000')===25000);
+      check('10 nominal Rp',amt('Rp25.000')===25000);
+      check('11 Rp spasi',amt('Rp 25.000')===25000);
+      check('12 rb',amt('25rb')===25000);
+      check('13 ribu',amt('25 ribu')===25000);
+      check('14 juta desimal',amt('1,5 juta')===1500000);
+      check('15 jutaan titik ribuan',amt('1.500.000')===1500000);
+      check('16 format ambigu ditandai',parseSmartPasteAmount('25,5').ambiguous);
+      check('17 nominal tidak terbaca',amt('abc')===null);
+      check('18 ISO date',parseSmartPasteDate('2026-11-28').date==='2026-11-28');
+      check('19 DD/MM/YYYY',parseSmartPasteDate('28/11/2026').date==='2026-11-28');
+      check('20 DD-MM-YYYY',parseSmartPasteDate('28-11-2026').date==='2026-11-28');
+      check('21 nama bulan Indonesia',parseSmartPasteDate('28 November 2026').date==='2026-11-28');
+      check('22 hari ini',parseSmartPasteDate('Hari ini').date===_smartLocalDate());
+      check('23 kemarin',parseSmartPasteDate('Kemarin').date===_smartLocalDate(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()-1)));
+      check('24 tanggal tanpa tahun',!!parseSmartPasteDate('28/11').date);
+      check('25 tanggal invalid ditolak',parseSmartPasteDate('31/02/2026').date===null);
+      check('26 deteksi pemasukan',detectSmartPasteType('Gaji freelance')==='income');
+      check('27 deteksi pengeluaran',detectSmartPasteType('Beli bensin')==='expense');
+      check('28 jenis tak dikenal',detectSmartPasteType('catatan biasa')===null);
+      check('29 kategori dikenal',detectSmartPasteCategory('Makan siang','expense')==='Makanan & Minuman');
+      check('30 kategori tak dikenal',detectSmartPasteCategory('xyz','expense')===null);
+      check('31 wallet dikenali',detectSmartPasteWallet('pakai Cash',state)?.id==='cash');
+      check('32 wallet tak dikenal',detectSmartPasteWallet('pakai BSI',state)===null);
+      check('33 dua transaksi',parseSmartPasteBatch('Makan 25000\nGaji 50000',state).length===2);
+      check('34 lima transaksi',parseSmartPasteBatch('Makan 25000\nBensin 30000\nKopi 18000\nGaji 50000\nBayar listrik 10000',state).length===5);
+      check('35 tanggal berbeda',parseSmartPasteBatch('28/11/2026\nMakan 25000\n29/11/2026\nGaji 50000',state)[1]?.date==='2026-11-29');
+      check('36 tanggal diwariskan',parseSmartPasteBatch('28/11/2026\nMakan 25000\nKopi 18000',state)[1]?.date==='2026-11-28');
+      check('37 baris non-relevan diabaikan',parseSmartPasteBatch('catatan tanpa nominal',state).length===0);
+      check('38 transaksi tidak lengkap terdeteksi',validateSmartPasteDraft({date:'',note:'',amount:null,type:null,category:null,walletId:''},state).length>=5);
+      const valid={date:_smartLocalDate(),note:'Makan siang',amount:25000,type:'expense',category:'Makanan & Minuman',walletId:'cash'};
+      check('39 draft valid',validateSmartPasteDraft(valid,state).length===0);
+      check('40 nominal nol ditolak',validateSmartPasteDraft({...valid,amount:0},state).length>0);
+      check('41 nominal negatif ditolak',validateSmartPasteDraft({...valid,amount:-1},state).length>0);
+      check('42 tanggal invalid ditolak',validateSmartPasteDraft({...valid,date:'2026-02-31'},state).length>0);
+      check('43 deskripsi kosong ditolak',validateSmartPasteDraft({...valid,note:''},state).length>0);
+      check('44 wallet invalid ditolak',validateSmartPasteDraft({...valid,walletId:'missing'},state).length>0);
+      check('45 duplikat batch dikenali',detectSmartPasteDuplicates([{...valid},{...valid}])[1].duplicate);
+      check('46 transaksi mirip beda nominal bukan duplikat',!detectSmartPasteDuplicates([{...valid},{...valid,amount:26000}])[1].duplicate);
+      check('47 analisis tidak mutasi state',state.transactions.length===0);
+      check('48 draft tidak mengubah saldo dasar',state.wallets[0].balance===500000);
+      check('49 transaksi valid via API resmi',_buildTransactionMutation(state,'create',null,valid).ok);
+      check('50 draft invalid ditolak API',!_buildTransactionMutation(state,'create',null,{...valid,amount:0}).ok);
+      check('51 tidak membuat wallet baru',state.wallets.length===1);
+      check('52 transfer tetap jenis resmi',TRANSACTION_TYPES.transfer.key==='transfer');
+      check('53 kategori sesuai daftar aktual',TRANSACTION_CATEGORIES.expense.includes('Makanan & Minuman'));
+      check('54 input HTML hanya teks',normalizeSmartPasteInput('<img onerror=alert(1)>').startsWith('<img'));
+      check('55 input script tidak dievaluasi',normalizeSmartPasteInput('<scr'+'ipt>alert(1)<\\/scr'+'ipt>').includes('alert(1)'));
+      check('56 parser aman input tak terduga',(()=>{try{parseSmartPasteBatch('💸 ??? <scr'+'ipt>',state);return true;}catch(e){return false;}})());
+      check('57 batas nilai nominal',amt('999999999999999')===MAX_SAFE_FINANCIAL_AMOUNT);
+      check('58 nominal di atas batas ditolak',amt('9999999999999999')===null);
+      state.customCategories=[{id:'c1',name:'Kopi ☕',type:'expense',icon:'☕'},{id:'c2',name:'Perawatan',type:'expense',icon:'🧴'},{id:'c3',name:'Sedekah',type:'expense',icon:'🤲'},{id:'c4',name:'Freelance',type:'income',icon:'💻'},{id:'c5',name:'Kopi ☕',type:'income',icon:'💻'}];
+      check('59 custom category expense matching',detectSmartPasteCategory('Kopi ☕ 25.000','expense',state)==='Kopi ☕');
+      check('60 custom matching case-insensitive',detectSmartPasteCategory('KOPI ☕ 25.000','expense',state)==='Kopi ☕');
+      check('61 income category not expense',detectSmartPasteCategory('Freelance desain','expense',state)===null);
+      check('62 expense category not income',detectSmartPasteCategory('Sedekah Jumat','income',state)===null);
+      check('63 beli buku expense type',detectSmartPasteType('Beli buku 75.000',state)==='expense');
+      check('64 jajan 10rb expense type',detectSmartPasteType('Jajan 10rb',state)==='expense');
+      check('65 custom category Perawatan matched',detectSmartPasteCategory('Perawatan wajah 75.000','expense',state)==='Perawatan');
+      check('66 custom category Sedekah matched',detectSmartPasteCategory('Sedekah Jumat 50.000','expense',state)==='Sedekah');
+      check('67 Freelance custom income matched',detectSmartPasteCategory('Freelance desain 500.000','income',state)==='Freelance');
+      check('68 exact cross-type duplicate custom category is ambiguous',detectSmartPasteType('Kopi ☕ 25.000',state)===null && parseSmartPasteTransaction('Kopi ☕ 25.000',null,state)?.type===null);
+      const customBudget={category:'Kopi ☕',limit:100000,month:'2026-11',active:true,isArchived:false};
+      const validBill={title:'Tagihan Kopi',amount:25000,category:'Kopi ☕',walletId:'cash',frequency:'monthly',startDate:'2026-11-28',nextDueDate:'2026-11-28',endDate:'2027-11-28',note:'fixture Stage12',isActive:true};
+      check('69 custom expense budget validator accepts registry category',_validateBudgetInput(customBudget,state).ok);
+      check('70 custom expense bill validator accepts registry category',_validateBillInput(validBill,state).ok);
+      check('71 custom category transaction API validation',_buildTransactionMutation(state,'create',null,{...valid,category:'Kopi ☕'}).ok);
+      // Functional CRUD regression checks use isolated app-state and restore the original user state/storage.
+      const original=getState();
+      let storageSnapshot=null, storageBackend=null;
+      try { storageBackend=_getStorageBackend(); storageSnapshot=storageBackend?.getItem(STORAGE_KEY)??null; } catch(_) {}
+      const qaState=createDefaultState({timestamp:'2026-11-28T01:00:00.000Z'});
+      qaState.wallets=[{id:'cash',name:'Cash',type:'cash',balance:500000,color:'#10b981'}];
+      qaState.transactions=[
+        {id:'tx-exp',type:'expense',amount:1000,category:'AuditCat',walletId:'cash',date:'2026-11-28',note:'expense fixture',status:'completed'},
+        {id:'tx-inc',type:'income',amount:2000,category:'AuditCat',walletId:'cash',date:'2026-11-28',note:'income fixture',status:'completed'}
+      ];
+      qaState.budgets=[{id:'b1',category:'AuditCat',limit:50000,month:'2026-11',active:true,isArchived:false}];
+      qaState.bills=[{id:'bill1',title:'Audit bill',amount:1000,category:'AuditCat',walletId:'cash',frequency:'monthly',startDate:'2026-11-28',nextDueDate:'2026-11-28',endDate:'',note:'audit',isActive:true}];
+      try {
+        setState(qaState,{persist:false,reason:'stage12-qa-isolation'});
+        const create=createCustomCategory('AuditCat','expense','☕');
+        check('72 custom category create functional',create.ok && getState().customCategories.some(c=>c.id===create.category.id));
+        check('73 duplicate name same type prevented',!createCustomCategory('AuditCat','expense','🤲').ok);
+        const sameOtherType=createCustomCategory('AuditCat','income','💻');
+        check('74 same category name allowed across types',sameOtherType.ok);
+        const renamed=updateCustomCategory(create.category.id,{name:'AuditCat Renamed',icon:'🧴'});
+        const afterRename=getState();
+        check('75 rename and icon update functional',renamed.ok && getCategoryMeta('AuditCat Renamed',afterRename).icon==='🧴');
+        check('76 rename preserves other transaction type',afterRename.transactions.find(t=>t.id==='tx-inc')?.category==='AuditCat');
+        check('77 rename updates matching transaction type only',afterRename.transactions.find(t=>t.id==='tx-exp')?.category==='AuditCat Renamed');
+        check('78 rename updates matching expense budget and bill',afterRename.budgets.find(b=>b.id==='b1')?.category==='AuditCat Renamed' && afterRename.bills.find(b=>b.id==='bill1')?.category==='AuditCat Renamed');
+        check('79 used custom category deletion prevented',!deleteCustomCategory(create.category.id).ok);
+        // Ensure income category same-name can be deleted despite expense-side references.
+        // Remove only the income-side test transaction to verify expense references do not block an income category.
+        setState({...getState(),transactions:getState().transactions.map(t=>t.id==='tx-inc'?{...t,category:'OtherIncomeCat'}:t)},{persist:false,reason:'stage12-test-fixture'});
+        check('80 delete category usage checks type correctly',deleteCustomCategory(sameOtherType.category.id).ok);
+        const unused=createCustomCategory('Unused QA','expense','🌱');
+        check('81 unused custom category deletion allowed',unused.ok && deleteCustomCategory(unused.category.id).ok);
+        const persisted=saveState(getState(),{force:true,silent:true});
+        const reload=loadState({silent:true,commitToAppState:false});
+        check('82 custom categories persist after LocalStorage reload',persisted.ok && reload.ok && reload.state.customCategories.some(c=>c.name==='AuditCat Renamed'));
+        check('83 custom icon metadata resolved',getCategoryMeta('AuditCat Renamed',getState()).icon==='🧴');
+        check('84 custom category transaction validator accepts',_buildTransactionMutation(getState(),'create',null,{type:'expense',amount:1000,category:'AuditCat Renamed',walletId:'cash',date:'2026-11-28',note:'qa'}).ok);
+        check('85 custom category budget validator accepts',_validateBudgetInput({category:'AuditCat Renamed',limit:50000,month:'2026-12',active:true,isArchived:false},getState()).ok);
+        check('86 custom category bill validator accepts',_validateBillInput({...validBill,category:'AuditCat Renamed'},getState()).ok);
+        check('87 Smart Paste custom category recognized',detectSmartPasteCategory('AuditCat Renamed 1.000','expense',getState())==='AuditCat Renamed');
+        // Tes 80 sengaja menghapus kategori income AuditCat. Buat fixture lokal
+        // khusus agar Tes 88 tetap menguji ambiguitas lintas-tipe secara deterministik.
+        const ambiguousCategoryState = getState();
+        ambiguousCategoryState.customCategories = [
+          ...(ambiguousCategoryState.customCategories || []),
+          {id:'qa-ambiguous-income',name:'AuditCat Renamed',type:'income',icon:'💻'}
+        ];
+        const ambiguousTypeDetected = detectSmartPasteType('AuditCat Renamed 2.000',ambiguousCategoryState) === null;
+        const ambiguousDraft = parseSmartPasteTransaction('AuditCat Renamed 2.000',null,ambiguousCategoryState);
+        check('88 Smart Paste ambiguous cross-type category requests manual review',
+          ambiguousTypeDetected && ambiguousDraft?.type === null &&
+          Array.isArray(ambiguousDraft?.warnings) && ambiguousDraft.warnings.includes('Jenis transaksi belum dikenali.')
+        );
+      } catch(e) {
+        check('Functional category regression exception',false,`Exception pada fixture CRUD kategori: ${String(e?.stack||e)}`);
+      } finally {
+        setState(original,{persist:false,reason:'stage12-qa-restore'});
+        try { if(storageBackend){ if(storageSnapshot===null) storageBackend.removeItem(STORAGE_KEY); else storageBackend.setItem(STORAGE_KEY,storageSnapshot); } } catch(_) {}
+      }
+      let stage11Passed=false, stage11Detail='Regresi Tahap 11 belum dijalankan.';
+      try {
+        const r=runStage11AutomatedTests();
+        const failedTests=Array.isArray(r?.tests) ? r.tests.filter(t=>!t.passed) : [];
+        stage11Passed=r?.failed===0;
+        stage11Detail=stage11Passed
+          ? `Regresi Tahap 11 lulus (${r?.passed ?? 0}/${r?.total ?? 0}).`
+          : `Regresi Tahap 11 gagal: ${r?.failed ?? 'jumlah gagal tidak tersedia'} dari ${r?.total ?? 'jumlah tes tidak tersedia'}. `
+            + (failedTests.length ? failedTests.map(t=>`${t.name}: ${t.detail || 'tanpa detail'}`).join(' | ') : JSON.stringify(r));
+      } catch(e) {
+        stage11Passed=false;
+        stage11Detail=`Exception saat menjalankan regresi Tahap 11: ${String(e?.stack||e)}`;
+      }
+      check('89 Regression Tahap 11 lulus',stage11Passed,stage11Detail);
+      // Type-aware category metadata regression tests use fixtures only; no app state/storage mutation.
+      const metaFixture={customCategories:[
+        {id:'m1',name:'TwinMeta',type:'expense',icon:'🍔',color:'#e11d48',softBg:'rgba(225,29,72,.14)'},
+        {id:'m2',name:'TwinMeta',type:'income',icon:'💰',color:'#10b981',softBg:'rgba(16,185,129,.14)'},
+        {id:'m3',name:'Makanan & Minuman',type:'income',icon:'🧋',color:'#22c55e',softBg:'rgba(34,197,94,.14)'},
+        {id:'m4',name:'Gaji & Upah',type:'expense',icon:'🧾',color:'#f59e0b',softBg:'rgba(245,158,11,.14)'}
+      ]};
+      check('90 same-name custom category metadata differs by type',getCategoryMeta('TwinMeta',metaFixture,'income').icon==='💰' && getCategoryMeta('TwinMeta',metaFixture,'expense').icon==='🍔');
+      check('91 custom income overrides same-name expense built-in',getCategoryMeta('Makanan & Minuman',metaFixture,'income').icon==='🧋' && getCategoryMeta('Makanan & Minuman',metaFixture,'income').type==='income');
+      check('92 custom expense does not resolve same-name income built-in',getCategoryMeta('Gaji & Upah',metaFixture,'expense').icon==='🧾' && getCategoryMeta('Gaji & Upah',metaFixture,'expense').type==='expense');
+      check('93 built-in metadata remains type-correct',getCategoryMeta('Makanan & Minuman',metaFixture,'expense').icon==='utensils' && getCategoryMeta('Gaji & Upah',metaFixture,'income').icon==='briefcase');
+      check('94 legacy lookup remains compatible',getCategoryMeta('Makanan & Minuman',metaFixture).icon==='utensils' && getCategoryMeta('TwinMeta',metaFixture).icon==='🍔');
+      check('95 transfer and unknown category fallback safe',getCategoryMeta('Transfer Antar Dompet',metaFixture,'transfer').type==='transfer' && getCategoryMeta('unknown-category',metaFixture,'income').type==='income' && getCategoryMeta('unknown-category',metaFixture,'expense').type==='expense');
+      return {total:tests.length,passed:tests.filter(t=>t.passed).length,failed:tests.filter(t=>!t.passed).length,tests};
+    }
+
+    function renderTransactionsPage() {
+      const main = document.getElementById('app-main');
+      if (!main) return;
+      main.innerHTML = `
+        <div class="space-y-4 animate-yufa-in">
+          <section class="flex items-start justify-between gap-3">
+            <div><p class="text-xs text-yufa-secondary">Transaction Management</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Transaksi</h2><p class="mt-1 text-xs text-yufa-secondary">Kelola pemasukan, pengeluaran, dan transfer antar-dompet.</p></div>
+            <button id="stage8-add-transaction" type="button" class="touch-target rounded-xl yufa-btn-primary px-3 text-xs font-bold">${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah</button>
+          </section>
+          <div id="stage12-smart-paste"></div>
+          <div id="wb7-transaction-management"></div>
+        </div>`;
+      document.getElementById('stage8-add-transaction')?.addEventListener('click', () => openTransactionEditor());
+      renderTransactionManagementPanel();
+      renderSmartPastePanel();
     }
 
     function renderWalletsPage() {
