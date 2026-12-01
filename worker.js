@@ -193,7 +193,7 @@ function parseIndoGoldSilverProducts(html, fetchedAt = new Date().toISOString())
       sectionDate = null;
     }
     const dateMatch = line.match(/Last\s+Update\s*:?\s*(.+)/i);
-    if (dateMatch && section) sectionDate = dateMatch[1].trim();
+    if (dateMatch && section) { sectionDate = dateMatch[1].trim(); const sectionId = section.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); for (const item of products) if (item.id === sectionId) { item.sourceDate = sectionDate; item.sourceDateIso = _indonesianDateIso(sectionDate); } }
     if (!section || !/^Perak\s+/i.test(section)) continue;
     const weight = _weightNumber(line);
     if (!weight || i + 2 >= lines.length) continue;
@@ -213,11 +213,15 @@ function parseIndoGoldSilverProducts(html, fetchedAt = new Date().toISOString())
     };
     // A physical bar is normalized by its actual published weight; this is an
     // effective per-gram quote, not a claim that the provider sells 1 g bars.
-    product.userBuyPricePerGram = buyTotal ? buyTotal / weight : product.userBuyPricePerGram;
-    product.userSellPricePerGram = sellTotal ? sellTotal / weight : product.userSellPricePerGram;
-    product.sellPricePerGram = product.userBuyPricePerGram;
-    product.buybackPricePerGram = product.userSellPricePerGram;
-    product.referenceWeightGrams = weight;
+    if (!existing || weight <= Number(existing.referenceWeightGrams || Infinity)) {
+      product.userBuyPricePerGram = buyTotal ? buyTotal / weight : product.userBuyPricePerGram;
+      product.userSellPricePerGram = sellTotal ? sellTotal / weight : product.userSellPricePerGram;
+      product.sellPricePerGram = product.userBuyPricePerGram;
+      product.buybackPricePerGram = product.userSellPricePerGram;
+      product.referenceWeightGrams = weight;
+      product.sourceDate = sectionDate || product.sourceDate;
+      product.sourceDateIso = _indonesianDateIso(product.sourceDate);
+    }
     if (!existing) products.push(product);
     i += 2;
   }
