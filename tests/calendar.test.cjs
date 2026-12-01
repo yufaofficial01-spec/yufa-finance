@@ -39,3 +39,16 @@ test('calendar provides automatic Jakarta-time Hijri estimation without manual a
   assert.match(source, /Umm al-Qura/);
   assert.doesNotMatch(source, /calendarHijriOffset|Atur Hijriah|window\.prompt/);
 });
+
+test('Gregorian month header lists every Hijri month crossed by that month', () => {
+  const march = calendar.hijriMonthSpan(2027, 2);
+  assert.equal(march.label, 'Ramadan – Syawal 1448 H');
+  assert.deepEqual(Array.from(march.months, item => item.month), ['Ramadan', 'Syawal']);
+  const april = calendar.hijriMonthSpan(2027, 3);
+  assert.ok(april.label.includes('Syawal'));
+});
+
+test('calendar keeps the Menu back control when re-rendering after month navigation', () => {
+  assert.match(source, /const persistentMenuBack = root\.querySelector\('\[data-yufa-menu-back\]'\)/);
+  assert.match(source, /if \(persistentMenuBack\) root\.prepend\(persistentMenuBack\)/);
+});
