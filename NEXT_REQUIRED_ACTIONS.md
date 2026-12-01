@@ -13,7 +13,7 @@ Sequential execution status: **Stage 1 VERIFIED SUCCESS; Stage 2 VERIFIED SUCCES
 5. **Stage 7 — Family Features:** removed from current product scope; no family UI or client API remains. Do not drop legacy database tables/data in this release.
 6. **Stage 8 — Notifications:** verify in-app reminders and bills; document VAPID/server scheduling requirements before claiming Web Push delivery.
 7. **Stage 9 — PWA:** verify install, offline shell, update lifecycle, and storage behavior on supported physical devices.
-8. **Stage 10 — Security & QA:** resolve leaked-password protection warning, run security/performance advisors, browser regression, and authorization tests.
+8. **Stage 10 — Security & QA:** record the owner-approved Leaked Password Protection exception (skip on the current Supabase Free plan; do not upgrade or block the roadmap on this item), run security/performance advisors, browser regression, and authorization tests.
 9. **Stage 11 — Production Release:** prove exact source/build provenance, deploy only after all prior stages pass, and run production smoke tests.
 
 Do not skip stages or activate IndexedDB/deploy prematurely. Preserve all personal finance rows and legacy backups.
