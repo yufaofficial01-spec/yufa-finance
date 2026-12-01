@@ -9289,7 +9289,8 @@
       if (signOutButton) signOutButton.hidden = !window.YUFA_AUTH_SIGNED_IN;
       signOutButton?.addEventListener('click', async () => { try { await window.YufaCloudAccount?.signOut?.(); } catch (_) { showToast('Belum berhasil keluar dari akun.','error'); } });
       document.getElementById('stage8-theme-toggle')?.addEventListener('click', () => {
-        setAppTheme(state.ui.theme === 'dark' ? 'light' : 'dark');
+        const currentTheme = getState().ui.theme;
+        setAppTheme(currentTheme === 'dark' ? 'light' : 'dark');
       });
       document.getElementById('stage8-run-tests')?.addEventListener('click', () => renderStage8TestReport(runStage8AutomatedTests()));
       document.getElementById('stage9-run-tests')?.addEventListener('click', () => renderStage9TestReport(runStage9AutomatedTests()));
@@ -10648,7 +10649,17 @@
       });
 
       if (!_dashboardStateUnsubscribe) {
-        _dashboardStateUnsubscribe = subscribe((latestState) => {
+        _dashboardStateUnsubscribe = subscribe((latestState, previousState, context = {}) => {
+          // A theme-only change updates CSS variables and this one control in place.
+          // Do not rebuild Settings: that would collapse its open accordion and reset scroll.
+          if (context.reason === 'theme-change' && latestState.ui.activePage === 'settings') {
+            const themeButton = document.getElementById('stage8-theme-toggle');
+            if (themeButton) {
+              const isDark = latestState.ui.theme === 'dark';
+              themeButton.innerHTML = renderIcon(isDark ? 'sun' : 'moon','w-3.5 h-3.5 inline mr-1') + (isDark ? 'Mode Terang' : 'Mode Gelap');
+            }
+            return;
+          }
           renderStage8Page(latestState.ui.activePage || 'dashboard', latestState);
         });
       }
