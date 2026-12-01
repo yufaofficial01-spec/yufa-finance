@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'calendar.js'
       - 'YUFA_Finance.html'
       - 'capacitor.config.json'
       - 'package.json'
@@ -42,7 +43,7 @@ jobs:
       - name: Stage the existing YUFA Finance application
         run: |
           mkdir -p www
-          cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js www/
+          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js www/
           cp -R brand cloud icons storage www/
 
       - name: Generate Android project
