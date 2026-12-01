@@ -10172,8 +10172,8 @@
       if (['dashboard','wallets','investments'].includes(page)) _ensureInvestmentRefreshHooks();
       if (page === 'transactions') return renderTransactionsPage();
       if (page === 'menu') return renderMenuPage();
-      if (page === 'calendar') { window.YufaCalendar?.render(document.getElementById('app-main')); return; }
-      if (page === 'wallets') renderWalletsPage();
+      if (page === 'calendar') { window.YufaCalendar?.render(document.getElementById('app-main')); }
+      else if (page === 'wallets') renderWalletsPage();
       else if (page === 'investments') renderInvestmentsPage();
       else if (page === 'dreams') renderDreamsPage();
       else if (page === 'budget') renderBudgetPage();
