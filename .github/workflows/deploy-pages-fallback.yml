@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           rm -rf dist node_modules
           mkdir -p dist/vendor
-          cp index.html YUFA_Finance.html manifest.webmanifest service-worker.js _headers dist/
+          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
           cp -R brand cloud icons storage dist/
           cp worker.js dist/_worker.js
           test -s dist/index.html
