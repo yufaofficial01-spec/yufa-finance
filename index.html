@@ -5081,7 +5081,7 @@
       const useBrandBuyback = metal === 'gold' && brandQuoteFresh
         && Number(brandQuote?.buybackPricePerGram) > 0;
       const quote = useBrandBuyback
-        ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.sourceDateIso + 'T12:00:00+07:00', source: brandQuote.source, basis: 'brand-buyback' }
+        ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.sourceDateIso + 'T00:00:00+07:00', source: brandQuote.source, basis: 'brand-buyback' }
         : (metal === 'gold' ? quotes.gold : quotes.silver);
       const rawPrice = Number(quote?.priceIdrPerGram || 0);
       if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
