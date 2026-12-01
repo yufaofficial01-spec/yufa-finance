@@ -5266,19 +5266,64 @@
      * Bobot: kemampuan menabung 50%, kepatuhan anggaran 30%, ketepatan tagihan 20%.
      * Indikator tanpa data tidak diberi nilai netral/palsu; bobot yang tersedia dinormalisasi.
      */
+    function calculateLifetimeFinancialSummary(input = {}, options = {}) {
+      const opts = _engineOptions(input, options);
+      const state = _engineState(opts.state || input);
+      const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
+      const summary = {
+        asOf, firstTransactionDate:null, transactionCount:0, incomeCount:0, expenseCount:0, transferCount:0,
+        income:0, expense:0, netCashflow:0, savingsRate:null, activeMonths:0,
+        expenseByCategory:Object.create(null), incomeByCategory:Object.create(null)
+      };
+      const months = new Set();
+      const rows = _engineTransactions(state, tx => _engineDateString(tx.date) <= asOf);
+      for (const tx of rows) {
+        const amount = _engineAmount(tx.amount, 0);
+        if (amount <= 0) continue;
+        summary.transactionCount += 1;
+        if (!summary.firstTransactionDate || tx.date < summary.firstTransactionDate) summary.firstTransactionDate = tx.date;
+        months.add(String(tx.date).slice(0,7));
+        const category = typeof tx.category === 'string' && tx.category.trim() ? tx.category.trim() : 'Lainnya';
+        if (tx.type === 'income') {
+          summary.income += amount; summary.incomeCount += 1;
+          summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + amount;
+        } else if (tx.type === 'expense') {
+          summary.expense += amount; summary.expenseCount += 1;
+          summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + amount;
+        } else if (tx.type === 'transfer') {
+          summary.transferCount += 1;
+          const fee = Math.max(0, _engineAmount(tx.adminFee, 0));
+          if (fee > 0) {
+            summary.expense += fee;
+            summary.expenseByCategory['Biaya Admin Transfer'] = (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + fee;
+          }
+        }
+      }
+      summary.activeMonths = months.size;
+      summary.netCashflow = summary.income - summary.expense;
+      summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
+      summary.averageMonthlyExpense = summary.activeMonths ? summary.expense / summary.activeMonths : 0;
+      return summary;
+    }
+
+    /**
+     * Skor menggunakan arus kas sepanjang riwayat transaksi; anggaran bulan aktif
+     * dan status tagihan tetap dinilai sebagai indikator kondisi saat ini.
+     */
     function calculateHealthScore(input = {}, options = {}) {
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
       const monthly = calculateMonthlySummary({ state, month });
-      const dailyBudgetState = calculateDailySpendingStatus({ state, date: asOf });
+      const lifetime = calculateLifetimeFinancialSummary({ state, date:asOf });
+      const dailyBudgetState = calculateDailySpendingStatus({ state, date:asOf });
       const budgetRows = (Array.isArray(state.budgets) ? state.budgets : []).filter((b) =>
         _isPlainObject(b) && b.active !== false && b.isArchived !== true &&
         (!b.month && !b.period || b.month === month || b.period === month)
       );
       const budgetLimit = budgetRows.reduce((sum, b) => sum + Math.max(0, _engineAmount(b.limit, _engineAmount(b.amount, 0))), 0);
-      const savingsRate = monthly.income > 0 ? monthly.savingsRate : null;
+      const savingsRate = lifetime.savingsRate;
       const savingsScore = savingsRate === null ? null : Math.max(0, Math.min(50, ((savingsRate + 20) / 40) * 50));
       const expenseRatio = budgetLimit > 0 ? monthly.expense / budgetLimit : null;
       let budgetScore = null;
@@ -5302,15 +5347,36 @@
         : score >= 70 ? 'Sehat'
         : score >= 50 ? 'Perlu Perhatian'
         : 'Perlu Perbaikan';
+      const netWorth = calculateNetWorth({ state, asOf });
+      const assetByTypeMap = new Map();
+      for (const wallet of netWorth.wallets) {
+        const value = Math.max(0, _engineAmount(wallet.balance, 0));
+        const key = String(wallet.type || 'other');
+        assetByTypeMap.set(key, (assetByTypeMap.get(key) || 0) + value);
+      }
+      const assetTotal = [...assetByTypeMap.values()].reduce((sum, value) => sum + value, 0);
+      const assetByType = [...assetByTypeMap.entries()].map(([type,value]) => ({
+        type, value, percent:assetTotal > 0 ? value / assetTotal * 100 : 0
+      })).sort((a,b) => b.value - a.value);
+      const expenseByCategory = Object.entries(lifetime.expenseByCategory).map(([category,value]) => ({
+        category, value, percent:lifetime.expense > 0 ? value / lifetime.expense * 100 : 0
+      })).sort((a,b) => b.value - a.value);
+      const activeBillTotal = activeBills.reduce((sum,bill) => sum + Math.max(0,_engineAmount(bill.amount,0)),0);
       return {
-        score, maxScore: 100, label, month, coverage, isProvisional: !hasMeasuredIndicators,
+        score, maxScore:100, label, month, asOf, coverage, isProvisional:!hasMeasuredIndicators,
         components: {
-          savings: { score: savingsScore, max: 50, savingsRate, income: monthly.income, netCashflow: monthly.netCashflow },
-          budget: { score: budgetScore, max: 30, expenseRatio, budgetLimit, monthlyExpense: monthly.expense, budgetCount: budgetRows.length },
-          bills: { score: billsScore, max: 20, activeCount: activeBills.length, overdueCount: overdueBills }
+          savings:{ score:savingsScore, max:50, savingsRate, income:lifetime.income, expense:lifetime.expense, netCashflow:lifetime.netCashflow, transactionCount:lifetime.transactionCount },
+          budget:{ score:budgetScore, max:30, expenseRatio, budgetLimit, monthlyExpense:monthly.expense, budgetCount:budgetRows.length },
+          bills:{ score:billsScore, max:20, activeCount:activeBills.length, overdueCount:overdueBills, activeAmount:activeBillTotal }
         },
-        monthlySummary: monthly,
-        dailySpending: dailyBudgetState
+        monthlySummary:monthly,
+        lifetimeSummary:lifetime,
+        financialComposition:{
+          assets:{ total:assetTotal, byType:assetByType },
+          expenses:{ total:lifetime.expense, byCategory:expenseByCategory },
+          bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal }
+        },
+        dailySpending:dailyBudgetState
       };
     }
 
