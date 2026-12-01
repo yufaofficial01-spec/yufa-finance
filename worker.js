@@ -1,5 +1,8 @@
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
 const SUPABASE_PROXY_PATH = /^\/supabase\/(?:auth|rest|realtime|storage|functions|graphql)\/v1(?:\/|$)/;
+const METAL_TROY_OUNCE_GRAMS = 31.1034768;
+const GOLD_API_ORIGIN = "https://api.gold-api.com";
+const USD_FX_ORIGIN = "https://open.er-api.com";
 
 function closeSocket(socket, event) {
   if (!socket || socket.readyState > 1) return;
@@ -39,6 +42,47 @@ export default {
       }, {
         headers: { "Cache-Control": "no-store" }
       });
+    }
+
+    // Read-only precious-metal spot quotes. Fixed upstreams only; this is not an open proxy.
+    if (url.pathname === "/market-data/spot") {
+      if (request.method !== "GET") {
+        return Response.json({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
+      }
+      try {
+        const options = { headers: { Accept: "application/json" }, cf: { cacheTtl: 60, cacheEverything: true } };
+        const [goldResponse, silverResponse, fxResponse] = await Promise.all([
+          fetch(GOLD_API_ORIGIN + "/price/XAU", options),
+          fetch(GOLD_API_ORIGIN + "/price/XAG", options),
+          fetch(USD_FX_ORIGIN + "/v6/latest/USD", options)
+        ]);
+        if (!goldResponse.ok || !silverResponse.ok || !fxResponse.ok) throw new Error("Market upstream unavailable");
+        const [goldRaw, silverRaw, fxRaw] = await Promise.all([goldResponse.json(), silverResponse.json(), fxResponse.json()]);
+        const usdIdr = Number(fxRaw?.rates?.IDR);
+        const goldUsdOz = Number(goldRaw?.price);
+        const silverUsdOz = Number(silverRaw?.price);
+        if (!(usdIdr > 0 && goldUsdOz > 0 && silverUsdOz > 0 && [usdIdr, goldUsdOz, silverUsdOz].every(Number.isFinite))) {
+          throw new Error("Market upstream returned invalid values");
+        }
+        const now = new Date().toISOString();
+        const quote = (raw, usdOz) => ({
+          priceUsdPerTroyOunce: usdOz,
+          priceIdrPerGram: usdOz * usdIdr / METAL_TROY_OUNCE_GRAMS,
+          currency: "IDR", unit: "gram", purity: 999.9,
+          source: "Gold-API spot", updatedAt: raw?.updatedAt || now
+        });
+        return Response.json({
+          gold: quote(goldRaw, goldUsdOz), silver: quote(silverRaw, silverUsdOz),
+          usdIdr, fxUpdatedAt: fxRaw?.time_last_update_utc || now, fetchedAt: now
+        }, {
+          headers: { "Cache-Control": "public, max-age=60, s-maxage=60", "X-Content-Type-Options": "nosniff" }
+        });
+      } catch (_) {
+        return Response.json({
+          code: "METAL_MARKET_UNAVAILABLE",
+          message: "Harga spot emas/perak sementara tidak dapat diperbarui."
+        }, { status: 502, headers: { "Cache-Control": "no-store" } });
+      }
     }
 
     // Fixed-origin Supabase proxy. The route allow-list prevents this Worker
