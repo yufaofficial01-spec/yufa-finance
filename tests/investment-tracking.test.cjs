@@ -56,8 +56,8 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets: [
-      { id: 'gold', name: 'Emas Antam', type: 'investment', investmentMetal: 'gold', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
-      { id: 'silver', name: 'Perak 925', type: 'investment', investmentMetal: 'silver', investmentGrams: 10, investmentPurity: 925, investmentBuyPricePerGram: 40000 },
+      { id: 'gold', name: 'Emas Spot', type: 'investment', investmentMetal: 'gold', investmentSource:'spot', investmentBrand:'gold-spot', investmentProduct:'reference', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
+      { id: 'silver', name: 'Perak Spot 925', type: 'investment', investmentMetal: 'silver', investmentSource:'spot', investmentBrand:'silver-spot', investmentProduct:'reference', investmentGrams: 10, investmentPurity: 925, investmentBuyPricePerGram: 40000 },
       { id: 'cash', name: 'Tunai', type: 'cash', balance: 100000 }
     ],
     investmentQuotes: {
