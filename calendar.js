@@ -6,8 +6,18 @@
   const PASARAN_ANCHOR = Date.UTC(2026, 11, 1);
   // Automatic Indonesian display estimate: Umm al-Qura calendar, fixed to Asia/Jakarta.
   // No user/admin offset or manual correction is exposed or persisted.
+  const HIJRI_MONTH_NAMES = Object.freeze([
+    'Muharam','Safar','Rabiul Awal','Rabiul Akhir','Jumadil Awal','Jumadil Akhirah',
+    'Rajab','Syakban','Ramadan','Syawal','Zulkaidah','Zulhijah'
+  ]);
   const hijriFormatter = (() => {
     try { return new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Jakarta' }); }
+    catch (_) { return null; }
+  })();
+  // Read the Hijri month as a number: some Android ICU builds incorrectly
+  // localize the long month name as a Gregorian month (e.g. Juni/Juli).
+  const hijriNumericFormatter = (() => {
+    try { return new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { day:'numeric', month:'numeric', year:'numeric', timeZone:'Asia/Jakarta' }); }
     catch (_) { return null; }
   })();
   let viewDate = new Date(); viewDate.setDate(1);
@@ -29,8 +39,13 @@
       // Asia/Jakarta calendar day does not drift with the device's local timezone.
       const stableDate = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12));
       const parts = hijriFormatter.formatToParts(stableDate);
-      const get = type => parts.find(p=>p.type===type)?.value || '';
-      return { day:Number(get('day')), month:get('month'), year:get('year'), label:hijriFormatter.format(stableDate) };
+      const numericParts = hijriNumericFormatter?.formatToParts(stableDate) || [];
+      const get = (source,type) => source.find(p=>p.type===type)?.value || '';
+      const day = Number(get(parts,'day'));
+      const year = get(parts,'year');
+      const monthNumber = Number(get(numericParts,'month'));
+      const month = HIJRI_MONTH_NAMES[monthNumber - 1] || get(parts,'month');
+      return { day, month, monthNumber, year, label:hijriFormatter.format(stableDate) };
     } catch (_) { return null; }
   }
   function hijriMonthSpan(year, monthIndex) {
