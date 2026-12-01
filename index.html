@@ -5072,33 +5072,43 @@
       const grams = _engineAmount(wallet?.investmentGrams, 0);
       const purity = Math.max(1, Math.min(1000, _engineAmount(wallet?.investmentPurity, 999.9)));
       if (!['gold','silver'].includes(metal) || grams <= 0) return null;
-      const brandQuote = metal === 'gold' && Array.isArray(quotes.products)
-        ? quotes.products.find(item => item && item.id === String(wallet.investmentBrand || '')) : null;
-      const brandSourceDate = brandQuote?.sourceDateIso
-        ? Date.parse(brandQuote.sourceDateIso + 'T00:00:00+07:00') : NaN;
-      const brandQuoteFresh = Number.isFinite(brandSourceDate)
-        && brandSourceDate <= Date.now() + 5 * 60 * 1000
-        && (Date.now() - brandSourceDate) <= 48 * 60 * 60 * 1000;
-      const useBrandBuyback = metal === 'gold' && brandQuoteFresh
-        && Number(brandQuote?.buybackPricePerGram) > 0;
+      const provider = String(wallet?.investmentSource || (metal === 'gold' ? 'galeri24' : 'spot'));
+      const productId = String(wallet?.investmentBrand || (metal === 'gold' ? 'antam-pegadaian' : 'silver-spot'));
+      const isSpot = provider === 'spot' || productId === 'gold-generic' || productId === 'silver_spot' || productId === 'Perak spot';
+      const providerQuote = !isSpot && Array.isArray(quotes.products)
+        ? quotes.products.find(item => item && item.id === productId && item.metal === metal
+          && (item.provider === provider || (!item.provider && provider === 'galeri24' && metal === 'gold')))
+        : null;
+      const providerPrice = Number(providerQuote?.userSellPricePerGram ?? providerQuote?.buybackPricePerGram ?? 0);
+      const quoteDate = providerQuote?.sourceDateIso
+        ? providerQuote.sourceDateIso + 'T12:00:00+07:00'
+        : String(providerQuote?.updatedAt || '');
+      const quoteTimestamp = Date.parse(quoteDate);
+      const providerQuoteFresh = Number.isFinite(quoteTimestamp)
+        && quoteTimestamp <= Date.now() + 5 * 60 * 1000
+        && (Date.now() - quoteTimestamp) <= 48 * 60 * 60 * 1000;
       const manualPrice = Number(wallet?.investmentManualPricePerGram || 0);
+      const spotQuote = metal === 'gold' ? quotes.gold : quotes.silver;
       const quote = manualPrice > 0
         ? { priceIdrPerGram: manualPrice, updatedAt: wallet.investmentManualPriceUpdatedAt || '', source: 'Input manual pengguna', basis: 'manual' }
-        : (useBrandBuyback
-          ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.sourceDateIso + 'T00:00:00+07:00', source: brandQuote.source, basis: 'brand-buyback' }
-          : (metal === 'gold' ? quotes.gold : quotes.silver));
+        : (isSpot
+          ? spotQuote
+          : (providerQuoteFresh && providerPrice > 0
+            ? { priceIdrPerGram: providerPrice, updatedAt: quoteDate, source: providerQuote.source || providerQuote.provider, basis: 'provider-sell' }
+            : null));
       const rawPrice = Number(quote?.priceIdrPerGram || 0);
       if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
       const updatedAt = String(quote?.updatedAt || '');
-      const quoteTimestamp = Date.parse(updatedAt);
-      const isStale = !Number.isFinite(quoteTimestamp)
-        || quoteTimestamp > Date.now() + 5 * 60 * 1000
-        || (Date.now() - quoteTimestamp) > 48 * 60 * 60 * 1000;
+      const timestamp = Date.parse(updatedAt);
+      const isStale = !Number.isFinite(timestamp)
+        || timestamp > Date.now() + 5 * 60 * 1000
+        || (Date.now() - timestamp) > 48 * 60 * 60 * 1000;
       return {
         metal, grams, purity, pricePerGram: rawPrice * purity / 999.9,
         value: grams * rawPrice * purity / 999.9,
-        basis: quote?.basis || 'spot', source: String(quote?.source || 'Gold-API spot'),
-        brand: useBrandBuyback ? String(wallet.investmentBrand) : metal + ' spot',
+        basis: quote?.basis || (isSpot ? 'spot-reference' : 'provider-sell'),
+        source: String(quote?.source || (isSpot ? 'Gold-API spot' : 'Sumber harga belum tersedia')),
+        brand: isSpot ? metal + ' spot' : productId,
         quoteDate: updatedAt || null, isStale
       };
     }
