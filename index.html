@@ -7852,7 +7852,7 @@
 
             <article class="yufa-dashboard-card p-4">
               <div class="flex items-start justify-between gap-3">
-                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Analisis berdasarkan data keuangan bulan ini</p></div>
+                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Skor arus kas berdasarkan seluruh riwayat tersimpan; anggaran dan tagihan memakai kondisi aktif</p></div>
                 <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
               </div>
               <div class="mt-4 flex items-center gap-4">
@@ -7864,7 +7864,7 @@
               <div class="mt-4 space-y-2 border-t border-yufa-border pt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Analisis kondisi</p>
                 ${[
-                  ['Tabungan & arus kas', vm.health.components.savings, 50],
+                  ['Arus kas sepanjang riwayat', vm.health.components.savings, 50],
                   ['Kepatuhan anggaran', vm.health.components.budget, 30],
                   ['Ketepatan tagihan', vm.health.components.bills, 20]
                 ].map(([label, component, max]) => component.score === null
@@ -7880,6 +7880,23 @@
               <div class="mt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Tips & trik finansial</p>
                 <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+              </div>
+              <div class="mt-3 border-t border-yufa-border pt-3 space-y-3">
+                <div><p class="text-[11px] font-bold text-yufa-primary">Ringkasan sejak awal pencatatan</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.lifetimeSummary.transactionCount} transaksi valid · ${vm.health.lifetimeSummary.activeMonths} bulan aktif · mulai ${vm.health.lifetimeSummary.firstTransactionDate ? escapeHTML(formatDateID(vm.health.lifetimeSummary.firstTransactionDate)) : 'belum ada transaksi'}</p>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-xs font-bold text-yufa-emerald yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.income)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-xs font-bold text-yufa-danger yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.expense)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Surplus / defisit</p><p class="mt-1 text-xs font-bold yufa-dashboard-number ${vm.health.lifetimeSummary.netCashflow >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.health.lifetimeSummary.netCashflow)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Rasio surplus</p><p class="mt-1 text-xs font-bold text-yufa-primary yufa-dashboard-number">${vm.health.lifetimeSummary.savingsRate === null ? '—' : _dashboardPercent(vm.health.lifetimeSummary.savingsRate)}</p></div>
+                  </div>
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif seluruh dompet yang tercatat.</p>
+                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset tercatat.</p>'}
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi pengeluaran sepanjang riwayat</p>
+                  ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Tagihan aktif</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.financialComposition.bills.activeCount} tagihan · ${vm.health.financialComposition.bills.overdueCount} terlambat · total nominal ${_dashboardMoney(vm.health.financialComposition.bills.totalAmount)}</p></div>
               </div>
             </article>
           </section>
