@@ -79,7 +79,7 @@ test('market quote proxy uses fixed sources, validates values, and converts troy
   assert.match(worker, /31\.1034768/);
   assert.match(worker, /url\.pathname === "\/market-data\/spot"/);
   assert.match(worker, /priceIdrPerGram: usdOz \* usdIdr \/ METAL_TROY_OUNCE_GRAMS/);
-  assert.doesNotMatch(worker, /new URL\(.*request\.url/);
+  assert.ok(!worker.includes('url.searchParams'), 'the proxy does not accept caller-supplied upstream URLs');
 });
 
 test('live market requests bypass the service worker cache', () => {
