@@ -107,10 +107,12 @@ function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
     if (!rows.length) continue;
     const sellRows = rows.filter(row => row.sellTotal !== null);
     const buyRows = rows.filter(row => row.buybackTotal !== null);
-    const chooseReference = list => list.find(row => Math.abs(row.grams - 1) < 0.000001) ||
-      list.slice().sort((a, b) => b.grams - a.grams)[0] || null;
+    // Only publish a product-side quote when the source explicitly publishes a 1 g row.
+    // Do not derive a per-gram quote from larger bars or hide a different reference weight.
+    const chooseReference = list => list.find(row => Math.abs(row.grams - 1) < 0.000001) || null;
     const sellRef = chooseReference(sellRows);
     const buyRef = chooseReference(buyRows);
+    if (!sellRef && !buyRef) continue;
     products.push({
       id, label: section.label, metal: "gold", source: "Galeri24 official price list",
       sourceUrl: GALERI24_PRICE_URL, sourceDate, sourceDateIso: _indonesianDateIso(sourceDate),
