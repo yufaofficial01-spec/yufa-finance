@@ -40,6 +40,14 @@ test('calendar provides automatic Jakarta-time Hijri estimation without manual a
   assert.doesNotMatch(source, /calendarHijriOffset|Atur Hijriah|window\.prompt/);
 });
 
+test('Hijri month names use numeric Umm al-Qura month mapping on Android ICU variants', () => {
+  const december = calendar.hijriMonthSpan(2026, 11);
+  assert.equal(december.label, 'Jumadil Akhirah – Rajab 1448 H');
+  assert.deepEqual(Array.from(december.months, item => item.month), ['Jumadil Akhirah', 'Rajab']);
+  assert.doesNotMatch(december.label, /Juni|Juli/);
+  assert.match(source, /en-US-u-ca-islamic-umalqura/);
+});
+
 test('Gregorian month header lists every Hijri month crossed by that month', () => {
   const march = calendar.hijriMonthSpan(2027, 2);
   assert.equal(march.label, 'Ramadan – Syawal 1448 H');

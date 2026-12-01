@@ -12,6 +12,9 @@ assert.match(h,/end:_stage13DateOnly\(monthEnd\)/);assert.match(h,/end:_stage13D
 assert.match(h,/registration\.showNotification/);assert.match(h,/Notification\.requestPermission\(\)/);
 assert.match(h,/openSections\.forEach/);assert.match(h,/const played=_yufaPlaySound\('success',true\)/);
 assert.match(sw,/yufa-finance-shell-v48/);
+assert.match(h,/context\.reason === 'theme-change'[\s\S]*?latestState\.ui\.activePage === 'settings'[\s\S]*?return;/);
+assert.match(h,/const currentTheme = getState\(\)\.ui\.theme/);
+assert.match(h,/themeButton\.innerHTML = renderIcon/);
 console.log('settings-backup-notifications-reports: all assertions passed');
 assert.match(h,/stage13-export-transfer-json/);assert.match(h,/YUFA_Finance_Transfer_[\s\S]*?application\/json/);assert.match(h,/onboardingComplete: state\?\.ui\?\.onboardingCompleted/);
 assert.doesNotMatch(h,/stage13-install-app|stage13-install-status|Pasang aplikasi di perangkat/);
