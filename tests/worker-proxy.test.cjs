@@ -112,12 +112,20 @@ test('metal market proxy returns validated per-gram IDR quotes from fixed provid
     assert.ok(Math.abs(data.silver.priceIdrPerGram - 50 * perGram) < 0.0001);
     assert.equal(data.gold.currency, 'IDR');
     assert.equal(data.silver.unit, 'gram');
-    assert.deepEqual(requested.sort(), [
+    for (const url of [
       'https://api.gold-api.com/price/XAG',
       'https://api.gold-api.com/price/XAU',
       'https://galeri24.co.id/harga-emas/',
-      'https://open.er-api.com/v6/latest/USD'
-    ]);
+      'https://open.er-api.com/v6/latest/USD',
+      'https://www.indogold.id/',
+      'https://www.indogold.id/harga-emas-hari-ini',
+      'https://www.logammulia.com/id/harga-emas-hari-ini',
+      'https://www.shariacoin.co.id/harga-emas',
+      'https://www.shariacoin.co.id/harga-perak',
+      'https://portal.ibank.co.id/ibank-v3/home.do',
+      'https://www.treasury.id/',
+      'https://harga-emas.org/perak'
+    ]) assert.ok(requested.includes(url), 'market feed requests ' + url);
   } finally { global.fetch = originalFetch; }
 });
 
@@ -180,5 +188,46 @@ test('Galeri24 official product tables are parsed into daily brand-specific per-
     assert.equal(antamPegadaian.sellReferenceWeightGrams, 1);
     assert.equal(antamPegadaian.buybackReferenceWeightGrams, 1);
     assert.equal(data.products.some(item => item.id === 'ubs-pegadaian'), false, 'products without an explicit 1 g source row are omitted');
+  } finally { global.fetch = originalFetch; }
+});
+
+
+test('multi-provider feed normalizes digital and physical products to IDR per gram and rejects zero quotes', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const originalFetch = global.fetch;
+  const indogoldDigital = '<div>Harga Beli Rp 2.300.000/gram</div><div>Harga Jual Rp 2.250.000/gram</div><div>Last Update : 01 December 2026</div>';
+  const treasury = '<div>Buy Price Rp 2.410.000 / gram</div><div>Sell Price Rp 2.360.000 / gram</div>';
+  const shariaSilver = '<div>Harga Beli Perak Rp 48.000/gram</div><div>Harga Jual Perak Rp 45.000/gram</div>';
+  const indogoldPhysical = '<h2>Perak IndoGold</h2><table><tr><td>10.0 Gram</td><td>Rp. 775.000</td><td>Rp. 390.000</td></tr></table><p>Last Update : 05 August 2026 14:01</p>';
+  global.fetch = async url => {
+    const value = String(url);
+    if (value.endsWith('/price/XAU')) return new Response(JSON.stringify({ price:4000, updatedAt:'2026-12-01T10:00:00Z' }), {status:200});
+    if (value.endsWith('/price/XAG')) return new Response(JSON.stringify({ price:50, updatedAt:'2026-12-01T10:00:00Z' }), {status:200});
+    if (value.includes('open.er-api.com')) return new Response(JSON.stringify({ rates:{IDR:16000}, time_last_update_utc:'Tue, 01 Dec 2026 00:00:01 +0000' }), {status:200});
+    if (value === 'https://www.indogold.id/') return new Response(indogoldDigital, {status:200});
+    if (value === 'https://www.treasury.id/') return new Response(treasury, {status:200});
+    if (value === 'https://www.shariacoin.co.id/harga-perak') return new Response(shariaSilver, {status:200});
+    if (value === 'https://www.indogold.id/harga-emas-hari-ini') return new Response(indogoldPhysical, {status:200});
+    if (value === 'https://www.logammulia.com/id/harga-emas-hari-ini') return new Response('<div>Harga Beli Emas Rp 0/gr</div>', {status:200});
+    return new Response('<html><body>Informasi produk</body></html>', {status:200});
+  };
+  try {
+    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), {ASSETS:{fetch:()=>new Response('asset')}});
+    assert.equal(response.status,200);
+    const data = await response.json();
+    const indoDigital = data.products.find(item => item.id === 'indogold-gold-digital');
+    const treasuryDigital = data.products.find(item => item.id === 'treasury-gold-digital');
+    const shariaSilverQuote = data.products.find(item => item.id === 'shariacoin-silver-digital');
+    const indoSilverPhysical = data.products.find(item => item.id === 'perak-indogold');
+    assert.equal(indoDigital.userBuyPricePerGram,2300000);
+    assert.equal(indoDigital.userSellPricePerGram,2250000);
+    assert.equal(treasuryDigital.userBuyPricePerGram,2410000);
+    assert.equal(shariaSilverQuote.userSellPricePerGram,45000);
+    assert.equal(indoSilverPhysical.userBuyPricePerGram,77500);
+    assert.equal(indoSilverPhysical.userSellPricePerGram,39000);
+    assert.equal(indoSilverPhysical.sourceDateIso,'2026-08-05');
+    assert.equal(data.products.some(item => item.id === 'antam-gold-physical'),false,'zero-valued source data must not be published');
+    assert.ok(data.sources.some(item => item.id === 'indogoldDigital' && item.status === 'updated'));
+    assert.ok(data.sources.some(item => item.id === 'indogoldPhysical' && item.status === 'updated'));
   } finally { global.fetch = originalFetch; }
 });

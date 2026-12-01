@@ -31,6 +31,10 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /investmentManualPricePerGram/);
   assert.match(html, /investmentUnrealizedGainLossPercent/);
   assert.match(html, /kosongkan kolom lalu simpan/i);
+  assert.match(html, /Merek \/ sumber harga perak/);
+  assert.match(html, /shariacoin-silver-digital/);
+  assert.match(html, /ibank-silversaving/);
+  assert.doesNotMatch(html, /wallet-investment-silver-brand/);
   assert.doesNotMatch(html, /investment-manual-form/);
 });
 
@@ -52,8 +56,8 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets: [
-      { id: 'gold', name: 'Emas Antam', type: 'investment', investmentMetal: 'gold', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
-      { id: 'silver', name: 'Perak 925', type: 'investment', investmentMetal: 'silver', investmentGrams: 10, investmentPurity: 925, investmentBuyPricePerGram: 40000 },
+      { id: 'gold', name: 'Emas Spot', type: 'investment', investmentMetal: 'gold', investmentSource:'spot', investmentBrand:'gold-spot', investmentProduct:'reference', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
+      { id: 'silver', name: 'Perak Spot 925', type: 'investment', investmentMetal: 'silver', investmentSource:'spot', investmentBrand:'silver-spot', investmentProduct:'reference', investmentGrams: 10, investmentPurity: 925, investmentBuyPricePerGram: 40000 },
       { id: 'cash', name: 'Tunai', type: 'cash', balance: 100000 }
     ],
     investmentQuotes: {
@@ -117,6 +121,8 @@ test('market quote proxy uses fixed sources, validates values, and converts troy
   assert.match(worker, /url\.pathname === "\/market-data\/spot"/);
   assert.match(worker, /priceIdrPerGram: usdOz \* usdIdr \/ METAL_TROY_OUNCE_GRAMS/);
   assert.ok(!worker.includes('url.searchParams'), 'the proxy does not accept caller-supplied upstream URLs');
+  for (const provider of ['indogold.id','logammulia.com','shariacoin.co.id','portal.ibank.co.id','treasury.id','harga-emas.org']) assert.ok(worker.includes(provider), provider + ' adapter is registered');
+  assert.match(worker, /Never assume an arbitrary currency value is a gram quote/);
 });
 
 test('live market requests bypass the service worker cache', () => {
@@ -169,20 +175,29 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   state.investmentQuotes.products[0].updatedAt = '2026-08-10T10:00:00.000Z';
   const staleResult = context.calculateNetWorth({ state, asOf:'2026-12-01' });
   const staleGold = staleResult.wallets.find(wallet => wallet.id === 'gold');
-  assert.equal(staleGold.balance, 5000000);
-  assert.equal(staleGold.valuationBasis, 'spot');
-  assert.equal(staleGold.quoteStale, false);
+  assert.equal(staleGold.balance, 0, 'stale brand quote must not silently substitute a different spot source');
+  assert.equal(staleGold.valuationBasis, null);
+  assert.equal(staleGold.quoteStale, true);
 });
 
-test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
+test('investment market catalogue is unified across physical and digital providers without apply-price action', () => {
   assert.match(html, /Pusat Update & Sync Harga/);
   assert.match(html, /Auto-Sync Harga Terkini/);
   assert.match(html, /Harga terkini manual per gram/);
   assert.match(html, /investment-manual-price/);
-  assert.match(html, /Terapkan Harga Ini/);
+  assert.match(html, /Harga Pasar Emas/);
+  assert.match(html, /Harga Pasar Perak/);
+  assert.match(html, /Harga beli \/ gram/);
   assert.match(html, /Harga jual \/ gram/);
-  assert.match(html, /Buyback \/ gram/);
-  assert.match(html, /Sumber: Galeri24/);
+  assert.match(html, /IndoGold · Emas Digital/);
+  assert.match(html, /Treasury · Emas Digital/);
+  assert.match(html, /ShariaCoin · Perak Digital/);
+  assert.match(html, /iBank · SilverSaving/);
+  assert.match(html, /marketCards\('gold'\)/);
+  assert.match(html, /marketCards\('silver'\)/);
+  assert.doesNotMatch(html, /Terapkan Harga Ini/);
+  assert.ok(!html.includes('const goldPrice = Number(quotes.gold?.priceIdrPerGram'), 'spot prices are no longer rendered as separate cards');
+  assert.match(html, /Harga referensi \/ gram/);
 });
 
 

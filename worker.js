@@ -65,9 +65,9 @@ function _galeri24ProductId(label) {
 }
 
 function _indonesianDateIso(value) {
-  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
+  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Jan|January|Februari|Feb|February|Maret|Mar|March|April|Apr|Mei|May|Juni|Jun|June|Juli|Jul|July|Agustus|Agu|Aug|August|September|Sep|Oktober|Okt|Oct|October|November|Nov|Desember|Des|Dec|December)\s+(\d{4})/i);
   if (!match) return null;
-  const months = { januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12" };
+  const months = { januari:"01",jan:"01",january:"01",februari:"02",feb:"02",february:"02",maret:"03",mar:"03",march:"03",april:"04",apr:"04",mei:"05",may:"05",juni:"06",jun:"06",june:"06",juli:"07",jul:"07",july:"07",agustus:"08",agu:"08",aug:"08",august:"08",september:"09",sep:"09",oktober:"10",okt:"10",oct:"10",october:"10",november:"11",nov:"11",desember:"12",des:"12",dec:"12",december:"12" };
   return match[3] + "-" + months[match[2].toLowerCase()] + "-" + String(Number(match[1])).padStart(2, "0");
 }
 
@@ -130,6 +130,131 @@ function parseGaleri24PriceCatalog(html, fetchedAt = new Date().toISOString()) {
   return { products, sourceDate };
 }
 
+
+const MARKET_SOURCE_URLS = {
+  indogoldDigital: "https://www.indogold.id/",
+  indogoldPhysical: "https://www.indogold.id/harga-emas-hari-ini",
+  antamPrices: "https://www.logammulia.com/id/harga-emas-hari-ini",
+  antamBuyback: "https://www.logammulia.com/id/sell/gold",
+  shariaGold: "https://www.shariacoin.co.id/harga-emas",
+  shariaSilver: "https://www.shariacoin.co.id/harga-perak",
+  shariaPhysical: "https://www.shariacoin.co.id/harga-emas-fisik",
+  ibank: "https://portal.ibank.co.id/ibank-v3/home.do",
+  treasury: "https://www.treasury.id/",
+  silverReference: "https://harga-emas.org/perak"
+};
+
+function _extractPriceAfterLabel(lines, patterns) {
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!patterns.some(pattern => pattern.test(lines[i]))) continue;
+    for (let j = i; j <= Math.min(lines.length - 1, i + 4); j += 1) {
+      const price = _priceNumber(lines[j]);
+      if (price && price >= 100) return price;
+    }
+  }
+  return null;
+}
+
+function _sourceDateFromLines(lines) {
+  for (const line of lines) {
+    const match = line.match(/(?:Last\s+Update|Last\s+updated|Terakhir\s+diperbarui|Diperbarui)\s*:?\s*(.+)/i);
+    if (match) return match[1].trim().slice(0, 80);
+  }
+  return null;
+}
+
+function parseLabeledMarketProduct(html, config, fetchedAt = new Date().toISOString()) {
+  const lines = _htmlToPriceLines(html);
+  const pageText = lines.join(' ');
+  // Never assume an arbitrary currency value is a gram quote.
+  if (!/(?:\/\s*gram|per\s+gram|\/\s*gr\b|per\s+gr\b)/i.test(pageText)) return null;
+  const buy = _extractPriceAfterLabel(lines, config.buyLabels);
+  const sell = _extractPriceAfterLabel(lines, config.sellLabels);
+  if (!buy && !sell) return null;
+  const sourceDate = _sourceDateFromLines(lines);
+  return {
+    id: config.id, provider: config.provider, metal: config.metal, kind: config.kind,
+    label: config.label, source: config.source, sourceUrl: config.url,
+    sourceDate, sourceDateIso: _indonesianDateIso(sourceDate),
+    updatedAt: fetchedAt,
+    userBuyPricePerGram: buy, userSellPricePerGram: sell,
+    // Legacy aliases retained for existing wallet valuation records.
+    sellPricePerGram: buy, buybackPricePerGram: sell,
+    referencePricePerGram: null, unit: "IDR/gram"
+  };
+}
+
+function parseIndoGoldSilverProducts(html, fetchedAt = new Date().toISOString()) {
+  const lines = _htmlToPriceLines(html);
+  const products = [];
+  let section = "";
+  let sectionDate = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^Perak\s+/i.test(line)) {
+      section = line.trim();
+      sectionDate = null;
+    }
+    const dateMatch = line.match(/Last\s+Update\s*:?\s*(.+)/i);
+    if (dateMatch && section) { sectionDate = dateMatch[1].trim(); const sectionId = section.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); for (const item of products) if (item.id === sectionId) { item.sourceDate = sectionDate; item.sourceDateIso = _indonesianDateIso(sectionDate); } }
+    if (!section || !/^Perak\s+/i.test(section)) continue;
+    const weight = _weightNumber(line);
+    if (!weight || i + 2 >= lines.length) continue;
+    const buyTotal = _priceNumber(lines[i + 1]);
+    const sellTotal = _priceNumber(lines[i + 2]);
+    if (!buyTotal && !sellTotal) continue;
+    const id = section.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const existing = products.find(item => item.id === id);
+    const product = existing || {
+      id, provider:"indogold", metal:"silver", kind:"physical",
+      label:section.replace(/^Perak\s+/i, "Perak IndoGold "),
+      source:"IndoGold", sourceUrl:MARKET_SOURCE_URLS.indogoldPhysical,
+      sourceDate:sectionDate, sourceDateIso:_indonesianDateIso(sectionDate),
+      updatedAt:fetchedAt, userBuyPricePerGram:null, userSellPricePerGram:null,
+      sellPricePerGram:null, buybackPricePerGram:null, referencePricePerGram:null,
+      unit:"IDR/gram", referenceWeightGrams:weight
+    };
+    // A physical bar is normalized by its actual published weight; this is an
+    // effective per-gram quote, not a claim that the provider sells 1 g bars.
+    if (!existing || weight <= Number(existing.referenceWeightGrams || Infinity)) {
+      product.userBuyPricePerGram = buyTotal ? buyTotal / weight : product.userBuyPricePerGram;
+      product.userSellPricePerGram = sellTotal ? sellTotal / weight : product.userSellPricePerGram;
+      product.sellPricePerGram = product.userBuyPricePerGram;
+      product.buybackPricePerGram = product.userSellPricePerGram;
+      product.referenceWeightGrams = weight;
+      product.sourceDate = sectionDate || product.sourceDate;
+      product.sourceDateIso = _indonesianDateIso(product.sourceDate);
+    }
+    if (!existing) products.push(product);
+    i += 2;
+  }
+  return products;
+}
+
+function parseSilverSpotReference(html, fetchedAt = new Date().toISOString()) {
+  const lines = _htmlToPriceLines(html);
+  const price = _extractPriceAfterLabel(lines, [/Perak\s+1\s+Gram/i, /Perak\s+1\s+Gram\s*\(IDR\)/i]);
+  if (!price) return null;
+  return {
+    id:"silver-market-reference", provider:"harga-emas.org", metal:"silver", kind:"reference",
+    label:"Perak · Referensi agregator", source:"Harga-Emas.org (agregator)",
+    sourceUrl:MARKET_SOURCE_URLS.silverReference, sourceDate:_sourceDateFromLines(lines),
+    sourceDateIso:null, updatedAt:fetchedAt, userBuyPricePerGram:null,
+    userSellPricePerGram:null, sellPricePerGram:null, buybackPricePerGram:null,
+    referencePricePerGram:price, unit:"IDR/gram"
+  };
+}
+
+async function _fetchMarketSource(url) {
+  const response = await fetch(url, {
+    headers: { Accept:"text/html,application/xhtml+xml", "User-Agent":"YUFA-Finance-MarketData/1.1" },
+    signal: AbortSignal.timeout(7000),
+    cf: { cacheTtl:300, cacheEverything:true }
+  });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return response.text();
+}
+
 function closeSocket(socket, event) {
   if (!socket || socket.readyState > 1) return;
   const code = Number(event && event.code);
@@ -176,12 +301,17 @@ export default {
         return Response.json({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
       }
       try {
-        const options = { headers: { Accept: "application/json" }, cf: { cacheTtl: 60, cacheEverything: true } };
-        const [goldResponse, silverResponse, fxResponse, catalogResponse] = await Promise.all([
+        const options = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 60, cacheEverything: true } };
+        const sourceRequests = Object.entries(MARKET_SOURCE_URLS).map(async ([key, url]) => {
+          try { return [key, await _fetchMarketSource(url), null]; }
+          catch (error) { return [key, null, String(error?.message || error)]; }
+        });
+        const [goldResponse, silverResponse, fxResponse, catalogResponse, ...sourceResults] = await Promise.all([
           fetch(GOLD_API_ORIGIN + "/price/XAU", options),
           fetch(GOLD_API_ORIGIN + "/price/XAG", options),
           fetch(USD_FX_ORIGIN + "/v6/latest/USD", options),
-          fetch(GALERI24_PRICE_URL, { headers: { Accept: "text/html", "User-Agent": "YUFA-Finance-MarketData/1.0" }, cf: { cacheTtl: 300, cacheEverything: true } }).catch(() => null)
+          fetch(GALERI24_PRICE_URL, { headers: { Accept: "text/html", "User-Agent": "YUFA-Finance-MarketData/1.1" }, cf: { cacheTtl: 300, cacheEverything: true } }).catch(() => null),
+          ...sourceRequests
         ]);
         if (!goldResponse.ok || !silverResponse.ok || !fxResponse.ok) throw new Error("Market upstream unavailable");
         const [goldRaw, silverRaw, fxRaw] = await Promise.all([goldResponse.json(), silverResponse.json(), fxResponse.json()]);
@@ -206,12 +336,63 @@ export default {
           currency: "IDR", unit: "gram", purity: 999.9,
           source: "Gold-API spot", updatedAt: raw?.updatedAt || now
         });
+        const goldQuote = quote(goldRaw, goldUsdOz);
+        const silverQuote = quote(silverRaw, silverUsdOz);
+        const products = (productCatalog.products || []).map(item => ({
+          ...item, provider:"galeri24", kind:"physical",
+          userBuyPricePerGram:item.sellPricePerGram,
+          userSellPricePerGram:item.buybackPricePerGram
+        }));
+        const sourceStatus = [];
+        const addSourceProduct = (key, html, config) => {
+          if (!html) { sourceStatus.push({ id:key, name:config.name, status:"unavailable", products:0 }); return; }
+          const product = parseLabeledMarketProduct(html, {
+            ...config, url:MARKET_SOURCE_URLS[key], buyLabels:config.buyLabels,
+            sellLabels:config.sellLabels
+          }, now);
+          if (product) {
+            products.push(product);
+            sourceStatus.push({ id:key, name:config.name, status:product.userBuyPricePerGram && product.userSellPricePerGram ? "updated" : "partial", products:1, sourceDate:product.sourceDate });
+          } else {
+            sourceStatus.push({ id:key, name:config.name, status:"unavailable", products:0, message:"Harga publik tidak ditemukan atau tidak valid." });
+          }
+        };
+        const sourceMap = new Map(sourceResults.map(([key, html, error]) => [key, { html, error }]));
+        const configs = [
+          ["indogoldDigital",{id:"indogold-gold-digital",provider:"indogold",metal:"gold",kind:"digital",label:"IndoGold · Emas Digital",source:"IndoGold",name:"IndoGold",buyLabels:[/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual/i]}],
+          ["treasury",{id:"treasury-gold-digital",provider:"treasury",metal:"gold",kind:"digital",label:"Treasury · Emas Digital",source:"Treasury",name:"Treasury",buyLabels:[/Buy\s+Price/i],sellLabels:[/Sell\s+Price/i]}],
+          ["shariaGold",{id:"shariacoin-gold-digital",provider:"shariacoin",metal:"gold",kind:"digital",label:"ShariaCoin · Emas Digital",source:"ShariaCoin",name:"ShariaCoin",buyLabels:[/Harga\s+Beli/i,/Beli\s+Emas/i],sellLabels:[/Harga\s+Jual/i,/Jual\s+Emas/i]}],
+          ["shariaSilver",{id:"shariacoin-silver-digital",provider:"shariacoin",metal:"silver",kind:"digital",label:"ShariaCoin · Perak Digital",source:"ShariaCoin",name:"ShariaCoin Perak",buyLabels:[/Harga\s+Beli/i,/Beli\s+Perak/i],sellLabels:[/Harga\s+Jual/i,/Jual\s+Perak/i]}],
+          ["ibank",{id:"ibank-goldsaving",provider:"ibank",metal:"gold",kind:"digital",label:"iBank · GoldSaving",source:"iBank BPRS Attaqwa",name:"iBank GoldSaving",buyLabels:[/Harga\s+Beli\s+Emas/i,/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual\s+Emas/i,/Harga\s+Jual/i]}],
+          ["ibank",{id:"ibank-silversaving",provider:"ibank",metal:"silver",kind:"digital",label:"iBank · SilverSaving",source:"iBank BPRS Attaqwa",name:"iBank SilverSaving",buyLabels:[/Harga\s+Beli\s+Perak/i,/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual\s+Perak/i,/Harga\s+Jual/i]}],
+          ["antamPrices",{id:"antam-gold-physical",provider:"antam",metal:"gold",kind:"physical",label:"ANTAM · Emas Fisik",source:"ANTAM Logam Mulia",name:"ANTAM Emas Fisik",buyLabels:[/Harga\s+Beli\s+Emas/i],sellLabels:[/Harga\s+Jual\s+Emas/i]}],
+          ["antamBuyback",{id:"antam-gold-buyback",provider:"antam",metal:"gold",kind:"physical",label:"ANTAM · Buyback Emas",source:"ANTAM Logam Mulia",name:"ANTAM Buyback",buyLabels:[/Harga\s+Beli\s+Emas/i],sellLabels:[/Harga\s+Buyback/i]}],
+          ["shariaPhysical",{id:"shariacoin-gold-physical",provider:"shariacoin",metal:"gold",kind:"physical",label:"ShariaCoin · Emas Fisik",source:"ShariaCoin",name:"ShariaCoin Emas Fisik",buyLabels:[/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual/i]}],
+          ["antamPrices",{id:"antam-silver-physical",provider:"antam",metal:"silver",kind:"physical",label:"ANTAM · Perak Fisik",source:"ANTAM Logam Mulia",name:"ANTAM Perak Fisik",buyLabels:[/Harga\s+Beli\s+Perak/i],sellLabels:[/Harga\s+Jual\s+Perak/i]}]
+        ];
+        for (const [key, config] of configs) {
+          const result = sourceMap.get(key);
+          addSourceProduct(key, result?.html, config);
+        }
+        const indoPhysical = sourceMap.get("indogoldPhysical");
+        const indoSilver = indoPhysical?.html ? parseIndoGoldSilverProducts(indoPhysical.html, now) : [];
+        products.push(...indoSilver);
+        sourceStatus.push({ id:"indogoldPhysical", name:"IndoGold · Perak Fisik", status:indoSilver.length ? "updated" : "unavailable", products:indoSilver.length });
+        const silverRef = sourceMap.get("silverReference");
+        const aggregatorProduct = silverRef?.html ? parseSilverSpotReference(silverRef.html, now) : null;
+        if (aggregatorProduct) products.push(aggregatorProduct);
+        sourceStatus.push({ id:"silverReference", name:"Harga-Emas.org (agregator)", status:aggregatorProduct ? "reference" : "unavailable", products:aggregatorProduct ? 1 : 0 });
+        products.push(
+          { id:"gold-spot",provider:"spot",metal:"gold",kind:"reference",label:"Emas Dunia · Spot 999,9",source:"Gold-API + kurs USD/IDR",sourceUrl:GOLD_API_ORIGIN+"/price/XAU",sourceDate:null,sourceDateIso:null,updatedAt:goldQuote.updatedAt,userBuyPricePerGram:null,userSellPricePerGram:null,referencePricePerGram:goldQuote.priceIdrPerGram,unit:"IDR/gram" },
+          { id:"silver-spot",provider:"spot",metal:"silver",kind:"reference",label:"Perak Dunia · Spot 999,9",source:"Gold-API + kurs USD/IDR",sourceUrl:GOLD_API_ORIGIN+"/price/XAG",sourceDate:null,sourceDateIso:null,updatedAt:silverQuote.updatedAt,userBuyPricePerGram:null,userSellPricePerGram:null,referencePricePerGram:silverQuote.priceIdrPerGram,unit:"IDR/gram" }
+        );
+        sourceStatus.unshift({ id:"galeri24",name:"Galeri24 · produk fisik",status:products.some(p=>p.provider==="galeri24")?"updated":"unavailable",products:products.filter(p=>p.provider==="galeri24").length,sourceDate:productCatalog.sourceDate });
         return Response.json({
-          gold: quote(goldRaw, goldUsdOz), silver: quote(silverRaw, silverUsdOz),
-          products: productCatalog.products,
-          productSource: "Galeri24 official price list",
+          gold: goldQuote, silver: silverQuote,
+          products, sources:sourceStatus,
+          productSource: "Multi-sumber; setiap produk menyimpan penerbit dan waktu sumber",
           productSourceDate: productCatalog.sourceDate,
-          productCatalogUpdatedAt: productCatalog.products.length ? now : null,
+          productCatalogUpdatedAt: products.length ? now : null,
           usdIdr, fxUpdatedAt: fxRaw?.time_last_update_utc || now, fetchedAt: now
         }, {
           headers: { "Cache-Control": "public, max-age=60, s-maxage=60", "X-Content-Type-Options": "nosniff" }

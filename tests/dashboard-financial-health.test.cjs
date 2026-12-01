@@ -51,14 +51,36 @@ test('Beranda menampilkan skor numerik, rincian indikator, saran, dan tips finan
   const dashboard = blockBetween('function buildDashboardHTML(', 'function renderDashboardPage(');
   assert.ok(dashboard.includes('${vm.health.score}%'));
   assert.ok(!dashboard.includes("vm.health.score === null ? '—'"));
-  for (const label of ['Tabungan & arus kas', 'Kepatuhan anggaran', 'Ketepatan tagihan', 'Tips & trik finansial']) assert.ok(dashboard.includes(label));
+  for (const label of ['Arus kas sepanjang riwayat', 'Kepatuhan anggaran', 'Ketepatan tagihan', 'Tips & trik finansial', 'Ringkasan sejak awal pencatatan', 'Komposisi aset saat ini', 'Komposisi pengeluaran sepanjang riwayat', 'Tagihan aktif']) assert.ok(dashboard.includes(label));
   assert.ok(dashboard.includes('getFinancialHealthGuidance(vm.health, state).advice'));
   assert.ok(dashboard.includes('getFinancialHealthGuidance(vm.health, state).tips'));
 });
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
   const guidance = blockBetween('function getFinancialHealthGuidance(', '/** Pengujian unit murni Financial Engine');
-  for (const phrase of ['Pengeluaran bulan ini lebih besar daripada pemasukan', 'anggaran', 'tagihan aktif yang terlambat', 'Belum ada indikator', 'impian aktif', 'tips.push(praise)', 'getTransactionOverview(source)', 'pengeluaran terbesar bulan ini']) {
+  for (const phrase of ['Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan', 'anggaran', 'tagihan aktif yang terlambat', 'Belum ada indikator', 'impian aktif', 'tips.push(praise)', 'getTransactionOverview(source)', 'pengeluaran terbesar sepanjang riwayat']) {
     assert.ok(guidance.includes(phrase), phrase);
   }
+});
+
+
+test('financial health score uses the complete valid transaction history up to the as-of date', () => {
+  const lifetime = blockBetween('function calculateLifetimeFinancialSummary(', 'function calculateHealthScore(');
+  assert.ok(lifetime.includes('_engineTransactions(state, tx => _engineDateString(tx.date) <= asOf)'));
+  for (const field of ['firstTransactionDate', 'transactionCount', 'income', 'expense', 'transferCount', 'adminFee', 'activeMonths', 'expenseByCategory']) {
+    assert.ok(lifetime.includes(field), field + ' is part of the lifetime summary');
+  }
+  const engine = blockBetween('function calculateHealthScore(', 'function getFinancialHealthGuidance(');
+  assert.ok(engine.includes('const savingsRate = lifetime.savingsRate'));
+  assert.ok(engine.includes('financialComposition'));
+  assert.ok(engine.includes('assetByType'));
+  assert.ok(engine.includes('activeBillTotal'));
+});
+
+test('dashboard shows percentages for assets and lifetime expense categories', () => {
+  const dashboard = blockBetween('function buildDashboardHTML(', 'function renderDashboardPage(');
+  assert.ok(dashboard.includes('vm.health.financialComposition.assets.byType'));
+  assert.ok(dashboard.includes('vm.health.financialComposition.expenses.byCategory'));
+  assert.ok(dashboard.includes('_dashboardPercent(item.percent)'));
+  assert.ok(dashboard.includes('vm.health.lifetimeSummary.transactionCount'));
 });

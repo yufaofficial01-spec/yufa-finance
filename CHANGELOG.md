@@ -1,3 +1,14 @@
+## 1.4.21.2 — Unified Market Catalog & Lifetime Financial Health (2026-12-01)
+- Calendar month headers now list every Hijri month intersecting the selected Gregorian month (for example, Ramadan – Syawal 1448 H); the existing Menu back control survives month re-renders.
+- Gold and silver share one provider/product catalogue across the market page and wallet editor. Digital, physical, and spot/reference entries are identified consistently; the separate spot cards and the apply-price action are removed.
+- Added best-effort, fixed-origin public page adapters for IndoGold, ANTAM Logam Mulia, ShariaCoin, iBank BPRS Attaqwa, Treasury, and Harga-Emas.org, alongside Galeri24 and Gold-API spot references.
+- All displayed market values are normalized to IDR/gram. Physical bar values derived from larger weights retain their reference weight; invalid, zero, non-per-gram, or unavailable source values are not fabricated.
+- Market cards distinguish user buy price, user sell/buyback price, and non-transactional spot/aggregator references. Source publication date and fetch timestamp remain separate.
+- Wallet valuation uses the exact selected provider/product sell-back quote when it is current. It no longer silently substitutes another provider's spot quote; manual wallet price remains an explicit override.
+- Market data refreshes after reconnect, when stale on app entry/foreground, and on a five-minute foreground interval. Upstream edge caching is bounded; this does not imply upstream prices themselves update every five minutes.
+- Financial Health now assesses lifetime recorded cashflow, current-period budget use, and active bill status. The dashboard adds full-history totals, asset allocation, lifetime expense composition, and active-bill summary.
+- Preserved the existing finance data schema and unrelated feature modules. The PWA shell cache is bumped to v48.
+
 ## 1.4.21.1 — Automatic Hijri Calendar Refinement (2026-12-01)
 - Removed all manual Hijri date correction controls and persisted offset usage.
 - Fixed Hijri formatting to Asia/Jakarta and clarified that dates are automatic Umm al-Qura estimates, not LF PBNU official announcements.
