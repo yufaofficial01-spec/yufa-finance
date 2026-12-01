@@ -16,12 +16,19 @@ on:
       - "worker.js"
       - ".github/workflows/deploy-pages-fallback.yml"
   workflow_dispatch:
+    inputs:
+      deploy_fallback:
+        description: 'Set true only after explicit fallback-release approval.'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   deploy-pages-fallback:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
