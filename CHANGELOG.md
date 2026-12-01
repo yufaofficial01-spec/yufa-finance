@@ -1,6 +1,10 @@
+## 1.4.21.1 — Automatic Hijri Calendar Refinement (2026-12-01)
+- Removed all manual Hijri date correction controls and persisted offset usage.
+- Fixed Hijri formatting to Asia/Jakarta and clarified that dates are automatic Umm al-Qura estimates, not LF PBNU official announcements.
+
 ## 1.4.21 — Calendar & Investment Refinements (2026-12-01)
 - Added Calendar as the eighth Menu tile, with Gregorian month navigation, Hijri estimate, Javanese pasaran, personal agenda create/edit/delete, and a monthly list of selected national/international observances.
-- Added a manual Hijri day adjustment control and an explicit notice that the displayed Hijri calendar is an estimate; final Indonesian month starts and Islamic observances follow LF PBNU rukyat announcements.
+- Uses an automatic Umm al-Qura Hijri estimate with Asia/Jakarta timezone; removed manual date-adjustment controls. The estimate may differ from Indonesian rukyat-based announcements.
 - Improved the investment wallet form spacing and hierarchy; the metal selector now contains only Gold and Silver.
 - Moved manual current-price entry into each investment wallet. Editing a wallet changes the manual quote; clearing the field removes the override and returns valuation to the automatic quote.
 - Added unrealized gain/loss amount and percentage based on the recorded average purchase price per gram and the current valuation.
