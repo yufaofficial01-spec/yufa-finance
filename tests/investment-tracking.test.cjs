@@ -138,5 +138,5 @@ test('investment page exposes official product prices, timestamps, manual refere
   assert.match(html, /Terapkan Harga Ini/);
   assert.match(html, /Harga jual \/ gram/);
   assert.match(html, /Buyback \/ gram/);
-  assert.match(html, /Galeri24 official price list/);
+  assert.match(html, /Sumber: Galeri24/);
 });
