@@ -248,6 +248,7 @@ function parseSilverSpotReference(html, fetchedAt = new Date().toISOString()) {
 async function _fetchMarketSource(url) {
   const response = await fetch(url, {
     headers: { Accept:"text/html,application/xhtml+xml", "User-Agent":"YUFA-Finance-MarketData/1.1" },
+    signal: AbortSignal.timeout(7000),
     cf: { cacheTtl:300, cacheEverything:true }
   });
   if (!response.ok) throw new Error("HTTP " + response.status);
@@ -300,7 +301,7 @@ export default {
         return Response.json({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
       }
       try {
-        const options = { headers: { Accept: "application/json" }, cf: { cacheTtl: 60, cacheEverything: true } };
+        const options = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 60, cacheEverything: true } };
         const sourceRequests = Object.entries(MARKET_SOURCE_URLS).map(async ([key, url]) => {
           try { return [key, await _fetchMarketSource(url), null]; }
           catch (error) { return [key, null, String(error?.message || error)]; }
