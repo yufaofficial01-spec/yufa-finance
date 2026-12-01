@@ -5864,7 +5864,6 @@
         { metal:'silver', provider:'indogold', id:'perak-indogold-batik', kind:'physical', value:'indogold|perak-indogold-batik|physical', label:'IndoGold · Perak Batik' },
         { metal:'silver', provider:'indogold', id:'perak-kuda-api-indogold', kind:'physical', value:'indogold|perak-kuda-api-indogold|physical', label:'IndoGold · Perak Kuda Api' },
         { metal:'silver', provider:'antam', id:'antam-silver-physical', kind:'physical', value:'antam|antam-silver-physical|physical', label:'ANTAM · Perak Fisik' },
-        { metal:'silver', provider:'shariacoin', id:'shariacoin-silver-physical', kind:'physical', value:'shariacoin|shariacoin-silver-physical|physical', label:'ShariaCoin · Perak Fisik' },
         { metal:'silver', provider:'harga-emas.org', id:'silver-market-reference', kind:'reference', value:'harga-emas.org|silver-market-reference|reference', label:'Harga-Emas.org · Referensi Perak' }
       ];
     }
@@ -5948,7 +5947,7 @@
         galeri24:'https://galeri24.co.id/harga-emas/', indogold:'https://www.indogold.id/',
         antam:'https://www.logammulia.com/id/harga-emas-hari-ini',
         shariacoin:'https://www.shariacoin.co.id/', ibank:'https://portal.ibank.co.id/ibank-v3/home.do',
-        treasury:'https://www.treasury.id/', spot:'https://www.gold-api.com/',
+        treasury:'https://www.treasury.id/', spot:'https://api.gold-api.com/price/XAU',
         'harga-emas.org':'https://harga-emas.org/perak'
       };
       const marketCards = metal => catalog.filter(item => item.metal === metal).map(item => {
@@ -5971,7 +5970,7 @@
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
           <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(item.label)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(product?.source || providerNames[item.provider] || item.provider)} · ${kindLabel}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${statusClass}">${status}</span></div>
           <div class="mt-3 grid grid-cols-2 gap-2">${priceMarkup}</div>
-          <p class="mt-2 text-[9px] text-yufa-secondary">${available ? 'Sumber: ' + escapeHTML(sourceDate || 'tanggal publikasi tidak tersedia') + ' · Diambil: ' + escapeHTML(_formatInvestmentTimestamp(product?.updatedAt)) : 'Harga tidak ditampilkan karena data publik yang valid belum berhasil diverifikasi.'}</p>
+          <p class="mt-2 text-[9px] text-yufa-secondary">${available ? 'Sumber: ' + escapeHTML(sourceDate || 'tanggal publikasi tidak tersedia') + (product?.referenceWeightGrams ? ' · basis ' + Number(product.referenceWeightGrams).toLocaleString('id-ID') + ' gram' : '') + ' · Diambil: ' + escapeHTML(_formatInvestmentTimestamp(product?.updatedAt)) : 'Harga tidak ditampilkan karena data publik yang valid belum berhasil diverifikasi.'}</p>
           ${sourceUrl ? `<a class="mt-2 inline-block text-[10px] font-semibold text-yufa-primary underline" href="${escapeHTML(sourceUrl)}" target="_blank" rel="noopener noreferrer">Lihat sumber harga</a>` : ''}
         </article>`;
       }).join('');
