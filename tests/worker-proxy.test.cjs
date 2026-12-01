@@ -146,8 +146,14 @@ test('Galeri24 official product tables are parsed into daily brand-specific per-
       </table>
       <h2>Harga ANTAM</h2><p>Diperbarui Senin, 30 November 2026</p>
       <table><tr><th>Berat</th><th>Harga Jual</th><th>Harga Buyback</th></tr>
+        <tr><td>1</td><td>Rp2.500.000</td><td>Rp2.400.000</td></tr>
         <tr><td>5</td><td>Rp12.000.000</td><td>Rp11.500.000</td></tr>
         <tr><td>10</td><td>Rp23.000.000</td><td>Rp22.000.000</td></tr>
+      </table>
+      <h2>Harga UBS</h2><p>Diperbarui Senin, 30 November 2026</p>
+      <table><tr><th>Berat</th><th>Harga Jual</th><th>Harga Buyback</th></tr>
+        <tr><td>5</td><td>Rp11.900.000</td><td>Rp11.300.000</td></tr>
+        <tr><td>10</td><td>Rp22.900.000</td><td>Rp21.900.000</td></tr>
       </table>
     </body></html>`;
   global.fetch = async url => {
@@ -169,9 +175,10 @@ test('Galeri24 official product tables are parsed into daily brand-specific per-
     assert.equal(galeri.buybackPricePerGram, 2249000);
     assert.equal(galeri.sourceDateIso, '2026-11-30');
     assert.ok(antamPegadaian);
-    assert.equal(antamPegadaian.sellPricePerGram, 2300000);
-    assert.equal(antamPegadaian.buybackPricePerGram, 2200000);
-    assert.equal(antamPegadaian.sellReferenceWeightGrams, 10);
-    assert.equal(antamPegadaian.buybackReferenceWeightGrams, 10);
+    assert.equal(antamPegadaian.sellPricePerGram, 2500000);
+    assert.equal(antamPegadaian.buybackPricePerGram, 2400000);
+    assert.equal(antamPegadaian.sellReferenceWeightGrams, 1);
+    assert.equal(antamPegadaian.buybackReferenceWeightGrams, 1);
+    assert.equal(data.products.some(item => item.id === 'ubs-pegadaian'), false, 'products without an explicit 1 g source row are omitted');
   } finally { global.fetch = originalFetch; }
 });

@@ -22,12 +22,16 @@ test('investment page is registered, reachable from Menu, and has wallet add/edi
 test('wallet investment form captures metal, product identity, grams, purity, and purchase basis', () => {
   for (const field of [
     'wallet-investment-metal', 'wallet-investment-product', 'wallet-investment-grams',
-    'wallet-investment-purity', 'wallet-investment-buy-price'
+    'wallet-investment-purity', 'wallet-investment-buy-price', 'wallet-investment-manual-price'
   ]) assert.ok(html.includes(field), field + ' is present');
   assert.match(html, /investmentGrams/);
   assert.match(html, /investmentPurity/);
   assert.match(html, /investmentBuyPricePerGram/);
   assert.match(html, /Pilih logam investasi: emas atau perak/);
+  assert.match(html, /investmentManualPricePerGram/);
+  assert.match(html, /investmentUnrealizedGainLossPercent/);
+  assert.match(html, /kosongkan kolom lalu simpan/i);
+  assert.doesNotMatch(html, /investment-manual-form/);
 });
 
 test('metal wallet market value is grams multiplied by spot price adjusted for purity', () => {
@@ -71,6 +75,39 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   assert.ok(Math.abs(result.netWorth - (5000000 + expectedSilver + 103000)) < 0.001);
   assert.equal(gold.isMetalInvestment, true);
   assert.equal(gold.unrealizedGainLoss, 1000000);
+  assert.ok(Math.abs(gold.unrealizedGainLossPercent - 25) < 0.0001);
+});
+
+test('per-wallet manual current price overrides live quote and calculates gain percentage', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
+    _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
+    _engineState: state => state,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
+    getTodayDateString: () => '2026-12-01',
+    Date
+  };
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets: [{
+      id:'manual-gold', name:'Emas Manual', type:'investment', investmentMetal:'gold',
+      investmentGrams:2, investmentPurity:999.9, investmentBuyPricePerGram:2000000,
+      investmentManualPricePerGram:2200000, investmentManualPriceUpdatedAt:new Date().toISOString()
+    }],
+    investmentQuotes:{gold:{priceIdrPerGram:1800000,updatedAt:new Date().toISOString()},silver:null,products:[]},
+    transactions:[]
+  };
+  const wallet = context.calculateNetWorth({state,asOf:'2026-12-01'}).wallets[0];
+  assert.equal(wallet.balance,4400000);
+  assert.equal(wallet.valuationBasis,'manual');
+  assert.equal(wallet.unrealizedGainLoss,400000);
+  assert.equal(wallet.unrealizedGainLossPercent,10);
+  assert.equal(wallet.quoteStale,false);
 });
 
 test('market quote proxy uses fixed sources, validates values, and converts troy ounces to grams', () => {
@@ -139,12 +176,27 @@ test('gold wallets use the selected brand current buyback quote while silver rem
 
 test('investment page exposes official product prices, timestamps, manual reference and apply action', () => {
   assert.match(html, /Pusat Update & Sync Harga/);
-  assert.match(html, /Auto-Sync Resmi/);
-  assert.match(html, /Input Manual/);
-  assert.match(html, /Simpan Harga Manual/);
+  assert.match(html, /Auto-Sync Harga Terkini/);
+  assert.match(html, /Harga terkini manual per gram/);
+  assert.match(html, /investment-manual-price/);
   assert.match(html, /Terapkan Harga Ini/);
   assert.match(html, /Harga jual \/ gram/);
   assert.match(html, /Buyback \/ gram/);
   assert.match(html, /Sumber: Galeri24/);
 });
 
+
+
+test('calendar is an eighth menu item with agenda CRUD and annual observances', () => {
+  const calendar = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
+  assert.match(html, /data-yufa-menu="calendar"/);
+  assert.match(html, /page === 'calendar'/);
+  assert.match(html, /'calendar',/);
+  assert.match(calendar, /data-agenda-edit/);
+  assert.match(calendar, /data-agenda-delete/);
+  assert.match(calendar, /Hari Ayah Nasional/);
+  assert.match(calendar, /Hari Ibu/);
+  assert.match(calendar, /Hari Santri Nasional/);
+  assert.match(calendar, /Hari Besar/);
+  assert.doesNotMatch(calendar, /Tab Puasa|data-calendar-tab="fasting"/);
+});
