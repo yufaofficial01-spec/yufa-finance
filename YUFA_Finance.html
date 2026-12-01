@@ -5072,33 +5072,43 @@
       const grams = _engineAmount(wallet?.investmentGrams, 0);
       const purity = Math.max(1, Math.min(1000, _engineAmount(wallet?.investmentPurity, 999.9)));
       if (!['gold','silver'].includes(metal) || grams <= 0) return null;
-      const brandQuote = metal === 'gold' && Array.isArray(quotes.products)
-        ? quotes.products.find(item => item && item.id === String(wallet.investmentBrand || '')) : null;
-      const brandSourceDate = brandQuote?.sourceDateIso
-        ? Date.parse(brandQuote.sourceDateIso + 'T00:00:00+07:00') : NaN;
-      const brandQuoteFresh = Number.isFinite(brandSourceDate)
-        && brandSourceDate <= Date.now() + 5 * 60 * 1000
-        && (Date.now() - brandSourceDate) <= 48 * 60 * 60 * 1000;
-      const useBrandBuyback = metal === 'gold' && brandQuoteFresh
-        && Number(brandQuote?.buybackPricePerGram) > 0;
+      const provider = String(wallet?.investmentSource || (metal === 'gold' ? 'galeri24' : 'spot'));
+      const productId = String(wallet?.investmentBrand || (metal === 'gold' ? 'antam-pegadaian' : 'silver-spot'));
+      const isSpot = provider === 'spot' || productId === 'gold-generic' || productId === 'silver_spot' || productId === 'Perak spot';
+      const providerQuote = !isSpot && Array.isArray(quotes.products)
+        ? quotes.products.find(item => item && item.id === productId && item.metal === metal
+          && (item.provider === provider || (!item.provider && provider === 'galeri24' && metal === 'gold')))
+        : null;
+      const providerPrice = Number(providerQuote?.userSellPricePerGram ?? providerQuote?.buybackPricePerGram ?? 0);
+      const quoteDate = providerQuote?.sourceDateIso
+        ? providerQuote.sourceDateIso + 'T12:00:00+07:00'
+        : String(providerQuote?.updatedAt || '');
+      const quoteTimestamp = Date.parse(quoteDate);
+      const providerQuoteFresh = Number.isFinite(quoteTimestamp)
+        && quoteTimestamp <= Date.now() + 5 * 60 * 1000
+        && (Date.now() - quoteTimestamp) <= 48 * 60 * 60 * 1000;
       const manualPrice = Number(wallet?.investmentManualPricePerGram || 0);
+      const spotQuote = metal === 'gold' ? quotes.gold : quotes.silver;
       const quote = manualPrice > 0
         ? { priceIdrPerGram: manualPrice, updatedAt: wallet.investmentManualPriceUpdatedAt || '', source: 'Input manual pengguna', basis: 'manual' }
-        : (useBrandBuyback
-          ? { priceIdrPerGram: brandQuote.buybackPricePerGram, updatedAt: brandQuote.sourceDateIso + 'T00:00:00+07:00', source: brandQuote.source, basis: 'brand-buyback' }
-          : (metal === 'gold' ? quotes.gold : quotes.silver));
+        : (isSpot
+          ? spotQuote
+          : (providerQuoteFresh && providerPrice > 0
+            ? { priceIdrPerGram: providerPrice, updatedAt: quoteDate, source: providerQuote.source || providerQuote.provider, basis: 'provider-sell' }
+            : null));
       const rawPrice = Number(quote?.priceIdrPerGram || 0);
       if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
       const updatedAt = String(quote?.updatedAt || '');
-      const quoteTimestamp = Date.parse(updatedAt);
-      const isStale = !Number.isFinite(quoteTimestamp)
-        || quoteTimestamp > Date.now() + 5 * 60 * 1000
-        || (Date.now() - quoteTimestamp) > 48 * 60 * 60 * 1000;
+      const timestamp = Date.parse(updatedAt);
+      const isStale = !Number.isFinite(timestamp)
+        || timestamp > Date.now() + 5 * 60 * 1000
+        || (Date.now() - timestamp) > 48 * 60 * 60 * 1000;
       return {
         metal, grams, purity, pricePerGram: rawPrice * purity / 999.9,
         value: grams * rawPrice * purity / 999.9,
-        basis: quote?.basis || 'spot', source: String(quote?.source || 'Gold-API spot'),
-        brand: useBrandBuyback ? String(wallet.investmentBrand) : metal + ' spot',
+        basis: quote?.basis || (isSpot ? 'spot-reference' : 'provider-sell'),
+        source: String(quote?.source || (isSpot ? 'Gold-API spot' : 'Sumber harga belum tersedia')),
+        brand: isSpot ? metal + ' spot' : productId,
         quoteDate: updatedAt || null, isStale
       };
     }
@@ -5256,19 +5266,64 @@
      * Bobot: kemampuan menabung 50%, kepatuhan anggaran 30%, ketepatan tagihan 20%.
      * Indikator tanpa data tidak diberi nilai netral/palsu; bobot yang tersedia dinormalisasi.
      */
+    function calculateLifetimeFinancialSummary(input = {}, options = {}) {
+      const opts = _engineOptions(input, options);
+      const state = _engineState(opts.state || input);
+      const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
+      const summary = {
+        asOf, firstTransactionDate:null, transactionCount:0, incomeCount:0, expenseCount:0, transferCount:0,
+        income:0, expense:0, netCashflow:0, savingsRate:null, activeMonths:0,
+        expenseByCategory:Object.create(null), incomeByCategory:Object.create(null)
+      };
+      const months = new Set();
+      const rows = _engineTransactions(state, tx => _engineDateString(tx.date) <= asOf);
+      for (const tx of rows) {
+        const amount = _engineAmount(tx.amount, 0);
+        if (amount <= 0) continue;
+        summary.transactionCount += 1;
+        if (!summary.firstTransactionDate || tx.date < summary.firstTransactionDate) summary.firstTransactionDate = tx.date;
+        months.add(String(tx.date).slice(0,7));
+        const category = typeof tx.category === 'string' && tx.category.trim() ? tx.category.trim() : 'Lainnya';
+        if (tx.type === 'income') {
+          summary.income += amount; summary.incomeCount += 1;
+          summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + amount;
+        } else if (tx.type === 'expense') {
+          summary.expense += amount; summary.expenseCount += 1;
+          summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + amount;
+        } else if (tx.type === 'transfer') {
+          summary.transferCount += 1;
+          const fee = Math.max(0, _engineAmount(tx.adminFee, 0));
+          if (fee > 0) {
+            summary.expense += fee;
+            summary.expenseByCategory['Biaya Admin Transfer'] = (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + fee;
+          }
+        }
+      }
+      summary.activeMonths = months.size;
+      summary.netCashflow = summary.income - summary.expense;
+      summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
+      summary.averageMonthlyExpense = summary.activeMonths ? summary.expense / summary.activeMonths : 0;
+      return summary;
+    }
+
+    /**
+     * Skor menggunakan arus kas sepanjang riwayat transaksi; anggaran bulan aktif
+     * dan status tagihan tetap dinilai sebagai indikator kondisi saat ini.
+     */
     function calculateHealthScore(input = {}, options = {}) {
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
       const monthly = calculateMonthlySummary({ state, month });
-      const dailyBudgetState = calculateDailySpendingStatus({ state, date: asOf });
+      const lifetime = calculateLifetimeFinancialSummary({ state, date:asOf });
+      const dailyBudgetState = calculateDailySpendingStatus({ state, date:asOf });
       const budgetRows = (Array.isArray(state.budgets) ? state.budgets : []).filter((b) =>
         _isPlainObject(b) && b.active !== false && b.isArchived !== true &&
         (!b.month && !b.period || b.month === month || b.period === month)
       );
       const budgetLimit = budgetRows.reduce((sum, b) => sum + Math.max(0, _engineAmount(b.limit, _engineAmount(b.amount, 0))), 0);
-      const savingsRate = monthly.income > 0 ? monthly.savingsRate : null;
+      const savingsRate = lifetime.savingsRate;
       const savingsScore = savingsRate === null ? null : Math.max(0, Math.min(50, ((savingsRate + 20) / 40) * 50));
       const expenseRatio = budgetLimit > 0 ? monthly.expense / budgetLimit : null;
       let budgetScore = null;
@@ -5292,15 +5347,36 @@
         : score >= 70 ? 'Sehat'
         : score >= 50 ? 'Perlu Perhatian'
         : 'Perlu Perbaikan';
+      const netWorth = calculateNetWorth({ state, asOf });
+      const assetByTypeMap = new Map();
+      for (const wallet of netWorth.wallets) {
+        const value = Math.max(0, _engineAmount(wallet.balance, 0));
+        const key = String(wallet.type || 'other');
+        assetByTypeMap.set(key, (assetByTypeMap.get(key) || 0) + value);
+      }
+      const assetTotal = [...assetByTypeMap.values()].reduce((sum, value) => sum + value, 0);
+      const assetByType = [...assetByTypeMap.entries()].map(([type,value]) => ({
+        type, value, percent:assetTotal > 0 ? value / assetTotal * 100 : 0
+      })).sort((a,b) => b.value - a.value);
+      const expenseByCategory = Object.entries(lifetime.expenseByCategory).map(([category,value]) => ({
+        category, value, percent:lifetime.expense > 0 ? value / lifetime.expense * 100 : 0
+      })).sort((a,b) => b.value - a.value);
+      const activeBillTotal = activeBills.reduce((sum,bill) => sum + Math.max(0,_engineAmount(bill.amount,0)),0);
       return {
-        score, maxScore: 100, label, month, coverage, isProvisional: !hasMeasuredIndicators,
+        score, maxScore:100, label, month, asOf, coverage, isProvisional: !hasMeasuredIndicators,
         components: {
-          savings: { score: savingsScore, max: 50, savingsRate, income: monthly.income, netCashflow: monthly.netCashflow },
-          budget: { score: budgetScore, max: 30, expenseRatio, budgetLimit, monthlyExpense: monthly.expense, budgetCount: budgetRows.length },
-          bills: { score: billsScore, max: 20, activeCount: activeBills.length, overdueCount: overdueBills }
+          savings:{ score:savingsScore, max:50, savingsRate, income:lifetime.income, expense:lifetime.expense, netCashflow:lifetime.netCashflow, transactionCount:lifetime.transactionCount },
+          budget:{ score:budgetScore, max:30, expenseRatio, budgetLimit, monthlyExpense:monthly.expense, budgetCount:budgetRows.length },
+          bills:{ score:billsScore, max:20, activeCount:activeBills.length, overdueCount:overdueBills, activeAmount:activeBillTotal }
         },
-        monthlySummary: monthly,
-        dailySpending: dailyBudgetState
+        monthlySummary:monthly,
+        lifetimeSummary:lifetime,
+        financialComposition:{
+          assets:{ total:assetTotal, byType:assetByType },
+          expenses:{ total:lifetime.expense, byCategory:expenseByCategory },
+          bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal }
+        },
+        dailySpending:dailyBudgetState
       };
     }
 
@@ -5309,10 +5385,12 @@
       const components = health && health.components || {};
       const transactions = getTransactionOverview(source);
       const month = health && health.month || getCurrentMonthString();
-      const rows = transactions.filter(tx => String(tx.date || '').slice(0,7) === month);
-      const incomeRows = rows.filter(tx => tx.type === 'income');
-      const expenseRows = rows.filter(tx => tx.type === 'expense');
-      const transfers = rows.filter(tx => tx.type === 'transfer');
+      const asOf = health && health.asOf || getTodayDateString();
+      const allRows = transactions.filter(tx => String(tx.date || '') <= asOf);
+      const rows = allRows.filter(tx => String(tx.date || '').slice(0,7) === month);
+      const incomeRows = allRows.filter(tx => tx.type === 'income');
+      const expenseRows = allRows.filter(tx => tx.type === 'expense');
+      const transfers = allRows.filter(tx => tx.type === 'transfer');
       const byCategory = {};
       expenseRows.forEach(tx => { const key = String(tx.category || 'Tanpa kategori'); byCategory[key] = (byCategory[key] || 0) + Number(tx.amount || 0); });
       const topExpense = Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0];
@@ -5322,8 +5400,8 @@
       const advice = [];
       const tips = [];
       let praise = 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
-      if (rows.length) praise = 'Bagus! Anda sudah mencatat ' + rows.length + ' aktivitas keuangan bulan ini; kebiasaan ini membantu keputusan finansial lebih terarah.';
-      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Arus kas bulan ini positif dan pencatatan Anda membantu menjaga kondisi keuangan tetap terpantau.';
+      if (allRows.length) praise = 'Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.';
+      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
       else if (expenseRows.length && !incomeRows.length) praise = 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
       tips.push(praise);
       if (!health.coverage) {
@@ -5332,8 +5410,8 @@
       }
       const savings = components.savings, budget = components.budget, bills = components.bills;
       if (savings && savings.score !== null && savings.score !== undefined) {
-        if (savings.savingsRate < 0) advice.push('Pengeluaran bulan ini lebih besar daripada pemasukan. Tinjau transaksi yang dapat ditunda.');
-        else if (savings.savingsRate < 10) advice.push('Sisihkan nominal tabungan kecil dan realistis setiap kali menerima pemasukan.');
+        if (savings.savingsRate < 0) advice.push('Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
+        else if (savings.savingsRate < 10) advice.push('Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
         else advice.push('Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
       }
       if (budget && budget.score !== null && budget.score !== undefined) {
@@ -5343,13 +5421,13 @@
       } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
       if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
       else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
-      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar bulan ini (' + formatRupiah(topExpense[1]) + '). Tinjau transaksi di kategori ini dan tetapkan batas realistis.');
-      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet. Pastikan dompet sumber dan tujuan benar; transfer internal bukan pemasukan atau pengeluaran baru.');
+      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatRupiah(topExpense[1]) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
+      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.');
       if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
       if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
-      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan bulan ini, pertimbangkan pembagian untuk kebutuhan, tabungan, dan tujuan jangka panjang.');
+      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.');
       if (tips.length < 2) tips.push('Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
-      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Saran diperbarui dari aktivitas keuangan dan data yang tercatat pada aplikasi.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
+      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
     }
     /** Pengujian unit murni Financial Engine; tidak menyentuh state maupun Local Storage pengguna. */
     function runStage5AutomatedTests() {
@@ -5662,10 +5740,13 @@
         </label>`;
       }).join('');
       const investmentProducts = _getInvestmentProductCatalog();
-      const selectedSource = wallet?.investmentSource === 'spot' ? 'galeri24' : (wallet?.investmentSource || preset.investmentSource || 'galeri24');
-      const selectedProduct = [selectedSource, wallet?.investmentBrand || preset.investmentBrand || 'antam-pegadaian', wallet?.investmentProduct || preset.investmentProduct || 'gold_bar'].join('|');
-      const investmentProductOptions = investmentProducts.map(item => `<option value="${escapeHTML(item.value)}" ${selectedProduct === item.value ? 'selected' : ''}>${escapeHTML(item.label)}</option>`).join('');
-      const investmentFields = `<section id="wallet-investment-fields" class="${selectedType === 'investment' ? '' : 'hidden'} rounded-xl border border-yufa-border bg-yufa-elevated p-4 space-y-4"><h3 class="text-sm font-bold text-yufa-primary">Detail Aset Investasi</h3><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Jenis logam</span><select id="wallet-investment-metal" class="yufa-field px-3"><option value="gold" ${selectedMetal === 'gold' ? 'selected' : ''}>Emas</option><option value="silver" ${selectedMetal === 'silver' ? 'selected' : ''}>Perak</option></select></label><div id="wallet-investment-gold-wrap" class="${selectedMetal === 'silver' ? 'hidden' : ''}"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Merek / sumber harga emas</span><select id="wallet-investment-product" class="yufa-field px-3">${investmentProductOptions}</select></label></div><div id="wallet-investment-silver-wrap" class="${selectedMetal === 'silver' ? '' : 'hidden'}"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Nama produk / merek perak (opsional)</span><input id="wallet-investment-silver-brand" class="yufa-field px-3" maxlength="60" placeholder="Contoh: Perak batangan" value="${escapeHTML(wallet?.investmentMetal === 'silver' ? wallet.investmentBrand || '' : '')}"></label><p class="mt-1 text-[10px] text-yufa-secondary">Valuasi otomatis memakai harga spot per gram; premi produk fisik tidak termasuk.</p></div><div class="grid grid-cols-2 gap-3"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Berat (gram)</span><input id="wallet-investment-grams" type="number" min="0" max="1000000" step="0.0001" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentGrams ?? '0'))}"></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Kadar / kemurnian (‰)</span><input id="wallet-investment-purity" type="number" min="1" max="1000" step="0.1" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentPurity ?? '999.9'))}"></label></div><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga beli rata-rata per gram (opsional)</span><input id="wallet-investment-buy-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentBuyPricePerGram ?? ''))}" placeholder="Harga perolehan saat membeli"><p class="mt-1 text-[10px] text-yufa-secondary">Dipakai untuk menghitung selisih dan persentase untung/rugi.</p></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga terkini manual per gram (opsional)</span><input id="wallet-investment-manual-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentManualPricePerGram ?? ''))}" placeholder="Kosongkan untuk memakai harga otomatis"><p class="mt-1 text-[10px] text-yufa-secondary">Harga manual hanya berlaku untuk aset ini. Untuk menghapusnya, kosongkan kolom lalu simpan. Semua nominal menggunakan Rp/gram.</p></label></section>`;
+      let selectedSource = wallet?.investmentSource || preset.investmentSource || (selectedMetal === 'gold' ? 'galeri24' : 'spot');
+      let selectedBrand = wallet?.investmentBrand || preset.investmentBrand || (selectedMetal === 'gold' ? 'antam-pegadaian' : 'silver-spot');
+      let selectedProductType = wallet?.investmentProduct || preset.investmentProduct || (selectedMetal === 'gold' ? 'gold_bar' : 'reference');
+      if (selectedSource === 'spot' && selectedMetal === 'gold' && selectedBrand === 'gold-generic') { selectedBrand = 'gold-spot'; selectedProductType = 'reference'; }
+      if (selectedSource === 'spot' && selectedMetal === 'silver' && ['silver_spot','Perak spot'].includes(selectedBrand)) { selectedBrand = 'silver-spot'; selectedProductType = 'reference'; }
+      const selectedProduct = [selectedSource, selectedBrand, selectedProductType].join('|');
+      const investmentFields = `<section id="wallet-investment-fields" class="${selectedType === 'investment' ? '' : 'hidden'} rounded-xl border border-yufa-border bg-yufa-elevated p-4 space-y-4"><h3 class="text-sm font-bold text-yufa-primary">Detail Aset Investasi</h3><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Jenis logam</span><select id="wallet-investment-metal" class="yufa-field px-3"><option value="gold" ${selectedMetal === 'gold' ? 'selected' : ''}>Emas</option><option value="silver" ${selectedMetal === 'silver' ? 'selected' : ''}>Perak</option></select></label><div><label class="block"><span id="wallet-investment-product-label" class="block mb-1.5 text-xs font-semibold text-yufa-secondary">${selectedMetal === 'silver' ? 'Merek / sumber harga perak' : 'Merek / sumber harga emas'}</span><select id="wallet-investment-product" class="yufa-field px-3" required></select><p class="mt-1 text-[10px] text-yufa-secondary">Pilihan produk disamakan dengan katalog harga pasar. Harga yang tidak tersedia dari sumbernya akan ditandai, bukan diganti angka perkiraan.</p></div><div class="grid grid-cols-2 gap-3"><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Berat (gram)</span><input id="wallet-investment-grams" type="number" min="0" max="1000000" step="0.0001" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentGrams ?? '0'))}"></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Kadar / kemurnian (‰)</span><input id="wallet-investment-purity" type="number" min="1" max="1000" step="0.1" required class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentPurity ?? '999.9'))}"></label></div><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga beli rata-rata per gram (opsional)</span><input id="wallet-investment-buy-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentBuyPricePerGram ?? ''))}" placeholder="Harga perolehan saat membeli"><p class="mt-1 text-[10px] text-yufa-secondary">Dipakai untuk menghitung selisih dan persentase untung/rugi.</p></label><label class="block"><span class="block mb-1.5 text-xs font-semibold text-yufa-secondary">Harga terkini manual per gram (opsional)</span><input id="wallet-investment-manual-price" type="number" min="0" step="1" class="yufa-field px-3" value="${escapeHTML(String(wallet?.investmentManualPricePerGram ?? ''))}" placeholder="Kosongkan untuk memakai harga otomatis"><p class="mt-1 text-[10px] text-yufa-secondary">Harga manual hanya berlaku untuk aset ini. Untuk menghapusnya, kosongkan kolom lalu simpan. Semua nominal menggunakan Rp/gram.</p></label></section>`;
       openModal({
         title: isEdit ? 'Edit Dompet' : 'Tambah Dompet',
         subtitle: 'Saldo awal menjadi titik awal perhitungan saldo aktual melalui transaksi.',
@@ -5693,13 +5774,25 @@
       }));
       const typeInput = document.getElementById('wallet-editor-type');
       const metalInput = document.getElementById('wallet-investment-metal');
+      const productInput = document.getElementById('wallet-investment-product');
+      const productLabel = document.getElementById('wallet-investment-product-label');
+      const renderInvestmentProductOptions = () => {
+        if (!productInput) return;
+        const metal = metalInput?.value || 'gold';
+        const options = investmentProducts.filter(item => item.metal === metal);
+        const current = productInput.value;
+        const chosen = options.some(item => item.value === current) ? current
+          : (options.some(item => item.value === selectedProduct) ? selectedProduct : (options[0]?.value || ''));
+        productInput.innerHTML = options.map(item => `<option value="${escapeHTML(item.value)}">${escapeHTML(item.label)}${item.kind === 'digital' ? ' · Digital' : item.kind === 'physical' ? ' · Fisik' : ' · Referensi'}</option>`).join('');
+        productInput.value = chosen;
+      };
       const syncInvestmentFields = () => {
         const active = typeInput?.value === 'investment';
         document.getElementById('wallet-investment-fields')?.classList.toggle('hidden', !active);
         const metal = metalInput?.value || '';
         document.getElementById('wallet-editor-balance-wrap')?.classList.toggle('hidden', active && Boolean(metal));
-        document.getElementById('wallet-investment-gold-wrap')?.classList.toggle('hidden', metal === 'silver');
-        document.getElementById('wallet-investment-silver-wrap')?.classList.toggle('hidden', metal !== 'silver');
+        if (productLabel) productLabel.textContent = metal === 'silver' ? 'Merek / sumber harga perak' : 'Merek / sumber harga emas';
+        renderInvestmentProductOptions();
       };
       typeInput?.addEventListener('change', syncInvestmentFields);
       metalInput?.addEventListener('change', syncInvestmentFields);
@@ -5714,9 +5807,9 @@
           balance: document.getElementById('wallet-editor-balance')?.value || '0',
           color: document.querySelector('#wallet-editor-form input[name="color"]:checked')?.value || WALLET_TYPES[type || 'cash'].defaultColor,
           investmentMetal: type === 'investment' ? metal : '',
-          investmentSource: metal === 'gold' ? (parts[0] || 'galeri24') : 'spot',
-          investmentBrand: metal === 'gold' ? (parts[1] || '') : (document.getElementById('wallet-investment-silver-brand')?.value || 'Perak spot'),
-          investmentProduct: metal === 'gold' ? (parts[2] || 'gold_bar') : 'silver_spot',
+          investmentSource: type === 'investment' ? (parts[0] || 'spot') : '',
+          investmentBrand: type === 'investment' ? (parts[1] || '') : '',
+          investmentProduct: type === 'investment' ? (parts[2] || '') : '',
           investmentGrams: document.getElementById('wallet-investment-grams')?.value || '0',
           investmentPurity: document.getElementById('wallet-investment-purity')?.value || '999.9',
           investmentBuyPricePerGram: document.getElementById('wallet-investment-buy-price')?.value || '0',
@@ -5737,25 +5830,40 @@
 
     function _getInvestmentProductCatalog() {
       return [
-        { value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
-        { value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
-        { value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
-        { value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
-        { value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
-        { value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
-        { value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
-        { value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
-        { value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
-        { value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
-        { value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
-        { value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
-        { value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
-        { value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
-        { value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
-        { value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
-        { value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
-        { value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback (harga buyback)' },
-        { value:'spot|gold-generic|gold_bar', label:'Emas lainnya · harga spot' }
+        { metal:'gold', provider:'galeri24', id:'antam-pegadaian', kind:'physical', value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'antam', kind:'physical', value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'ubs-pegadaian', kind:'physical', value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
+        { metal:'gold', provider:'galeri24', id:'galeri24', kind:'physical', value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
+        { metal:'gold', provider:'galeri24', id:'antam-retro', kind:'physical', value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
+        { metal:'gold', provider:'galeri24', id:'lotus-archi', kind:'physical', value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
+        { metal:'gold', provider:'galeri24', id:'ubs-disney', kind:'physical', value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
+        { metal:'gold', provider:'galeri24', id:'ubs-elsa', kind:'physical', value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
+        { metal:'gold', provider:'galeri24', id:'ubs-anna', kind:'physical', value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
+        { metal:'gold', provider:'galeri24', id:'ubs-mickey', kind:'physical', value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
+        { metal:'gold', provider:'galeri24', id:'lotus-archi-gift', kind:'physical', value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
+        { metal:'gold', provider:'galeri24', id:'ubs-hello-kitty', kind:'physical', value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
+        { metal:'gold', provider:'galeri24', id:'baby-series-tumbuhan', kind:'physical', value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
+        { metal:'gold', provider:'galeri24', id:'baby-series-investasi', kind:'physical', value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
+        { metal:'gold', provider:'galeri24', id:'batik-series', kind:'physical', value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
+        { metal:'gold', provider:'galeri24', id:'dinar-g24', kind:'physical', value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
+        { metal:'gold', provider:'galeri24', id:'baby-galeri24', kind:'physical', value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
+        { metal:'gold', provider:'galeri24', id:'sentra-buyback', kind:'physical', value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback' },
+        { metal:'gold', provider:'indogold', id:'indogold-gold-digital', kind:'digital', value:'indogold|indogold-gold-digital|digital', label:'IndoGold · Emas Digital' },
+        { metal:'gold', provider:'treasury', id:'treasury-gold-digital', kind:'digital', value:'treasury|treasury-gold-digital|digital', label:'Treasury · Emas Digital' },
+        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-digital', kind:'digital', value:'shariacoin|shariacoin-gold-digital|digital', label:'ShariaCoin · Emas Digital' },
+        { metal:'gold', provider:'ibank', id:'ibank-goldsaving', kind:'digital', value:'ibank|ibank-goldsaving|digital', label:'iBank · GoldSaving' },
+        { metal:'gold', provider:'antam', id:'antam-gold-physical', kind:'physical', value:'antam|antam-gold-physical|physical', label:'ANTAM Logam Mulia · Fisik' },
+        { metal:'gold', provider:'antam', id:'antam-gold-buyback', kind:'physical', value:'antam|antam-gold-buyback|physical', label:'ANTAM · Buyback' },
+        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-physical', kind:'physical', value:'shariacoin|shariacoin-gold-physical|physical', label:'ShariaCoin · Emas Fisik' },
+        { metal:'gold', provider:'spot', id:'gold-spot', kind:'reference', value:'spot|gold-spot|reference', label:'Emas Dunia · Spot 999,9' },
+        { metal:'silver', provider:'spot', id:'silver-spot', kind:'reference', value:'spot|silver-spot|reference', label:'Perak Dunia · Spot 999,9' },
+        { metal:'silver', provider:'shariacoin', id:'shariacoin-silver-digital', kind:'digital', value:'shariacoin|shariacoin-silver-digital|digital', label:'ShariaCoin · Perak Digital' },
+        { metal:'silver', provider:'ibank', id:'ibank-silversaving', kind:'digital', value:'ibank|ibank-silversaving|digital', label:'iBank · SilverSaving' },
+        { metal:'silver', provider:'indogold', id:'perak-indogold', kind:'physical', value:'indogold|perak-indogold|physical', label:'IndoGold · Perak Fisik' },
+        { metal:'silver', provider:'indogold', id:'perak-indogold-batik', kind:'physical', value:'indogold|perak-indogold-batik|physical', label:'IndoGold · Perak Batik' },
+        { metal:'silver', provider:'indogold', id:'perak-kuda-api-indogold', kind:'physical', value:'indogold|perak-kuda-api-indogold|physical', label:'IndoGold · Perak Kuda Api' },
+        { metal:'silver', provider:'antam', id:'antam-silver-physical', kind:'physical', value:'antam|antam-silver-physical|physical', label:'ANTAM · Perak Fisik' },
+        { metal:'silver', provider:'harga-emas.org', id:'silver-market-reference', kind:'reference', value:'harga-emas.org|silver-market-reference|reference', label:'Harga-Emas.org · Referensi Perak' }
       ];
     }
 
@@ -5772,10 +5880,12 @@
     function _ensureInvestmentRefreshHooks() {
       if (_investmentRefreshHooksInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
       _investmentRefreshHooksInstalled = true;
-      const refreshIfStale = () => {
+      const refreshIfStale = (force = false) => {
         if (document.visibilityState && document.visibilityState !== 'visible') return;
         const quotes = getState().investmentQuotes || {};
-        if (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
+        const lastFetch = Date.parse(quotes.updatedAt || '');
+        const isOlderThanFiveMinutes = !Number.isFinite(lastFetch) || (Date.now() - lastFetch) > 5 * 60 * 1000;
+        if (force || isOlderThanFiveMinutes || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
           refreshInvestmentQuotes().then(result => {
             if (result.ok) {
               const page = getState().ui.activePage;
@@ -5784,9 +5894,9 @@
           });
         }
       };
-      document.addEventListener('visibilitychange', refreshIfStale);
-      window.addEventListener('online', refreshIfStale);
-      window.setInterval(refreshIfStale, 60 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => refreshIfStale(false));
+      window.addEventListener('online', () => refreshIfStale(true));
+      window.setInterval(() => refreshIfStale(false), 5 * 60 * 1000);
       refreshIfStale();
     }
 
@@ -5806,6 +5916,7 @@
               ...getState().investmentQuotes,
               gold: data.gold, silver: data.silver, usdIdr: data.usdIdr || null,
               products: Array.isArray(data.products) && data.products.length ? data.products : (getState().investmentQuotes?.products || []),
+              sources: Array.isArray(data.sources) ? data.sources : (getState().investmentQuotes?.sources || []),
               productSourceDate: data.productSourceDate || getState().investmentQuotes?.productSourceDate || null,
               productCatalogUpdatedAt: data.productCatalogUpdatedAt || getState().investmentQuotes?.productCatalogUpdatedAt || null,
               updatedAt: new Date().toISOString(), refreshedOn: getTodayDateString()
@@ -5824,28 +5935,50 @@
       if (!main) return;
       const state = getState(), quotes = state.investmentQuotes || {};
       const holdings = getWalletOverview(state).filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
-      const goldPrice = Number(quotes.gold?.priceIdrPerGram || 0), silverPrice = Number(quotes.silver?.priceIdrPerGram || 0);
       const products = Array.isArray(quotes.products) ? quotes.products : [];
-      const catalog = _getInvestmentProductCatalog().filter(item => item.value.startsWith('galeri24|'));
-      const productCards = products.map(product => {
-        const label = catalog.find(item => item.value.split('|')[1] === product.id)?.label || product.label;
-        const stale = !product.sourceDate || (() => {
-          const match = String(product.sourceDate).match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
-          if (!match) return false;
-          const months = { januari:0,februari:1,maret:2,april:3,mei:4,juni:5,juli:6,agustus:7,september:8,oktober:9,november:10,desember:11 };
-          const date = new Date(Number(match[3]), months[match[2].toLowerCase()], Number(match[1]));
-          return Number.isFinite(date.getTime()) && (Date.now() - date.getTime()) > 72 * 60 * 60 * 1000;
-        })();
+      const catalog = _getInvestmentProductCatalog();
+      const providerNames = {
+        galeri24:'Galeri24', indogold:'IndoGold', antam:'ANTAM Logam Mulia',
+        shariacoin:'ShariaCoin', ibank:'iBank BPRS Attaqwa', treasury:'Treasury',
+        spot:'Acuan pasar dunia', 'harga-emas.org':'Harga-Emas.org'
+      };
+      const sourceUrls = {
+        galeri24:'https://galeri24.co.id/harga-emas/', indogold:'https://www.indogold.id/',
+        antam:'https://www.logammulia.com/id/harga-emas-hari-ini',
+        shariacoin:'https://www.shariacoin.co.id/', ibank:'https://portal.ibank.co.id/ibank-v3/home.do',
+        treasury:'https://www.treasury.id/', spot:'https://api.gold-api.com/price/XAU',
+        'harga-emas.org':'https://harga-emas.org/perak'
+      };
+      const marketCards = metal => catalog.filter(item => item.metal === metal).map(item => {
+        const product = products.find(row => row && row.id === item.id && row.provider === item.provider && row.metal === item.metal);
+        const buy = Number(product?.userBuyPricePerGram ?? product?.sellPricePerGram ?? 0);
+        const sell = Number(product?.userSellPricePerGram ?? product?.buybackPricePerGram ?? 0);
+        const reference = Number(product?.referencePricePerGram || 0);
+        const available = buy > 0 || sell > 0 || reference > 0;
+        const sourceDate = product?.sourceDate || (product?.sourceDateIso || '');
+        const dateValue = product?.sourceDateIso ? Date.parse(product.sourceDateIso + 'T12:00:00+07:00') : Date.parse(product?.updatedAt || '');
+        const dateMissing = !product?.sourceDateIso && !product?.sourceDate;
+        const stale = available && (!Number.isFinite(dateValue) || Date.now() - dateValue > 48 * 60 * 60 * 1000);
+        const kindLabel = item.kind === 'digital' ? 'Digital' : item.kind === 'physical' ? 'Fisik' : 'Referensi';
+        const status = !available ? 'Belum tersedia' : stale ? 'Periksa tanggal sumber' : dateMissing ? 'Tanggal sumber tidak dicantumkan' : 'Data tersedia';
+        const statusClass = !available || stale || dateMissing ? 'bg-yufa-warning-soft text-yufa-warning' : 'bg-yufa-emerald-soft text-yufa-emerald';
+        const priceMarkup = item.kind === 'reference'
+          ? `<div class="col-span-2"><p class="text-[10px] text-yufa-secondary">Harga referensi / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${reference > 0 ? _investmentMoney(reference) : '—'}</p></div>`
+          : `<div><p class="text-[10px] text-yufa-secondary">Harga beli / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${buy > 0 ? _investmentMoney(buy) : '—'}</p></div><div><p class="text-[10px] text-yufa-secondary">Harga jual / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${sell > 0 ? _investmentMoney(sell) : '—'}</p></div>`;
+        const sourceUrl = product?.sourceUrl || sourceUrls[item.provider] || '';
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
-          <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(label)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Sumber: Galeri24 · ${escapeHTML(product.sourceDate || 'tanggal sumber tidak tersedia')}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[9px] ${stale ? 'bg-yufa-warning-soft text-yufa-warning' : 'bg-yufa-emerald-soft text-yufa-emerald'}">${stale ? 'Periksa tanggal' : 'Data sumber'}</span></div>
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <div><p class="text-[10px] text-yufa-secondary">Harga jual / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${product.sellPricePerGram ? _investmentMoney(product.sellPricePerGram) : '—'}</p><p class="text-[9px] text-yufa-secondary">${product.sellReferenceWeightGrams ? 'Acuan '+product.sellReferenceWeightGrams+' g' : 'Tidak tersedia'}</p></div>
-            <div><p class="text-[10px] text-yufa-secondary">Buyback / gram</p><p class="mt-1 text-sm font-extrabold text-yufa-primary yufa-dashboard-number">${product.buybackPricePerGram ? _investmentMoney(product.buybackPricePerGram) : '—'}</p><p class="text-[9px] text-yufa-secondary">${product.buybackReferenceWeightGrams ? 'Acuan '+product.buybackReferenceWeightGrams+' g' : 'Tidak tersedia'}</p></div>
-          </div>
-          <button type="button" data-investment-use-product="${escapeHTML(product.id)}" class="mt-3 w-full min-h-[40px] rounded-lg yufa-btn-primary text-[11px] font-bold">✦ Terapkan Harga Ini</button>
+          <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(item.label)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(product?.source || providerNames[item.provider] || item.provider)} · ${kindLabel}</p></div><span class="shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${statusClass}">${status}</span></div>
+          <div class="mt-3 grid grid-cols-2 gap-2">${priceMarkup}</div>
+          <p class="mt-2 text-[9px] text-yufa-secondary">${available ? 'Sumber: ' + escapeHTML(sourceDate || 'tanggal publikasi tidak tersedia') + (product?.referenceWeightGrams ? ' · basis ' + Number(product.referenceWeightGrams).toLocaleString('id-ID') + ' gram' : '') + ' · Diambil: ' + escapeHTML(_formatInvestmentTimestamp(product?.updatedAt)) : 'Harga tidak ditampilkan karena data publik yang valid belum berhasil diverifikasi.'}</p>
+          ${sourceUrl ? `<a class="mt-2 inline-block text-[10px] font-semibold text-yufa-primary underline" href="${escapeHTML(sourceUrl)}" target="_blank" rel="noopener noreferrer">Lihat sumber harga</a>` : ''}
         </article>`;
       }).join('');
-      const allProductCards = productCards;
+      const goldMarketCards = marketCards('gold');
+      const silverMarketCards = marketCards('silver');
+      const sourceStatusHtml = (Array.isArray(quotes.sources) ? quotes.sources : []).map(source => {
+        const ok = source.status === 'updated' || source.status === 'reference';
+        return `<span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] ${ok ? 'bg-yufa-emerald-soft text-yufa-emerald' : 'bg-yufa-warning-soft text-yufa-warning'}">${escapeHTML(source.name)} · ${ok ? 'tersedia' : 'belum tersedia'}</span>`;
+      }).join('');
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-4">
           <section class="flex items-start justify-between gap-3"><div><p class="text-xs text-yufa-secondary">Asset Tracking</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Investasi</h2><p class="mt-1 text-xs text-yufa-secondary">Pantau harga emas, perak, dan nilai aset berdasarkan data pasar terbaru.</p></div><button id="investment-refresh" type="button" class="touch-target rounded-xl border border-yufa-border bg-yufa-surface px-3 text-xs font-semibold text-yufa-primary">↻ Auto-Sync</button></section>
@@ -5855,18 +5988,14 @@
 
             <p class="mt-2 text-[10px] text-yufa-secondary">Sinkronisasi terakhir: ${escapeHTML(_formatInvestmentTimestamp(quotes.updatedAt))} · Daftar harga merek mengikuti tanggal sumber masing-masing.</p>
           </section>
-          <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Emas Dunia · Spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${goldPrice > 0 ? _investmentMoney(goldPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Acuan pasar IDR per gram · ${escapeHTML(_formatInvestmentTimestamp(quotes.gold?.updatedAt))}</p></article>
-            <article class="yufa-dashboard-card p-4"><p class="text-xs font-bold text-yufa-primary">Perak Dunia · Spot 999,9</p><p class="mt-3 text-xl font-extrabold text-yufa-primary yufa-dashboard-number">${silverPrice > 0 ? _investmentMoney(silverPrice) : 'Belum tersedia'}</p><p class="mt-1 text-[10px] text-yufa-secondary">Acuan pasar IDR per gram · ${escapeHTML(_formatInvestmentTimestamp(quotes.silver?.updatedAt))}</p></article>
-          </section>
-          <section class="space-y-3"><div><h3 class="text-sm font-extrabold text-yufa-primary">Harga Emas per Merek / Produk</h3><p class="mt-1 text-[10px] text-yufa-secondary">Harga jual dan buyback dari daftar harga Galeri24. Nilai aset emas menggunakan buyback per gram bila tersedia.</p></div>
-            ${allProductCards || '<div class="yufa-dashboard-card p-4"><p class="text-xs text-yufa-secondary">Daftar harga produk belum berhasil diambil. Harga spot tetap tersedia. Coba Auto-Sync kembali.</p><a class="mt-2 inline-block text-xs font-semibold text-yufa-primary underline" href="https://galeri24.co.id/harga-emas/" target="_blank" rel="noopener">Buka sumber harga Galeri24</a></div>'}
-          </section>
+          <section class="space-y-3"><div><h3 class="text-sm font-extrabold text-yufa-primary">Harga Pasar Emas</h3><p class="mt-1 text-[10px] text-yufa-secondary">Harga beli dan harga jual per gram menurut masing-masing merek atau penyedia. Harga spot dunia berada di katalog ini sebagai referensi.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${goldMarketCards}</div></section>
+          <section class="space-y-3"><div><h3 class="text-sm font-extrabold text-yufa-primary">Harga Pasar Perak</h3><p class="mt-1 text-[10px] text-yufa-secondary">Mencakup perak digital, fisik, dan referensi spot. Nilai setiap produk dinormalisasi ke Rp/gram dan tetap menunjukkan sumber aslinya.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${silverMarketCards}</div></section>
+          <section class="yufa-dashboard-card p-3"><p class="text-[10px] font-bold text-yufa-primary">Status sumber data</p><div class="mt-2 flex flex-wrap gap-1.5">${sourceStatusHtml || '<span class="text-[10px] text-yufa-secondary">Status sumber akan muncul setelah sinkronisasi.</span>'}</div></section>
           <section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between"><div><h3 class="text-sm font-extrabold text-yufa-primary">Aset yang dimiliki</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai emas memakai buyback merek jika tersedia; perak memakai spot sesuai kadar.</p></div><span class="text-[10px] text-yufa-secondary">${holdings.length} aset</span></div>
             <div class="mt-3 grid grid-cols-2 gap-2"><button type="button" data-investment-add="gold" class="min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">+ Tambah Emas</button><button type="button" data-investment-add="silver" class="min-h-[44px] rounded-xl border border-yufa-border bg-yufa-elevated text-xs font-bold text-yufa-primary">+ Tambah Perak</button></div>
             ${holdings.length ? `<div class="mt-3 space-y-2">${holdings.map(wallet => `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMetal === 'gold' ? 'Emas' : 'Perak'} · ${escapeHTML(wallet.investmentBrand || '')} · ${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram</p></div><p class="text-sm font-extrabold text-yufa-primary yufa-dashboard-number shrink-0">${_investmentMoney(wallet.currentBalance)}</p></div><p class="mt-1 text-[10px] text-yufa-secondary">${wallet.investmentMarketPricePerGram ? _investmentMoney(wallet.investmentMarketPricePerGram) + '/gram' : 'Kuotasi belum tersedia; memakai harga beli bila dicatat'} · ${escapeHTML(wallet.investmentQuoteDate || 'belum ada timestamp')}${wallet.investmentQuoteStale ? ' · data terakhir / belum segar' : ' · terbaru'}</p><p class="mt-1 text-[10px] font-semibold ${wallet.investmentUnrealizedGainLoss === null ? 'text-yufa-secondary' : wallet.investmentUnrealizedGainLoss >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${wallet.investmentUnrealizedGainLoss === null ? 'Catat harga beli untuk melihat untung/rugi' : (wallet.investmentUnrealizedGainLoss >= 0 ? 'Untung ' : 'Rugi ') + _investmentMoney(Math.abs(wallet.investmentUnrealizedGainLoss)) + (wallet.investmentUnrealizedGainLossPercent === null ? '' : ' (' + (wallet.investmentUnrealizedGainLossPercent >= 0 ? '+' : '') + wallet.investmentUnrealizedGainLossPercent.toFixed(2) + '%)')}</p><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="mt-2 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit jumlah / detail</button></article>`).join('')}</div>` : '<p class="mt-3 text-xs text-yufa-secondary">Belum ada aset emas atau perak.</p>'}
           </section>
-          <p class="text-[10px] text-yufa-secondary">Harga Galeri24 adalah harga jual/buyback pada sumber Galeri24, bukan harga resmi butik Antam/UBS masing-masing. Harga perak yang ditampilkan sebagai spot adalah acuan pasar, bukan harga jual produk fisik. Sumber spot: Gold-API dan kurs USD/IDR publik.</p>
+          <p class="text-[10px] text-yufa-secondary">Harga pasar ditampilkan untuk pemantauan, bukan penawaran transaksi. Harga beli berarti perkiraan biaya pengguna saat membeli; harga jual berarti nilai yang dibayarkan penyedia saat pengguna menjual kembali. Data agregator dan spot ditandai sebagai referensi, bukan harga retail resmi. Semua nilai ditampilkan dalam Rp/gram; tanggal sumber dan waktu pengambilan dibedakan.</p>
         </div>`;
       const refresh = async () => {
         const result = await refreshInvestmentQuotes();
@@ -5875,14 +6004,9 @@
       };
       main.querySelector('#investment-refresh')?.addEventListener('click', refresh);
       main.querySelector('#investment-auto-sync')?.addEventListener('click', refresh);
-      main.querySelectorAll('[data-investment-use-product]').forEach(button => button.addEventListener('click', () => {
-        const product = products.find(item => item.id === button.getAttribute('data-investment-use-product'));
-        if (!product) return;
-        openWalletEditor(null, { type:'investment', investmentMetal:'gold', investmentSource:'galeri24', investmentBrand:product.id, investmentProduct:'gold_bar' });
-      }));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-wallet-edit]').forEach(button => button.addEventListener('click', () => openWalletEditor(button.getAttribute('data-wallet-edit'))));
-      if (!options.skipRefresh && (!quotes.updatedAt || quotes.refreshedOn !== getTodayDateString() || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products))) {
+      if (!options.skipRefresh && (!quotes.updatedAt || !Number.isFinite(Date.parse(quotes.updatedAt)) || (Date.now() - Date.parse(quotes.updatedAt)) > 5 * 60 * 1000 || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products))) {
         refreshInvestmentQuotes().then(result => { if (result.ok && getState().ui.activePage === 'investments') renderInvestmentsPage({ skipRefresh:true }); });
       }
     }
@@ -7726,7 +7850,7 @@
 
             <article class="yufa-dashboard-card p-4">
               <div class="flex items-start justify-between gap-3">
-                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Analisis berdasarkan data keuangan bulan ini</p></div>
+                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Skor arus kas berdasarkan seluruh riwayat tersimpan; anggaran dan tagihan memakai kondisi aktif</p></div>
                 <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
               </div>
               <div class="mt-4 flex items-center gap-4">
@@ -7738,7 +7862,7 @@
               <div class="mt-4 space-y-2 border-t border-yufa-border pt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Analisis kondisi</p>
                 ${[
-                  ['Tabungan & arus kas', vm.health.components.savings, 50],
+                  ['Arus kas sepanjang riwayat', vm.health.components.savings, 50],
                   ['Kepatuhan anggaran', vm.health.components.budget, 30],
                   ['Ketepatan tagihan', vm.health.components.bills, 20]
                 ].map(([label, component, max]) => component.score === null
@@ -7754,6 +7878,23 @@
               <div class="mt-3">
                 <p class="text-[11px] font-bold text-yufa-primary">Tips & trik finansial</p>
                 <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
+              </div>
+              <div class="mt-3 border-t border-yufa-border pt-3 space-y-3">
+                <div><p class="text-[11px] font-bold text-yufa-primary">Ringkasan sejak awal pencatatan</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.lifetimeSummary.transactionCount} transaksi valid · ${vm.health.lifetimeSummary.activeMonths} bulan aktif · mulai ${vm.health.lifetimeSummary.firstTransactionDate ? escapeHTML(formatDateID(vm.health.lifetimeSummary.firstTransactionDate)) : 'belum ada transaksi'}</p>
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-xs font-bold text-yufa-emerald yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.income)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-xs font-bold text-yufa-danger yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.expense)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Surplus / defisit</p><p class="mt-1 text-xs font-bold yufa-dashboard-number ${vm.health.lifetimeSummary.netCashflow >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.health.lifetimeSummary.netCashflow)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Rasio surplus</p><p class="mt-1 text-xs font-bold text-yufa-primary yufa-dashboard-number">${vm.health.lifetimeSummary.savingsRate === null ? '—' : _dashboardPercent(vm.health.lifetimeSummary.savingsRate)}</p></div>
+                  </div>
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif seluruh dompet yang tercatat.</p>
+                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset tercatat.</p>'}
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi pengeluaran sepanjang riwayat</p>
+                  ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
+                </div>
+                <div><p class="text-[11px] font-bold text-yufa-primary">Tagihan aktif</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.financialComposition.bills.activeCount} tagihan · ${vm.health.financialComposition.bills.overdueCount} terlambat · total nominal ${_dashboardMoney(vm.health.financialComposition.bills.totalAmount)}</p></div>
               </div>
             </article>
           </section>
