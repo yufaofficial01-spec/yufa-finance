@@ -107,12 +107,12 @@ test('gold wallets use the selected brand current buyback quote while silver rem
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
   };
-  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets: [
       { id:'gold', name:'Antam Pegadaian', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 },
