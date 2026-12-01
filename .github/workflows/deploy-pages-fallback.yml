@@ -115,6 +115,32 @@ jobs:
           echo "$proxy_health"
           echo "Pages fallback and same-origin cloud proxy smoke test passed."
 
-      - name: Record Pages fallback permission limitation
+      - name: Verify GitHub-connected Pages fallback
         if: steps.pages-access.outputs.allowed != 'true'
-        run: echo "Pages fallback deployment was not run because this token has no Pages project permission. The primary Workers deployment remains independent."
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://yufa-finance-access.pages.dev"
+          echo "Checking Pages fallback health endpoint..."
+          health=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/healthz")
+          echo "$health"
+          case "$health" in
+            *'"ok":true'*) ;;
+            *) echo "::error::Pages fallback health endpoint returned an unexpected response."; exit 1 ;;
+          esac
+          echo "Checking Pages homepage..."
+          html=$(curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$BASE_URL/")
+          case "$html" in
+            *"YUFA Finance"*) ;;
+            *) echo "::error::Pages fallback homepage did not contain the expected app title."; exit 1 ;;
+          esac
+          echo "Checking same-origin browser libraries on Pages..."
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
+            curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
+            echo "  OK: $asset"
+          done
+          SUPABASE_PUBLIC_KEY=$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')
+          proxy_health=$(curl --fail --silent --show-error --location -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
+          unset SUPABASE_PUBLIC_KEY
+          echo "$proxy_health"
+          echo "Pages fallback and same-origin cloud proxy smoke tests passed."
