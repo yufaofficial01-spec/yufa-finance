@@ -17,7 +17,7 @@ YUFA Finance account access is exclusively through YUFA email/password accounts.
 | 7 | Family/shared finance and roles | **REMOVED FROM PRODUCT SCOPE (2026-11-29):** family UI, invitation/member flows, and family client adapter methods are removed. Existing legacy database migrations/data are retained untouched and are not exposed by the current application client. |
 | 8 | Notifications and bills | Existing bills and in-app/device notification foundations retained. Server-scheduled Web Push delivery and VAPID configuration are not included; this requires delivery credentials and deployment secrets. |
 | 9 | PWA and distribution | Manifest, icons, offline shell, service-worker cache v9 and durable outbox asset caching are present. Install/offline behavior still requires real iOS/Android browser validation. |
-| 10 | Security and QA | Personal-owner RLS remains enabled. Legacy family schema remains untouched and is not used by the current application client. Security advisor still reports leaked-password protection disabled. |
+| 10 | Security and QA | Personal-owner RLS remains enabled. Legacy family schema remains untouched and is not used by the current application client. Leaked Password Protection is an owner-approved exception (2026-12-01) and is intentionally skipped on the current Supabase Free plan; other security and QA checks remain required. |
 | 11 | Production release | Cloudflare target confirmed as `yufa-finance`; workers.dev account subdomain is enabled. Candidate ZIP is not yet deployed. Custom domain, live app smoke test, monitoring/alerts and final device acceptance remain release gates. |
 
 ## Changes in engineering build 1.3.1
