@@ -92,7 +92,7 @@ test('per-wallet manual current price overrides live quote and calculates gain p
     getTodayDateString: () => '2026-12-01',
     Date
   };
-  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets: [{
       id:'manual-gold', name:'Emas Manual', type:'investment', investmentMetal:'gold',
