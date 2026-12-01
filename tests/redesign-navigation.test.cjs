@@ -18,7 +18,7 @@ assert.ok(!auth.includes('signInWithGoogle') && !auth.includes('OAuth'), 'login 
 assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
 const menu = html.match(/function renderMenuPage\(\)[\s\S]*?function renderReportsPage/)?.[0] || '';
 const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);
-assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories'], 'menu contains only the six requested features in the requested order');
+assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories', 'investments'], 'menu contains only the six requested features in the requested order');
 for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('budget')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
 assert.ok(menu.includes("navigateToPage('budget')"), 'Anggaran menu opens its own route');
 assert.ok(html.includes('function renderBudgetPage()'), 'Anggaran has a dedicated renderer');
@@ -45,6 +45,7 @@ assert.ok(!auth.includes('type: \'checkbox\''), 'account sync no longer requires
 assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page renderer');
 assert.ok(html.includes("if (page === 'menu') return renderMenuPage();"), 'menu page is routed');
 assert.ok(html.includes("if (page === 'wallets') renderWalletsPage();"), 'wallet page is routed');
+assert.ok(html.includes("else if (page === 'investments') renderInvestmentsPage();"), 'investment page is routed');
 assert.ok(html.includes("else if (page === 'budget') renderBudgetPage();"), 'budget page is routed');
 assert.ok(html.includes("else if (page === 'bills') renderBillsPage();"), 'bill page is routed');
 assert.ok(html.includes("else if (page === 'reports') renderReportsPage();"), 'report page is routed');
