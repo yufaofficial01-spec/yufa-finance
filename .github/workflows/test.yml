@@ -116,4 +116,7 @@ jobs:
           proxy_health=$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
           unset SUPABASE_PUBLIC_KEY
           echo "$proxy_health"
-          echo "Production HTTP and cloud-proxy smoke tests passed."
+          echo "Checking live gold and silver market-data endpoint..."
+          market_data=$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 "$BASE_URL/market-data/spot")
+          printf '%s' "$market_data" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let x;try{x=JSON.parse(s)}catch(e){console.error("Market endpoint did not return valid JSON");process.exit(1)}for(const metal of ["gold","silver"]){const value=Number(x[metal]?.priceIdrPerGram);if(!(value>0&&Number.isFinite(value))){console.error("Invalid "+metal+" quote:",x[metal]);process.exit(1)}}if(!(Number(x.usdIdr)>0)||!x.fetchedAt){console.error("Market endpoint returned invalid FX or fetch timestamp");process.exit(1)}console.log("Gold and silver spot quotes valid; USD/IDR:",x.usdIdr,"product source date:",x.productSourceDate||"not published")})'
+          echo "Production HTTP, cloud-proxy and live market-data smoke tests passed."
