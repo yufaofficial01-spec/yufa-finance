@@ -65,9 +65,9 @@ function _galeri24ProductId(label) {
 }
 
 function _indonesianDateIso(value) {
-  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Jan|Februari|Feb|Maret|Mar|April|Apr|Mei|May|Juni|Jun|Juli|Jul|Agustus|Agu|Aug|September|Sep|Oktober|Okt|Oct|November|Nov|Desember|Des|Dec)\s+(\d{4})/i);
+  const match = String(value || "").match(/(\d{1,2})\s+(Januari|Jan|January|Februari|Feb|February|Maret|Mar|March|April|Apr|Mei|May|Juni|Jun|June|Juli|Jul|July|Agustus|Agu|Aug|August|September|Sep|Oktober|Okt|Oct|October|November|Nov|Desember|Des|Dec|December)\s+(\d{4})/i);
   if (!match) return null;
-  const months = { januari:"01",jan:"01",februari:"02",feb:"02",maret:"03",mar:"03",april:"04",apr:"04",mei:"05",may:"05",juni:"06",jun:"06",juli:"07",jul:"07",agustus:"08",agu:"08",aug:"08",september:"09",sep:"09",oktober:"10",okt:"10",oct:"10",november:"11",nov:"11",desember:"12",des:"12",dec:"12" };
+  const months = { januari:"01",jan:"01",january:"01",februari:"02",feb:"02",february:"02",maret:"03",mar:"03",march:"03",april:"04",apr:"04",mei:"05",may:"05",juni:"06",jun:"06",june:"06",juli:"07",jul:"07",july:"07",agustus:"08",agu:"08",aug:"08",august:"08",september:"09",sep:"09",oktober:"10",okt:"10",oct:"10",october:"10",november:"11",nov:"11",desember:"12",des:"12",dec:"12",december:"12" };
   return match[3] + "-" + months[match[2].toLowerCase()] + "-" + String(Number(match[1])).padStart(2, "0");
 }
 
