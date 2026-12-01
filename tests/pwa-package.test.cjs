@@ -44,9 +44,10 @@ assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.tailw
 assert.match(sw, /vendor\/tailwind\.js/);
 assert.match(sw, /vendor\/chart\.umd\.js/);
 assert.match(sw, /url\.pathname\.startsWith\('\/supabase\/'\)/);
+assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
 assert.match(config, /window\.location\.origin \+ '\/supabase'/);
 assert.doesNotMatch(config, /supabase\.co/);
-assert.match(wrangler, /"run_worker_first": \["\/healthz", "\/supabase\/\*"\]/);
+assert.ok(wrangler.includes('"run_worker_first": ["/healthz", "/supabase/*", "/market-data/*"]'));
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
