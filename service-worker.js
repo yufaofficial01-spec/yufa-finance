@@ -40,6 +40,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Market prices are always revalidated; an offline cache must not appear current.
+  if (url.pathname.startsWith('/market-data/')) {
+    event.respondWith(fetch(new Request(request, { cache: 'no-store' })));
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {
       if (response && response.ok) caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', response.clone()));
