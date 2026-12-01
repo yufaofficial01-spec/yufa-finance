@@ -78,6 +78,38 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
   assert.ok(Math.abs(gold.unrealizedGainLossPercent - 50) < 0.0001);
 });
 
+test('per-wallet manual current price overrides live quote and calculates gain percentage', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
+    _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
+    _engineState: state => state,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
+    getTodayDateString: () => '2026-12-01',
+    Date
+  };
+  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets: [{
+      id:'manual-gold', name:'Emas Manual', type:'investment', investmentMetal:'gold',
+      investmentGrams:2, investmentPurity:999.9, investmentBuyPricePerGram:2000000,
+      investmentManualPricePerGram:2200000, investmentManualPriceUpdatedAt:new Date().toISOString()
+    }],
+    investmentQuotes:{gold:{priceIdrPerGram:1800000,updatedAt:new Date().toISOString()},silver:null,products:[]},
+    transactions:[]
+  };
+  const wallet = context.calculateNetWorth({state,asOf:'2026-12-01'}).wallets[0];
+  assert.equal(wallet.balance,4400000);
+  assert.equal(wallet.valuationBasis,'manual');
+  assert.equal(wallet.unrealizedGainLoss,400000);
+  assert.equal(wallet.unrealizedGainLossPercent,10);
+  assert.equal(wallet.quoteStale,false);
+});
+
 test('market quote proxy uses fixed sources, validates values, and converts troy ounces to grams', () => {
   assert.match(worker, /https:\/\/api\.gold-api\.com/);
   assert.match(worker, /https:\/\/open\.er-api\.com/);
