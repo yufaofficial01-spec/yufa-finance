@@ -5385,10 +5385,12 @@
       const components = health && health.components || {};
       const transactions = getTransactionOverview(source);
       const month = health && health.month || getCurrentMonthString();
-      const rows = transactions.filter(tx => String(tx.date || '').slice(0,7) === month);
-      const incomeRows = rows.filter(tx => tx.type === 'income');
-      const expenseRows = rows.filter(tx => tx.type === 'expense');
-      const transfers = rows.filter(tx => tx.type === 'transfer');
+      const asOf = health && health.asOf || getTodayDateString();
+      const allRows = transactions.filter(tx => String(tx.date || '') <= asOf);
+      const rows = allRows.filter(tx => String(tx.date || '').slice(0,7) === month);
+      const incomeRows = allRows.filter(tx => tx.type === 'income');
+      const expenseRows = allRows.filter(tx => tx.type === 'expense');
+      const transfers = allRows.filter(tx => tx.type === 'transfer');
       const byCategory = {};
       expenseRows.forEach(tx => { const key = String(tx.category || 'Tanpa kategori'); byCategory[key] = (byCategory[key] || 0) + Number(tx.amount || 0); });
       const topExpense = Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0];
@@ -5398,8 +5400,8 @@
       const advice = [];
       const tips = [];
       let praise = 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
-      if (rows.length) praise = 'Bagus! Anda sudah mencatat ' + rows.length + ' aktivitas keuangan bulan ini; kebiasaan ini membantu keputusan finansial lebih terarah.';
-      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Arus kas bulan ini positif dan pencatatan Anda membantu menjaga kondisi keuangan tetap terpantau.';
+      if (allRows.length) praise = 'Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.';
+      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
       else if (expenseRows.length && !incomeRows.length) praise = 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
       tips.push(praise);
       if (!health.coverage) {
@@ -5408,8 +5410,8 @@
       }
       const savings = components.savings, budget = components.budget, bills = components.bills;
       if (savings && savings.score !== null && savings.score !== undefined) {
-        if (savings.savingsRate < 0) advice.push('Pengeluaran bulan ini lebih besar daripada pemasukan. Tinjau transaksi yang dapat ditunda.');
-        else if (savings.savingsRate < 10) advice.push('Sisihkan nominal tabungan kecil dan realistis setiap kali menerima pemasukan.');
+        if (savings.savingsRate < 0) advice.push('Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
+        else if (savings.savingsRate < 10) advice.push('Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
         else advice.push('Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
       }
       if (budget && budget.score !== null && budget.score !== undefined) {
@@ -5419,13 +5421,13 @@
       } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
       if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
       else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
-      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar bulan ini (' + formatRupiah(topExpense[1]) + '). Tinjau transaksi di kategori ini dan tetapkan batas realistis.');
-      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet. Pastikan dompet sumber dan tujuan benar; transfer internal bukan pemasukan atau pengeluaran baru.');
+      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatRupiah(topExpense[1]) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
+      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.');
       if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
       if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
-      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan bulan ini, pertimbangkan pembagian untuk kebutuhan, tabungan, dan tujuan jangka panjang.');
+      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.');
       if (tips.length < 2) tips.push('Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
-      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Saran diperbarui dari aktivitas keuangan dan data yang tercatat pada aplikasi.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
+      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
     }
     /** Pengujian unit murni Financial Engine; tidak menyentuh state maupun Local Storage pengguna. */
     function runStage5AutomatedTests() {
