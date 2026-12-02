@@ -14,7 +14,7 @@ assert.match(adapter, /isVerifiedUser\(session\.user\)/);
 assert.match(adapter, /onConflict: 'user_id,device_id'/);
 assert.match(adapter, /eq\('user_id', session\.user\.id\)/);
 assert.match(adapter, /registerCurrentDevice, listMyDevices/);
-assert.match(panel, /Perangkat yang login/);
+assert.match(panel, /Riwayat perangkat/);
 assert.match(panel, /PERANGKAT INI/);
 assert.match(panel, /cloud\.registerCurrentDevice\(\)/);
 assert.match(panel, /cloud\.listMyDevices\(\)/);
