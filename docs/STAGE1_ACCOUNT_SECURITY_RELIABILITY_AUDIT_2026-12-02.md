@@ -176,3 +176,86 @@ Stage 1 remains **IN PROGRESS**. It cannot be marked PASS until:
 6. Browser-based XSS/CSP validation is completed and remaining risks are accepted or fixed.
 
 No merge, production deployment, Supabase Auth configuration mutation, GitHub ruleset mutation, or Cloudflare configuration mutation was performed.
+
+
+## Follow-up verification — 2026-12-02 11:52 WIB
+
+**Current implementation source commit:** `d4f30ec990918e8546f9f597f609f5d9c47fc84c`  
+**Current PR:** #17, OPEN / DRAFT / UNMERGED.  
+**Current Stage 1 decision:** IN PROGRESS — external acceptance gates remain open.
+
+### Additional Worker proxy method enforcement
+
+The Stage 1 implementation now explicitly restricts the same-origin Supabase proxy to:
+`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`.
+
+Unsupported methods return HTTP 405 with an `Allow` header before any upstream request is issued. The fixed Supabase origin, route allow-list, explicit Authorization/apikey forwarding, and browser-cookie stripping remain intact.
+
+- `worker.js` implementation commit: `fea85eac37c40347a362a98ead61ab506eb9977b`.
+- `tests/worker-proxy.test.cjs` test correction commit: `d4f30ec990918e8546f9f597f609f5d9c47fc84c`.
+- Regression test rejects a valid extension method (`PROPFIND`) and asserts that Supabase is not called.
+- CI run 448 exposed a test-harness issue because Node's Request constructor rejects `TRACE` before Worker execution. The test was corrected to `PROPFIND`; this was not a Worker runtime defect.
+
+### Current CI and artifact evidence
+
+- GitHub Actions run **449**, ID `46812963991`, completed successfully on `d4f30ec990918e8546f9f597f609f5d9c47fc84c`.
+- Test suite: **78 passed, 0 failed, 0 skipped**.
+- Source packaging and artifact upload succeeded.
+- Artifact ID: `15572147336`.
+- Artifact SHA-256: `86df5cd21e208a5dad33cc1284026a856f218e6a3585e18830988dda820087f6`.
+- Production deployment job: **SKIPPED**.
+- Run 448 (`da49747794552c41d9ecfd009525fb39f93821ab`) failed 1 of 78 tests because the test attempted to construct a forbidden `TRACE` Request. Run 449 is the successful retest after correcting the test method.
+
+### Additional live PostgreSQL privilege review
+
+A read-only catalog inspection reconfirmed:
+
+- 6/6 public tables have RLS enabled; 20 policies exist.
+- `anon` has no table privileges on the six public tables.
+- `authenticated` has only table-level DML grants needed by the current client; it has no TRUNCATE, REFERENCES, or TRIGGER privileges.
+- `service_role` has no direct table grants on these six tables in the current project.
+- The `private` schema is usable by `authenticated`, not by `anon` or `service_role`.
+- The only private SECURITY DEFINER functions executable by `authenticated` are the admin overview, invitation acceptance, and family role-check helper. Their definitions use an empty search_path and explicit identity/ownership checks. No `anon` or `PUBLIC` execute access was found.
+- Public RPC wrappers use SECURITY INVOKER. The legacy two-argument save RPC remains executable only by `postgres`; the active four-argument save RPC is SECURITY INVOKER.
+- No views were found in `public` or `private`.
+- The `postgres` owner's default privileges in `public` revoke default grants from `anon`, `authenticated`, and `service_role`, and revoke default function execution. The separate Supabase-managed `supabase_admin` role has platform default ACLs; it is a platform superuser and is not a member of the application roles. These platform defaults were not changed.
+- Existing transaction-scoped cross-user isolation evidence remains documented above. It was not repeated against existing production users in this follow-up; no dedicated isolated test identity is available through the connected database tools.
+
+### Cloudflare Workers Builds — confirmed failure detail
+
+The Cloudflare API returned the current `yufa-finance` build configuration:
+
+- GitHub repository linked to branch `main`.
+- Automatic builds and Previews enabled.
+- Production build command empty; deploy command `npx wrangler deploy`.
+- Preview build command empty; deploy command `npx wrangler preview`.
+- Build trigger watches `main` and includes all paths.
+
+The latest inspected build log confirms that Cloudflare installed project dependencies, then ran `npx wrangler deploy` without a build step. Wrangler failed because `/opt/buildhome/repo/dist` did not exist. The trigger remains configured and the build history contains repeated failures. This is a real CI/CD integration failure, not merely an old documentation discrepancy.
+
+The live Worker script and deployment history are present; the latest recorded deployment is the existing Wrangler deployment from 2026-12-01 10:08:08 UTC. No Worker deployment, build setting, trigger, secret, or production configuration was changed during this follow-up. Direct HTTP health checks could not be completed through the available connector/browser access and remain NOT VERIFIED.
+
+### Current acceptance matrix
+
+| Workstream | Current status | Evidence / blocker |
+|---|---|---|
+| Auth client code and session lifecycle | PARTIAL PASS | Source and contract tests; hosted configuration still unknown |
+| Other-session revocation | PASS — code/contract | `scope: 'others'`, explicit confirmation, current session preserved, JWT expiry caveat |
+| Database RLS and table grants | PASS — catalog + prior isolation evidence | 6/6 RLS, 20 policies, no anon grants; prior identity-isolation test retained |
+| RPC authorization | PASS — catalog/source | SECURITY DEFINER bodies, search_path, ACL and identity checks inspected |
+| Supabase proxy origin/path/cookie/method controls | PASS — code/CI | Fixed origin, path allow-list, cookie stripping, method allow-list and regression tests |
+| Baseline security headers | PASS — code/CI | Worker and static asset header tests |
+| Hosted Supabase Auth configuration | NOT VERIFIED | Connected Supabase tools do not expose hosted URL/provider/SMTP/password/session/rate-limit settings |
+| Hosted Auth E2E | NOT VERIFIED | Requires a dedicated test account and authorized confirmation/recovery email flow |
+| Abuse/rate-limit controls | NOT VERIFIED | Hosted Auth settings unavailable through connector |
+| Browser CSP / DOM-XSS | NOT VERIFIED | No CSP configured; browser-based injection validation not run |
+| Cloudflare Workers Builds | FAIL | Empty build commands; confirmed repeated build failures |
+| Production Worker HTTP health | NOT VERIFIED | Deployment exists; direct HTTP check unavailable |
+| GitHub main review policy | PENDING OWNER DECISION | Ruleset active, but 0 required approving reviews; no CODEOWNERS file |
+| GitHub PR CI | PASS | Run 449: 78/78; artifact upload succeeded; production deploy skipped |
+
+### Safety and release state
+
+No Supabase users, Auth settings, production data, secrets, GitHub rulesets, Cloudflare build settings, Worker deployments, or main-branch references were changed. PR #17 remains open and draft. No merge or production deployment was performed.
+
+**Stage 1 remains IN PROGRESS.** The 78/78 CI result is not equivalent to hosted Auth E2E, browser security validation, or a healthy Cloudflare Workers Builds integration. No PASS or CONDITIONAL PASS claim is made.
