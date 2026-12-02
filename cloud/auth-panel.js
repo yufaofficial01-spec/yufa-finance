@@ -902,14 +902,29 @@
 
         const deviceSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
         const deviceHeader = el('div', { className: 'flex items-center justify-between gap-2' });
-        const deviceTitle = el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Perangkat yang login');
+        const deviceTitle = el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Riwayat perangkat');
         const deviceRefresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
+        const revokeOtherSessions = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Keluar dari perangkat lain');
         const deviceList = el('div', { className: 'mt-3 space-y-2', 'aria-live': 'polite' });
         deviceHeader.appendChild(deviceTitle);
         deviceHeader.appendChild(deviceRefresh);
         deviceSection.appendChild(deviceHeader);
-        deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.'));
+        deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan; ini bukan daftar sesi aktif.'));
+        deviceSection.appendChild(revokeOtherSessions);
         deviceSection.appendChild(deviceList);
+        revokeOtherSessions.addEventListener('click', async () => {
+          if (revokeOtherSessions.disabled || !sessionActive || recoveryPending || typeof cloud.signOutOtherSessions !== 'function') return;
+          const confirmAction = doc.defaultView && doc.defaultView.confirm;
+          if (typeof confirmAction !== 'function' || !confirmAction.call(doc.defaultView, 'Keluar dari semua perangkat lain? Perangkat ini tetap masuk. Token akses yang sudah diterbitkan pada perangkat lain dapat tetap berlaku sampai kedaluwarsa.')) return;
+          revokeOtherSessions.disabled = true;
+          try {
+            await cloud.signOutOtherSessions();
+            syncStatus.textContent = 'Sesi perangkat lain telah dicabut. Token akses yang sudah diterbitkan dapat tetap berlaku sampai kedaluwarsa. Perangkat ini tetap masuk.';
+          } catch (error) {
+            syncStatus.textContent = 'Belum berhasil mencabut sesi perangkat lain. Coba lagi.';
+            if (options.onError) options.onError(error);
+          } finally { revokeOtherSessions.disabled = false; }
+        });
         const formatDeviceDate = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
         const loadDeviceHistory = async () => {
           deviceRefresh.disabled = true;
