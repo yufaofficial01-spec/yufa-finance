@@ -53,7 +53,7 @@ const mockSupabase = [
   '  };',
   '  window.supabase = { createClient: () => client };',
   '})();'
-].join('\\n');
+].join('\n');
 
 function makeServer() {
   return http.createServer((req, res) => {
