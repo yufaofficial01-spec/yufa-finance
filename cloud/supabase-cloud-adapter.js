@@ -259,6 +259,15 @@
       return { ok: true };
     }
 
+    async function signOutOtherSessions() {
+      if (!client.auth || typeof client.auth.signOut !== 'function') {
+        throw cloudError('AUTH_SIGN_OUT_UNAVAILABLE', 'Session revocation is not available in this Auth client.');
+      }
+      const result = await client.auth.signOut({ scope: 'others' });
+      if (result.error) throw cloudError('SIGN_OUT_OTHERS_FAILED', 'Unable to revoke other device sessions.', result.error);
+      return { ok: true };
+    }
+
     async function getAdminOverview() {
       const session = await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before opening the admin center.');
@@ -517,7 +526,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, signOutOtherSessions, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
