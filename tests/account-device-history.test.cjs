@@ -22,4 +22,37 @@ assert.match(migration, /enable row level security/i);
 assert.match(migration, /auth\.uid\(\)[\s\S]*?user_id/i);
 assert.match(migration, /revoke all on public\.yufa_account_devices from anon/i);
 assert.doesNotMatch(migration, /service_role|security definer/i);
-console.log('account-device-history: 15 assertions passed');
+assert.match(adapter, /async function signOutOtherSessions\(\)/);
+assert.match(adapter, /client\.auth\.signOut\(\{ scope: 'others' \}\)/);
+assert.match(adapter, /signOutOtherSessions/);
+assert.match(panel, /Riwayat perangkat/);
+assert.match(panel, /cloud\.signOutOtherSessions\(\)/);
+assert.match(panel, /Token akses yang sudah diterbitkan/);
+
+(async () => {
+  const scopes = [];
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      signOut: async (options) => { scopes.push(options.scope); return { error: null }; }
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const cloud = require('../cloud/supabase-cloud-adapter.js').create(client);
+  const result = await cloud.signOutOtherSessions();
+  assert.equal(result.ok, true);
+  assert.deepEqual(scopes, ['others'], 'other-session revocation must preserve the current device session');
+
+  const failingClient = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      signOut: async () => ({ error: { message: 'network unavailable' } })
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const failingCloud = require('../cloud/supabase-cloud-adapter.js').create(failingClient);
+  await assert.rejects(() => failingCloud.signOutOtherSessions(), error => error.code === 'SIGN_OUT_OTHERS_FAILED');
+  console.log('account-device-history: 23 assertions passed');
+})().catch(error => { console.error(error); process.exitCode = 1; });
