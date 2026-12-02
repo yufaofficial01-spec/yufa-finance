@@ -1,0 +1,72 @@
+name: YUFA Pages fallback production verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-pages-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout expected source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for Pages to deploy this exact commit
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          PAGES_BASE_URL: https://yufa-finance-access.pages.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual=""
+          for attempt in $(seq 1 36); do
+            info="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/build-info.json" 2>/dev/null || true)"
+            actual="$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch(_){}})' || true)"
+            if [ "$actual" = "$EXPECTED_SHA" ]; then
+              echo "Pages is serving expected commit $EXPECTED_SHA"
+              break
+            fi
+            echo "Waiting for Pages deployment ($attempt/36); current commit: ${actual:-not available}"
+            sleep 10
+          done
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "::error::Pages did not publish the expected commit $EXPECTED_SHA within 6 minutes."
+            exit 1
+          fi
+      - name: Verify Pages homepage, health and bundled assets
+        env:
+          PAGES_BASE_URL: https://yufa-finance-access.pages.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGES_BASE_URL/")"
+          case "$html" in
+            *"YUFA Finance"*) echo "Homepage title verified." ;;
+            *) echo "::error::Unexpected Pages homepage."; exit 1 ;;
+          esac
+          health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGES_BASE_URL/healthz")"
+          printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.ok!==true){console.error("Pages health check failed",x);process.exit(1)}console.log("Pages Worker health:",x.ok)})'
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js cloud/auth-panel.js storage/cloud-outbox.js service-worker.js; do
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 "$PAGES_BASE_URL/$asset" -o /dev/null
+            echo "OK: $asset"
+          done
+      - name: Verify Pages Supabase proxy and live market-data endpoint
+        env:
+          PAGES_BASE_URL: https://yufa-finance-access.pages.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          SUPABASE_PUBLIC_KEY="$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')"
+          auth="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$PAGES_BASE_URL/supabase/auth/v1/health")"
+          echo "Supabase Auth proxy returned HTTP success."
+          unset SUPABASE_PUBLIC_KEY
+          market="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 "$PAGES_BASE_URL/market-data/spot")"
+          printf '%s' "$market" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let x;try{x=JSON.parse(s)}catch(_){console.error("Invalid market JSON");process.exit(1)}for(const k of ["gold","silver"]){const n=Number(x[k]?.priceIdrPerGram);if(!(n>0&&Number.isFinite(n))){console.error("Invalid "+k+" quote",x[k]);process.exit(1)}}if(!(Number(x.usdIdr)>0)||!x.fetchedAt){console.error("Invalid FX response");process.exit(1)}console.log("Gold, silver, and USD/IDR market response verified.")})'

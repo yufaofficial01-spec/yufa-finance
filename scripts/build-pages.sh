@@ -18,7 +18,13 @@ cp "$DEPS_DIR/node_modules/@supabase/supabase-js/dist/umd/supabase.js" dist/vend
 cp "$DEPS_DIR/node_modules/chart.js/dist/chart.umd.js" dist/vendor/chart.umd.js
 curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
 
+# Embed the exact source commit in the deployed Pages bundle so CI can
+# distinguish a completed deployment from a stale but healthy previous release.
+BUILD_COMMIT="$(git rev-parse HEAD)"
+printf '%s\n' "{\"commit\":\"$BUILD_COMMIT\"}" > dist/build-info.json
+
 test -s dist/index.html
+test -s dist/build-info.json
 test -s dist/_worker.js
 test -s dist/vendor/supabase.js
 test -s dist/vendor/chart.umd.js

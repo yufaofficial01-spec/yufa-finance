@@ -56,3 +56,13 @@ A remediation is complete only when:
 
 ## Audit evidence carried forward
 The prior audit observed 76/76 automated tests passing and a successful production Worker deployment. Recent edge logs showed successful authenticated data reads, save RPCs, Realtime handshakes, and no sustained 5xx pattern in the sampled window. These are point-in-time observations, not proof of cross-network availability or complete UI correctness.
+
+
+## Follow-up: Pages production deployment verification (2026-12-02)
+
+- The Pages project `yufa-finance-access` was configured to automatically deploy production commits from `main`; preview deployments remain disabled.
+- PR #19 was merged as commit `b50d7c38f442af832ad61875740c548dff36fa62`. The Pages API confirmed a successful production deployment for that exact commit.
+- A follow-up branch adds a source-commit stamp (`/build-info.json`) to the Pages bundle and a GitHub Actions production smoke workflow.
+- The new workflow waits for the exact expected Git commit before checking the homepage, Worker `/healthz`, same-origin vendor/storage/service-worker assets, Supabase Auth proxy, and gold/silver/USD-IDR endpoint.
+- This provides deployment evidence and detects stale Pages releases. It does not prove reachability on every carrier, ISP, firewall, or network that blocks Cloudflare.
+- Live HTTP access from the assistant's web inspection environment was not available; the GitHub Actions production smoke workflow is intended to provide the authoritative runtime check after merge.
