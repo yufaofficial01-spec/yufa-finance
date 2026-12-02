@@ -20,7 +20,7 @@ function withSecurityHeaders(response) {
 function secureJson(data, init = {}) {
   const headers = new Headers(init.headers || {});
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-  return secureJson(data, { ...init, headers });
+  return Response.json(data, { ...init, headers });
 }
 
 const SUPABASE_PROXY_PATH = /^\/supabase\/(?:auth|rest|realtime|storage|functions|graphql)\/v1(?:\/|$)/;
