@@ -75,6 +75,24 @@ test('proxy rejects unsupported paths and does not become an arbitrary URL proxy
   }
 });
 
+test('proxy rejects unsupported HTTP methods before contacting Supabase', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const originalFetch = global.fetch;
+  let called = false;
+  global.fetch = async () => { called = true; return new Response('unexpected'); };
+  try {
+    const response = await worker.fetch(
+      new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', { method: 'TRACE' }),
+      { ASSETS: { fetch: () => new Response('asset') } }
+    );
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+    assert.equal(called, false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Realtime WebSocket proxy bridges both directions and preserves half-open semantics', () => {
   assert.match(source, /new Headers\(\{ Upgrade: "websocket" \}\)/);
   assert.match(source, /if \(origin\) wsHeaders\.set\("Origin", origin\)/);
