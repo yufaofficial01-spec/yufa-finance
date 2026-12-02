@@ -761,8 +761,9 @@
       >
         <div class="max-w-3xl mx-auto px-4 pb-3 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="min-w-0 flex items-center">
-              <img class="yufa-brand-header" src="./brand/yufa-ascend-horizontal.svg" alt="YUFA Finance — Kelola, Atur, Tumbuh" width="420" height="112" />
+            <div class="min-w-0 flex flex-col items-start">
+              <img class="yufa-brand-header" src="./brand/yufa-ascend-horizontal.svg" alt="YUFA Finance" width="420" height="112" />
+              <p class="mt-1 text-[10px] sm:text-xs font-semibold tracking-wide text-yufa-secondary">Your Ultimate Finance Assistant</p>
             </div>
           </div>
 
@@ -7786,7 +7787,6 @@
               <div class="min-w-0">
                 <p class="text-xs font-semibold text-yufa-secondary">${escapeHTML(INDONESIAN_DAYS[new Date().getDay()])}, ${escapeHTML(formatDateID(vm.netWorth.asOf || getTodayDateString()))}</p>
                 <h2 class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-yufa-primary">Ringkasan Keuangan</h2>
-                <p class="mt-1 text-[10px] sm:text-xs font-semibold tracking-wide text-yufa-emerald">Your Ultimate Finance Assistant</p>
                 <p class="mt-1 text-xs sm:text-sm text-yufa-secondary">Kondisi finansial Anda berdasarkan data aktual YUFA Finance.</p>
               </div>
               <button id="dashboard-balance-toggle" type="button" class="touch-target shrink-0 rounded-xl border border-yufa-border bg-yufa-surface/70 text-yufa-secondary hover:text-yufa-primary flex items-center justify-center" aria-label="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}" title="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}">
