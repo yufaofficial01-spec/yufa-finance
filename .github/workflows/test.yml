@@ -38,8 +38,30 @@ jobs:
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
           if-no-files-found: error
 
-  deploy-production:
+  browser-regression:
     needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Playwright
+        run: npm install --prefix /tmp/yufa-playwright --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Install Chromium browser
+        run: /tmp/yufa-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Build isolated Pages test bundle
+        run: bash scripts/build-pages.sh
+      - name: Run browser interaction regression
+        env:
+          NODE_PATH: /tmp/yufa-playwright/node_modules
+        run: node tests/e2e/browser-interactions.cjs
+
+  deploy-production:
+    needs: [test, browser-regression]
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
