@@ -467,6 +467,10 @@ export default {
         }
 
         const upstreamRequest = new Request(upstreamUrl.toString(), request);
+        // The browser's same-origin cookies belong to YUFA's origin, not Supabase.
+        // Never forward them across the proxy boundary; Supabase auth uses the
+        // explicit apikey and Authorization headers supplied by supabase-js.
+        upstreamRequest.headers.delete("cookie");
         const upstreamResponse = await fetch(upstreamRequest);
         const headers = new Headers(upstreamResponse.headers);
         headers.set("Cache-Control", "no-store, max-age=0");
