@@ -449,6 +449,7 @@
         if (autoSyncTimer) clearTimeout(autoSyncTimer);
         autoSyncTimer = setTimeout(runAutoSync, 800);
       });
+      if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
       onlineHandler = async () => {
         try {
           const replay = await cloud.replayQueuedWrites();
@@ -854,12 +855,30 @@
               } else {
                 const localBaseline = localPayload();
                 const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-                // The signed-in account is the source of truth across devices.
-                // Preserve a verified local snapshot first, then apply the cloud
-                // document so even an older non-empty device joins the same account.
-                await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
+                // Only a genuinely pristine device may be initialized from cloud
+                // automatically. A non-pristine local snapshot may contain offline
+                // edits; preserve both versions and require an explicit resolution.
+                if (pendingBaseline || !isPristineLocalDocument(localBaseline)) {
+                  await alignDeviceToCloudAutomatically();
+                } else {
+                  await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
+                }
               }
-            } catch (_) { syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.'; }
+            } catch (_) {
+              syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.';
+              // If the saved session is restored while offline or behind a
+              // captive/blocked network, retry baseline hydration on reconnect.
+              // Do not overwrite a non-pristine local snapshot automatically.
+              if (sessionActive && doc.defaultView && !autoSyncEnabled) {
+                if (onlineHandler) doc.defaultView.removeEventListener('online', onlineHandler);
+                onlineHandler = () => {
+                  doc.defaultView.removeEventListener('online', onlineHandler);
+                  onlineHandler = null;
+                  if (sessionActive && !autoSyncEnabled) refreshSession();
+                };
+                doc.defaultView.addEventListener('online', onlineHandler, { once: true });
+              }
+            }
           }
           if (typeof cloud.replayQueuedWrites === 'function' && (!doc.defaultView || doc.defaultView.navigator.onLine !== false)) {
             Promise.resolve(typeof cloud.pendingWriteStatus === 'function' ? cloud.pendingWriteStatus() : null).then(async (pending) => {

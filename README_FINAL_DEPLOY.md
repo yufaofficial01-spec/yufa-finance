@@ -1,3 +1,5 @@
+> **Status note (2026-12-02):** This file contains historical roadmap/release notes that may include superseded versions or stage descriptions. The authoritative current audit, verified remediation status, blockers, and release gates are maintained in [docs/PRODUCTION_READINESS_AND_REMEDIATION_2026-12-02.md](docs/PRODUCTION_READINESS_AND_REMEDIATION_2026-12-02.md). Review that ledger before acting on older instructions.
+
 # YUFA Finance — Engineering Build 1.4.6
 
 ## Current account authentication policy

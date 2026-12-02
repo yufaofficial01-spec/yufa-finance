@@ -1,0 +1,58 @@
+# YUFA Finance — Production Readiness & Remediation Ledger
+**Last verified:** 2026-12-02  
+**Production branch:** `main`  
+**Production app:** `https://yufa-finance.yufaofficial01.workers.dev`  
+**Current release observed in source:** `1.4.21`
+
+This document is the current remediation ledger. Older roadmap notes in `NEXT_REQUIRED_ACTIONS.md` and `README_FINAL_DEPLOY.md` are historical context and must not override the verified status below.
+
+## Non-negotiable data-safety rules
+- Never clear, reset, truncate, or replace production financial rows as part of a repair.
+- Never auto-replace a non-pristine local snapshot when it may contain offline edits.
+- Before any explicit device/cloud alignment, preserve and verify local and cloud snapshots.
+- Treat revision conflicts as unresolved until the exact payload or a deliberate source-of-truth choice is verified.
+- Deploy only from `main` after CI passes. Do not deploy an unverified branch.
+- Keep Supabase publishable keys in browser code; never expose service-role/secret keys.
+
+## Remediation priorities
+
+| Priority | Workstream | Verified state | Required completion evidence |
+|---|---|---|---|
+| P1 | Offline-first financial writes | Main financial state still uses LocalStorage. Durable per-account IndexedDB outbox exists for cloud writes. | Complete IndexedDB primary-store integration only after migration, reload, quota, abort, tab-concurrency, and rollback tests pass. |
+| P1 | Offline → cloud → other devices | Revision-safe RPC, bounded retry, per-account outbox, Realtime subscription, and 15-second polling exist. A reconnect/bootstrap gap and ambiguous non-pristine local/cloud mismatch required hardening. | Test offline edits, browser restart, reconnect, replay, conflict preservation, and two-device convergence in real browsers. |
+| P1 | Network resilience | Main Cloudflare Worker hostname and Supabase same-origin proxy are deployed. A secondary Pages project exists at `yufa-finance-access.pages.dev`; its canonical production deployment succeeded on 2026-12-01. On 2026-12-02, automatic production deployments from `main` were enabled and preview deployments remain disabled. | Verify the Pages hostname's live homepage, `/healthz`, browser assets, and Supabase proxy; then test from multiple carriers/ISPs. Pages is a second hostname on Cloudflare, not an independent provider, so it does not protect against a total Cloudflare/network block. |
+| P1 | Full UI/browser regression | Static inventory and Node tests exist; the current button audit is not a real browser interaction test. | Add automated browser coverage for routes, visible controls, forms, core financial flows, offline/online behavior, and mobile viewport. |
+| P2 | Authentication | Email/password, confirmation, reset/update, local sign-out, and session handling exist. Real hosted account round-trips remain a release gate. | Test signup/confirmation/login/reset/update/logout and multi-device sessions with controlled test accounts. |
+| P2 | Notifications | Local/in-app notification surfaces exist. Service worker has no `push` event handler; background Web Push is not configured. | Decide reminder requirements; configure VAPID/server delivery securely if background push is required; test on supported devices. |
+| P2 | Security | RLS enabled on six inspected public tables; browser uses publishable key. Supabase advisor still reports leaked-password protection disabled. The `main` history already contains an owner-approved exception for the current Supabase Free plan. | Preserve the documented exception, continue RLS/authorization testing, and re-evaluate if the plan or Auth configuration changes. No plan upgrade or weakening of password policy is part of this remediation. |
+| P2 | Environment separation | The Supabase project named `yufa-finance-dev` is serving production Worker traffic. | Establish separate staging and production projects with verified migration, secrets, and deployment boundaries before using staging for future changes. Do not rename or migrate production data in-place. |
+| P3 | Dependencies / CI | CI passed 76/76 tests on the prior production deployment. Wrangler is installed as floating major `wrangler@4`; deprecation warnings were observed. | Pin and verify exact tool versions, review transitive advisories, and preserve test→deploy dependency. |
+| P3 | Documentation | `NEXT_REQUIRED_ACTIONS.md` and `README_FINAL_DEPLOY.md` contain outdated release numbers and conflicting stage notes. | Keep this ledger authoritative and reconcile historical docs without deleting useful history. |
+
+## Current focused code change in review
+PR #19: [Fix offline edit preservation during cloud recovery](https://github.com/yufaofficial01-spec/yufa-finance/pull/19)
+
+- A pristine device may be initialized from cloud automatically.
+- A non-pristine local snapshot or a pending outbox is treated as ambiguous; both versions are preserved and the user must choose the source of truth rather than silently losing possible offline edits.
+- If a signed-in session is restored while the first cloud read fails, a one-shot reconnect retry re-runs baseline hydration when the browser reports the network online.
+- Regression tests cover pristine-device detection and the reconnect/conflict guard.
+- The Pages project is configured to deploy production commits from `main` automatically; preview deployments are disabled. This PR is not merged and has not been deployed. Its CI result must be checked before merge.
+
+## External gates that cannot be completed by source edits alone
+1. The Pages project and Pages API access are now confirmed, and automatic production deployments from `main` are enabled. Live HTTP health/proxy verification and multi-network device testing remain outstanding.
+2. Cross-ISP/carrier tests require actual devices and network paths; a successful Worker smoke test is not proof of universal reachability.
+3. Background push requires protected server-side VAPID credentials and a delivery/scheduling path; no private key may be committed to the repository.
+4. Leaked-password protection is disabled in Supabase Auth. The current plan constraint must be confirmed in the dashboard; do not silently upgrade or weaken password policy.
+5. Staging/production separation requires an approved project/organization and migration plan; do not create a billable project or move production data without explicit cost and migration approval.
+
+## Release acceptance criteria
+A remediation is complete only when:
+- code changes are reviewed and committed through a PR;
+- all automated tests pass;
+- browser/device acceptance evidence is recorded for affected flows;
+- production deployment is triggered only from the verified `main` branch;
+- post-deploy health, app assets, auth proxy, market data, and affected feature checks pass;
+- no production data loss or unverified schema/config change occurred.
+
+## Audit evidence carried forward
+The prior audit observed 76/76 automated tests passing and a successful production Worker deployment. Recent edge logs showed successful authenticated data reads, save RPCs, Realtime handshakes, and no sustained 5xx pattern in the sampled window. These are point-in-time observations, not proof of cross-network availability or complete UI correctness.

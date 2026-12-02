@@ -1,3 +1,5 @@
+> **Status note (2026-12-02):** This file contains historical roadmap/release notes that may include superseded versions or stage descriptions. The authoritative current audit, verified remediation status, blockers, and release gates are maintained in [docs/PRODUCTION_READINESS_AND_REMEDIATION_2026-12-02.md](docs/PRODUCTION_READINESS_AND_REMEDIATION_2026-12-02.md). Review that ledger before acting on older instructions.
+
 # Next Required Actions — YUFA Finance 1.4.5
 
 **Global authentication rule (all 11 stages):** YUFA Finance uses first-party One personal YUFA Finance email/password account only. First-time users self-register; existing users sign in; password recovery/update remains enabled. Family accounts/workspaces and all external/social login paths are removed from the app. Preserve email confirmation, Supabase sessions, cloud sync, and all finance data/features. Legacy family database schema/data remain untouched. Service-worker shell cache is v10.
