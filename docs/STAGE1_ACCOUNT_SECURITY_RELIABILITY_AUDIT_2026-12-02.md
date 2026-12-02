@@ -235,6 +235,21 @@ The latest inspected build log confirms that Cloudflare installed project depend
 
 The live Worker script and deployment history are present; the latest recorded deployment is the existing Wrangler deployment from 2026-12-01 10:08:08 UTC. No Worker deployment, build setting, trigger, secret, or production configuration was changed during this follow-up. Direct HTTP health checks could not be completed through the available connector/browser access and remain NOT VERIFIED.
 
+### Cloudflare Workers Builds trigger disabled — 2026-12-02
+
+The project owner explicitly approved disabling the Cloudflare Workers Builds automatic trigger. The exact trigger associated with the `yufa-finance` Worker and the linked GitHub repository `yufaofficial01-spec/yufa-finance` was deleted through the Cloudflare API.
+
+- Worker tag: `a255c691dafb4aea88ee7d5438b33b2b`.
+- Deleted trigger UUID: `896209bb-defe-45a2-a374-0241961b333e`.
+- Trigger had watched `main`, with automatic builds enabled, empty build command, and `npx wrangler deploy` deploy command.
+- Cloudflare returned successful deletion (`success: true`).
+- Immediate read-after-write verification returned an empty trigger list (`result: []`).
+- Existing Worker deployment history was read after deletion. The latest deployment remains the existing Wrangler deployment created at `2026-12-01T10:08:08.349983Z`, deployment ID `eace9b14-f909-419d-8a6d-8a13af8d9127`; no new deployment was created by this action.
+- No Worker script, version, route, secret, environment variable, DNS record, or GitHub Actions workflow was changed.
+- This removes the failing Cloudflare Git-connected automatic build trigger. It does not change the existing production Worker or solve the separate dependency audit and hosted E2E gates.
+
+Cloudflare Workers Builds status is now **DISABLED BY OWNER APPROVAL** (the previously failing trigger is removed), rather than PASS for a healthy automatic-build pipeline. Production release remains manually controlled.
+
 ### Dependency and secret verification
 
 - The repository tree has no committed npm lockfile. The root `package.json` pins its three direct Capacitor dependencies, but transitive dependency resolution is not locked.
@@ -257,7 +272,7 @@ The live Worker script and deployment history are present; the latest recorded d
 | Hosted Auth E2E | NOT VERIFIED | Requires a dedicated test account and authorized confirmation/recovery email flow |
 | Abuse/rate-limit controls | NOT VERIFIED | Hosted Auth settings unavailable through connector |
 | Browser CSP / DOM-XSS | NOT VERIFIED | No CSP configured; browser-based injection validation not run |
-| Cloudflare Workers Builds | FAIL | Empty build commands; confirmed repeated build failures |
+| Cloudflare Workers Builds automatic trigger | DISABLED BY OWNER APPROVAL | Trigger deleted; read-after-write list is empty; production deployment unchanged |
 | Production Worker HTTP health | NOT VERIFIED | Deployment exists; direct HTTP check unavailable |
 | Dependency vulnerability audit | NOT VERIFIED | No committed lockfile or npm audit result; Wrangler major range floats |
 | GitHub Actions secret presence/scope | NOT VERIFIED | Secret values/scopes unavailable through connector; no secret read |
