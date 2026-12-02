@@ -315,6 +315,24 @@
       opacity: 0.75;
     }
 
+    /* Keep native select menus readable on iOS/Safari and desktop browsers. */
+    select.yufa-field {
+      color: var(--yufa-text-primary);
+      -webkit-text-fill-color: var(--yufa-text-primary);
+      color-scheme: inherit;
+    }
+
+    select.yufa-field option {
+      color: var(--yufa-text-primary);
+      background-color: var(--yufa-surface);
+    }
+
+    #sp-category,
+    #sp-category option {
+      color: var(--yufa-text-primary);
+      background-color: var(--yufa-surface);
+    }
+
     .yufa-field:focus {
       outline: none;
       border-color: var(--yufa-emerald);
