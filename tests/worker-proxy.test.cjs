@@ -231,3 +231,36 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
     assert.ok(data.sources.some(item => item.id === 'indogoldPhysical' && item.status === 'updated'));
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('Worker API and static asset responses include baseline security headers', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const assertSecurityHeaders = response => {
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+    assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
+  };
+
+  const health = await worker.fetch(
+    new Request('https://app.example/healthz'),
+    { ASSETS: { fetch: () => new Response('asset') } }
+  );
+  assert.equal(health.status, 200);
+  assertSecurityHeaders(health);
+
+  const notFound = await worker.fetch(
+    new Request('https://app.example/supabase/admin/v1/secrets'),
+    { ASSETS: { fetch: () => new Response('asset') } }
+  );
+  assert.equal(notFound.status, 404);
+  assertSecurityHeaders(notFound);
+
+  const asset = await worker.fetch(
+    new Request('https://app.example/manifest.webmanifest'),
+    { ASSETS: { fetch: () => new Response('manifest') } }
+  );
+  assert.equal(await asset.text(), 'manifest');
+  assertSecurityHeaders(asset);
+});
