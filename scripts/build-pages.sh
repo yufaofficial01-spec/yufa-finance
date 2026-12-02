@@ -21,7 +21,7 @@ curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 
 # Embed the exact source commit in the deployed Pages bundle so CI can
 # distinguish a completed deployment from a stale but healthy previous release.
 BUILD_COMMIT="$(git rev-parse HEAD)"
-printf '{"commit":"%s"}\\n' "$BUILD_COMMIT" > dist/build-info.json
+printf '%s\n' "{\"commit\":\"$BUILD_COMMIT\"}" > dist/build-info.json
 
 test -s dist/index.html
 test -s dist/build-info.json
