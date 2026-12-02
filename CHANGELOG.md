@@ -1,3 +1,8 @@
+## 1.4.21.3 — Draft Category Picker Visibility (2026-12-02)
+- Fixed category text visibility in Smart Paste's Edit Draft Transaction selector across dark/light themes and native browser select menus.
+- Applied explicit theme-aware foreground/background colors to native select options while preserving the selected category value and transaction validation.
+- Bumped the PWA shell cache to v49 so installed clients refresh the corrected picker.
+
 ## 1.4.21.2 — Unified Market Catalog & Lifetime Financial Health (2026-12-01)
 - Calendar month headers now list every Hijri month intersecting the selected Gregorian month (for example, Ramadan – Syawal 1448 H); the existing Menu back control survives month re-renders.
 - Gold and silver share one provider/product catalogue across the market page and wallet editor. Digital, physical, and spot/reference entries are identified consistently; the separate spot cards and the apply-price action are removed.
