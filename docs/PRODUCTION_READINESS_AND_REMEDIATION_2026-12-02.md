@@ -29,14 +29,22 @@ This document is the current remediation ledger. Older roadmap notes in `NEXT_RE
 | P3 | Dependencies / CI | CI passed 76/76 tests on the prior production deployment. Wrangler is installed as floating major `wrangler@4`; deprecation warnings were observed. | Pin and verify exact tool versions, review transitive advisories, and preserve test→deploy dependency. |
 | P3 | Documentation | `NEXT_REQUIRED_ACTIONS.md` and `README_FINAL_DEPLOY.md` contain outdated release numbers and conflicting stage notes. | Keep this ledger authoritative and reconcile historical docs without deleting useful history. |
 
-## Current focused code change in review
-PR #19: [Fix offline edit preservation during cloud recovery](https://github.com/yufaofficial01-spec/yufa-finance/pull/19)
+## Completed focused code changes
+PR #19: [Fix offline edit preservation during cloud recovery](https://github.com/yufaofficial01-spec/yufa-finance/pull/19) — merged to `main` as `b50d7c38f442af832ad61875740c548dff36fa62`.
 
 - A pristine device may be initialized from cloud automatically.
 - A non-pristine local snapshot or a pending outbox is treated as ambiguous; both versions are preserved and the user must choose the source of truth rather than silently losing possible offline edits.
 - If a signed-in session is restored while the first cloud read fails, a one-shot reconnect retry re-runs baseline hydration when the browser reports the network online.
 - Regression tests cover pristine-device detection and the reconnect/conflict guard.
-- The Pages project is configured to deploy production commits from `main` automatically; preview deployments are disabled. This PR is not merged and has not been deployed. Its CI result must be checked before merge.
+- The Pages project is configured to deploy production commits from `main` automatically; preview deployments are disabled. The follow-up Pages verification PR #20 is also merged.
+
+## Follow-up Pages verification PR #20
+
+- PR #20: [CI verify Pages production deployment and fallback endpoints](https://github.com/yufaofficial01-spec/yufa-finance/pull/20) — merged as `26905fed9c76b019d152e3f0bbdfe80eef0b61c1`.
+- Its pull-request CI run #465 completed successfully. The `test` job passed; the `deploy-production` job was skipped by design for the PR event.
+- Cloudflare Pages API subsequently reported a successful production deployment for the exact merge commit `26905fed9c76b019d152e3f0bbdfe80eef0b61c1`, at the project production hostname.
+- The production smoke workflow is configured to wait for `/build-info.json` to match the exact commit and then probe the homepage, `/healthz`, browser assets, Supabase Auth proxy, and market data. Its own GitHub Actions run/result has not yet been independently retrieved, and live HTTP checks from this environment were unavailable.
+- Therefore the Pages build/deployment is confirmed successful by Cloudflare metadata, but the runtime smoke assertions remain unverified. Cross-carrier reachability also remains unverified.
 
 ## External gates that cannot be completed by source edits alone
 1. The Pages project and Pages API access are now confirmed, and automatic production deployments from `main` are enabled. Live HTTP health/proxy verification and multi-network device testing remain outstanding.
@@ -66,3 +74,11 @@ The prior audit observed 76/76 automated tests passing and a successful producti
 - The new workflow waits for the exact expected Git commit before checking the homepage, Worker `/healthz`, same-origin vendor/storage/service-worker assets, Supabase Auth proxy, and gold/silver/USD-IDR endpoint.
 - This provides deployment evidence and detects stale Pages releases. It does not prove reachability on every carrier, ISP, firewall, or network that blocks Cloudflare.
 - Live HTTP access from the assistant's web inspection environment was not available; the GitHub Actions production smoke workflow is intended to provide the authoritative runtime check after merge.
+
+
+## Verified status update — 2026-12-02 21:09 WIB
+
+- PR #19 and PR #20 are merged to `main`.
+- PR #19 CI run #462 passed; PR #20 CI run #465 passed (test job); production deploy job was skipped on the PR event as designed.
+- Cloudflare Pages production deployment for PR #20 merge commit `26905fed9c76b019d152e3f0bbdfe80eef0b61c1` reports `success`.
+- The separate production smoke workflow's completed run and endpoint output have not yet been verified. Do not mark the live endpoint checks as passed until those logs are inspected.
