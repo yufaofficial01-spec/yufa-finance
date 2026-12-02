@@ -22,8 +22,8 @@ const mockSupabase = [
   '  let session = { access_token: "e2e-access-token", refresh_token: "e2e-refresh-token", token_type: "bearer", expires_in: 3600, user };',
   '  const listeners = new Set();',
   '  const auth = {',
-  '    getSession: async () => ({ data: { session }, error: null }),',
-  '    onAuthStateChange(callback) { listeners.add(callback); Promise.resolve().then(() => callback("SIGNED_IN", session)); return { data: { subscription: { unsubscribe() { listeners.delete(callback); } } } }; },',
+  '    getSession: async () => ({ data: { session: null }, error: null }),',
+  '    onAuthStateChange(callback) { listeners.add(callback); Promise.resolve().then(() => callback("INITIAL_SESSION", null)); return { data: { subscription: { unsubscribe() { listeners.delete(callback); } } } }; },',
   '    signInWithPassword: async () => ({ data: { user, session }, error: null }),',
   '    signUp: async () => ({ data: { user, session: null }, error: null }),',
   '    resetPasswordForEmail: async () => ({ data: {}, error: null }),',
@@ -118,6 +118,10 @@ async function main() {
     }, makeState());
 
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#yufa-login-panel input[type="email"]').waitFor({ state: 'visible', timeout: 20000 });
+    await page.locator('#yufa-login-panel input[type="email"]').fill('browser-test@yufa.invalid');
+    await page.locator('#yufa-login-panel input[type="password"]').fill('E2E-only-password-2026!');
+    await page.locator('#yufa-login-panel form button[type="submit"]').click();
     await page.waitForFunction(() => {
       const shell = document.getElementById('app-shell');
       return !!shell && shell.getAttribute('aria-hidden') === 'false' && !shell.classList.contains('hidden');
