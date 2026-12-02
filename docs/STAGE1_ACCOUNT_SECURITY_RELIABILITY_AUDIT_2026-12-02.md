@@ -235,6 +235,14 @@ The latest inspected build log confirms that Cloudflare installed project depend
 
 The live Worker script and deployment history are present; the latest recorded deployment is the existing Wrangler deployment from 2026-12-01 10:08:08 UTC. No Worker deployment, build setting, trigger, secret, or production configuration was changed during this follow-up. Direct HTTP health checks could not be completed through the available connector/browser access and remain NOT VERIFIED.
 
+### Dependency and secret verification
+
+- The repository tree has no committed npm lockfile. The root `package.json` pins its three direct Capacitor dependencies, but transitive dependency resolution is not locked.
+- The Android workflow runs `npm install` without a committed lockfile and with audit disabled. The fallback deployment workflow installs Supabase JS and Chart.js with exact direct versions but uses `--no-package-lock`; it installs Wrangler from the moving major range `wrangler@4`.
+- GitHub Actions workflows reference mutable major tags such as `actions/checkout@v4`, `actions/setup-node@v4`, and `actions/upload-artifact@v4`. The latest CI log reports Node.js 20 deprecation warnings for those action versions.
+- No `npm audit` or equivalent complete dependency-tree vulnerability scan was run in this verification. Dependency vulnerability status is therefore **NOT VERIFIED**, not PASS.
+- Cloudflare reports no Worker script secret bindings. GitHub Actions secret values and their exact token scopes are not readable through the connected GitHub API; the deployment workflow references `CLOUDFLARE_API_TOKEN`, but its presence and least-privilege scope remain **NOT VERIFIED**. No secret values were retrieved or changed.
+
 ### Current acceptance matrix
 
 | Workstream | Current status | Evidence / blocker |
@@ -251,6 +259,8 @@ The live Worker script and deployment history are present; the latest recorded d
 | Browser CSP / DOM-XSS | NOT VERIFIED | No CSP configured; browser-based injection validation not run |
 | Cloudflare Workers Builds | FAIL | Empty build commands; confirmed repeated build failures |
 | Production Worker HTTP health | NOT VERIFIED | Deployment exists; direct HTTP check unavailable |
+| Dependency vulnerability audit | NOT VERIFIED | No committed lockfile or npm audit result; Wrangler major range floats |
+| GitHub Actions secret presence/scope | NOT VERIFIED | Secret values/scopes unavailable through connector; no secret read |
 | GitHub main review policy | PENDING OWNER DECISION | Ruleset active, but 0 required approving reviews; no CODEOWNERS file |
 | GitHub PR CI | PASS | Run 449: 78/78; artifact upload succeeded; production deploy skipped |
 
