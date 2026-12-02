@@ -24,6 +24,7 @@ function secureJson(data, init = {}) {
 }
 
 const SUPABASE_PROXY_PATH = /^\/supabase\/(?:auth|rest|realtime|storage|functions|graphql)\/v1(?:\/|$)/;
+const SUPABASE_PROXY_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 const METAL_TROY_OUNCE_GRAMS = 31.1034768;
 const GOLD_API_ORIGIN = "https://api.gold-api.com";
 const USD_FX_ORIGIN = "https://open.er-api.com";
@@ -436,6 +437,13 @@ export default {
         return secureJson({ code: "NOT_FOUND" }, {
           status: 404,
           headers: { "Cache-Control": "no-store" }
+        });
+      }
+
+      if (!SUPABASE_PROXY_METHODS.has(request.method.toUpperCase())) {
+        return secureJson({ code: "METHOD_NOT_ALLOWED" }, {
+          status: 405,
+          headers: { "Allow": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS", "Cache-Control": "no-store" }
         });
       }
 
