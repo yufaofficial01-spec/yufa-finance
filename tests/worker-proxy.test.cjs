@@ -82,7 +82,7 @@ test('proxy rejects unsupported HTTP methods before contacting Supabase', async 
   global.fetch = async () => { called = true; return new Response('unexpected'); };
   try {
     const response = await worker.fetch(
-      new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', { method: 'TRACE' }),
+      new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', { method: 'PROPFIND' }),
       { ASSETS: { fetch: () => new Response('asset') } }
     );
     assert.equal(response.status, 405);
