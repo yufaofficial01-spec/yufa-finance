@@ -33,9 +33,11 @@ test('same-origin Supabase proxy preserves authenticated POST body and headers',
   const originalFetch = global.fetch;
   let receivedBody = '';
   let receivedKey = '';
+  let receivedCookie = null;
   global.fetch = async (request) => {
     receivedBody = await request.text();
     receivedKey = request.headers.get('apikey');
+    receivedCookie = request.headers.get('cookie');
     return new Response(JSON.stringify({ ok: true }), {
       status: 200, headers: { 'content-type': 'application/json' }
     });
@@ -43,12 +45,13 @@ test('same-origin Supabase proxy preserves authenticated POST body and headers',
   try {
     const request = new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', apikey: 'public-test-key' },
+      headers: { 'content-type': 'application/json', apikey: 'public-test-key', cookie: 'app-session=must-not-leak' },
       body: JSON.stringify({ p_expected_revision: 3 })
     });
     const response = await worker.fetch(request, { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 200);
     assert.equal(receivedKey, 'public-test-key');
+    assert.equal(receivedCookie, null, 'application cookies must not cross the Supabase proxy boundary');
     assert.deepEqual(JSON.parse(receivedBody), { p_expected_revision: 3 });
   } finally {
     global.fetch = originalFetch;
