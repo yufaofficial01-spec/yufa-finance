@@ -63,6 +63,8 @@
     let mode = 'login';
     let busy = false;
     let sessionActive = false;
+    let activeAuthSession = null;
+    let adminCenterCollapsed = false;
     let recoveryPending = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
@@ -849,6 +851,7 @@
         // Use it directly instead of calling getSession() during auth-event recovery;
         // this avoids waiting on the same auth initialization/lock after a successful sign-in.
         const session = hasSessionOverride ? sessionOverride : await cloud.currentSession();
+        activeAuthSession = session || null;
         const signedIn = !!session;
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
@@ -1006,16 +1009,31 @@
         try {
           const overview = await cloud.getAdminOverview();
           if (!sessionActive || recoveryPending) return false;
+          const ownerCanMinimize = String(activeAuthSession && activeAuthSession.user && activeAuthSession.user.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
           const wrap = el('div', { className: 'space-y-3' });
           const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
+          const content = el('div', { className: 'space-y-3' });
           const titleWrap = el('div', {});
           titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
           titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
           head.appendChild(titleWrap);
+          if (ownerCanMinimize) {
+            const toggle = el('button', { type: 'button', className: 'yufa-dashboard-action', 'aria-expanded': String(!adminCenterCollapsed), 'aria-label': adminCenterCollapsed ? 'Tampilkan YUFA Admin Center' : 'Minimalkan YUFA Admin Center' }, adminCenterCollapsed ? '⌄' : '⌃');
+            toggle.addEventListener('click', () => {
+              adminCenterCollapsed = !adminCenterCollapsed;
+              content.hidden = adminCenterCollapsed;
+              toggle.textContent = adminCenterCollapsed ? '⌄' : '⌃';
+              toggle.setAttribute('aria-expanded', String(!adminCenterCollapsed));
+              toggle.setAttribute('aria-label', adminCenterCollapsed ? 'Tampilkan YUFA Admin Center' : 'Minimalkan YUFA Admin Center');
+            });
+            head.appendChild(toggle);
+          }
           const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
           refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
           head.appendChild(refresh);
           wrap.appendChild(head);
+          wrap.appendChild(content);
+          content.hidden = ownerCanMinimize && adminCenterCollapsed;
 
           const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2' });
           [
@@ -1028,8 +1046,8 @@
             card.appendChild(el('p', { className: 'mt-1 text-xl font-extrabold text-yufa-primary' }, String(Number(value) || 0)));
             stats.appendChild(card);
           });
-          wrap.appendChild(stats);
-          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
+          content.appendChild(stats);
+          content.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
             'Privasi: dashboard tidak menampilkan kata sandi atau rincian keuangan pribadi pengguna. Ringkasan keuangan individual hanya dapat dibuka melalui alur dukungan dengan persetujuan pemilik data.'));
 
           const tableWrap = el('div', { className: 'overflow-x-auto rounded-xl border border-yufa-border' });
@@ -1051,9 +1069,9 @@
             ].forEach((value) => tr.appendChild(el('td', { className: 'p-2 text-yufa-primary whitespace-nowrap' }, String(value))));
             tbody.appendChild(tr);
           });
-          table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
+          table.appendChild(tbody); tableWrap.appendChild(table); content.appendChild(tableWrap);
           const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
+          content.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
           target.appendChild(wrap);
           target.hidden = false;
           return true;
