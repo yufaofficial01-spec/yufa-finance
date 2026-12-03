@@ -866,8 +866,8 @@
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
           try {
-            await cloud.registerCurrentDevice();
-            deviceSessionReady = true;
+            const registration = await cloud.registerCurrentDevice();
+            deviceSessionReady = !!(registration && registration.ok);
           } catch (error) {
             if (options.onError) options.onError(error);
             if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
@@ -883,6 +883,15 @@
             }
             syncStatus.textContent = 'Mode lokal aktif. Sesi perangkat akan diverifikasi kembali saat koneksi tersedia; sinkronisasi cloud ditahan.';
           }
+        }
+        if (!deviceSessionReady && signedIn && !recoveryActive && doc.defaultView) {
+          if (onlineHandler) doc.defaultView.removeEventListener('online', onlineHandler);
+          onlineHandler = () => {
+            doc.defaultView.removeEventListener('online', onlineHandler);
+            onlineHandler = null;
+            if (sessionActive) refreshSession();
+          };
+          doc.defaultView.addEventListener('online', onlineHandler, { once: true });
         }
         if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
         if (signedIn && !recoveryActive && deviceSessionReady) {
