@@ -6,7 +6,9 @@ on:
       - feat/agenda-web-push-reminders
     paths:
       - "worker.js"
+      - "agenda-reminders.mjs"
       - "wrangler.agenda-staging.jsonc"
+      - "supabase/migrations/**"
       - ".github/workflows/deploy-agenda-staging.yml"
       - "cloud/**"
       - "calendar.js"
