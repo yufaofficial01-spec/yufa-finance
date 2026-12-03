@@ -146,8 +146,55 @@
     const eventHtml=monthEvents.length?monthEvents.map(e=>'<article class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary">'+esc(e.title)+'</p><span class="text-[10px] text-yufa-secondary shrink-0">'+esc(fromKey(e.date).getDate()+' '+MONTHS[fromKey(e.date).getMonth()])+'</span></div><p class="mt-1 text-[10px] text-yufa-secondary">'+esc(e.category)+' · '+esc(e.source)+'</p></article>').join(''):'<div class="py-8 text-center text-xs text-yufa-secondary">Belum ada hari besar yang tercatat pada bulan ini.</div>';
     const form=editingId?agendaRows().find(a=>a.id===editingId):null;
     const agendaForm=activeTab==='agenda'?'<form id="calendar-agenda-form" class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2"><p class="text-xs font-bold text-yufa-primary">'+(form?'Edit agenda':'Tambah agenda')+'</p><label class="block text-[10px] font-semibold text-yufa-secondary">Judul agenda<input name="title" required maxlength="80" class="yufa-field mt-1 px-3" value="'+esc(form?.title||'')+'" placeholder="Contoh: Rapat, belajar, janji temu"></label><div class="grid grid-cols-2 gap-2"><label class="block text-[10px] font-semibold text-yufa-secondary">Tanggal<input name="date" type="date" required class="yufa-field mt-1 px-3" value="'+esc(form?.date||selectedDate)+'"></label><label class="block text-[10px] font-semibold text-yufa-secondary">Waktu<input name="time" type="time" class="yufa-field mt-1 px-3" value="'+esc(form?.time||'')+'"></label></div><label class="block text-[10px] font-semibold text-yufa-secondary">Keterangan (opsional)<input name="note" maxlength="180" class="yufa-field mt-1 px-3" value="'+esc(form?.note||'')+'" placeholder="Catatan agenda"></label><div class="flex gap-2"><button type="submit" class="flex-1 min-h-[42px] rounded-xl yufa-btn-primary text-xs font-bold">'+(form?'Simpan Perubahan':'Simpan Agenda')+'</button>'+(form?'<button type="button" id="calendar-agenda-cancel" class="min-h-[42px] rounded-xl border border-yufa-border px-3 text-xs">Batal</button>':'')+'</div></form>':'';
-    root.innerHTML='<div class="space-y-3 animate-yufa-in pb-4"><section class="flex items-center justify-between gap-2"><div><p class="text-xs text-yufa-secondary">Kalender Masehi & Hijriah</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kalender</h2><p class="mt-1 text-[10px] text-yufa-secondary">Hari pasaran Jawa · agenda pribadi · hari besar</p></div></section><section class="yufa-dashboard-card p-3"><div class="flex items-center justify-between"><button id="calendar-prev" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan sebelumnya">‹</button><div class="text-center"><h3 class="text-sm font-extrabold text-yufa-primary">'+monthLabel+'</h3><p class="text-[10px] font-semibold text-yufa-emerald">'+esc(monthHijriSpan.label)+'</p></div><button id="calendar-next" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan berikutnya">›</button></div><div class="grid grid-cols-7 gap-1 mt-3">'+WEEKDAYS.map(w=>'<div class="py-1 text-center text-[10px] font-semibold text-yufa-secondary">'+w+'</div>').join('')+calendarGrid+'</div><p class="mt-2 text-[9px] text-yufa-secondary">Tanggal Hijriah merupakan estimasi otomatis berdasarkan kalender Umm al-Qura dengan zona waktu Asia/Jakarta. Tanggal dapat berbeda dari penetapan rukyat resmi Indonesia.</p></section><section class="space-y-3"><div class="grid grid-cols-2 rounded-xl bg-yufa-elevated p-1"><button type="button" data-calendar-tab="agenda" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='agenda'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Agenda Saya</button><button type="button" data-calendar-tab="holidays" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='holidays'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Hari Besar</button></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="text-[10px] text-yufa-secondary">'+esc(formatLong(d))+'</p><h3 class="mt-1 text-sm font-bold text-yufa-primary">'+(activeTab==='agenda'?'Agenda Saya':'Hari Besar')+'</h3><div class="mt-3 space-y-2">'+(activeTab==='agenda'?agendaHtml:eventHtml)+'</div></div>'+agendaForm+'</section></div>';
+    root.innerHTML='<div class="space-y-3 animate-yufa-in pb-4"><section class="flex items-center justify-between gap-2"><div><p class="text-xs text-yufa-secondary">Kalender Masehi & Hijriah</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kalender</h2><p class="mt-1 text-[10px] text-yufa-secondary">Hari pasaran Jawa · agenda pribadi · hari besar</p></div></section><section class="yufa-dashboard-card p-3"><div class="flex items-center justify-between"><button id="calendar-prev" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan sebelumnya">‹</button><div class="text-center"><h3 class="text-sm font-extrabold text-yufa-primary">'+monthLabel+'</h3><p class="text-[10px] font-semibold text-yufa-emerald">'+esc(monthHijriSpan.label)+'</p></div><button id="calendar-next" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan berikutnya">›</button></div><div class="grid grid-cols-7 gap-1 mt-3">'+WEEKDAYS.map(w=>'<div class="py-1 text-center text-[10px] font-semibold text-yufa-secondary">'+w+'</div>').join('')+calendarGrid+'</div><p class="mt-2 text-[9px] text-yufa-secondary">Tanggal Hijriah merupakan estimasi otomatis berdasarkan kalender Umm al-Qura dengan zona waktu Asia/Jakarta. Tanggal dapat berbeda dari penetapan rukyat resmi Indonesia.</p></section><section class="space-y-3"><div class="grid grid-cols-2 rounded-xl bg-yufa-elevated p-1"><button type="button" data-calendar-tab="agenda" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='agenda'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Agenda Saya</button><button type="button" data-calendar-tab="holidays" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='holidays'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Hari Besar</button></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="text-[10px] text-yufa-secondary">'+esc(formatLong(d))+'</p><h3 class="mt-1 text-sm font-bold text-yufa-primary">'+(activeTab==='agenda'?'Agenda Saya':'Hari Besar')+'</h3><div class="mt-3 space-y-2">'+(activeTab==='agenda'?'<button type="button" id="calendar-enable-push" class="w-full min-h-[42px] rounded-xl border border-yufa-emerald/40 bg-yufa-emerald-soft px-3 text-xs font-bold text-yufa-emerald">Aktifkan pengingat agenda di perangkat ini</button><p class="text-[10px] text-yufa-secondary">Pengingat dikirim 30 menit sebelum agenda dan saat agenda dimulai.</p>'+agendaHtml:eventHtml)+'</div></div>'+agendaForm+'</section></div>';
     if (persistentMenuBack) root.prepend(persistentMenuBack);
+    root.querySelector('#calendar-enable-push')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      const original = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Menyiapkan notifikasi…';
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+          throw new Error('Browser atau perangkat ini belum mendukung Web Push.');
+        }
+        if (!window.YufaCloudAccount || typeof window.YufaCloudAccount.getAccessToken !== 'function') {
+          throw new Error('Panel akun belum siap. Muat ulang aplikasi dan masuk kembali.');
+        }
+        const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan.');
+        const registration = await navigator.serviceWorker.ready;
+        const keyResponse = await fetch('/push/vapid-public-key', { cache: 'no-store' });
+        const keyData = await keyResponse.json().catch(() => ({}));
+        if (!keyResponse.ok || !keyData.publicKey) throw new Error('Layanan pengingat belum dikonfigurasi di server.');
+        const decodeKey = (value) => {
+          const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+          const raw = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+          return Uint8Array.from(raw, character => character.charCodeAt(0));
+        };
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeKey(keyData.publicKey)
+        });
+        const token = await window.YufaCloudAccount.getAccessToken();
+        const response = await fetch('/push/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({
+            subscription: subscription.toJSON(),
+            endpoint: subscription.endpoint,
+            deviceLabel: (navigator.userAgent || 'YUFA device').slice(0, 100)
+          })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error('Pendaftaran perangkat gagal: ' + String(result.code || 'UNKNOWN'));
+        button.textContent = 'Pengingat aktif di perangkat ini';
+      } catch (error) {
+        window.alert(error && error.message ? error.message : 'Pengaturan pengingat gagal.');
+        button.textContent = original;
+        button.disabled = false;
+      }
+    });
     root.querySelector('#calendar-prev')?.addEventListener('click',()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()-1,1);render(root);});
     root.querySelector('#calendar-next')?.addEventListener('click',()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()+1,1);render(root);});
     root.querySelectorAll('[data-calendar-day]').forEach(b=>b.addEventListener('click',()=>{selectedDate=b.dataset.calendarDay;editingId=null;render(root);}));
