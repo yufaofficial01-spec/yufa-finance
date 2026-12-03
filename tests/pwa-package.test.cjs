@@ -53,6 +53,9 @@ assert.deepEqual(wranglerConfig.assets.run_worker_first, ['/healthz', '/supabase
 assert.deepEqual(wranglerConfig.triggers && wranglerConfig.triggers.crons, ['* * * * *']);
 const workerSource = worker;
 assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
+assert.match(workerSource, /ctx\.waitUntil/);
+assert.match(workerSource, /x-yufa-cron-secret/);
+assert.match(workerSource, /event: \"yufa_agenda_dispatch\"/);
 assert.match(workerSource, /YUFA_AGENDA_CRON_SECRET/);
 assert.match(workerSource, /functions\/v1\/agenda-push-dispatch/);
 assert.match(worker, /SUPABASE_PROXY_PATH/);
