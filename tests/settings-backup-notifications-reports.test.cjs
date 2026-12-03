@@ -11,7 +11,7 @@ assert.match(h,/function _stage13PeriodDefs[\s\S]*?end:_stage13DateOnly\(weekEnd
 assert.match(h,/end:_stage13DateOnly\(monthEnd\)/);assert.match(h,/end:_stage13DateOnly\(yearEnd\)/);
 assert.match(h,/registration\.showNotification/);assert.match(h,/Notification\.requestPermission\(\)/);
 assert.match(h,/openSections\.forEach/);assert.match(h,/const played=_yufaPlaySound\('success',true\)/);
-assert.match(sw,/yufa-finance-shell-v48/);
+assert.match(sw,/yufa-finance-shell-v49/);
 assert.match(h,/context\.reason === 'theme-change'[\s\S]*?latestState\.ui\.activePage === 'settings'[\s\S]*?return;/);
 assert.match(h,/const currentTheme = getState\(\)\.ui\.theme/);
 assert.match(h,/themeButton\.innerHTML = renderIcon/);
