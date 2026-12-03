@@ -506,7 +506,7 @@ async function sendAgendaReminder(env, userId, reminder) {
   }
 
   const status = sent > 0 && failed === 0 ? "sent" : "failed";
-  await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRows[0].id), {
+  await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRow.id), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({
