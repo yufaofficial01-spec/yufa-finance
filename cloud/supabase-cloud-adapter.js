@@ -209,22 +209,37 @@
       return { ok: true, current_device: currentId === String(deviceId) };
     }
 
+    async function hashPushEndpoint(endpoint) {
+      const cryptoApi = typeof crypto !== 'undefined' ? crypto : null;
+      if (!cryptoApi || !cryptoApi.subtle || typeof TextEncoder === 'undefined') {
+        throw cloudError('CRYPTO_UNAVAILABLE', 'Perangkat tidak menyediakan Web Crypto untuk mengamankan langganan notifikasi.');
+      }
+      const digest = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(String(endpoint)));
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
     async function savePushSubscription(subscription) {
       const session = await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before enabling push notifications.');
       if (!subscription || !subscription.endpoint || !subscription.keys || !subscription.keys.p256dh || !subscription.keys.auth) throw cloudError('INVALID_PUSH_SUBSCRIPTION', 'Browser push subscription is invalid.');
       const device = getDeviceIdentity();
+      const endpoint = String(subscription.endpoint);
+      const now = new Date().toISOString();
+      const expiration = subscription.expirationTime == null ? null : Number(subscription.expirationTime);
       const response = await client.from('yufa_push_subscriptions').upsert({
         user_id: session.user.id,
         device_id: device.device_id,
-        endpoint: String(subscription.endpoint),
+        endpoint,
+        endpoint_hash: await hashPushEndpoint(endpoint),
         p256dh: String(subscription.keys.p256dh),
-        auth: String(subscription.keys.auth),
-        subscription,
+        auth_secret: String(subscription.keys.auth),
+        expiration_time: Number.isFinite(expiration) && expiration > 0 ? new Date(expiration).toISOString() : null,
+        device_label: device.device_name,
         is_active: true,
         revoked_at: null,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'endpoint' });
+        updated_at: now,
+        last_seen_at: now
+      }, { onConflict: 'endpoint_hash' });
       if (response.error) throw cloudError('PUSH_SUBSCRIPTION_SAVE_FAILED', 'Tidak dapat menyimpan langganan notifikasi perangkat.', response.error);
       return { ok: true };
     }
