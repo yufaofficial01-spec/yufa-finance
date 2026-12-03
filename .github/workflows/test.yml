@@ -108,11 +108,11 @@ jobs:
           trap 'rm -f "$secret_file"' EXIT
           printf 'YUFA_AGENDA_CRON_SECRET=%s\nYUFA_VAPID_PUBLIC_KEY=%s\nYUFA_VAPID_PRIVATE_KEY=%s\nYUFA_VAPID_SUBJECT=%s\n' \
             "$YUFA_AGENDA_CRON_SECRET" "$YUFA_VAPID_PUBLIC_KEY" "$YUFA_VAPID_PRIVATE_KEY" "$YUFA_VAPID_SUBJECT" > "$secret_file"
-          supabase secrets set --project-ref hepnfyfyxjytwvwmwbqo --env-file "$secret_file"
+          supabase secrets set --remote=hepnfyfyxjytwvwmwbqo --env-file "$secret_file" --yes
       - name: Deploy agenda push Edge Function
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy agenda-push-dispatch --project-ref hepnfyfyxjytwvwmwbqo --no-verify-jwt
+        run: supabase functions deploy agenda-push-dispatch --remote=hepnfyfyxjytwvwmwbqo --no-verify-jwt --yes
       - name: Stage production static assets
         run: |
           rm -rf dist node_modules
