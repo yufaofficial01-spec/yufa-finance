@@ -5,9 +5,18 @@ create table if not exists public.yufa_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   endpoint text not null unique check (char_length(endpoint) between 1 and 2048),
+  device_id text not null check (char_length(device_id) between 32 and 64),
+  p256dh text not null check (char_length(p256dh) between 1 and 256),
+  auth text not null check (char_length(auth) between 1 and 256),
   subscription jsonb not null check (jsonb_typeof(subscription) = 'object'),
+  is_active boolean not null default true,
+  revoked_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint yufa_push_subscriptions_device_fk
+    foreign key (user_id, device_id)
+    references public.yufa_account_devices(user_id, device_id)
+    on delete cascade
 );
 
 alter table public.yufa_push_subscriptions enable row level security;
