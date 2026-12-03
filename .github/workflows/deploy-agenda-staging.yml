@@ -1,6 +1,21 @@
 name: Deploy YUFA agenda reminders to isolated staging
 
 on:
+  push:
+    branches:
+      - feat/agenda-web-push-reminders
+    paths:
+      - "worker.js"
+      - "wrangler.agenda-staging.jsonc"
+      - ".github/workflows/deploy-agenda-staging.yml"
+      - "cloud/**"
+      - "calendar.js"
+      - "index.html"
+      - "service-worker.js"
+      - "manifest.webmanifest"
+      - "brand/**"
+      - "icons/**"
+      - "storage/**"
   workflow_dispatch:
     inputs:
       deploy_agenda_staging:
@@ -14,7 +29,7 @@ permissions:
 
 jobs:
   deploy-agenda-staging:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy_agenda_staging == true && github.ref == 'refs/heads/feat/agenda-web-push-reminders'
+    if: github.ref == 'refs/heads/feat/agenda-web-push-reminders' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_agenda_staging == true))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the agenda reminder branch
