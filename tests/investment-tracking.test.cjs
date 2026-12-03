@@ -154,10 +154,12 @@ test('gold wallets use the selected brand current buyback quote while silver rem
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
-    getTodayDateString: () => '2026-12-01',
+    getTodayDateString: () => new Date().toISOString().slice(0, 10),
     Date
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const currentQuoteDate = new Date().toISOString().slice(0, 10);
+  const currentQuoteTimestamp = new Date().toISOString();
   const state = {
     wallets: [
       { id:'gold', name:'Antam Pegadaian', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 },
@@ -175,7 +177,7 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
   state.investmentQuotes.products[0].sourceDateIso = '2026-08-10';
   state.investmentQuotes.products[0].updatedAt = '2026-08-10T10:00:00.000Z';
-  const staleResult = context.calculateNetWorth({ state, asOf:'2026-12-01' });
+  const staleResult = context.calculateNetWorth({ state, asOf:currentQuoteDate });
   const staleGold = staleResult.wallets.find(wallet => wallet.id === 'gold');
   assert.equal(staleGold.balance, 0, 'stale brand quote must not silently substitute a different spot source');
   assert.equal(staleGold.valuationBasis, null);
