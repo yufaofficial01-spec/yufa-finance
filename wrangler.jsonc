@@ -8,6 +8,16 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/healthz", "/supabase/*", "/market-data/*", "/push/*"]
+    "run_worker_first": [
+      "/healthz",
+      "/supabase/*",
+      "/market-data/*",
+      "/push/*"
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
   }
 }
