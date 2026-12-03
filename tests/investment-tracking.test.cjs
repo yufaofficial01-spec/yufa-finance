@@ -145,6 +145,11 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
   const end = html.indexOf('    function calculateMonthlySummary(', start);
   const source = html.slice(start, end);
+  const fixedNow = Date.parse('2026-12-01T12:00:00.000Z');
+  class FixedDate extends Date {
+    constructor(...args) { if (args.length) super(...args); else super(fixedNow); }
+    static now() { return fixedNow; }
+  }
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
@@ -153,7 +158,7 @@ test('gold wallets use the selected brand current buyback quote while silver rem
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
-    Date
+    Date: FixedDate
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
