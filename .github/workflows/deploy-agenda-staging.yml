@@ -69,25 +69,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
           CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
 
-      - name: Generate a dedicated staging VAPID key pair
-        shell: bash
-        run: |
-          set -euo pipefail
-          node <<'NODE'
-          const fs = require('node:fs');
-          const crypto = require('node:crypto');
-          const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-          const pub = publicKey.export({ format: 'jwk' });
-          const priv = privateKey.export({ format: 'jwk' });
-          const publicKeyBytes = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')]);
-          const output = [
-            'VAPID_PUBLIC_KEY=' + publicKeyBytes.toString('base64url'),
-            'VAPID_PRIVATE_KEY=' + Buffer.from(priv.d, 'base64url').toString('base64url')
-          ].join('\n') + '\n';
-          fs.writeFileSync(process.env.RUNNER_TEMP + '/yufa-staging-vapid.env', output, { mode: 0o600 });
-          NODE
-
-      - name: Bind development Supabase and staging VAPID secrets
+      - name: Bind development Supabase secret and preserve the staging VAPID pair
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -95,12 +77,8 @@ jobs:
           SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
-          source "$RUNNER_TEMP/yufa-staging-vapid.env"
           printf '%s' "$SUPABASE_DEV_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.agenda-staging.jsonc
-          printf '%s' "$VAPID_PUBLIC_KEY" | npx wrangler secret put VAPID_PUBLIC_KEY --config wrangler.agenda-staging.jsonc
-          printf '%s' "$VAPID_PRIVATE_KEY" | npx wrangler secret put VAPID_PRIVATE_KEY --config wrangler.agenda-staging.jsonc
-          unset SUPABASE_DEV_SERVICE_ROLE_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
-          rm -f "$RUNNER_TEMP/yufa-staging-vapid.env"
+          unset SUPABASE_DEV_SERVICE_ROLE_KEY
 
       - name: Enable one-minute Cron only after all secrets are installed
         env:
