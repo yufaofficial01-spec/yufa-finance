@@ -40,6 +40,10 @@ jobs:
 
   deploy-production:
     needs: test
+    # Serialize production releases; never cancel a deployment already in progress.
+    concurrency:
+      group: yufa-finance-production
+      cancel-in-progress: false
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
