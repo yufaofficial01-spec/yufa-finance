@@ -86,6 +86,10 @@
     let remoteVisibilityHandler = null;
     let remoteFocusHandler = null;
     let remotePageShowHandler = null;
+    let deviceSessionCheckTimer = null;
+    let deviceSessionCheckBusy = false;
+    let deviceSessionCheckVisibilityHandler = null;
+    let deviceSessionCheckFocusHandler = null;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -843,6 +847,59 @@
       restoreButton.setAttribute('aria-label', 'Pulihkan data dari cloud ke perangkat ini');
     }
 
+    function stopDeviceSessionCheck() {
+      if (deviceSessionCheckTimer) clearTimeout(deviceSessionCheckTimer);
+      deviceSessionCheckTimer = null;
+      if (deviceSessionCheckVisibilityHandler) doc.removeEventListener('visibilitychange', deviceSessionCheckVisibilityHandler);
+      if (deviceSessionCheckFocusHandler && doc.defaultView) doc.defaultView.removeEventListener('focus', deviceSessionCheckFocusHandler);
+      deviceSessionCheckVisibilityHandler = null;
+      deviceSessionCheckFocusHandler = null;
+    }
+    async function runDeviceSessionCheck() {
+      if (!sessionActive || recoveryPending || deviceSessionCheckBusy || doc.hidden || typeof cloud.registerCurrentDevice !== 'function') return;
+      deviceSessionCheckBusy = true;
+      try {
+        const registration = await cloud.registerCurrentDevice();
+        if (registration && registration.ok) return;
+      } catch (error) {
+        if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
+          stopDeviceSessionCheck();
+          await refreshSession();
+          return;
+        }
+        // A transient network failure must not erase local financial data or sign out another device.
+        if (options.onError) options.onError(error);
+      } finally {
+        deviceSessionCheckBusy = false;
+      }
+    }
+    function scheduleDeviceSessionCheck(delay) {
+      if (!sessionActive || recoveryPending) return;
+      if (deviceSessionCheckTimer) clearTimeout(deviceSessionCheckTimer);
+      deviceSessionCheckTimer = setTimeout(async () => {
+        deviceSessionCheckTimer = null;
+        await runDeviceSessionCheck();
+        if (sessionActive && !recoveryPending) scheduleDeviceSessionCheck(30000);
+      }, Number.isFinite(delay) ? delay : 30000);
+    }
+    function startDeviceSessionCheck() {
+      if (!doc.defaultView) return;
+      if (!deviceSessionCheckVisibilityHandler) {
+        deviceSessionCheckVisibilityHandler = () => {
+          if (!doc.hidden) {
+            runDeviceSessionCheck();
+            scheduleDeviceSessionCheck(30000);
+          }
+        };
+        deviceSessionCheckFocusHandler = () => {
+          runDeviceSessionCheck();
+          scheduleDeviceSessionCheck(30000);
+        };
+        doc.addEventListener('visibilitychange', deviceSessionCheckVisibilityHandler);
+        doc.defaultView.addEventListener('focus', deviceSessionCheckFocusHandler);
+      }
+      scheduleDeviceSessionCheck(30000);
+    }
     async function refreshSession(sessionOverride, hasSessionOverride) {
       try {
         // Supabase supplies the authoritative session with every auth event.
@@ -857,6 +914,7 @@
         logout.hidden = !signedIn || recoveryActive;
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
+          stopDeviceSessionCheck();
           stopAutoSync('');
           clearAlignmentRetry();
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
@@ -871,6 +929,7 @@
           } catch (error) {
             if (options.onError) options.onError(error);
             if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
+              stopDeviceSessionCheck();
               try { await cloud.signOut(); } catch (_) {}
               sessionActive = false;
               form.hidden = false;
@@ -884,6 +943,8 @@
             syncStatus.textContent = 'Mode lokal aktif. Sesi perangkat akan diverifikasi kembali saat koneksi tersedia; sinkronisasi cloud ditahan.';
           }
         }
+        if (signedIn && !recoveryActive && deviceSessionReady) startDeviceSessionCheck();
+        else stopDeviceSessionCheck();
         if (!deviceSessionReady && signedIn && !recoveryActive && doc.defaultView) {
           if (onlineHandler) doc.defaultView.removeEventListener('online', onlineHandler);
           onlineHandler = () => {
@@ -1194,7 +1255,7 @@
           target.appendChild(retry); target.hidden = false; return false;
         }
       },
-      destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
+      destroy() { stopDeviceSessionCheck(); stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
   return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup, isPristineLocalDocument });
