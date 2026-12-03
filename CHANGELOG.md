@@ -1,3 +1,16 @@
+## 1.4.21.4 — Faster cross-device refresh (2026-12-03)
+- Run an immediate remote snapshot check after Auto Sync establishes its Realtime subscription.
+- Reduce the polling fallback from 15 seconds to 5 seconds while the app is active.
+- Trigger a remote refresh when the app returns to the foreground, receives focus, or is restored from the back-forward cache.
+- Remove all added lifecycle listeners when Auto Sync stops to avoid duplicate handlers.
+- Keep cloud revision checks and local-pending conflict protection; no blind overwrite of local edits.
+
+## 1.4.21.3 — Auto Sync transient retry continuity (2026-12-03)
+- Keep a changed local snapshot pending when a cloud save fails transiently instead of clearing the pending flag and waiting for another user edit.
+- Retry automatically with bounded backoff (1 s, 2.5 s, 5 s, 10 s); after the bounded attempts, preserve the pending state and wait for reconnect or a subsequent local change.
+- Reset retry backoff after a confirmed save or reconnect. Preserve revision-conflict reconciliation and never overwrite a genuinely different cloud snapshot automatically.
+- Added regression assertions for pending-state retention and retry scheduling.
+
 ## 1.4.21.2 — Unified Market Catalog & Lifetime Financial Health (2026-12-01)
 - Calendar month headers now list every Hijri month intersecting the selected Gregorian month (for example, Ramadan – Syawal 1448 H); the existing Menu back control survives month re-renders.
 - Gold and silver share one provider/product catalogue across the market page and wallet editor. Digital, physical, and spot/reference entries are identified consistently; the separate spot cards and the apply-price action are removed.

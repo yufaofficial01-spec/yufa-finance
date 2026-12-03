@@ -71,7 +71,12 @@ assert.match(source, /restoreCloudToFreshDevice\(localBaseline, remoteBaseline, 
 assert.match(source, /if \(latestPending\)[\s\S]*?await cloud\.clearPendingWrite\(\)/, 'a stale offline snapshot is backed up before its outbox is cleared during cloud-authoritative login restore');
 assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document[\s\S]*?Verifikasi penerapan data cloud ke perangkat tidak cocok/, 'remote account updates are pulled and verified on every connected device');
 assert.match(source, /async function startRemoteSync\(\)[\s\S]*?cloud\.subscribeMyDataChanges[\s\S]*?scheduleRemotePoll\(\)/, 'Realtime subscription and polling fallback are both enabled');
-assert.match(source, /scheduleRemotePoll\(\)[\s\S]*?15000/, 'polling fallback recovers missed Realtime events');
+assert.match(source, /scheduleRemotePoll\(\)[\s\S]*?5000/, 'polling fallback checks for remote changes every five seconds');
+assert.match(source, /scheduleRemotePull\(0\);[\s\S]*?scheduleRemotePoll\(\)/, 'remote state is reconciled immediately after subscription setup');
+assert.match(source, /addEventListener\('focus', remoteFocusHandler\)/, 'returning to a focused tab triggers an immediate remote check');
+assert.match(source, /addEventListener\('pageshow', remotePageShowHandler\)/, 'restoring a suspended page triggers an immediate remote check');
+assert.match(source, /removeEventListener\('focus', remoteFocusHandler\)/, 'focus listener is removed when Auto Sync stops');
+assert.match(source, /removeEventListener\('pageshow', remotePageShowHandler\)/, 'pageshow listener is removed when Auto Sync stops');
 assert.match(source, /if \(autoSyncPending \|\| syncFingerprint\(local\) !== lastObservedSignature\)[\s\S]*?alignDeviceToCloudAutomatically\(\)/, 'remote updates never overwrite unsynced local edits');
 assert.match(source, /sourceOfTruth: authority/, 'alignment backup records which snapshot is authoritative');
 assert.match(source, /sourceOfTruth: parsed\.sourceOfTruth \|\| 'device'/, 'durable backup metadata preserves cloud/device/conflict authority');
@@ -102,3 +107,10 @@ assert.doesNotMatch(source, /signInWithOAuth|signInWithGoogle|provider:\s*['\"]g
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   console.log('cloud-auto-sync: 19+ assertions passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+// A transient save failure must retain the pending snapshot and schedule bounded retries.
+assert.match(source, /let autoSyncRetryAttempt = 0/);
+assert.match(source, /autoSyncPending = true;[\s\S]*?const retryDelays = \[1000, 2500, 5000, 10000\]/);
+assert.match(source, /autoSyncTimer = setTimeout\(runAutoSync, retryDelay\)/);
+assert.match(source, /setelah beberapa percobaan/);
+assert.match(source, /autoSyncPending && autoSyncEnabled && !autoSyncTimer/);
