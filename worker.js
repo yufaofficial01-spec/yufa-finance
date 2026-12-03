@@ -1,3 +1,6 @@
+import { buildPushPayload } from "@block65/webcrypto-web-push";
+import { getDueAgendaReminders } from "./agenda-reminders.mjs";
+
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
 const SUPABASE_PROXY_PATH = /^\/supabase\/(?:auth|rest|realtime|storage|functions|graphql)\/v1(?:\/|$)/;
 const METAL_TROY_OUNCE_GRAMS = 31.1034768;
@@ -304,7 +307,14 @@ async function pushSubscriptionRoute(request, env, url) {
   let parsed;
   try { parsed = new URL(endpoint); }
   catch (_) { return jsonResponse({ code: "INVALID_ENDPOINT" }, 400); }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return jsonResponse({ code: "INVALID_ENDPOINT" }, 400);
+  const host = parsed.hostname.toLowerCase();
+  const allowedPushHost = host === "fcm.googleapis.com" ||
+    host === "web.push.apple.com" ||
+    host.endsWith(".push.services.mozilla.com") ||
+    host.endsWith(".notify.windows.com");
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || !allowedPushHost) {
+    return jsonResponse({ code: "INVALID_ENDPOINT" }, 400);
+  }
   const endpointHash = await sha256Hex(endpoint);
   const headers = {
     apikey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -376,7 +386,144 @@ function bridgeWebSockets(serverSocket, upstreamSocket) {
   bridge(upstreamSocket, serverSocket);
 }
 
+
+async function adminRest(env, path, init = {}) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("PUSH_SERVICE_ROLE_MISSING");
+  const headers = new Headers(init.headers || {});
+  headers.set("apikey", env.SUPABASE_SERVICE_ROLE_KEY);
+  headers.set("Authorization", "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY);
+  headers.set("Accept", "application/json");
+  return fetch(SUPABASE_ORIGIN + path, { ...init, headers, signal: init.signal || AbortSignal.timeout(12000) });
+}
+
+async function sendAgendaReminder(env, userId, reminder) {
+  const ledgerRow = {
+    user_id: userId,
+    agenda_id: reminder.agendaId,
+    reminder_kind: reminder.kind,
+    scheduled_for: reminder.startsAt,
+    status: "pending",
+    attempt_count: 1
+  };
+  const claim = await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?on_conflict=user_id,agenda_id,reminder_kind,scheduled_for", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=representation" },
+    body: JSON.stringify(ledgerRow)
+  });
+  if (!claim.ok) throw new Error("PUSH_LEDGER_CLAIM_FAILED");
+  const claimedRows = await claim.json();
+  if (!Array.isArray(claimedRows) || claimedRows.length === 0) return { skipped: true };
+
+  const subsResponse = await adminRest(env, "/rest/v1/yufa_push_subscriptions?select=id,endpoint,p256dh,auth_secret&user_id=eq." + encodeURIComponent(userId));
+  if (!subsResponse.ok) throw new Error("PUSH_SUBSCRIPTION_READ_FAILED");
+  const subscriptions = await subsResponse.json();
+  if (!Array.isArray(subscriptions) || subscriptions.length === 0) {
+    await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRows[0].id), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "expired", last_error_code: "NO_ACTIVE_SUBSCRIPTIONS", updated_at: new Date().toISOString() })
+    });
+    return { sent: 0, expired: true };
+  }
+
+  const vapid = {
+    subject: env.VAPID_SUBJECT,
+    publicKey: env.VAPID_PUBLIC_KEY,
+    privateKey: env.VAPID_PRIVATE_KEY
+  };
+  const payloadData = JSON.stringify({
+    title: "Pengingat Agenda",
+    body: reminder.kind === "30_MINUTES"
+      ? reminder.title + " dimulai dalam 30 menit."
+      : reminder.title + " dimulai sekarang.",
+    url: "/",
+    tag: "yufa-agenda-" + reminder.idempotencyKey.replace(/[^a-zA-Z0-9:_-]/g, "-"),
+    kind: reminder.kind
+  });
+  let sent = 0;
+  let failed = 0;
+  for (const subscription of subscriptions) {
+    try {
+      const pushSubscription = {
+        endpoint: subscription.endpoint,
+        expirationTime: null,
+        keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret }
+      };
+      const request = await buildPushPayload({
+        data: payloadData,
+        options: { ttl: 3600, urgency: "high" }
+      }, pushSubscription, vapid);
+      const response = await fetch(subscription.endpoint, request);
+      if (response.status === 404 || response.status === 410) {
+        await adminRest(env, "/rest/v1/yufa_push_subscriptions?id=eq." + encodeURIComponent(subscription.id), {
+          method: "DELETE",
+          headers: { Prefer: "return=minimal" }
+        });
+      } else if (response.ok) {
+        sent += 1;
+      } else {
+        failed += 1;
+      }
+    } catch (_) {
+      failed += 1;
+    }
+  }
+
+  const status = sent > 0 && failed === 0 ? "sent" : "failed";
+  await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRows[0].id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      status,
+      sent_at: status === "sent" ? new Date().toISOString() : null,
+      last_error_code: failed ? "ONE_OR_MORE_PUSH_DELIVERIES_FAILED" : null,
+      updated_at: new Date().toISOString()
+    })
+  });
+  return { sent, failed };
+}
+
+async function runAgendaReminderCron(env, now = Date.now()) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
+    throw new Error("PUSH_CRON_SECRETS_MISSING");
+  }
+  const outcomes = { usersScanned: 0, remindersDue: 0, sent: 0, failed: 0, skipped: 0 };
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const response = await adminRest(env, "/rest/v1/yufa_user_data?select=user_id,state&order=user_id.asc", {
+      headers: { Range: offset + "-" + (offset + pageSize - 1) }
+    });
+    if (!response.ok) throw new Error("PUSH_AGENDA_SCAN_FAILED");
+    const users = await response.json();
+    if (!Array.isArray(users)) throw new Error("PUSH_AGENDA_SCAN_INVALID");
+    outcomes.usersScanned += users.length;
+    for (const row of users) {
+      const agendas = row && row.state && Array.isArray(row.state.calendarAgendas)
+        ? row.state.calendarAgendas
+        : [];
+      const due = getDueAgendaReminders(agendas, now, { timeZone: "Asia/Jakarta" });
+      outcomes.remindersDue += due.length;
+      for (const reminder of due) {
+        try {
+          const result = await sendAgendaReminder(env, row.user_id, reminder);
+          if (result.skipped) outcomes.skipped += 1;
+          outcomes.sent += result.sent || 0;
+          outcomes.failed += result.failed || 0;
+        } catch (_) {
+          outcomes.failed += 1;
+        }
+      }
+    }
+    if (users.length < pageSize) break;
+  }
+  return outcomes;
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runAgendaReminderCron(env, controller.scheduledTime || Date.now()));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
 
