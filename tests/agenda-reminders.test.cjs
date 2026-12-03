@@ -43,7 +43,7 @@ test("skips all-day, malformed, and unidentified agenda rows", async () => {
 
 test("supports an explicit time zone", async () => {
   const { getDueAgendaReminders } = await import("../agenda-reminders.mjs");
-  const due = getDueAgendaReminders([agenda], Date.parse("2026-12-03T15:00:00.000Z"), { timeZone: "Asia/Tokyo" });
+  const due = getDueAgendaReminders([agenda], Date.parse("2026-12-03T06:00:00.000Z"), { timeZone: "Asia/Tokyo" });
   assert.equal(due.length, 1);
   assert.equal(due[0].kind, "AT_START");
 });
