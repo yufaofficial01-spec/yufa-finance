@@ -37,7 +37,8 @@ assert.match(calendar, /timeZone=Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.
 assert.match(calendar, /name="time" type="time" required/);
 assert.match(calendar, /Agenda ditambahkan/);
 assert.match(edge, /YUFA_AGENDA_CRON_SECRET/);
-assert.match(edge, /30_minutes/);
+assert.match(edge, /30_MINUTES/);
+assert.match(edge, /AT_START/);
 assert.match(edge, /webpush\.sendNotification/);
 assert.match(edge, /yufa_push_delivery_ledger/);
 assert.match(edge, /reminder_kind/);
