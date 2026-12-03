@@ -31,6 +31,15 @@ jobs:
         run: |
           mkdir -p dist
           git archive --format=zip --prefix=YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01/ HEAD > dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
+      - name: Install Worker dependencies and stage static assets
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts
+          mkdir -p dist/vendor
+          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
+          cp -R brand cloud icons storage dist/
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx wrangler deploy --dry-run --config wrangler.jsonc
       - name: Upload release ZIP
         uses: actions/upload-artifact@v4
         with:
