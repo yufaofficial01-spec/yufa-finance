@@ -993,6 +993,50 @@
         };
         deviceRefresh.addEventListener('click', loadDeviceHistory);
         target.appendChild(deviceSection);
+
+        const pushSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
+        pushSection.appendChild(el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Notifikasi Agenda'));
+        pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'));
+        const pushStatus = el('p', { className: 'mt-2 text-[10px] text-yufa-secondary', role: 'status' }, '');
+        const pushButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Aktifkan notifikasi agenda di perangkat ini');
+        const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
+        const vapidPublicKey = String(view?.YUFA_SUPABASE_CONFIG?.pushVapidPublicKey || '').trim();
+        const pushAvailable = !!(view && view.navigator && view.navigator.serviceWorker && view.Notification && view.PushManager);
+        if (!pushAvailable) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Browser atau perangkat ini belum mendukung Web Push.';
+        } else if (!vapidPublicKey) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Konfigurasi push server belum selesai. Tombol akan aktif setelah konfigurasi administrator.';
+        }
+        const decodeVapidKey = (value) => {
+          const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+          const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+          const binary = view.atob(padded);
+          return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        };
+        pushButton.addEventListener('click', async () => {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Meminta izin notifikasi…';
+          try {
+            const permission = await view.Notification.requestPermission();
+            if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada pengaturan perangkat.');
+            const registration = await view.navigator.serviceWorker.ready;
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: decodeVapidKey(vapidPublicKey)
+            });
+            await cloud.savePushSubscription(subscription.toJSON());
+            pushStatus.textContent = 'Notifikasi agenda aktif pada perangkat ini.';
+            pushButton.textContent = 'Perbarui langganan notifikasi';
+          } catch (error) {
+            pushStatus.textContent = String(error && error.message || 'Notifikasi belum dapat diaktifkan.');
+          } finally { pushButton.disabled = false; }
+        });
+        pushSection.appendChild(pushButton);
+        pushSection.appendChild(pushStatus);
+        target.appendChild(pushSection);
         loadDeviceHistory();
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
@@ -1006,6 +1050,8 @@
         try {
           const overview = await cloud.getAdminOverview();
           if (!sessionActive || recoveryPending) return false;
+          const adminSession = await cloud.currentSession();
+          if (String(adminSession?.user?.email || '').toLowerCase() !== 'yusrulfalahh@gmail.com') return false;
           const wrap = el('div', { className: 'space-y-3' });
           const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
           const titleWrap = el('div', {});
@@ -1014,6 +1060,8 @@
           head.appendChild(titleWrap);
           const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
           refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
+          const collapse = el('button', { type: 'button', className: 'yufa-dashboard-action', 'aria-label': 'Minimalkan YUFA Admin Center', 'aria-expanded': 'true' }, '⌃');
+          head.appendChild(collapse);
           head.appendChild(refresh);
           wrap.appendChild(head);
 
@@ -1054,6 +1102,23 @@
           table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
           const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
+          const collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail.com';
+          const applyAdminMinimized = (minimized) => {
+            Array.from(wrap.children).slice(1).forEach(child => { child.hidden = minimized; });
+            collapse.textContent = minimized ? '⌄' : '⌃';
+            collapse.setAttribute('aria-expanded', minimized ? 'false' : 'true');
+            collapse.setAttribute('aria-label', minimized ? 'Perluas YUFA Admin Center' : 'Minimalkan YUFA Admin Center');
+            collapse.title = minimized ? 'Perluas' : 'Minimalkan';
+          };
+          let adminMinimized = false;
+          try { adminMinimized = viewLocalStorage().getItem(collapseKey) === 'true'; } catch (_) {}
+          collapse.addEventListener('click', () => {
+            adminMinimized = !adminMinimized;
+            try { viewLocalStorage().setItem(collapseKey, String(adminMinimized)); } catch (_) {}
+            applyAdminMinimized(adminMinimized);
+          });
+          function viewLocalStorage() { return doc.defaultView.localStorage; }
+          applyAdminMinimized(adminMinimized);
           target.appendChild(wrap);
           target.hidden = false;
           return true;
