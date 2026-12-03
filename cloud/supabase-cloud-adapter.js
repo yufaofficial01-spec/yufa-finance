@@ -212,7 +212,7 @@
     async function savePushSubscription(subscription) {
       const session = await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before enabling push notifications.');
-      if (!subscription || !subscription.endpoint || !subscription.keys) throw cloudError('INVALID_PUSH_SUBSCRIPTION', 'Browser push subscription is invalid.');
+      if (!subscription || !subscription.endpoint || !subscription.keys || !subscription.keys.p256dh || !subscription.keys.auth) throw cloudError('INVALID_PUSH_SUBSCRIPTION', 'Browser push subscription is invalid.');
       const device = getDeviceIdentity();
       const response = await client.from('yufa_push_subscriptions').upsert({
         user_id: session.user.id,
