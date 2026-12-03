@@ -23,6 +23,8 @@ assert.match(panel, /PERANGKAT INI/);
 assert.match(panel, /cloud\.registerCurrentDevice\(\)/);
 assert.match(panel, /cloud\.listMyDevices\(\)/);
 assert.match(panel, /Keluarkan perangkat ini/);
+assert.match(panel, /Never leave cloud sync controls actionable/);
+assert.match(panel, /syncArea\.hidden = true/);
 assert.match(panel, /Cabut akses perangkat ini/);
 assert.match(migration, /enable row level security/i);
 assert.match(migration, /auth\.uid\(\)[\s\S]*?user_id/i);
