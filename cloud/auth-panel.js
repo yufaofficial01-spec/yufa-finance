@@ -893,6 +893,12 @@
           };
           doc.defaultView.addEventListener('online', onlineHandler, { once: true });
         }
+        if (signedIn && !recoveryActive && !deviceSessionReady) {
+          // Never leave cloud sync controls actionable when the database has not
+          // registered this exact Auth session as an active device session.
+          syncArea.hidden = true;
+          syncStatus.hidden = false;
+        }
         if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
         if (signedIn && !recoveryActive && deviceSessionReady) {
           renderSyncActions();
