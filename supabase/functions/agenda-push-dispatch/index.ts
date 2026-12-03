@@ -9,6 +9,9 @@ type Agenda = {
   time?: string;
   note?: string;
   timeZone?: string;
+  isCancelled?: boolean;
+  cancelled?: boolean;
+  status?: string;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -91,7 +94,7 @@ Deno.serve(async (req: Request) => {
       if (activeOnly) query = query.eq("is_active", true);
       const { data, error } = await query;
       if (error) throw error;
-      const page = (data || []) as Array<Record<string, unknown>>;
+      const page = (data || []) as unknown as Array<Record<string, unknown>>;
       rows.push(...page);
       if (page.length < pageSize) return rows;
     }
@@ -114,16 +117,20 @@ Deno.serve(async (req: Request) => {
 
   const subscriptionsByUser = new Map<string, Array<{ id: string; endpoint: string; subscription: Record<string, unknown> }>>();
   for (const row of subscriptions || []) {
-    const list = subscriptionsByUser.get(row.user_id) || [];
+    const userId = String(row.user_id || "");
+    if (!userId) continue;
+    const list = subscriptionsByUser.get(userId) || [];
     list.push({ id: String(row.id), endpoint: String(row.endpoint), subscription: row.subscription as Record<string, unknown> });
-    subscriptionsByUser.set(row.user_id, list);
+    subscriptionsByUser.set(userId, list);
   }
 
   for (const row of userRows || []) {
+    const userId = String(row.user_id || "");
+    if (!userId) continue;
     const state = row.state && typeof row.state === "object" ? row.state as Record<string, unknown> : {};
     if ((state.settings as Record<string, unknown> | undefined)?.notificationsEnabled === false) continue;
     const agendas = Array.isArray(state.calendarAgendas) ? state.calendarAgendas as Agenda[] : [];
-    const userSubscriptions = subscriptionsByUser.get(row.user_id) || [];
+    const userSubscriptions = subscriptionsByUser.get(userId) || [];
     if (!userSubscriptions.length) continue;
 
     for (const agenda of agendas) {
@@ -147,7 +154,7 @@ Deno.serve(async (req: Request) => {
         for (const subscription of userSubscriptions) {
           const endpointHash = await sha256(subscription.endpoint);
           const claim = await db.from("yufa_agenda_reminder_deliveries").insert({
-            user_id: row.user_id,
+            user_id: userId,
             agenda_id: String(agenda.id),
             reminder_type: reminder.type,
             scheduled_for: eventStart.toISOString(),
