@@ -396,29 +396,65 @@ async function adminRest(env, path, init = {}) {
   return fetch(SUPABASE_ORIGIN + path, { ...init, headers, signal: init.signal || AbortSignal.timeout(12000) });
 }
 
-async function sendAgendaReminder(env, userId, reminder) {
-  const ledgerRow = {
-    user_id: userId,
-    agenda_id: reminder.agendaId,
-    reminder_kind: reminder.kind,
-    scheduled_for: reminder.startsAt,
-    status: "pending",
-    attempt_count: 1
-  };
-  const claim = await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?on_conflict=user_id,agenda_id,reminder_kind,scheduled_for", {
+async function claimAgendaDelivery(env, userId, reminder) {
+  const identity = "&user_id=eq." + encodeURIComponent(userId) +
+    "&agenda_id=eq." + encodeURIComponent(reminder.agendaId) +
+    "&reminder_kind=eq." + encodeURIComponent(reminder.kind) +
+    "&scheduled_for=eq." + encodeURIComponent(reminder.startsAt);
+  const base = "/rest/v1/yufa_push_delivery_ledger";
+  const inserted = await adminRest(env, base + "?on_conflict=user_id,agenda_id,reminder_kind,scheduled_for", {
     method: "POST",
     headers: { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=representation" },
-    body: JSON.stringify(ledgerRow)
+    body: JSON.stringify({
+      user_id: userId,
+      agenda_id: reminder.agendaId,
+      reminder_kind: reminder.kind,
+      scheduled_for: reminder.startsAt,
+      status: "pending",
+      attempt_count: 1
+    })
   });
-  if (!claim.ok) throw new Error("PUSH_LEDGER_CLAIM_FAILED");
-  const claimedRows = await claim.json();
-  if (!Array.isArray(claimedRows) || claimedRows.length === 0) return { skipped: true };
+  if (!inserted.ok) throw new Error("PUSH_LEDGER_CLAIM_FAILED");
+  const insertedRows = await inserted.json();
+  if (Array.isArray(insertedRows) && insertedRows.length) return insertedRows[0];
 
+  const existingResponse = await adminRest(env, base + "?select=id,status,attempt_count,updated_at" + identity);
+  if (!existingResponse.ok) throw new Error("PUSH_LEDGER_READ_FAILED");
+  const existingRows = await existingResponse.json();
+  const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+  if (!existing || ["sent", "expired"].includes(existing.status) || Number(existing.attempt_count) >= 3) return null;
+
+  const nowIso = new Date().toISOString();
+  let retryFilter = "&status=eq.failed";
+  if (existing.status === "pending") {
+    const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    retryFilter = "&status=eq.pending&updated_at=lt." + encodeURIComponent(staleBefore);
+  } else if (existing.status !== "failed") {
+    return null;
+  }
+  const retry = await adminRest(env, base + "?id=eq." + encodeURIComponent(existing.id) + retryFilter, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({
+      status: "pending",
+      attempt_count: Number(existing.attempt_count || 0) + 1,
+      updated_at: nowIso,
+      last_error_code: null
+    })
+  });
+  if (!retry.ok) throw new Error("PUSH_LEDGER_RETRY_CLAIM_FAILED");
+  const retryRows = await retry.json();
+  return Array.isArray(retryRows) && retryRows.length ? retryRows[0] : null;
+}
+
+async function sendAgendaReminder(env, userId, reminder) {
+  const claimedRow = await claimAgendaDelivery(env, userId, reminder);
+  if (!claimedRow) return { skipped: true };
   const subsResponse = await adminRest(env, "/rest/v1/yufa_push_subscriptions?select=id,endpoint,p256dh,auth_secret&user_id=eq." + encodeURIComponent(userId));
   if (!subsResponse.ok) throw new Error("PUSH_SUBSCRIPTION_READ_FAILED");
   const subscriptions = await subsResponse.json();
   if (!Array.isArray(subscriptions) || subscriptions.length === 0) {
-    await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRows[0].id), {
+    await adminRest(env, "/rest/v1/yufa_push_delivery_ledger?id=eq." + encodeURIComponent(claimedRow.id), {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ status: "expired", last_error_code: "NO_ACTIVE_SUBSCRIPTIONS", updated_at: new Date().toISOString() })
