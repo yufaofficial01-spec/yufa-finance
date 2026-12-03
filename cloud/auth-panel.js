@@ -71,6 +71,7 @@
     let autoSyncTimer = null;
     let autoSyncBusy = false;
     let autoSyncPending = false;
+    let autoSyncRetryAttempt = 0;
     let lastObservedSignature = null;
     let onlineHandler = null;
     let alignmentBusy = false;
@@ -337,6 +338,7 @@
       autoSyncRevision = null;
       lastObservedSignature = null;
       autoSyncPending = false;
+      autoSyncRetryAttempt = 0;
       if (message) syncStatus.textContent = message;
     }
     function scheduleRemotePull(delay) {
@@ -444,6 +446,7 @@
         const current = localPayload();
         const signature = syncFingerprint(current);
         if (signature === lastObservedSignature) return;
+        autoSyncRetryAttempt = 0;
         lastObservedSignature = signature;
         autoSyncPending = true;
         if (autoSyncTimer) clearTimeout(autoSyncTimer);
@@ -457,7 +460,11 @@
           if (replay && replay.replayed && Number.isInteger(replay.revision)) autoSyncRevision = replay.revision;
           if (autoSyncEnabled) {
             await pullRemoteSnapshot();
-            if (autoSyncEnabled && autoSyncPending) runAutoSync();
+            if (autoSyncEnabled && autoSyncPending) {
+            autoSyncRetryAttempt = 0;
+            if (autoSyncTimer) clearTimeout(autoSyncTimer);
+            runAutoSync();
+          }
           } else if (replay && replay.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + replay.revision + '.';
         } catch (_) { syncStatus.textContent = 'Koneksi pulih, tetapi antrean belum terkirim. Data lokal tetap dipertahankan.'; }
       };
@@ -496,6 +503,7 @@
         const result = await cloud.saveMyData({ state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete, expectedRevision: autoSyncRevision });
         if (!result.ok) throw Object.assign(new Error('Auto Sync revision conflict'), { code: result.code || 'REVISION_CONFLICT' });
         if (Number.isInteger(Number(result.revision))) autoSyncRevision = Number(result.revision);
+        autoSyncRetryAttempt = 0;
         syncStatus.textContent = result.queued
           ? 'Perubahan tersimpan dalam antrean offline di perangkat ini. Akan dikirim setelah koneksi pulih.'
           : 'Auto Sync berhasil. Revisi cloud: ' + result.revision + '.';
@@ -506,12 +514,21 @@
           if (!reconciled) await alignDeviceToCloudAutomatically();
         } else {
           // Transient errors must not silently turn the user's switch off.
-          autoSyncPending = false;
-          syncStatus.textContent = 'Auto Sync tertunda/gagal sementara. Tetap aktif; data lokal aman dan akan dicoba pada perubahan berikutnya atau saat koneksi pulih.';
+          autoSyncPending = true;
+          autoSyncRetryAttempt += 1;
+          const retryDelays = [1000, 2500, 5000, 10000];
+          const retryDelay = retryDelays[autoSyncRetryAttempt - 1];
+          if (retryDelay && autoSyncEnabled) {
+            syncStatus.textContent = 'Auto Sync mengalami gangguan sementara. Data tetap tersimpan di perangkat; percobaan ulang otomatis ke-' + autoSyncRetryAttempt + ' dijadwalkan.';
+            if (autoSyncTimer) clearTimeout(autoSyncTimer);
+            autoSyncTimer = setTimeout(runAutoSync, retryDelay);
+          } else {
+            syncStatus.textContent = 'Auto Sync tetap aktif, tetapi pengiriman masih tertunda setelah beberapa percobaan. Data lokal aman; sistem akan mencoba lagi saat koneksi pulih atau ada perubahan berikutnya.';
+          }
         }
       } finally {
         autoSyncBusy = false;
-        if (autoSyncPending && autoSyncEnabled) {
+        if (autoSyncPending && autoSyncEnabled && !autoSyncTimer && autoSyncRetryAttempt === 0) {
           autoSyncTimer = setTimeout(runAutoSync, 300);
         }
       }
