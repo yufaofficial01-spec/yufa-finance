@@ -23,7 +23,7 @@ test('agenda staging routes push, auth, market data, and health through the Work
 test('agenda staging does not enable Cron before credentials are installed', () => {
   assert.equal(config.triggers, undefined);
   assert.match(workflow, /Deploy isolated staging Worker without Cron/);
-  assert.match(workflow, /Bind development Supabase and staging VAPID secrets/);
+  assert.match(workflow, /Bind development Supabase secret and preserve the staging VAPID pair/);
   assert.match(workflow, /Enable one-minute Cron only after all secrets are installed/);
 });
 
@@ -34,13 +34,13 @@ test('staging deployment is manual, explicitly confirmed, and restricted to the 
   assert.match(workflow, /refs\/heads\/feat\/agenda-web-push-reminders/);
 });
 
-test('staging binds only the development service-role secret and generates dedicated VAPID keys', () => {
+test('staging binds the development service-role secret without rotating its VAPID identity', () => {
   assert.match(workflow, /SUPABASE_DEV_SERVICE_ROLE_KEY/);
   assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(workflow, /generateKeyPairSync\('ec', \{ namedCurve: 'prime256v1' \}\)/);
-  assert.match(workflow, /wrangler secret put VAPID_PUBLIC_KEY/);
-  assert.match(workflow, /wrangler secret put VAPID_PRIVATE_KEY/);
   assert.match(workflow, /wrangler secret put SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(workflow, /preserve the staging VAPID pair/i);
+  assert.doesNotMatch(workflow, /generateKeyPairSync/);
+  assert.doesNotMatch(workflow, /wrangler secret put VAPID_(?:PUBLIC|PRIVATE)_KEY/);
 });
 
 test('staging verifies the Cron trigger and health endpoints without printing key material', () => {
