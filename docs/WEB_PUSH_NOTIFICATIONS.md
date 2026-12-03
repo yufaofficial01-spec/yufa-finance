@@ -1,59 +1,63 @@
 # YUFA Finance Web Push setup
 
-This feature sends agenda reminders from Supabase even when the installed PWA is closed.
+The installed PWA receives agenda reminders from a server-side dispatcher. Browser timers are not used for closed-app delivery.
 
-## Required server secrets
+## Secret placement
 
-Configure these Edge Function secrets in the target Supabase project. Never commit the private key or cron secret.
+The Cloudflare Worker runs the one-minute schedule and authenticates to the Supabase Edge Function. The Edge Function performs the database scan and Web Push signing.
 
-- `YUFA_VAPID_PUBLIC_KEY`: public VAPID key (URL-safe Base64).
-- `YUFA_VAPID_PRIVATE_KEY`: private VAPID key (URL-safe Base64).
-- `YUFA_VAPID_SUBJECT`: contact URI, e.g. `mailto:admin@example.com`.
-- `YUFA_AGENDA_CRON_SECRET`: long random secret used only by the database scheduler.
+Configure these values as **Supabase Edge Function secrets** for `agenda-push-dispatch`:
 
-The public VAPID key must also be placed in `cloud/supabase-config.js` as `pushVapidPublicKey`. This key is public by design; never put the private key there.
+- `YUFA_VAPID_PUBLIC_KEY`: URL-safe Base64 public VAPID key.
+- `YUFA_VAPID_PRIVATE_KEY`: URL-safe Base64 private VAPID key.
+- `YUFA_VAPID_SUBJECT`: contact URI, such as a mailto URI.
+- `YUFA_AGENDA_CRON_SECRET`: high-entropy shared secret used only between the Cloudflare Worker and this Edge Function.
 
-Generate a VAPID pair using the pinned Web Push library's key generator in a trusted local environment. Store the private key only in Supabase Edge Function secrets.
+Configure the same `YUFA_AGENDA_CRON_SECRET` as a **Cloudflare Worker secret** named `YUFA_AGENDA_CRON_SECRET` for Worker `yufa-finance`.
 
-## Database scheduler
+The VAPID private key remains in the Edge Function secret store because that component performs the cryptographic Web Push signing. It must never be placed in browser code, Git, build artifacts, or Worker logs. Only the public VAPID key belongs in `cloud/supabase-config.js` as `pushVapidPublicKey`.
 
-The project must have `pg_cron`, `pg_net`, and Vault enabled. Store the project URL and the same cron secret in Vault, then schedule the dispatcher:
+Do not paste secret values into source files, SQL migrations, issue comments, or chat messages.
 
-```sql
-select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co', 'yufa_project_url');
-select vault.create_secret('YOUR_YUFA_AGENDA_CRON_SECRET', 'yufa_agenda_cron_secret');
+## Cloudflare scheduling
 
-select cron.schedule(
-  'yufa-agenda-push-every-minute',
-  '* * * * *',
-  $$
-    select net.http_post(
-      url := (select decrypted_secret from vault.decrypted_secrets where name = 'yufa_project_url')
-        || '/functions/v1/agenda-push-dispatch',
-      headers := jsonb_build_object(
-        'Content-Type', 'application/json',
-        'x-yufa-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'yufa_agenda_cron_secret')
-      ),
-      body := '{}'::jsonb,
-      timeout_milliseconds := 10000
-    );
-  $$
-);
-```
+The Worker configuration declares the Cron Trigger `* * * * *`. Its `scheduled()` handler invokes:
 
-Do not run this scheduler setup against production until the migration, function, secrets, and end-to-end push tests have been reviewed.
+`/functions/v1/agenda-push-dispatch`
+
+The Edge Function validates the shared secret before accessing service-role data. Do not also enable a Supabase `pg_cron` schedule for this dispatcher; running two schedulers would create unnecessary duplicate invocations. Database uniqueness constraints remain a second line of defense against duplicate deliveries.
+
+Cloudflare Cron runs at minute granularity. The reminder delivery target is therefore the minute containing the scheduled reminder, not second-level precision.
+
+## Database migration and Edge Function
+
+Apply migrations in order:
+
+1. `20261203120000_yufa_web_push_agenda_reminders.sql`
+2. `20261203130000_yufa_device_session_revocation.sql`
+
+The first migration creates per-device push subscriptions and the idempotent delivery ledger. The second migration adds device-session enforcement and per-device revocation. Both are additive and do not rewrite financial records.
+
+Deploy `agenda-push-dispatch` with gateway JWT verification disabled **only because** the function validates `x-yufa-cron-secret` itself. Keep that secret mandatory; an empty or missing secret must fail closed.
 
 ## Device enrollment
 
-Users must install YUFA Finance as a PWA where required by the operating system, sign in, allow notifications, and press **Aktifkan notifikasi agenda di perangkat ini** on each device. The subscription is stored per account and endpoint under RLS.
+On each supported device:
 
-iOS/iPadOS Web Push requires an eligible Home Screen web app and OS notification permission. Focus / Do Not Disturb can still suppress visible alerts.
+1. Install YUFA Finance as a PWA where the platform requires it.
+2. Sign in and allow notifications.
+3. Open Settings and press **Aktifkan notifikasi agenda di perangkat ini**.
+4. Confirm that the device appears in Device History and its subscription is stored against the same device ID.
+
+iOS/iPadOS Web Push requires an eligible Home Screen web app on a supported OS version and notification permission granted for that installed app. Focus / Do Not Disturb may still suppress visible alerts.
 
 ## Reminder behavior
 
-- Every agenda with a valid date and start time gets a reminder 30 minutes before and at its start time.
-- Agenda times are stored with the device's IANA timezone. Older agenda records without a timezone default to Asia/Jakarta.
-- The dispatcher runs once per minute. Delivery is therefore minute-precision, not second-precision.
-- A unique delivery key prevents duplicate delivery to the same subscription for the same agenda reminder.
-- Agenda records without a start time are not scheduled; the UI now requires a start time.
-- If the user disables notifications in settings, the dispatcher skips that user's agendas.
+- A valid agenda with a start time receives reminders 30 minutes before and at its start time.
+- Agenda records store an IANA timezone. Older records without a timezone default to `Asia/Jakarta`.
+- The dispatcher scans once per minute; delivery is minute-precision.
+- A unique delivery key prevents duplicate sends to the same endpoint for the same agenda reminder and start time.
+- Changing an agenda's date or time changes the reminder key. Deleted or cancelled agendas are skipped.
+- Subscriptions with invalid or expired endpoints are deactivated.
+- Disabling notifications in app settings prevents new reminder sends.
+- Push bodies contain the agenda title and start time only; free-form notes are intentionally omitted from lock-screen previews.
