@@ -26,6 +26,10 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(adapter, /ADMIN_ACCESS_DENIED/);
   assert.match(panel, /async mountAdminTools\(target\)/);
   assert.match(panel, /cloud\.getAdminOverview\(\)/);
+  assert.match(panel, /ownerCanMinimize/);
+  assert.match(panel, /yusrulfalahh@gmail\.com/);
+  assert.match(panel, /adminCenterCollapsed/);
+  assert.match(panel, /aria-expanded/);
   assert.match(panel, /target\.hidden = false/);
   assert.match(panel, /dashboard tidak menampilkan kata sandi/);
   assert.match(integration, /mountAdminTools/);
