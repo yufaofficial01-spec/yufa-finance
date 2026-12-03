@@ -43,6 +43,6 @@ assert.match(cloudSaveMigration, /private\.yufa_current_device_session_active\(\
 assert.match(cloudSaveMigration, /ACTIVE_DEVICE_SESSION_REQUIRED/);
 assert.match(cloudSaveMigration, /REVISION_CONFLICT/);
 assert.match(securityMigration, /legacy_session_cutoff/);
-assert.match(securityMigration, /s\\.created_at <[\\s\\S]*legacy_session_cutoff/);
-assert.match(securityMigration, /revoked\\.status = 'revoked'/);
+assert.ok(securityMigration.includes('s.created_at < ('));
+assert.ok(securityMigration.includes("revoked.status = 'revoked'"));
 console.log('account-device-history: 22 assertions passed');
