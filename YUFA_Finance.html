@@ -6251,9 +6251,11 @@
         const sourceWallet = latestState.wallets.find(wallet => String(wallet.id) === String(savedTransaction?.walletId || payload.walletId));
         const targetWallet = latestState.wallets.find(wallet => String(wallet.id) === String(savedTransaction?.toWalletId || payload.toWalletId));
         const transactionTypeLabel = kind === 'income' ? 'Pemasukan' : kind === 'expense' ? 'Pengeluaran' : 'Transfer';
+        const transactionDate = savedTransaction?.date || payload.date || '';
         const transactionDetails = [
           formatRupiah(savedTransaction?.amount ?? payload.amount),
           savedTransaction?.category || payload.category,
+          transactionDate ? 'Tanggal: ' + formatDateID(transactionDate) : '',
           sourceWallet ? 'Dari: ' + sourceWallet.name : '',
           kind === 'transfer' && targetWallet ? 'Ke: ' + targetWallet.name : '',
           savedTransaction?.note || payload.note ? 'Catatan: ' + (savedTransaction?.note || payload.note) : '',
@@ -6273,7 +6275,18 @@
       if (!result.ok) return showToast(result.error,'error');
       renderTransactionManagementPanel(); renderWalletManagementPanel();
       const deletedWallet = getState().wallets.find(wallet => String(wallet.id) === String(tx.walletId));
-      showToast('Transaksi dihapus: ' + (tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer') + ' ' + formatRupiah(tx.amount) + ' · ' + String(tx.category || 'Tanpa kategori') + (deletedWallet ? ' · Dompet: ' + deletedWallet.name : '') + ' · ' + formatDateID(tx.date) + '. Saldo diperbarui.','success');
+      const deletedTargetWallet = getState().wallets.find(wallet => String(wallet.id) === String(tx.toWalletId));
+      const deletedDetails = [
+        tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer',
+        formatRupiah(tx.amount),
+        String(tx.category || 'Tanpa kategori'),
+        tx.date ? 'Tanggal: ' + formatDateID(tx.date) : '',
+        deletedWallet ? 'Dari: ' + deletedWallet.name : '',
+        tx.type === 'transfer' && deletedTargetWallet ? 'Ke: ' + deletedTargetWallet.name : '',
+        tx.note ? 'Catatan: ' + tx.note : '',
+        tx.type === 'transfer' && Number(tx.adminFee) > 0 ? 'Biaya admin: ' + formatRupiah(tx.adminFee) : ''
+      ].filter(Boolean).join(' · ');
+      showToast('Transaksi dihapus: ' + deletedDetails + '. Saldo diperbarui.','success');
     }
 
     function runStage7AutomatedTests() {
