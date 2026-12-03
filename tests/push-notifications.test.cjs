@@ -63,6 +63,7 @@ assert.match(migration, /grant execute on function public\.yufa_get_agenda_push_
 assert.match(migration, /grant select, insert, update, delete on public\.yufa_push_subscriptions to authenticated, service_role/i);
 assert.match(migration, /grant select, insert, update, delete on public\.yufa_push_delivery_ledger to service_role/i);
 assert.match(securityMigration, /Require push subscription current device/);
+assert.match(securityMigration, /private\.yufa_current_device_id\(\)/);
 assert.match(adapter, /endpoint_hash: await hashPushEndpoint\(endpoint\)/);
 assert.match(adapter, /auth_secret: String\(subscription\.keys\.auth\)/);
 assert.match(adapter, /\{ onConflict: 'endpoint_hash' \}/);
