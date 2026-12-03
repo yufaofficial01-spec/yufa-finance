@@ -60,7 +60,7 @@ const source = require('node:fs').readFileSync(require('node:path').join(__dirna
 assert.match(source, /if \(!remote\.exists\)[\s\S]*?autoSyncPending = true;[\s\S]*?setTimeout\(runAutoSync, 0\)/, 'an explicitly approved empty cloud must receive the initial local snapshot');
 assert.match(source, /signature === lastObservedSignature\) return/, 'unchanged local data must not create a new revision');
 assert.match(source, /Do not interrupt Auto Sync when the user cancels the confirmation/, 'canceling manual save must not disable Auto Sync');
-assert.match(source, /if \(resumeAutoSync\) \{[\s\S]*?await enableAutoSync\(\)/, 'manual save must restore Auto Sync after a successful save');
+assert.match(source, /Verifikasi backup cloud belum cocok[\s\S]*?await enableAutoSync\(\)[\s\S]*?Backup berhasil diverifikasi di cloud\. Auto Sync aktif kembali/, 'a verified authoritative-device backup must always re-enable Auto Sync, even if it was disabled before backup');
 assert.match(source, /async function reconcileAutoSyncRevisionConflict\(attemptedSnapshot\)[\s\S]*?samePayload\(attemptedSnapshot, remote\.document\)[\s\S]*?Auto Sync tetap aktif/, 'a revision race with identical cloud/local data must reconcile without disabling Auto Sync');
 assert.match(source, /Transient errors must not silently turn the user's switch off/, 'transient save failures must preserve the enabled Auto Sync state');
 assert.match(source, /async function alignDeviceToCloud\(\)/, 'internal local-source alignment handler remains available');
