@@ -1,3 +1,8 @@
+## 1.4.21.5 — Re-enable Auto Sync after authoritative backup (2026-12-03)
+- After a user-approved device-to-cloud backup is written and read-back verified, always re-enable Auto Sync on that device, even if Auto Sync was disabled before the backup because its local snapshot differed from cloud.
+- This lets the explicitly selected source device continue publishing subsequent edits after its initial cloud baseline is established.
+- Preserve the verified local safety backup, revision guard, pending-outbox protection, and cloud read-back verification.
+
 ## 1.4.21.4 — Faster cross-device refresh (2026-12-03)
 - Run an immediate remote snapshot check after Auto Sync establishes its Realtime subscription.
 - Reduce the polling fallback from 15 seconds to 5 seconds while the app is active.

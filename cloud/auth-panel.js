@@ -788,11 +788,12 @@
           throw Object.assign(new Error('Verifikasi backup cloud belum cocok. Cadangan lokal tetap tersimpan; pulihkan atau ulangi setelah memeriksa koneksi.'), { code: 'BACKUP_CLOUD_VERIFY_FAILED' });
         }
         if (!samePayload(local, localPayload())) throw Object.assign(new Error('Backup cloud berhasil, tetapi data perangkat berubah selama proses. Sinkronisasi otomatis belum dilanjutkan agar perubahan baru tidak tertimpa.'), { code: 'BACKUP_LOCAL_CHANGED' });
-        syncStatus.textContent = 'Backup perangkat berhasil dikirim dan diverifikasi di cloud. Revisi: ' + verified.document.revision + '.';
-        if (resumeAutoSync) {
-          await enableAutoSync();
-          syncStatus.textContent = 'Backup berhasil diverifikasi di cloud. Auto Sync tetap aktif. Revisi: ' + verified.document.revision + '.';
-        }
+        // A device selected as the authoritative source may have had Auto Sync
+        // disabled because its local snapshot differed from the previous cloud
+        // baseline. Once the user explicitly backs up this verified snapshot,
+        // always establish Auto Sync again so this device can publish later edits.
+        await enableAutoSync();
+        syncStatus.textContent = 'Backup berhasil diverifikasi di cloud. Auto Sync aktif kembali. Revisi: ' + verified.document.revision + '.';
       } catch (error) {
         if (resumeAutoSync) {
           try { await enableAutoSync(); }
