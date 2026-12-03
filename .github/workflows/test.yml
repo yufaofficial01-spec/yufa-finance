@@ -38,8 +38,11 @@ jobs:
           mkdir -p dist/vendor
           cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
           cp -R brand cloud icons storage dist/
-      - name: Validate Cloudflare Worker bundle without deploying
-        run: npx wrangler deploy --dry-run --config wrangler.jsonc
+      - name: Validate Cloudflare Worker bundles without deploying
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --dry-run --config wrangler.jsonc
+          npx wrangler deploy --dry-run --config wrangler.agenda-staging.jsonc
       - name: Upload release ZIP
         uses: actions/upload-artifact@v4
         with:
