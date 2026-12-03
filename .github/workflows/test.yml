@@ -27,6 +27,20 @@ jobs:
           node-version: 22
       - name: Run application test suite
         run: node --test tests/*.test.cjs tests/*.cjs
+      - name: Set up Deno for Edge Function validation
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check agenda push Edge Function
+        run: deno check --config supabase/functions/agenda-push-dispatch/deno.json supabase/functions/agenda-push-dispatch/index.ts
+      - name: Set up Wrangler for Worker validation
+        run: npm install --global wrangler@4
+      - name: Build Cloudflare Worker without deployment
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp index.html dist/index.html
+          wrangler deploy --dry-run --outdir /tmp/yufa-wrangler-dry-run --config wrangler.jsonc
       - name: Package verified source
         run: |
           mkdir -p dist
