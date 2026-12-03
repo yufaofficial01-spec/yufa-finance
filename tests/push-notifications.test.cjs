@@ -55,4 +55,8 @@ assert.match(migration, /grant all on public\.yufa_agenda_reminder_deliveries to
 assert.match(config, /pushVapidPublicKey: ''/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance', message,/);
 assert.match(html, /transactionTypeLabel \+ ' berhasil dicatat: '/);
+assert.match(html, /transactionDate \? 'Tanggal: ' \+ formatDateID\(transactionDate\)/);
+assert.match(html, /deletedTargetWallet/);
+assert.match(html, /tx\.type === 'transfer' && deletedTargetWallet/);
+assert.match(html, /tx\.note \? 'Catatan: ' \+ tx\.note/);
 console.log('push-notifications: all source-level assertions passed');
