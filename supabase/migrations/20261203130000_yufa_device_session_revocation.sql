@@ -88,6 +88,30 @@ $function$;
 revoke all on function private.yufa_current_device_session_active() from public, anon;
 grant execute on function private.yufa_current_device_session_active() to authenticated;
 
+-- Resolve the device bound to the caller's current Auth session without
+-- granting authenticated users direct access to the private session registry.
+create or replace function private.yufa_current_device_id()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select ds.device_id
+  from public.yufa_device_sessions ds
+  join public.yufa_account_devices d
+    on d.user_id = ds.user_id
+   and d.device_id = ds.device_id
+  where ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+    and ds.user_id = (select auth.uid())
+    and ds.status = 'active'
+    and d.status = 'active'
+  limit 1;
+$function$;
+
+revoke all on function private.yufa_current_device_id() from public, anon;
+grant execute on function private.yufa_current_device_id() to authenticated;
+
 -- Registration is the only path that creates a device/session binding.
 -- A previously revoked session_id can never be reactivated.
 create or replace function public.yufa_register_device_session(
@@ -266,26 +290,8 @@ $block$;
 drop policy if exists "Require push subscription current device" on public.yufa_push_subscriptions;
 create policy "Require push subscription current device"
   on public.yufa_push_subscriptions as restrictive for all to authenticated
-  using (
-    exists (
-      select 1
-      from public.yufa_device_sessions ds
-      where ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
-        and ds.user_id = (select auth.uid())
-        and ds.device_id = public.yufa_push_subscriptions.device_id
-        and ds.status = 'active'
-    )
-  )
-  with check (
-    exists (
-      select 1
-      from public.yufa_device_sessions ds
-      where ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
-        and ds.user_id = (select auth.uid())
-        and ds.device_id = public.yufa_push_subscriptions.device_id
-        and ds.status = 'active'
-    )
-  );
+  using (device_id = private.yufa_current_device_id())
+  with check (device_id = private.yufa_current_device_id());
 
 -- Device metadata is managed only by the guarded RPCs; clients may read history.
 drop policy if exists "Users can register their own devices" on public.yufa_account_devices;
