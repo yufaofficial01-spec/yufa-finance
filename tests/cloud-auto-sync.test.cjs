@@ -105,7 +105,7 @@ assert.doesNotMatch(source, /signInWithOAuth|signInWithGoogle|provider:\s*['\"]g
 
 // A transient save failure must retain the pending snapshot and schedule bounded retries.
 assert.match(source, /let autoSyncRetryAttempt = 0/);
-assert.match(source, /autoSyncPending = true;[\\s\\S]*?const retryDelays = \\[1000, 2500, 5000, 10000\\]/);
-assert.match(source, /autoSyncTimer = setTimeout\\(runAutoSync, retryDelay\\)/);
+assert.match(source, /autoSyncPending = true;[\s\S]*?const retryDelays = \[1000, 2500, 5000, 10000\]/);
+assert.match(source, /autoSyncTimer = setTimeout\(runAutoSync, retryDelay\)/);
 assert.match(source, /setelah beberapa percobaan/);
 assert.match(source, /autoSyncPending && autoSyncEnabled && !autoSyncTimer/);
