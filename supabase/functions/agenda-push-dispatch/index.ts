@@ -82,18 +82,40 @@ Deno.serve(async (req: Request) => {
   const lookbackMs = 2 * 60 * 1000;
   let scanned = 0, sent = 0, skipped = 0, failed = 0;
 
-  const { data: userRows, error: usersError } = await db
-    .from("yufa_user_data").select("user_id,state").limit(5000);
-  if (usersError) return json({ error: "AGENDA_SCAN_FAILED" }, 500);
+  const fetchAllRows = async (table: string, columns: string, activeOnly = false) => {
+    const rows: Array<Record<string, unknown>> = [];
+    const pageSize = 1000;
+    const maximumRows = 20000;
+    for (let offset = 0; offset < maximumRows; offset += pageSize) {
+      let query = db.from(table).select(columns).range(offset, offset + pageSize - 1);
+      if (activeOnly) query = query.eq("is_active", true);
+      const { data, error } = await query;
+      if (error) throw error;
+      const page = (data || []) as Array<Record<string, unknown>>;
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+    // Fail closed instead of silently skipping users or subscriptions beyond the cap.
+    throw new Error("PUSH_SCAN_CAP_REACHED");
+  };
 
-  const { data: subscriptions, error: subscriptionsError } = await db
-    .from("yufa_push_subscriptions").select("id,user_id,endpoint,subscription").eq("is_active", true).limit(10000);
-  if (subscriptionsError) return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 500);
+  let userRows: Array<Record<string, unknown>>;
+  let subscriptions: Array<Record<string, unknown>>;
+  try {
+    userRows = await fetchAllRows("yufa_user_data", "user_id,state");
+  } catch (_) {
+    return json({ error: "AGENDA_SCAN_FAILED" }, 503);
+  }
+  try {
+    subscriptions = await fetchAllRows("yufa_push_subscriptions", "id,user_id,endpoint,subscription", true);
+  } catch (_) {
+    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
+  }
 
   const subscriptionsByUser = new Map<string, Array<{ id: string; endpoint: string; subscription: Record<string, unknown> }>>();
   for (const row of subscriptions || []) {
     const list = subscriptionsByUser.get(row.user_id) || [];
-    list.push({ id: row.id, endpoint: row.endpoint, subscription: row.subscription });
+    list.push({ id: String(row.id), endpoint: String(row.endpoint), subscription: row.subscription as Record<string, unknown> });
     subscriptionsByUser.set(row.user_id, list);
   }
 
