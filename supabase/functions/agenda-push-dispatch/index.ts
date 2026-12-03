@@ -131,6 +131,7 @@ Deno.serve(async (req: Request) => {
 
           const payload = {
             title: reminder.title,
+            body: reminder.body,
             // Lock-screen previews stay minimal; do not expose free-form agenda notes.
             tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.type,
             url: "./",
@@ -145,7 +146,9 @@ Deno.serve(async (req: Request) => {
             await db.from("yufa_agenda_reminder_deliveries").delete().eq("id", claim.data.id);
             const statusCode = Number((error as { statusCode?: number }).statusCode || 0);
             if (statusCode === 404 || statusCode === 410) {
-              await db.from("yufa_push_subscriptions").delete().eq("id", subscription.id);
+              await db.from("yufa_push_subscriptions")
+                .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+                .eq("id", subscription.id);
             }
             failed += 1;
           }
