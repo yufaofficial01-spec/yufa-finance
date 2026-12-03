@@ -48,7 +48,7 @@ assert.match(sw, /vendor\/chart\.umd\.js/);
 assert.match(sw, /url\.pathname\.startsWith\('\/supabase\/'\)/);
 assert.match(config, /window\.location\.origin \+ '\/supabase'/);
 assert.doesNotMatch(config, /supabase\.co/);
-assert.ok(wrangler.includes('"run_worker_first": ["/healthz", "/supabase/*", "/market-data/*"]'));
+assert.ok(wrangler.includes('"run_worker_first": ["/healthz", "/supabase/*", "/market-data/*", "/push/*"]'));
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
