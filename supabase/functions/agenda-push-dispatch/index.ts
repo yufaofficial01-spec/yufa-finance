@@ -88,7 +88,7 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function fetchAllAgendaCandidates(db: ReturnType<typeof createClient>): Promise<AgendaCandidate[]> {
+async function fetchAllAgendaCandidates(db: any): Promise<AgendaCandidate[]> {
   const rows: AgendaCandidate[] = [];
   const pageSize = 1000;
   const maximumRows = 20000;
@@ -103,7 +103,7 @@ async function fetchAllAgendaCandidates(db: ReturnType<typeof createClient>): Pr
   throw new Error("PUSH_SCAN_CAP_REACHED");
 }
 
-async function fetchAllSubscriptions(db: ReturnType<typeof createClient>): Promise<StoredSubscription[]> {
+async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
   const rows: StoredSubscription[] = [];
   const pageSize = 1000;
   const maximumRows = 20000;
@@ -122,7 +122,7 @@ async function fetchAllSubscriptions(db: ReturnType<typeof createClient>): Promi
 }
 
 async function claimDelivery(
-  db: ReturnType<typeof createClient>,
+  db: any,
   key: DeliveryKey,
   now: number,
 ): Promise<string | null> {
