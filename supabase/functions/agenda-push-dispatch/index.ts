@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
   if (usersError) return json({ error: "AGENDA_SCAN_FAILED" }, 500);
 
   const { data: subscriptions, error: subscriptionsError } = await db
-    .from("yufa_push_subscriptions").select("id,user_id,endpoint,subscription").limit(10000);
+    .from("yufa_push_subscriptions").select("id,user_id,endpoint,subscription").eq("is_active", true).limit(10000);
   if (subscriptionsError) return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 500);
 
   const subscriptionsByUser = new Map<string, Array<{ id: string; endpoint: string; subscription: Record<string, unknown> }>>();
@@ -98,6 +98,8 @@ Deno.serve(async (req: Request) => {
     for (const agenda of agendas) {
       scanned += 1;
       if (!agenda || !agenda.id || !agenda.title || !agenda.date || !agenda.time) continue;
+      if (agenda.isCancelled === true || agenda.cancelled === true ||
+          ["cancelled", "canceled"].includes(String((agenda as Record<string, unknown>).status || "").toLowerCase())) continue;
       const eventStart = localDateTimeToUtc(String(agenda.date), String(agenda.time),
         String(agenda.timeZone || "Asia/Jakarta"));
       if (!eventStart) continue;
@@ -129,7 +131,7 @@ Deno.serve(async (req: Request) => {
 
           const payload = {
             title: reminder.title,
-            body: reminder.body + (agenda.note ? " · " + String(agenda.note) : ""),
+            // Lock-screen previews stay minimal; do not expose free-form agenda notes.
             tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.type,
             url: "./",
           };
