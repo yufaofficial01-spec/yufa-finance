@@ -51,7 +51,9 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
-    Date
+    Date: class extends Date {
+      static now() { return Date.parse('2026-12-01T10:00:00.000Z'); }
+    }
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
