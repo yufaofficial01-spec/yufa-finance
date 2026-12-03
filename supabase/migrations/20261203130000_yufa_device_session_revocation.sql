@@ -261,6 +261,32 @@ begin
 end;
 $block$;
 
+-- A subscription must belong to the exact device session making the request.
+-- This prevents one active device from re-binding another device's push endpoint.
+drop policy if exists "Require push subscription current device" on public.yufa_push_subscriptions;
+create policy "Require push subscription current device"
+  on public.yufa_push_subscriptions as restrictive for all to authenticated
+  using (
+    exists (
+      select 1
+      from public.yufa_device_sessions ds
+      where ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+        and ds.user_id = (select auth.uid())
+        and ds.device_id = public.yufa_push_subscriptions.device_id
+        and ds.status = 'active'
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.yufa_device_sessions ds
+      where ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+        and ds.user_id = (select auth.uid())
+        and ds.device_id = public.yufa_push_subscriptions.device_id
+        and ds.status = 'active'
+    )
+  );
+
 -- Device metadata is managed only by the guarded RPCs; clients may read history.
 drop policy if exists "Users can register their own devices" on public.yufa_account_devices;
 drop policy if exists "Users can update their own device history" on public.yufa_account_devices;
