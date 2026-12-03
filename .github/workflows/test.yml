@@ -4,19 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      deploy_production:
-        description: 'Set true only after explicit production-release approval.'
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   test:
+    name: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -37,96 +33,3 @@ jobs:
           name: YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
           if-no-files-found: error
-
-  deploy-production:
-    needs: test
-    # Serialize production releases; never cancel a deployment already in progress.
-    concurrency:
-      group: yufa-finance-production
-      cancel-in-progress: false
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout verified source
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Stage production static assets
-        run: |
-          rm -rf dist node_modules
-          mkdir -p dist/vendor
-          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
-          cp -R brand cloud icons storage dist/
-      - name: Install pinned Supabase browser SDK
-        run: npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.119.2 chart.js@4.4.4
-      - name: Bundle all browser libraries as same-origin assets
-        run: |
-          set -euo pipefail
-          test -s node_modules/@supabase/supabase-js/dist/umd/supabase.js
-          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
-          test -s node_modules/chart.js/dist/chart.umd.js
-          cp node_modules/chart.js/dist/chart.umd.js dist/vendor/chart.umd.js
-          curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
-          test -s dist/vendor/supabase.js
-          test -s dist/vendor/chart.umd.js
-          test -s dist/vendor/tailwind.js
-      - name: Install official Cloudflare Wrangler CLI
-        run: npm install --global wrangler@4
-      - name: Verify deployment credentials
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::GitHub repository secret CLOUDFLARE_API_TOKEN is missing. Add a scoped Workers Scripts Write token in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-      - name: Diagnose Cloudflare token and account access
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-        run: |
-          set -euo pipefail
-          verify=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
-          echo "$verify" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);console.log("Token status:",x.result?.status||"unknown");if(!x.success){console.error("Cloudflare rejected this API token:",JSON.stringify(x.errors));process.exit(1)}})'
-          account=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts?per_page=1")
-          echo "$account" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success){console.error("Token cannot access the configured Cloudflare account:",JSON.stringify(x.errors));process.exit(1)}console.log("Cloudflare account access: confirmed")})'
-      - name: Deploy YUFA Finance production assets
-        run: wrangler deploy --config wrangler.jsonc --message "YUFA Finance 1.4.21 — calendar and investment tracking"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-          CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
-      - name: Verify production HTTP health and homepage
-        shell: bash
-        run: |
-          set -euo pipefail
-          BASE_URL="https://yufa-finance.yufaofficial01.workers.dev"
-          echo "Checking Worker health endpoint..."
-          health=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/healthz")
-          echo "$health"
-          case "$health" in
-            *'"ok":true'*) ;;
-            *) echo "::error::Worker health endpoint returned an unexpected response."; exit 1 ;;
-          esac
-          echo "Checking production homepage..."
-          html=$(curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$BASE_URL/")
-          case "$html" in
-            *"YUFA Finance"*) ;;
-            *) echo "::error::Production homepage did not contain the expected app title."; exit 1 ;;
-          esac
-          echo "Checking same-origin browser libraries..."
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
-            curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
-            echo "  OK: $asset"
-          done
-          echo "Checking same-origin Supabase Auth proxy..."
-          SUPABASE_PUBLIC_KEY=$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')
-          proxy_health=$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
-          unset SUPABASE_PUBLIC_KEY
-          echo "$proxy_health"
-          echo "Checking live gold and silver market-data endpoint..."
-          market_data=$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 "$BASE_URL/market-data/spot")
-          printf '%s' "$market_data" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let x;try{x=JSON.parse(s)}catch(e){console.error("Market endpoint did not return valid JSON");process.exit(1)}for(const metal of ["gold","silver"]){const value=Number(x[metal]?.priceIdrPerGram);if(!(value>0&&Number.isFinite(value))){console.error("Invalid "+metal+" quote:",x[metal]);process.exit(1)}}if(!(Number(x.usdIdr)>0)||!x.fetchedAt){console.error("Market endpoint returned invalid FX or fetch timestamp");process.exit(1)}console.log("Gold and silver spot quotes valid; USD/IDR:",x.usdIdr,"product source date:",x.productSourceDate||"not published")})'
-          echo "Production HTTP, cloud-proxy and live market-data smoke tests passed."
