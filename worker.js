@@ -464,5 +464,44 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  // Cloudflare Cron invokes the Supabase dispatcher even when no browser is open.
+  // The shared cron secret is a Worker secret; never log request headers or payloads.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil((async () => {
+      const cronSecret = String(env.YUFA_AGENDA_CRON_SECRET || "");
+      if (!cronSecret) {
+        console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_worker_secret" }));
+        return;
+      }
+      try {
+        const response = await fetch(SUPABASE_ORIGIN + "/functions/v1/agenda-push-dispatch", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-yufa-cron-secret": cronSecret
+          },
+          body: "{}"
+        });
+        const result = await response.json().catch(() => ({}));
+        console.log(JSON.stringify({
+          event: "yufa_agenda_dispatch",
+          ok: response.ok && result.ok === true,
+          status: response.status,
+          scanned: Number(result.scanned) || 0,
+          sent: Number(result.sent) || 0,
+          skipped: Number(result.skipped) || 0,
+          failed: Number(result.failed) || 0
+        }));
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "yufa_agenda_dispatch",
+          ok: false,
+          reason: "upstream_unavailable",
+          errorType: String(error && error.name || "Error")
+        }));
+      }
+    })());
   }
 };
