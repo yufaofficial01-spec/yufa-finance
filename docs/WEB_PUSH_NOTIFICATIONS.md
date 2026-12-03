@@ -81,3 +81,12 @@ Add them under GitHub repository **Settings → Secrets and variables → Action
 The release sequence is fail-closed: validate all required secrets, link Supabase, apply ordered migrations, set Edge Function secrets, deploy the Edge Function, set the Cloudflare Worker cron secret, inject only the public VAPID key into the built browser config, then deploy the Worker (which activates its one-minute Cron Trigger). Post-deploy checks verify the public key is present and that an unauthenticated dispatcher request receives HTTP 401; the check does not send a test notification.
 
 If any required secret is absent or any step fails, the deployment job stops. The database migration step is additive and preserves legacy sessions during enrollment; financial data is not rewritten.
+
+
+## Read-only production audit — 2026-12-03
+
+- Remote migration history already contains `20261203101055 agenda_web_push_persistence`. Its exact recorded SQL statements were restored to source control as `20261203101055_agenda_web_push_persistence.sql` so local and remote migration histories agree.
+- Production currently has `yufa_push_subscriptions` and `yufa_push_delivery_ledger`; both contain **0 rows**. `yufa_account_devices` contains **12 device records**. Existing device history is preserved.
+- Supabase currently reports **no deployed Edge Functions** for this project.
+- Cloudflare Worker `yufa-finance` currently has **no Cron schedules**. Its listed secret binding is `YUFA_VAPID_PRIVATE_JWK`; do not remove or overwrite it. The new `YUFA_AGENDA_CRON_SECRET` binding is absent.
+- No migration from PR #27 has been applied. This audit performed read-only database queries and made no production schema or financial-data changes.
