@@ -255,6 +255,101 @@ async function _fetchMarketSource(url) {
   return response.text();
 }
 
+
+function jsonResponse(payload, status = 200) {
+  return Response.json(payload, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
+async function sha256Hex(value) {
+  const bytes = new TextEncoder().encode(String(value));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function verifyPushUser(request, env) {
+  const authorization = request.headers.get("Authorization") || "";
+  if (!/^Bearer\s+\S+$/i.test(authorization)) return null;
+  if (!env.SUPABASE_PUBLISHABLE_KEY) throw new Error("PUSH_AUTH_CONFIG_MISSING");
+  const response = await fetch(SUPABASE_ORIGIN + "/auth/v1/user", {
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: authorization },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) return null;
+  const user = await response.json();
+  return user && typeof user.id === "string" ? user : null;
+}
+
+async function pushSubscriptionRoute(request, env, url) {
+  if (url.pathname === "/push/vapid-public-key" && request.method === "GET") {
+    return env.VAPID_PUBLIC_KEY
+      ? jsonResponse({ publicKey: env.VAPID_PUBLIC_KEY })
+      : jsonResponse({ code: "PUSH_NOT_CONFIGURED" }, 503);
+  }
+  if (url.pathname !== "/push/subscriptions") return jsonResponse({ code: "NOT_FOUND" }, 404);
+  if (!["POST", "DELETE"].includes(request.method)) return jsonResponse({ code: "METHOD_NOT_ALLOWED" }, 405);
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_PUBLISHABLE_KEY) {
+    return jsonResponse({ code: "PUSH_BACKEND_NOT_CONFIGURED" }, 503);
+  }
+  let user;
+  try { user = await verifyPushUser(request, env); }
+  catch (_) { return jsonResponse({ code: "PUSH_AUTH_UNAVAILABLE" }, 503); }
+  if (!user) return jsonResponse({ code: "AUTH_REQUIRED" }, 401);
+
+  let body;
+  try { body = await request.json(); }
+  catch (_) { return jsonResponse({ code: "INVALID_JSON" }, 400); }
+
+  const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+  if (!endpoint || endpoint.length > 4096) return jsonResponse({ code: "INVALID_ENDPOINT" }, 400);
+  let parsed;
+  try { parsed = new URL(endpoint); }
+  catch (_) { return jsonResponse({ code: "INVALID_ENDPOINT" }, 400); }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return jsonResponse({ code: "INVALID_ENDPOINT" }, 400);
+  const endpointHash = await sha256Hex(endpoint);
+  const headers = {
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+    "Content-Type": "application/json",
+    Accept: "application/json"
+  };
+  const restUrl = SUPABASE_ORIGIN + "/rest/v1/yufa_push_subscriptions";
+  try {
+    if (request.method === "DELETE") {
+      const query = "?user_id=eq." + encodeURIComponent(user.id) + "&endpoint_hash=eq." + endpointHash;
+      const response = await fetch(restUrl + query, { method: "DELETE", headers: { ...headers, Prefer: "return=minimal" } });
+      if (!response.ok) return jsonResponse({ code: "SUBSCRIPTION_DELETE_FAILED" }, 502);
+      return jsonResponse({ ok: true });
+    }
+    const subscription = body.subscription && typeof body.subscription === "object" ? body.subscription : body;
+    const keys = subscription.keys || {};
+    if (subscription.endpoint !== endpoint || typeof keys.p256dh !== "string" || typeof keys.auth !== "string" ||
+        !keys.p256dh || !keys.auth || keys.p256dh.length > 256 || keys.auth.length > 256) {
+      return jsonResponse({ code: "INVALID_SUBSCRIPTION" }, 400);
+    }
+    const row = {
+      user_id: user.id,
+      endpoint,
+      endpoint_hash: endpointHash,
+      p256dh: keys.p256dh,
+      auth_secret: keys.auth,
+      expiration_time: Number.isFinite(subscription.expirationTime) ? new Date(subscription.expirationTime).toISOString() : null,
+      device_label: String(body.deviceLabel || "").slice(0, 100) || null,
+      updated_at: new Date().toISOString(),
+      last_seen_at: new Date().toISOString()
+    };
+    const response = await fetch(restUrl + "?on_conflict=endpoint_hash", {
+      method: "POST",
+      headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(row),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) return jsonResponse({ code: "SUBSCRIPTION_SAVE_FAILED" }, 502);
+    return jsonResponse({ ok: true });
+  } catch (_) {
+    return jsonResponse({ code: "PUSH_STORAGE_UNAVAILABLE" }, 503);
+  }
+}
+
 function closeSocket(socket, event) {
   if (!socket || socket.readyState > 1) return;
   const code = Number(event && event.code);
@@ -284,6 +379,10 @@ function bridgeWebSockets(serverSocket, upstreamSocket) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/push/")) {
+      return pushSubscriptionRoute(request, env, url);
+    }
 
     if (url.pathname === "/healthz") {
       return Response.json({
