@@ -1,0 +1,110 @@
+name: Deploy YUFA agenda reminders to isolated staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_agenda_staging:
+        description: "Deploy the agenda Web Push Worker to the isolated staging hostname."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-agenda-staging:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_agenda_staging == true && github.ref == 'refs/heads/feat/agenda-web-push-reminders'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the agenda reminder branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate required credentials without printing values
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing GitHub Actions secret CLOUDFLARE_API_TOKEN."; exit 1; }
+          test -n "$SUPABASE_DEV_SERVICE_ROLE_KEY" || { echo "::error::Missing GitHub Actions secret SUPABASE_DEV_SERVICE_ROLE_KEY. Add the service_role secret from the yufa-finance-dev project."; exit 1; }
+
+      - name: Install Worker dependencies and Wrangler
+        run: npm install --no-save --no-package-lock --ignore-scripts wrangler@4
+
+      - name: Stage application assets
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist/vendor
+          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
+          cp -R brand cloud icons storage dist/
+
+      - name: Deploy isolated staging Worker without Cron
+        run: npx wrangler deploy --config wrangler.agenda-staging.jsonc --message "YUFA agenda Web Push staging"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
+
+      - name: Generate a dedicated staging VAPID key pair
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+          const pub = publicKey.export({ format: 'jwk' });
+          const priv = privateKey.export({ format: 'jwk' });
+          const publicKeyBytes = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')]);
+          const output = [
+            'VAPID_PUBLIC_KEY=' + publicKeyBytes.toString('base64url'),
+            'VAPID_PRIVATE_KEY=' + Buffer.from(priv.d, 'base64url').toString('base64url')
+          ].join('\n') + '\n';
+          fs.writeFileSync(process.env.RUNNER_TEMP + '/yufa-staging-vapid.env', output, { mode: 0o600 });
+          NODE
+
+      - name: Bind development Supabase and staging VAPID secrets
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          SUPABASE_DEV_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DEV_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/yufa-staging-vapid.env"
+          printf '%s' "$SUPABASE_DEV_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config wrangler.agenda-staging.jsonc
+          printf '%s' "$VAPID_PUBLIC_KEY" | npx wrangler secret put VAPID_PUBLIC_KEY --config wrangler.agenda-staging.jsonc
+          printf '%s' "$VAPID_PRIVATE_KEY" | npx wrangler secret put VAPID_PRIVATE_KEY --config wrangler.agenda-staging.jsonc
+          unset SUPABASE_DEV_SERVICE_ROLE_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
+          rm -f "$RUNNER_TEMP/yufa-staging-vapid.env"
+
+      - name: Enable one-minute Cron only after all secrets are installed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -X PUT \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '[{"cron":"* * * * *"}]' \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/yufa-finance-agenda-staging/schedules" \
+            -o "$RUNNER_TEMP/yufa-cron-result.json"
+          node -e 'const x=require(process.env.RUNNER_TEMP+"/yufa-cron-result.json");if(!x.success||!x.result?.schedules?.some(s=>s.cron==="* * * * *"))process.exit(1);console.log("Staging Cron trigger verified.")'
+
+      - name: Verify staging Worker and public VAPID endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://yufa-finance-agenda-staging.yufaofficial01.workers.dev"
+          curl --fail --silent --show-error "$BASE_URL/healthz" -o "$RUNNER_TEMP/yufa-staging-health.json"
+          node -e 'const x=require(process.env.RUNNER_TEMP+"/yufa-staging-health.json");if(x.ok!==true)process.exit(1);console.log("Staging Worker health: OK.")'
+          curl --fail --silent --show-error "$BASE_URL/push/vapid-public-key" -o "$RUNNER_TEMP/yufa-staging-vapid-public.json"
+          node -e 'const x=require(process.env.RUNNER_TEMP+"/yufa-staging-vapid-public.json");if(typeof x.publicKey!=="string"||x.publicKey.length<80)process.exit(1);console.log("Staging VAPID public endpoint: OK.")'
