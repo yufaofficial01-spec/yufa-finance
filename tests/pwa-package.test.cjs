@@ -67,6 +67,7 @@ console.log('pwa-network-reliability: same-origin assets, API proxy, and cache b
 
 const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
 assert.match(pagesWorkflow, /cp worker\.js dist\/_worker\.js/);
+assert.match(pagesWorkflow, /cp agenda-reminders\.mjs dist\/agenda-reminders\.mjs/);
 assert.match(pagesWorkflow, /vendor\/supabase\.js/);
 assert.match(pagesWorkflow, /supabase\/auth\/v1\/health/);
 
