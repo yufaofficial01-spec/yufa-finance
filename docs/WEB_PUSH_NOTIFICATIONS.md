@@ -62,3 +62,21 @@ iOS/iPadOS Web Push requires an eligible Home Screen web app on a supported OS v
 - Subscriptions with invalid or expired endpoints are deactivated.
 - Disabling notifications in app settings prevents new reminder sends.
 - Push bodies contain the agenda title and start time only; free-form notes are intentionally omitted from lock-screen previews.
+
+## Automated production release gates
+
+The GitHub Actions deployment job runs only from `main`, after the complete test job passes. Before changing production, it requires these repository Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN` — scoped to Workers Scripts Write and Workers Secrets Write for the configured account.
+- `SUPABASE_ACCESS_TOKEN` — Supabase personal access token with project deployment access.
+- `SUPABASE_DB_PASSWORD` — database password for the linked project.
+- `YUFA_AGENDA_CRON_SECRET` — high-entropy shared secret; use the same value for the Edge Function and Worker.
+- `YUFA_VAPID_PUBLIC_KEY` — public VAPID key.
+- `YUFA_VAPID_PRIVATE_KEY` — private VAPID key; stored only as an Actions secret and Supabase Edge Function secret.
+- `YUFA_VAPID_SUBJECT` — valid contact URI, normally a `mailto:` URI.
+
+Add them under GitHub repository **Settings → Secrets and variables → Actions**. Never commit them or send them in chat.
+
+The release sequence is fail-closed: validate all required secrets, link Supabase, apply ordered migrations, set Edge Function secrets, deploy the Edge Function, set the Cloudflare Worker cron secret, inject only the public VAPID key into the built browser config, then deploy the Worker (which activates its one-minute Cron Trigger). Post-deploy checks verify the public key is present and that an unauthenticated dispatcher request receives HTTP 401; the check does not send a test notification.
+
+If any required secret is absent or any step fails, the deployment job stops. The database migration step is additive and preserves legacy sessions during enrollment; financial data is not rewritten.
