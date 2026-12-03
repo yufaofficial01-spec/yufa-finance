@@ -1045,14 +1045,23 @@
         const pushSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
         pushSection.appendChild(el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Notifikasi Agenda'));
         pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'));
+        pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'iPhone/iPad: tambahkan YUFA Finance ke Layar Utama, buka dari ikon Home Screen, lalu izinkan notifikasi. Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.'));
         const pushStatus = el('p', { className: 'mt-2 text-[10px] text-yufa-secondary', role: 'status' }, '');
         const pushButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Aktifkan notifikasi agenda di perangkat ini');
         const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
         const vapidPublicKey = String(view?.YUFA_SUPABASE_CONFIG?.pushVapidPublicKey || '').trim();
         const pushAvailable = !!(view && view.navigator && view.navigator.serviceWorker && view.Notification && view.PushManager);
+        const userAgent = String(view?.navigator?.userAgent || '');
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+          (view?.navigator?.platform === 'MacIntel' && Number(view?.navigator?.maxTouchPoints || 0) > 1);
+        const isStandalone = !!(view?.navigator?.standalone ||
+          view?.matchMedia?.('(display-mode: standalone)')?.matches);
         if (!pushAvailable) {
           pushButton.disabled = true;
           pushStatus.textContent = 'Browser atau perangkat ini belum mendukung Web Push.';
+        } else if (isAppleMobile && !isStandalone) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Buka menu Bagikan Safari, pilih Tambahkan ke Layar Utama, lalu buka YUFA Finance dari ikon Home Screen.';
         } else if (!vapidPublicKey) {
           pushButton.disabled = true;
           pushStatus.textContent = 'Konfigurasi push server belum selesai. Tombol akan aktif setelah konfigurasi administrator.';
