@@ -17,6 +17,15 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+function constantTimeEqual(left: string, right: string): boolean {
+  if (!left || !right || left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    mismatch |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return mismatch === 0;
+}
+
 function localDateTimeToUtc(date: string, time: string, timeZone: string): Date | null {
   const dateMatch = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const timeMatch = time.match(/^(\d{2}):(\d{2})$/);
@@ -56,7 +65,7 @@ async function sha256(value: string): Promise<string> {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
   const cronSecret = Deno.env.get("YUFA_AGENDA_CRON_SECRET") || "";
-  if (!cronSecret || req.headers.get("x-yufa-cron-secret") !== cronSecret) return json({ error: "UNAUTHORIZED" }, 401);
+  if (!constantTimeEqual(cronSecret, req.headers.get("x-yufa-cron-secret") || "")) return json({ error: "UNAUTHORIZED" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
