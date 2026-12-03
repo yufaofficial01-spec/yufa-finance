@@ -6,10 +6,10 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
 const testSource = source
-  .replace(/^import \\{ buildPushPayload \} from ["']@block65\\/webcrypto-web-push["'];\\s*/m,
-    'const buildPushPayload = async () => ({ method: "POST" });\\n')
-  .replace(/^import \\{ getDueAgendaReminders \} from ["']\\.\\/agenda-reminders\\.mjs["'];\\s*/m,
-    'const getDueAgendaReminders = () => [];\\n');
+  .replace('import { buildPushPayload } from "@block65/webcrypto-web-push";',
+    'const buildPushPayload = async () => ({ method: "POST" });')
+  .replace('import { getDueAgendaReminders } from "./agenda-reminders.mjs";',
+    'const getDueAgendaReminders = () => [];');
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
 
 test('same-origin Supabase proxy forwards allowed API paths to the fixed project origin', async () => {
