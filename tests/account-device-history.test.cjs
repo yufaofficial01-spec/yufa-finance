@@ -45,4 +45,10 @@ assert.match(cloudSaveMigration, /REVISION_CONFLICT/);
 assert.match(securityMigration, /legacy_session_cutoff/);
 assert.ok(securityMigration.includes('s.created_at < ('));
 assert.ok(securityMigration.includes("revoked.status = 'revoked'"));
-console.log('account-device-history: 22 assertions passed');
+
+assert.match(panel, /function stopDeviceSessionCheck\(\)/);
+assert.match(panel, /function startDeviceSessionCheck\(\)/);
+assert.match(panel, /scheduleDeviceSessionCheck\(30000\)/);
+assert.match(panel, /deviceSessionCheckVisibilityHandler/);
+assert.match(panel, /await refreshSession\(\)/);
+console.log('account-device-history: per-device revocation and active-session revalidation assertions passed');
