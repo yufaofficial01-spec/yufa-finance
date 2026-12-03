@@ -863,11 +863,29 @@
         }
         syncStatus.textContent = '';
         intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
-        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
-          Promise.resolve().then(() => cloud.registerCurrentDevice()).catch((error) => { if (options.onError) options.onError(error); });
+          try {
+            await cloud.registerCurrentDevice();
+            deviceSessionReady = true;
+          } catch (error) {
+            if (options.onError) options.onError(error);
+            if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
+              try { await cloud.signOut(); } catch (_) {}
+              sessionActive = false;
+              form.hidden = false;
+              nav.hidden = false;
+              logout.hidden = true;
+              syncArea.hidden = true;
+              intro.textContent = 'Akses perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi untuk mendaftarkan sesi baru.';
+              if (typeof options.onSessionChange === 'function') options.onSessionChange(false, null);
+              return;
+            }
+            syncStatus.textContent = 'Mode lokal aktif. Sesi perangkat akan diverifikasi kembali saat koneksi tersedia; sinkronisasi cloud ditahan.';
+          }
         }
-        if (signedIn && !recoveryActive) {
+        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        if (signedIn && !recoveryActive && deviceSessionReady) {
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
@@ -984,6 +1002,27 @@
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, String(device.device_type || '—') + ' · ' + String(device.browser || '—') + ' · ' + String(device.operating_system || '—')));
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Pertama login: ' + formatDeviceDate(device.first_seen_at)));
               card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir login: ' + formatDeviceDate(device.last_seen_at)));
+              const revoked = String(device.status || 'active') === 'revoked';
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: akses dicabut' : 'Status: aktif'));
+              if (!revoked && typeof cloud.revokeDevice === 'function') {
+                const revokeButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, device.is_current ? 'Keluar dari perangkat ini' : 'Keluarkan perangkat ini');
+                revokeButton.addEventListener('click', async () => {
+                  const confirmed = doc.defaultView && doc.defaultView.confirm
+                    ? doc.defaultView.confirm('Cabut akses perangkat ini? Perangkat tersebut harus masuk kembali menggunakan email dan kata sandi. Data keuangan tidak akan dihapus.')
+                    : false;
+                  if (!confirmed) return;
+                  revokeButton.disabled = true;
+                  try {
+                    await cloud.revokeDevice(device.device_id);
+                    if (!device.is_current) await loadDeviceHistory();
+                  } catch (error) {
+                    revokeButton.disabled = false;
+                    if (options.onError) options.onError(error);
+                    deviceList.appendChild(el('p', { className: 'mt-2 text-[10px] text-yufa-danger', role: 'alert' }, 'Pencabutan perangkat gagal. Coba kembali setelah koneksi stabil.'));
+                  }
+                });
+                card.appendChild(revokeButton);
+              }
               deviceList.appendChild(card);
             });
           } catch (error) {
