@@ -40,5 +40,5 @@ assert.match(migration, /revoke all on public\.yufa_agenda_reminder_deliveries f
 assert.match(migration, /grant all on public\.yufa_agenda_reminder_deliveries to service_role/i);
 assert.match(config, /pushVapidPublicKey: ''/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance', message,/);
-assert.match(html, /Pemasukan berhasil dicatat:/);
+assert.match(html, /transactionTypeLabel \+ ' berhasil dicatat: '/);
 console.log('push-notifications: all source-level assertions passed');
