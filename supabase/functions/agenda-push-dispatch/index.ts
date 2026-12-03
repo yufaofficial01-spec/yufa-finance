@@ -7,11 +7,34 @@ type Agenda = {
   title?: string;
   date?: string;
   time?: string;
-  note?: string;
   timeZone?: string;
   isCancelled?: boolean;
   cancelled?: boolean;
   status?: string;
+};
+
+type AgendaCandidate = {
+  user_id: string;
+  agenda: Agenda | null;
+  notifications_enabled: boolean;
+};
+
+type StoredSubscription = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  endpoint_hash: string;
+  p256dh: string;
+  auth_secret: string;
+  device_id: string;
+};
+
+type DeliveryKey = {
+  user_id: string;
+  agenda_id: string;
+  reminder_kind: "30_MINUTES" | "AT_START";
+  scheduled_for: string;
+  endpoint_hash: string;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -65,6 +88,90 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function fetchAllAgendaCandidates(db: ReturnType<typeof createClient>): Promise<AgendaCandidate[]> {
+  const rows: AgendaCandidate[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_agenda_push_candidates")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as AgendaCandidate[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function fetchAllSubscriptions(db: ReturnType<typeof createClient>): Promise<StoredSubscription[]> {
+  const rows: StoredSubscription[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.from("yufa_push_subscriptions")
+      .select("id,user_id,endpoint,endpoint_hash,p256dh,auth_secret,device_id")
+      .eq("is_active", true)
+      .not("device_id", "is", null)
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as StoredSubscription[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function claimDelivery(
+  db: ReturnType<typeof createClient>,
+  key: DeliveryKey,
+  now: number,
+): Promise<string | null> {
+  const lookup = await db.from("yufa_push_delivery_ledger")
+    .select("id,status,attempt_count,updated_at")
+    .eq("user_id", key.user_id)
+    .eq("agenda_id", key.agenda_id)
+    .eq("reminder_kind", key.reminder_kind)
+    .eq("scheduled_for", key.scheduled_for)
+    .eq("endpoint_hash", key.endpoint_hash)
+    .maybeSingle();
+  if (lookup.error) throw lookup.error;
+
+  const updatedAt = new Date(now).toISOString();
+  if (!lookup.data) {
+    const inserted = await db.from("yufa_push_delivery_ledger")
+      .insert({ ...key, status: "pending", attempt_count: 1, updated_at: updatedAt })
+      .select("id")
+      .maybeSingle();
+    if (inserted.error) {
+      if (inserted.error.code === "23505") return null;
+      throw inserted.error;
+    }
+    return inserted.data?.id ? String(inserted.data.id) : null;
+  }
+
+  const existing = lookup.data as { id: string; status: string; attempt_count: number; updated_at: string };
+  const attempts = Number(existing.attempt_count || 0);
+  if (existing.status === "sent" || existing.status === "expired" || attempts >= 5) return null;
+
+  const patch = {
+    status: "pending",
+    attempt_count: attempts + 1,
+    last_error_code: null,
+    updated_at: updatedAt,
+  };
+  let update = db.from("yufa_push_delivery_ledger").update(patch).eq("id", existing.id);
+  if (existing.status === "failed") {
+    update = update.eq("status", "failed");
+  } else if (existing.status === "pending") {
+    update = update.eq("status", "pending").lt("updated_at", new Date(now - 90000).toISOString());
+  } else {
+    return null;
+  }
+  const claimed = await update.select("id").maybeSingle();
+  if (claimed.error) throw claimed.error;
+  return claimed.data?.id ? String(claimed.data.id) : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
   const cronSecret = Deno.env.get("YUFA_AGENDA_CRON_SECRET") || "";
@@ -82,54 +189,42 @@ Deno.serve(async (req: Request) => {
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const now = Date.now();
-  const lookbackMs = 2 * 60 * 1000;
+  // Cron runs once per minute. The extra minute permits recovery of a stale
+  // pending claim after a transient function interruption.
+  const lookbackMs = 3 * 60 * 1000;
   let scanned = 0, sent = 0, skipped = 0, failed = 0;
 
-  const fetchAllRows = async (table: string, columns: string, activeOnly = false) => {
-    const rows: Array<Record<string, unknown>> = [];
-    const pageSize = 1000;
-    const maximumRows = 20000;
-    for (let offset = 0; offset < maximumRows; offset += pageSize) {
-      let query = db.from(table).select(columns).range(offset, offset + pageSize - 1);
-      if (activeOnly) query = query.eq("is_active", true);
-      const { data, error } = await query;
-      if (error) throw error;
-      const page = (data || []) as unknown as Array<Record<string, unknown>>;
-      rows.push(...page);
-      if (page.length < pageSize) return rows;
-    }
-    // Fail closed instead of silently skipping users or subscriptions beyond the cap.
-    throw new Error("PUSH_SCAN_CAP_REACHED");
-  };
-
-  let userRows: Array<Record<string, unknown>>;
-  let subscriptions: Array<Record<string, unknown>>;
+  let agendaRows: AgendaCandidate[];
   try {
-    userRows = await fetchAllRows("yufa_user_data", "user_id,state");
+    agendaRows = await fetchAllAgendaCandidates(db);
   } catch (_) {
     return json({ error: "AGENDA_SCAN_FAILED" }, 503);
   }
+  let subscriptions: StoredSubscription[];
   try {
-    subscriptions = await fetchAllRows("yufa_push_subscriptions", "id,user_id,endpoint,subscription", true);
+    subscriptions = await fetchAllSubscriptions(db);
   } catch (_) {
     return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
   }
 
-  const subscriptionsByUser = new Map<string, Array<{ id: string; endpoint: string; subscription: Record<string, unknown> }>>();
-  for (const row of subscriptions || []) {
-    const userId = String(row.user_id || "");
-    if (!userId) continue;
+  const subscriptionsByUser = new Map<string, StoredSubscription[]>();
+  for (const subscription of subscriptions) {
+    const userId = String(subscription.user_id || "");
+    if (!userId || !/^[a-f0-9]{64}$/.test(String(subscription.endpoint_hash || ""))) continue;
     const list = subscriptionsByUser.get(userId) || [];
-    list.push({ id: String(row.id), endpoint: String(row.endpoint), subscription: row.subscription as Record<string, unknown> });
+    list.push(subscription);
     subscriptionsByUser.set(userId, list);
   }
 
-  for (const row of userRows || []) {
-    const userId = String(row.user_id || "");
-    if (!userId) continue;
-    const state = row.state && typeof row.state === "object" ? row.state as Record<string, unknown> : {};
-    if ((state.settings as Record<string, unknown> | undefined)?.notificationsEnabled === false) continue;
-    const agendas = Array.isArray(state.calendarAgendas) ? state.calendarAgendas as Agenda[] : [];
+  const agendasByUser = new Map<string, Agenda[]>();
+  for (const row of agendaRows) {
+    if (row.notifications_enabled === false || !row.user_id || !row.agenda) continue;
+    const list = agendasByUser.get(String(row.user_id)) || [];
+    list.push(row.agenda);
+    agendasByUser.set(String(row.user_id), list);
+  }
+
+  for (const [userId, agendas] of agendasByUser.entries()) {
     const userSubscriptions = subscriptionsByUser.get(userId) || [];
     if (!userSubscriptions.length) continue;
 
@@ -137,52 +232,67 @@ Deno.serve(async (req: Request) => {
       scanned += 1;
       if (!agenda || !agenda.id || !agenda.title || !agenda.date || !agenda.time) continue;
       if (agenda.isCancelled === true || agenda.cancelled === true ||
-          ["cancelled", "canceled"].includes(String((agenda as Record<string, unknown>).status || "").toLowerCase())) continue;
+          ["cancelled", "canceled"].includes(String(agenda.status || "").toLowerCase())) continue;
       const eventStart = localDateTimeToUtc(String(agenda.date), String(agenda.time),
         String(agenda.timeZone || "Asia/Jakarta"));
       if (!eventStart) continue;
 
       const reminders = [
-        { type: "30_minutes", at: eventStart.getTime() - 30 * 60 * 1000,
+        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000,
           title: "Agenda dimulai 30 menit lagi", body: String(agenda.title) + " · Mulai pukul " + String(agenda.time) },
-        { type: "start", at: eventStart.getTime(),
+        { kind: "AT_START" as const, at: eventStart.getTime(),
           title: "Agenda dimulai sekarang", body: String(agenda.title) + " · Waktu mulai " + String(agenda.time) },
       ];
 
       for (const reminder of reminders) {
         if (reminder.at > now || reminder.at <= now - lookbackMs) continue;
         for (const subscription of userSubscriptions) {
-          const endpointHash = await sha256(subscription.endpoint);
-          const claim = await db.from("yufa_agenda_reminder_deliveries").insert({
+          const deliveryKey: DeliveryKey = {
             user_id: userId,
             agenda_id: String(agenda.id),
-            reminder_type: reminder.type,
+            reminder_kind: reminder.kind,
             scheduled_for: eventStart.toISOString(),
-            endpoint_hash: endpointHash,
-          }).select("id").maybeSingle();
-          if (claim.error) {
-            if (claim.error.code === "23505") { skipped += 1; continue; }
+            endpoint_hash: String(subscription.endpoint_hash),
+          };
+          let deliveryId: string | null;
+          try {
+            deliveryId = await claimDelivery(db, deliveryKey, now);
+          } catch (_) {
             failed += 1;
             continue;
           }
-          if (!claim.data?.id) { skipped += 1; continue; }
+          if (!deliveryId) { skipped += 1; continue; }
 
           const payload = {
             title: reminder.title,
             body: reminder.body,
-            // Lock-screen previews stay minimal; do not expose free-form agenda notes.
-            tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.type,
+            // Lock-screen previews stay minimal; free-form notes are never sent.
+            tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.kind,
             url: "./",
           };
           try {
-            await webpush.sendNotification(subscription.subscription, JSON.stringify(payload), {
+            const pushSubscription = {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
+            };
+            await webpush.sendNotification(pushSubscription, JSON.stringify(payload), {
               TTL: 3600,
               urgency: "high",
             });
+            const marked = await db.from("yufa_push_delivery_ledger")
+              .update({ status: "sent", sent_at: new Date().toISOString(), last_error_code: null, updated_at: new Date().toISOString() })
+              .eq("id", deliveryId);
+            if (marked.error) { failed += 1; continue; }
             sent += 1;
           } catch (error) {
-            await db.from("yufa_agenda_reminder_deliveries").delete().eq("id", claim.data.id);
             const statusCode = Number((error as { statusCode?: number }).statusCode || 0);
+            await db.from("yufa_push_delivery_ledger")
+              .update({
+                status: "failed",
+                last_error_code: statusCode ? "HTTP_" + statusCode : "PUSH_SEND_FAILED",
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", deliveryId);
             if (statusCode === 404 || statusCode === 410) {
               await db.from("yufa_push_subscriptions")
                 .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
