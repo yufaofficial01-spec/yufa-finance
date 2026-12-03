@@ -1,6 +1,6 @@
 # YUFA Finance Web Push setup
 
-The installed PWA receives agenda reminders from a server-side dispatcher. Browser timers are not used for closed-app delivery.
+The installed PWA receives agenda reminders from a server-side dispatcher. Browser timers are not used for closed-app delivery. The dispatcher reads only the minimum agenda fields through a restricted database function; it never receives the complete financial-state document.
 
 ## Secret placement
 
@@ -33,11 +33,12 @@ Cloudflare Cron runs at minute granularity. The reminder delivery target is ther
 
 Apply migrations in order:
 
-1. `20261203120000_yufa_web_push_agenda_reminders.sql`
-2. `20261203130000_yufa_device_session_revocation.sql`
-3. `20261203140000_yufa_guard_current_cloud_save_rpc.sql`
+1. `20261203101055_agenda_web_push_persistence.sql` — original additive baseline, already present in production migration history and restored to source control from the recorded migration statements.
+2. `20261203120000_yufa_web_push_agenda_reminders.sql` — extends the existing subscription and delivery-ledger tables with device binding, endpoint-specific idempotency, service-role grants, and a least-privilege agenda-only RPC. It does not create parallel push tables or grant the dispatcher broad SELECT access to financial state.
+3. `20261203130000_yufa_device_session_revocation.sql` — adds device-session enforcement and per-device revocation while preserving pre-migration Auth sessions during gradual enrollment; explicitly revoked sessions do not receive this compatibility fallback. It also restricts each push subscription to its owning active device session.
+4. `20261203140000_yufa_guard_current_cloud_save_rpc.sql` — guards the four-argument cloud-save RPC used by the current app.
 
-The first migration creates per-device push subscriptions and the idempotent delivery ledger. The second migration adds device-session enforcement and per-device revocation while preserving pre-migration Auth sessions during gradual device enrollment; explicitly revoked sessions do not receive this compatibility fallback. The third migration guards the four-argument cloud-save RPC used by the current app. These migrations do not rewrite financial records.
+These migrations are additive and do not rewrite financial records.
 
 Deploy `agenda-push-dispatch` with gateway JWT verification disabled **only because** the function validates `x-yufa-cron-secret` itself. Keep that secret mandatory; an empty or missing secret must fail closed.
 
@@ -57,7 +58,7 @@ iOS/iPadOS Web Push requires an eligible Home Screen web app on a supported OS v
 - A valid agenda with a start time receives reminders 30 minutes before and at its start time.
 - Agenda records store an IANA timezone. Older records without a timezone default to `Asia/Jakarta`.
 - The dispatcher scans once per minute; delivery is minute-precision.
-- A unique delivery key prevents duplicate sends to the same endpoint for the same agenda reminder and start time.
+- The existing delivery ledger tracks status and attempts; its idempotency key is extended to prevent duplicate sends to the same endpoint for the same agenda reminder and start time.
 - Changing an agenda's date or time changes the reminder key. Deleted or cancelled agendas are skipped.
 - Subscriptions with invalid or expired endpoints are deactivated.
 - Disabling notifications in app settings prevents new reminder sends.
