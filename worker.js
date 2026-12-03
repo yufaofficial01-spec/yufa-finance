@@ -557,7 +557,9 @@ async function runAgendaReminderCron(env, now = Date.now()) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runAgendaReminderCron(env, controller.scheduledTime || Date.now()));
+    ctx.waitUntil(runAgendaReminderCron(env, controller.scheduledTime || Date.now()).catch((error) => {
+      console.error("YUFA agenda push cron failed:", String(error && error.message || error));
+    }));
   },
 
   async fetch(request, env) {
