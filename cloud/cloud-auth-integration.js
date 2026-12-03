@@ -61,5 +61,15 @@
     if (!mounted || typeof mounted.mountAdminTools !== 'function') return Promise.resolve(false);
     return Promise.resolve(mounted.mountAdminTools(target));
   }
-  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, mountAccountTools, mountAdminTools });
+  async function getAccessToken() {
+    if (!client || !client.auth || typeof client.auth.getSession !== 'function') {
+      throw new Error('Akun belum siap.');
+    }
+    const result = await client.auth.getSession();
+    if (result.error) throw result.error;
+    const token = result.data && result.data.session && result.data.session.access_token;
+    if (!token) throw new Error('Silakan masuk ke akun YUFA Finance terlebih dahulu.');
+    return token;
+  }
+  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, mountAccountTools, mountAdminTools, getAccessToken });
 })(typeof window !== 'undefined' ? window : globalThis);
