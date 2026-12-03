@@ -50,10 +50,12 @@ test('metal wallet market value is grams multiplied by spot price adjusted for p
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
-    getTodayDateString: () => '2026-12-01',
+    getTodayDateString: () => new Date().toISOString().slice(0, 10),
     Date
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const currentQuoteDate = new Date().toISOString().slice(0, 10);
+  const currentQuoteTimestamp = new Date().toISOString();
   const state = {
     wallets: [
       { id: 'gold', name: 'Emas Spot', type: 'investment', investmentMetal: 'gold', investmentSource:'spot', investmentBrand:'gold-spot', investmentProduct:'reference', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
@@ -162,13 +164,13 @@ test('gold wallets use the selected brand current buyback quote while silver rem
       { id:'silver', name:'Silver 925', type:'investment', investmentMetal:'silver', investmentBrand:'silver-925', investmentGrams:10, investmentPurity:925 }
     ],
     investmentQuotes: {
-      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T00:00:00.000Z' },
-      silver:{ priceIdrPerGram:50000, updatedAt:'2026-12-01T10:00:00.000Z' },
-      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:'2026-12-01', updatedAt:'2026-12-01T10:00:00.000Z' }]
+      gold:{ priceIdrPerGram:2500000, updatedAt:currentQuoteTimestamp },
+      silver:{ priceIdrPerGram:50000, updatedAt:currentQuoteTimestamp },
+      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:currentQuoteDate, updatedAt:currentQuoteTimestamp }]
     },
     transactions:[]
   };
-  const result = context.calculateNetWorth({ state, asOf:'2026-12-01' });
+  const result = context.calculateNetWorth({ state, asOf:currentQuoteDate });
   assert.equal(result.wallets.find(wallet => wallet.id === 'gold').balance, 4400000);
   assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
   state.investmentQuotes.products[0].sourceDateIso = '2026-08-10';
