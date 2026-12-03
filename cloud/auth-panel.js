@@ -84,6 +84,8 @@
     let remotePullTimer = null;
     let remotePullBusy = false;
     let remoteVisibilityHandler = null;
+    let remoteFocusHandler = null;
+    let remotePageShowHandler = null;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -333,7 +335,11 @@
       unsubscribeRemote = null;
       if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
       if (remoteVisibilityHandler) doc.removeEventListener('visibilitychange', remoteVisibilityHandler);
+      if (remoteFocusHandler && doc.defaultView) doc.defaultView.removeEventListener('focus', remoteFocusHandler);
+      if (remotePageShowHandler && doc.defaultView) doc.defaultView.removeEventListener('pageshow', remotePageShowHandler);
       remoteVisibilityHandler = null;
+      remoteFocusHandler = null;
+      remotePageShowHandler = null;
       onlineHandler = null;
       autoSyncRevision = null;
       lastObservedSignature = null;
@@ -400,7 +406,7 @@
         remotePollTimer = null;
         await pullRemoteSnapshot();
         scheduleRemotePoll();
-      }, 15000);
+      }, 5000);
     }
     async function startRemoteSync() {
       if (!autoSyncEnabled) return;
@@ -426,8 +432,15 @@
         remoteVisibilityHandler = () => {
           if (!doc.hidden) scheduleRemotePull(100);
         };
+        remoteFocusHandler = () => scheduleRemotePull(100);
+        remotePageShowHandler = () => scheduleRemotePull(100);
         doc.addEventListener('visibilitychange', remoteVisibilityHandler);
+        doc.defaultView.addEventListener('focus', remoteFocusHandler);
+        doc.defaultView.addEventListener('pageshow', remotePageShowHandler);
       }
+      // Reconcile immediately after login/subscription setup; do not wait for
+      // the first polling interval or a Realtime notification to arrive.
+      scheduleRemotePull(0);
       scheduleRemotePoll();
     }
     async function enableAutoSync() {
