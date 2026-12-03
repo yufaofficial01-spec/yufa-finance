@@ -83,6 +83,8 @@ jobs:
 
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
+      - name: Install pinned Worker runtime dependencies
+        run: npm install --no-save --no-package-lock --ignore-scripts
 
       - name: Verify deployment credentials
         env:
