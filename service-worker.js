@@ -95,9 +95,50 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch (_) {
+      payload = { body: event.data ? event.data.text() : '' };
+    }
+
+    const title = typeof payload.title === 'string' && payload.title.trim()
+      ? payload.title.trim().slice(0, 100)
+      : 'YUFA Finance';
+    const body = typeof payload.body === 'string'
+      ? payload.body.trim().slice(0, 240)
+      : 'Anda memiliki pengingat agenda.';
+    const rawUrl = typeof payload.url === 'string' ? payload.url : './';
+    let safeUrl = './';
+    try {
+      const parsed = new URL(rawUrl, self.location.origin);
+      if (parsed.origin === self.location.origin) safeUrl = parsed.pathname + parsed.search + parsed.hash;
+    } catch (_) { /* Keep same-origin default destination. */ }
+
+    const tag = typeof payload.tag === 'string'
+      ? payload.tag.replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 120)
+      : '';
+    await self.registration.showNotification(title, {
+      body,
+      icon: './icons/yufa-icon-192.png',
+      badge: './icons/yufa-icon-192.png',
+      tag: tag || undefined,
+      renotify: false,
+      data: { url: safeUrl, kind: typeof payload.kind === 'string' ? payload.kind : 'agenda' }
+    });
+  })());
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = new URL((event.notification.data && event.notification.data.url) || './', self.location.origin).href;
+  const rawTarget = (event.notification.data && event.notification.data.url) || './';
+  let targetUrl = new URL('./', self.location.origin).href;
+  try {
+    const parsedTarget = new URL(rawTarget, self.location.origin);
+    if (parsedTarget.origin === self.location.origin) targetUrl = parsedTarget.href;
+  } catch (_) { /* Keep the same-origin app root. */ }
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
     const existing = clients.find((client) => client.url.startsWith(self.location.origin) && typeof client.focus === 'function');
     if (existing) return existing.focus();
