@@ -28,8 +28,20 @@ alter table public.yufa_device_sessions enable row level security;
 revoke all on public.yufa_device_sessions from anon, authenticated;
 grant all on public.yufa_device_sessions to service_role;
 
--- A session is trusted only when the signed JWT session_id maps to an active
--- device session AND the corresponding Supabase Auth session still exists.
+-- Preserve sessions that predate this migration while the new client enrolls them.
+-- New Auth sessions must be explicitly registered to a device before accessing cloud data.
+create table if not exists private.yufa_device_session_policy (
+  singleton boolean primary key default true check (singleton),
+  legacy_session_cutoff timestamptz not null default pg_catalog.now()
+);
+insert into private.yufa_device_session_policy(singleton)
+values (true)
+on conflict (singleton) do nothing;
+revoke all on private.yufa_device_session_policy from public, anon, authenticated;
+
+-- A session is trusted when it is active in the device registry, or is a
+-- pre-migration legacy session not yet enrolled. Explicitly revoked sessions
+-- never receive the legacy fallback.
 create or replace function private.yufa_current_device_session_active()
 returns boolean
 language sql
@@ -42,14 +54,34 @@ as $function$
     and nullif((select auth.jwt() ->> 'session_id'), '') is not null
     and exists (
       select 1
-      from public.yufa_device_sessions ds
-      join auth.sessions s
-        on s.id = ds.session_id
-       and s.user_id = ds.user_id
-      where ds.user_id = (select auth.uid())
-        and ds.session_id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
-        and ds.status = 'active'
+      from auth.sessions s
+      where s.id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+        and s.user_id = (select auth.uid())
         and (s.not_after is null or s.not_after > pg_catalog.now())
+        and not exists (
+          select 1
+          from public.yufa_device_sessions revoked
+          where revoked.session_id = s.id
+            and revoked.status = 'revoked'
+        )
+        and (
+          exists (
+            select 1
+            from public.yufa_device_sessions ds
+            join public.yufa_account_devices d
+              on d.user_id = ds.user_id
+             and d.device_id = ds.device_id
+            where ds.session_id = s.id
+              and ds.user_id = s.user_id
+              and ds.status = 'active'
+              and d.status = 'active'
+          )
+          or s.created_at < (
+            select policy.legacy_session_cutoff
+            from private.yufa_device_session_policy policy
+            where policy.singleton = true
+          )
+        )
     );
 $function$;
 
