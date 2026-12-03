@@ -2112,7 +2112,7 @@
 
       layer.appendChild(toastEl);
       if (variant === 'success' && typeof window.YUFA_NOTIFY_DEVICE === 'function') {
-        Promise.resolve(window.YUFA_NOTIFY_DEVICE('YUFA Finance', 'Aktivitas keuangan berhasil disimpan.', 'yufa-activity-' + toastId)).catch(() => {});
+        Promise.resolve(window.YUFA_NOTIFY_DEVICE('YUFA Finance', message, 'yufa-activity-' + toastId)).catch(() => {});
       }
       return toastId;
     }
@@ -6246,7 +6246,19 @@
         closeModal('transaction-saved');
         renderTransactionManagementPanel(); renderWalletManagementPanel();
         triggerHapticFeedback('success');
-        showToast(tx?'Transaksi berhasil diperbarui.':'Transaksi berhasil dicatat.','success');
+        const stateAfterSave = getState();
+        const sourceWallet = (stateAfterSave.wallets || []).find(wallet => String(wallet.id) === String(payload.walletId));
+        const destinationWallet = (stateAfterSave.wallets || []).find(wallet => String(wallet.id) === String(payload.toWalletId));
+        const activityType = payload.type === 'income' ? 'Pemasukan' : payload.type === 'expense' ? 'Pengeluaran' : 'Transfer antar dompet';
+        const activityDetails = [
+          formatRupiah(Number(payload.amount) || 0),
+          payload.category || null,
+          payload.note ? 'Keterangan: ' + payload.note : 'Tanpa keterangan',
+          payload.date ? 'Tanggal: ' + formatDateID(payload.date) : null,
+          payload.type === 'income' ? (sourceWallet ? 'Sumber: ' + sourceWallet.name : null) : (sourceWallet ? 'Dari: ' + sourceWallet.name : null),
+          payload.type === 'transfer' && destinationWallet ? 'Ke: ' + destinationWallet.name : null
+        ].filter(Boolean).join(' · ');
+        showToast(activityType + (tx ? ' diperbarui' : ' dicatat') + ' · ' + activityDetails, 'success');
       });
       refreshFields();
     }
@@ -6259,7 +6271,11 @@
       const result = deleteTransaction(transactionId);
       if (!result.ok) return showToast(result.error,'error');
       renderTransactionManagementPanel(); renderWalletManagementPanel();
-      showToast('Transaksi dihapus dan saldo diperbarui.','success');
+      const deletedState = getState();
+      const deletedWallet = (deletedState.wallets || []).find(wallet => String(wallet.id) === String(tx.walletId));
+      const deletedType = tx.type === 'income' ? 'pemasukan' : tx.type === 'expense' ? 'pengeluaran' : 'transfer antar dompet';
+      const deletedDetails = [formatRupiah(Number(tx.amount) || 0), tx.category || null, tx.note ? 'Keterangan: ' + tx.note : 'Tanpa keterangan', deletedWallet ? 'Dompet: ' + deletedWallet.name : null].filter(Boolean).join(' · ');
+      showToast('Transaksi ' + deletedType + ' dihapus · ' + deletedDetails + ' · saldo diperbarui.', 'success');
     }
 
     function runStage7AutomatedTests() {
@@ -8291,7 +8307,7 @@
       renderTransactionManagementPanel();renderWalletManagementPanel();renderSmartPastePanel();
       const out=document.getElementById('stage12-save-result');
       if(out)out.textContent=`Berhasil ${savedIds.size} transaksi.${failures.length?' Gagal: '+failures.join(' | '):''}`;
-      showToast(`${savedIds.size} transaksi berhasil disimpan${failures.length?`; ${failures.length} gagal`:''}.`,'success');
+      showToast(`${savedIds.size} transaksi disimpan · pemasukan ${formatRupiah(summary.income)} · pengeluaran ${formatRupiah(summary.expense)}${failures.length?`; ${failures.length} gagal`:''}.`,'success');
     }
     // QA entry point: explicit invocation only; never runs on app startup.
     // Protect live app state, storage, and temporary Smart Paste drafts.
