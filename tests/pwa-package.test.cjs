@@ -51,7 +51,7 @@ assert.doesNotMatch(config, /supabase\.co/);
 const wranglerConfig = JSON.parse(wrangler);
 assert.deepEqual(wranglerConfig.assets.run_worker_first, ['/healthz', '/supabase/*', '/market-data/*']);
 assert.deepEqual(wranglerConfig.triggers && wranglerConfig.triggers.crons, ['* * * * *']);
-const workerSource = read('worker.js');
+const workerSource = worker;
 assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
 assert.match(workerSource, /YUFA_AGENDA_CRON_SECRET/);
 assert.match(workerSource, /functions\/v1\/agenda-push-dispatch/);
