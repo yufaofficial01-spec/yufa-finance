@@ -1,67 +1,112 @@
--- Server-managed Web Push subscriptions and idempotent agenda reminder deliveries.
--- This migration adds notification metadata only; existing financial rows are untouched.
+-- Extend the existing production Web Push persistence schema additively.
+-- Production already has yufa_push_subscriptions and yufa_push_delivery_ledger
+-- from 20261203101055_agenda_web_push_persistence. Never create parallel tables.
 
-create table if not exists public.yufa_push_subscriptions (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  endpoint text not null unique check (char_length(endpoint) between 1 and 2048),
-  device_id text not null check (char_length(device_id) between 32 and 64),
-  p256dh text not null check (char_length(p256dh) between 1 and 256),
-  auth text not null check (char_length(auth) between 1 and 256),
-  subscription jsonb not null check (jsonb_typeof(subscription) = 'object'),
-  is_active boolean not null default true,
-  revoked_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint yufa_push_subscriptions_device_fk
-    foreign key (user_id, device_id)
-    references public.yufa_account_devices(user_id, device_id)
-    on delete cascade
-);
+alter table public.yufa_push_subscriptions
+  add column if not exists device_id text,
+  add column if not exists is_active boolean not null default true,
+  add column if not exists revoked_at timestamptz;
+
+do $block$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_constraint
+    where conrelid = 'public.yufa_push_subscriptions'::regclass
+      and conname = 'yufa_push_subscriptions_device_fk'
+  ) then
+    alter table public.yufa_push_subscriptions
+      add constraint yufa_push_subscriptions_device_fk
+      foreign key (user_id, device_id)
+      references public.yufa_account_devices(user_id, device_id)
+      on delete cascade;
+  end if;
+end;
+$block$;
+
+create index if not exists yufa_push_subscriptions_user_device_active_idx
+  on public.yufa_push_subscriptions(user_id, device_id)
+  where is_active = true;
+
+-- Keep one idempotency record per reminder and per device endpoint.
+-- Existing legacy ledger rows are retained with a neutral endpoint hash.
+alter table public.yufa_push_delivery_ledger
+  add column if not exists endpoint_hash text;
+
+update public.yufa_push_delivery_ledger
+set endpoint_hash = pg_catalog.repeat('0', 64)
+where endpoint_hash is null;
+
+alter table public.yufa_push_delivery_ledger
+  alter column endpoint_hash set not null;
+
+do $block$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_constraint
+    where conrelid = 'public.yufa_push_delivery_ledger'::regclass
+      and conname = 'yufa_push_delivery_ledger_endpoint_hash_check'
+  ) then
+    alter table public.yufa_push_delivery_ledger
+      add constraint yufa_push_delivery_ledger_endpoint_hash_check
+      check (endpoint_hash ~ '^[a-f0-9]{64}$');
+  end if;
+end;
+$block$;
+
+alter table public.yufa_push_delivery_ledger
+  drop constraint if exists yufa_push_delivery_ledger_idempotency_key;
+
+create unique index if not exists yufa_push_delivery_ledger_idempotency_key
+  on public.yufa_push_delivery_ledger(user_id, agenda_id, reminder_kind, scheduled_for, endpoint_hash);
+
+create index if not exists yufa_push_delivery_ledger_due_idx
+  on public.yufa_push_delivery_ledger(status, scheduled_for);
 
 alter table public.yufa_push_subscriptions enable row level security;
-
-drop policy if exists "Users can read their own push subscriptions" on public.yufa_push_subscriptions;
-create policy "Users can read their own push subscriptions"
-  on public.yufa_push_subscriptions for select to authenticated
-  using ((select auth.uid()) = user_id);
-
-drop policy if exists "Users can register their own push subscriptions" on public.yufa_push_subscriptions;
-create policy "Users can register their own push subscriptions"
-  on public.yufa_push_subscriptions for insert to authenticated
-  with check ((select auth.uid()) = user_id);
-
-drop policy if exists "Users can update their own push subscriptions" on public.yufa_push_subscriptions;
-create policy "Users can update their own push subscriptions"
-  on public.yufa_push_subscriptions for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
-
-drop policy if exists "Users can remove their own push subscriptions" on public.yufa_push_subscriptions;
-create policy "Users can remove their own push subscriptions"
-  on public.yufa_push_subscriptions for delete to authenticated
-  using ((select auth.uid()) = user_id);
+alter table public.yufa_push_delivery_ledger enable row level security;
 
 revoke all on public.yufa_push_subscriptions from anon;
-grant select, insert, update, delete on public.yufa_push_subscriptions to authenticated;
+revoke all on public.yufa_push_delivery_ledger from public, anon, authenticated;
+grant select, insert, update, delete on public.yufa_push_subscriptions to authenticated, service_role;
+grant select, insert, update, delete on public.yufa_push_delivery_ledger to service_role;
 
-create index if not exists yufa_push_subscriptions_user_idx
-  on public.yufa_push_subscriptions (user_id);
+-- Expose only the minimum agenda fields required by the trusted dispatcher.
+-- The Edge Function must never receive the user's complete financial state.
+create or replace function public.yufa_get_agenda_push_candidates()
+returns table (
+  user_id uuid,
+  agenda jsonb,
+  notifications_enabled boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select
+    d.user_id,
+    pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+      'id', a.value ->> 'id',
+      'title', a.value ->> 'title',
+      'date', a.value ->> 'date',
+      'time', a.value ->> 'time',
+      'timeZone', coalesce(a.value ->> 'timeZone', 'Asia/Jakarta'),
+      'isCancelled', a.value -> 'isCancelled',
+      'cancelled', a.value -> 'cancelled',
+      'status', a.value ->> 'status'
+    )) as agenda,
+    coalesce(d.state #> '{settings,notificationsEnabled}' <> 'false'::jsonb, true)
+      as notifications_enabled
+  from public.yufa_user_data d
+  cross join lateral pg_catalog.jsonb_array_elements(
+    case
+      when pg_catalog.jsonb_typeof(d.state -> 'calendarAgendas') = 'array'
+        then d.state -> 'calendarAgendas'
+      else '[]'::jsonb
+    end
+  ) as a(value)
+  where pg_catalog.jsonb_typeof(d.state) = 'object';
+$function$;
 
-create table if not exists public.yufa_agenda_reminder_deliveries (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  agenda_id text not null check (char_length(agenda_id) between 1 and 160),
-  reminder_type text not null check (reminder_type in ('30_minutes', 'start')),
-  scheduled_for timestamptz not null,
-  endpoint_hash text not null check (endpoint_hash ~ '^[a-f0-9]{64}$'),
-  delivered_at timestamptz not null default now(),
-  unique (user_id, agenda_id, reminder_type, scheduled_for, endpoint_hash)
-);
-
-alter table public.yufa_agenda_reminder_deliveries enable row level security;
-revoke all on public.yufa_agenda_reminder_deliveries from anon, authenticated;
-grant all on public.yufa_agenda_reminder_deliveries to service_role;
-
-create index if not exists yufa_agenda_reminder_deliveries_scheduled_idx
-  on public.yufa_agenda_reminder_deliveries (scheduled_for desc);
+revoke all on function public.yufa_get_agenda_push_candidates() from public, anon, authenticated;
+grant execute on function public.yufa_get_agenda_push_candidates() to service_role;
