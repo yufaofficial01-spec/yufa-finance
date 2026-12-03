@@ -1974,7 +1974,7 @@
         const registration = await navigator.serviceWorker.ready;
         if (!registration || typeof registration.showNotification !== 'function') return false;
         await registration.showNotification(String(title || 'YUFA Finance'), {
-          body: String(body || 'Aktivitas keuangan berhasil disimpan.'),
+          body: String(body || 'Ada aktivitas baru di YUFA Finance.'),
           tag: String(tag || 'yufa-finance-activity'),
           icon: './icons/yufa-icon-192.png',
           badge: './icons/yufa-icon-192.png',
@@ -2112,7 +2112,7 @@
 
       layer.appendChild(toastEl);
       if (variant === 'success' && typeof window.YUFA_NOTIFY_DEVICE === 'function') {
-        Promise.resolve(window.YUFA_NOTIFY_DEVICE('YUFA Finance', 'Aktivitas keuangan berhasil disimpan.', 'yufa-activity-' + toastId)).catch(() => {});
+        Promise.resolve(window.YUFA_NOTIFY_DEVICE('YUFA Finance', message, 'yufa-activity-' + toastId)).catch(() => {});
       }
       return toastId;
     }
@@ -6246,7 +6246,20 @@
         closeModal('transaction-saved');
         renderTransactionManagementPanel(); renderWalletManagementPanel();
         triggerHapticFeedback('success');
-        showToast(tx?'Transaksi berhasil diperbarui.':'Transaksi berhasil dicatat.','success');
+        const savedTransaction = result.transaction || getState().transactions.find(item => String(item.id) === String(tx?.id || result.transactionId || ''));
+        const latestState = getState();
+        const sourceWallet = latestState.wallets.find(wallet => String(wallet.id) === String(savedTransaction?.walletId || payload.walletId));
+        const targetWallet = latestState.wallets.find(wallet => String(wallet.id) === String(savedTransaction?.toWalletId || payload.toWalletId));
+        const transactionTypeLabel = kind === 'income' ? 'Pemasukan' : kind === 'expense' ? 'Pengeluaran' : 'Transfer';
+        const transactionDetails = [
+          formatRupiah(savedTransaction?.amount ?? payload.amount),
+          savedTransaction?.category || payload.category,
+          sourceWallet ? 'Dari: ' + sourceWallet.name : '',
+          kind === 'transfer' && targetWallet ? 'Ke: ' + targetWallet.name : '',
+          savedTransaction?.note || payload.note ? 'Catatan: ' + (savedTransaction?.note || payload.note) : '',
+          kind === 'transfer' && Number(savedTransaction?.adminFee ?? payload.adminFee) > 0 ? 'Biaya admin: ' + formatRupiah(savedTransaction?.adminFee ?? payload.adminFee) : ''
+        ].filter(Boolean).join(' · ');
+        showToast((tx ? transactionTypeLabel + ' berhasil diperbarui: ' : transactionTypeLabel + ' berhasil dicatat: ') + transactionDetails,'success');
       });
       refreshFields();
     }
@@ -6259,7 +6272,8 @@
       const result = deleteTransaction(transactionId);
       if (!result.ok) return showToast(result.error,'error');
       renderTransactionManagementPanel(); renderWalletManagementPanel();
-      showToast('Transaksi dihapus dan saldo diperbarui.','success');
+      const deletedWallet = getState().wallets.find(wallet => String(wallet.id) === String(tx.walletId));
+      showToast('Transaksi dihapus: ' + (tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer') + ' ' + formatRupiah(tx.amount) + ' · ' + String(tx.category || 'Tanpa kategori') + (deletedWallet ? ' · Dompet: ' + deletedWallet.name : '') + ' · ' + formatDateID(tx.date) + '. Saldo diperbarui.','success');
     }
 
     function runStage7AutomatedTests() {
