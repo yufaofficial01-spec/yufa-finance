@@ -35,8 +35,9 @@ Apply migrations in order:
 
 1. `20261203120000_yufa_web_push_agenda_reminders.sql`
 2. `20261203130000_yufa_device_session_revocation.sql`
+3. `20261203140000_yufa_guard_current_cloud_save_rpc.sql`
 
-The first migration creates per-device push subscriptions and the idempotent delivery ledger. The second migration adds device-session enforcement and per-device revocation. Both are additive and do not rewrite financial records.
+The first migration creates per-device push subscriptions and the idempotent delivery ledger. The second migration adds device-session enforcement and per-device revocation while preserving pre-migration Auth sessions during gradual device enrollment; explicitly revoked sessions do not receive this compatibility fallback. The third migration guards the four-argument cloud-save RPC used by the current app. These migrations do not rewrite financial records.
 
 Deploy `agenda-push-dispatch` with gateway JWT verification disabled **only because** the function validates `x-yufa-cron-secret` itself. Keep that secret mandatory; an empty or missing secret must fail closed.
 
