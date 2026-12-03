@@ -52,6 +52,14 @@ assert.ok(wrangler.includes('"run_worker_first": ["/healthz", "/supabase/*", "/m
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
+assert.match(worker, /buildPushPayload/);
+assert.match(worker, /async scheduled\(controller, env, ctx\)/);
+assert.match(worker, /runAgendaReminderCron/);
+assert.match(worker, /yufa_push_delivery_ledger/);
+assert.match(worker, /allowedPushHost/);
+assert.match(wrangler, /"\* \* \* \* \*"/);
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.equal(packageJson.dependencies['@block65/webcrypto-web-push'], '2.0.0');
 assert.match(workflow, /chart\.js@4\.4\.4/);
 assert.match(workflow, /cdn\.tailwindcss\.com\/3\.4\.17/);
 assert.match(workflow, /supabase\/auth\/v1\/health/);
