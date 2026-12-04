@@ -19,94 +19,106 @@ on:
   workflow_dispatch:
     inputs:
       deploy_fallback:
-        description: 'Set true to deploy the Pages production hostname.'
+        description: 'Set true to verify and publish the Pages production hostname.'
         required: true
         type: boolean
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: yufa-finance-pages-production
   cancel-in-progress: false
 
 jobs:
-  deploy-pages-production:
+  publish-pages-push-config:
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - name: Checkout verified source
         uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: 22
+          ref: main
+          fetch-depth: 0
 
-      - name: Verify required production secrets
+      - name: Verify public VAPID key and prepare Pages config
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
           YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is missing."; exit 1; }
-          if [[ ! "$YUFA_VAPID_PUBLIC_KEY" =~ ^[A-Za-z0-9_-]{80,100}$ ]]; then
-            echo "::error::YUFA_VAPID_PUBLIC_KEY is missing or malformed."
+          node <<'NODE'
+          const fs = require('node:fs');
+          const key = process.env.YUFA_VAPID_PUBLIC_KEY || '';
+          if (!/^[A-Za-z0-9_-]{80,100}$/.test(key)) {
+            throw new Error('YUFA_VAPID_PUBLIC_KEY is missing or malformed.');
+          }
+          const decoded = Buffer.from(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4), 'base64');
+          if (decoded.length !== 65 || decoded[0] !== 4) {
+            throw new Error('YUFA_VAPID_PUBLIC_KEY must be a valid uncompressed P-256 public key.');
+          }
+          const path = 'cloud/supabase-config.js';
+          const source = fs.readFileSync(path, 'utf8');
+          const assignment = /pushVapidPublicKey:\s*(['"])([^'"]*)\1/g;
+          const matches = [...source.matchAll(assignment)];
+          if (matches.length !== 1) throw new Error('Expected exactly one pushVapidPublicKey assignment.');
+          if (matches[0][2] && matches[0][2] !== key) {
+            throw new Error('Existing browser VAPID public key differs from the configured production key.');
+          }
+          const updated = source.replace(assignment, 'pushVapidPublicKey: ' + JSON.stringify(key));
+          fs.writeFileSync(path, updated);
+          console.log(matches[0][2] ? 'Existing public VAPID key verified.' : 'Public VAPID key prepared for the Pages browser bundle.');
+          NODE
+
+      - name: Publish public browser config when it changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cloud/supabase-config.js
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(config): publish public VAPID key for Pages"
+            git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+            git push origin HEAD:main
+          else
+            echo "Public VAPID config is already current; no source commit required."
+          fi
+          echo "PAGES_RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Verify Pages publishes the exact commit with working Push configuration
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
+          PAGES_BASE_URL: https://yufa-finance-access.pages.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_sha="$PAGES_RELEASE_SHA"
+          vapid_ok="false"
+          actual=""
+          for attempt in $(seq 1 36); do
+            info="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/build-info.json" 2>/dev/null || true)"
+            actual="$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch(_){}})' || true)"
+            config="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/cloud/supabase-config.js" 2>/dev/null || true)"
+            vapid_ok="$(printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=s.match(/pushVapidPublicKey:\s*"([^"]+)"/);process.stdout.write(m&&m[1]===process.env.YUFA_VAPID_PUBLIC_KEY?"true":"false")})' || true)"
+            if [ "$actual" = "$release_sha" ] && [ "$vapid_ok" = "true" ]; then
+              echo "Pages is serving the exact release with a verified public Push key."
+              break
+            fi
+            echo "Waiting for Pages release ($attempt/36); current commit: ${actual:-not available}; Push config: $vapid_ok"
+            sleep 10
+          done
+          if [ "$actual" != "$release_sha" ] || [ "$vapid_ok" != "true" ]; then
+            echo "::error::Pages did not publish the exact commit and valid Push configuration within 6 minutes."
             exit 1
           fi
-          echo "Required Pages deployment credentials are present."
-
-      - name: Persist public VAPID key in Pages production build environment
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          payload="$RUNNER_TEMP/yufa-pages-env.json"
-          trap 'rm -f "$payload"' EXIT
-          node -e 'const fs=require("node:fs");const key=process.env.YUFA_VAPID_PUBLIC_KEY;const decoded=Buffer.from(key.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-key.length%4)%4),"base64");if(decoded.length!==65||decoded[0]!==4)throw new Error("Invalid VAPID P-256 public key");fs.writeFileSync(process.argv[1],JSON.stringify({deployment_configs:{production:{env_vars:{YUFA_VAPID_PUBLIC_KEY:{type:"plain_text",value:key}}}}}))' "$payload"
-          response="$(curl --fail --silent --show-error --request PATCH \
-            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data-binary "@$payload" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/yufa-finance-access")"
-          printf '%s' "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success){console.error("Cloudflare Pages project configuration update failed:",JSON.stringify(x.errors||[]));process.exit(1)}const value=x.result?.deployment_configs?.production?.env_vars?.YUFA_VAPID_PUBLIC_KEY?.value;if(value!==process.env.YUFA_VAPID_PUBLIC_KEY){console.error("Cloudflare Pages did not confirm the expected public VAPID build variable.");process.exit(1)}console.log("Cloudflare Pages production build variable configured and verified.")})'
-
-      - name: Build Pages bundle with validated VAPID configuration
-        env:
-          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
-        run: bash scripts/build-pages.sh
-
-      - name: Install official Cloudflare Wrangler CLI
-        run: npm install --global wrangler@4
-
-      - name: Deploy Pages production assets
-        run: wrangler pages deploy ./dist --project-name=yufa-finance-access --branch=main --commit-hash="$GITHUB_SHA" --commit-dirty=false
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-          CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
-
-      - name: Verify exact Pages release and Push configuration
-        env:
-          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          BASE_URL="https://yufa-finance-access.pages.dev"
-          info="$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/build-info.json")"
-          printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.commit!==process.env.GITHUB_SHA){console.error("Pages is not serving the exact source commit.");process.exit(1)}console.log("Pages source commit verified.")})'
-          config="$(curl --fail --silent --show-error --location "$BASE_URL/cloud/supabase-config.js")"
-          printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const expected=process.env.YUFA_VAPID_PUBLIC_KEY;const match=s.match(/pushVapidPublicKey:\s*["\x27]([^"\x27]+)["\x27]/);if(!match||match[1]!==expected){console.error("Live Pages VAPID public-key verification failed.");process.exit(1)}console.log("Live Pages VAPID public key verified without exposing its value.")})'
-          health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$BASE_URL/healthz")"
+          health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGES_BASE_URL/healthz")"
           printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.ok!==true)process.exit(1);console.log("Pages Worker health verified.")})'
           for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js service-worker.js; do
-            curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
+            curl --fail --silent --show-error --location "$PAGES_BASE_URL/$asset" -o /dev/null
             echo "OK: $asset"
           done
