@@ -1,4 +1,4 @@
-# YUFA Finance Cloudflare Pages Primary Policy
+# YUFA Finance Cloudflare Workers Production Policy
 
 **Status:** Adopted  
 **Effective date:** 2026-12-04  
@@ -6,67 +6,60 @@
 
 ## 1. Platform decision
 
-Cloudflare Pages is the canonical production platform and the primary target for all YUFA Finance application changes. The production Pages project is:
+Cloudflare Workers with Static Assets is the sole canonical production deployment target.
 
-- Project: `yufa-finance-access`
-- Production hostname: `https://yufa-finance-access.pages.dev`
+- Worker: `yufa-finance`
+- Production URL: `https://yufa-finance.yufaofficial01.workers.dev`
+- Account workers.dev subdomain: `yufaofficial01`
+- Configuration: `wrangler.jsonc`
+- Static asset output: `dist`
 - Production branch: `main`
-- Build command: `bash scripts/build-pages.sh`
-- Build output: `dist`
 
-Pages is the production source of truth for the application experience used across desktop, iPhone/iPad, and Android devices.
+The `workers.dev` hostname is assigned and operated by Cloudflare. The account controls its Worker name and deployment, but does not own or administer the parent `workers.dev` DNS zone. DNS records or custom domains cannot be created beneath that parent hostname.
 
-## 2. Pages-first change rule
+## 2. Workers-first release rule
 
 For every future application change:
 
-1. Inspect and modify the Pages production source/build path first.
-2. Run the relevant automated tests against the Pages build output and Pages Functions behavior.
-3. Deploy from the protected, verified `main` branch through the Pages Git integration.
-4. Verify the live Pages production deployment, not merely a local build or a skipped preview.
-5. Confirm that the production deployment corresponds to the intended `main` commit and that critical routes, assets, authentication, cloud sync, and PWA behavior work.
-6. Treat a change as incomplete until the Pages production deployment has been verified.
+1. Inspect and modify the Workers production source/build path first.
+2. Run automated tests and the Wrangler dry-run build.
+3. Deploy only from verified `main` after required checks pass.
+4. Verify the live Worker URL, `/healthz`, homepage, browser assets, same-origin Supabase proxy, and critical application APIs.
+5. Treat a change as incomplete until the exact production Worker deployment is verified.
+6. Keep one canonical production hostname and one source of truth.
 
-Do not independently release an application feature to a separate Workers application and assume Pages has inherited it.
+Do not deploy application changes to Pages as a parallel or competing production release.
 
-## 3. Workers relationship
+## 3. Pages fallback
 
-Cloudflare Workers is not the canonical application deployment target. Existing Workers code, APIs, or deployment workflows may be inspected as compatibility references or retained when required by Pages Functions/runtime architecture. They must not become a competing source of truth for the user-facing application.
+The existing Pages project may remain temporarily available as a migration/diagnostic fallback. Its workflow is manual-only and must never deploy automatically on a push to `main`. Do not delete the Pages project until Workers has passed device, network, authentication, data-integrity, and rollback acceptance.
 
-Do not make unrelated Workers application changes as part of routine feature work. If a backend/runtime change is technically required for Pages to operate, document why it is required, preserve the Pages-first implementation and release path, and verify the complete behavior through the Pages production hostname.
+## 4. Cellular-network limitations
 
-Where Pages Functions use the Workers runtime internally, that implementation detail does not change the deployment authority: Pages remains the production platform.
+Both Pages and Workers are Cloudflare edge services. A successful Wi-Fi test does not prove cellular reachability. The `workers.dev` parent zone is Cloudflare-managed; YUFA Finance cannot change its DNS or override filtering imposed by an ISP. If a carrier filters the Cloudflare IP prefixes or the `workers.dev` hostname, changing Worker application code cannot force the carrier to pass the traffic.
 
-## 4. Parity and device/network acceptance
+Network diagnosis must distinguish DNS resolution, TCP/TLS connection, HTTP response, and application/API failures. A failed connection with no Cloudflare response headers may indicate that traffic never reached Cloudflare. Record actual device, carrier, timestamp, DNS result, HTTP status, and CF-Ray when available.
 
-The goal is consistent functionality through the Pages production hostname across supported devices and network types. Acceptance checks must include:
-
-- Desktop browser over Wi-Fi and, where practical, a mobile hotspot/cellular connection.
-- iPhone/iPad Safari and installed PWA behavior.
-- Android browser and installed PWA behavior.
-- Authentication, account hydration, financial data persistence, cloud synchronization, and offline/online recovery.
-- Service worker registration, cache update behavior, and web push capability where configured.
-
-Wi-Fi versus cellular availability is not inherently a Pages-only capability; both Pages and Workers are Cloudflare edge-hosted services. Pages is selected here as the canonical product/deployment target by project decision. Actual cellular reachability must be verified against the Pages production hostname and the user's carrier/network conditions.
+Do not claim that XL blocks all `workers.dev` traffic without device-level DNS and route evidence. Do not claim the issue is fixed until the user's XL device can load the production URL and complete authentication and data hydration.
 
 ## 5. Data safety and release controls
 
-- Preserve all existing production financial records.
+- Preserve all production financial records.
 - Never clear, reset, truncate, or overwrite production data as a deployment shortcut.
-- Never place Supabase service-role keys, private VAPID keys, or other server secrets in browser assets or source control.
-- Public browser configuration (including the VAPID public key) may be delivered to the client only after format and environment validation.
-- A failed build, missing required configuration, failed test, or unverified Pages production deployment is a release blocker.
-- Rollback and deployment operations must not be treated as database rollback.
+- Never expose Supabase service-role keys, private VAPID keys, or other server secrets in browser assets or source control.
+- Preserve backup-before-restore, revision checks, and conflict handling.
+- A failed build, missing required configuration, failed test, or unverified production deployment is a release blocker.
+- Rollback of Worker code must not be treated as database rollback.
 
 ## 6. Required release record
 
 For each production change, record:
 
-- Git commit SHA deployed to Pages.
-- Pages deployment ID and environment.
+- Git commit SHA and Worker version/deployment ID.
 - Build and automated-test results.
-- Live production health and critical asset checks.
-- Device/network checks relevant to the changed feature.
-- Known limitations or blocked external configuration.
+- Live health and critical asset checks.
+- Authentication, cloud hydration, and sync checks.
+- Device/network checks, including Wi-Fi and cellular.
+- Known limitations or external carrier blocks.
 
-**Binding project rule:** Pages first, Pages production verified, then consider the work complete.
+**Binding project rule:** Workers first, one production hostname, production verification required before declaring completion.
