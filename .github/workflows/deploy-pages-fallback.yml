@@ -59,7 +59,8 @@ jobs:
           console.log(matches[0][2] ? 'Existing public VAPID key verified.' : 'Public VAPID key prepared for the Pages browser bundle.');
           NODE
 
-      - name: Publish public browser config when it changes
+      - name: Publish public browser config through a protected-branch PR
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -71,13 +72,18 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "chore(config): publish public VAPID key for Pages"
             git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-            git push origin HEAD:main
+            branch="chore/pages-public-vapid-$GITHUB_RUN_ID"
+            git push origin "HEAD:refs/heads/$branch"
+            echo "branch=$branch" >> "$GITHUB_OUTPUT"
+            echo "Public browser config committed to $branch; it must enter main through a PR."
           else
+            echo "branch=" >> "$GITHUB_OUTPUT"
             echo "Public VAPID config is already current; no source commit required."
+            echo "PAGES_RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           fi
-          echo "PAGES_RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Verify Pages publishes the exact commit with working Push configuration
+        if: steps.publish.outputs.branch == ''
         env:
           YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
           PAGES_BASE_URL: https://yufa-finance-access.pages.dev
