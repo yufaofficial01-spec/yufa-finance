@@ -113,6 +113,7 @@
       const options = input.redirectTo ? { emailRedirectTo: input.redirectTo } : undefined;
       const result = await client.auth.signUp({ email: input.email, password: input.password, options });
       if (result.error) throw cloudError('SIGN_UP_FAILED', 'Account registration failed.', result.error);
+      if (result.data && result.data.session) await registerSessionOrFailClosed();
       return result.data;
     }
 
@@ -179,6 +180,25 @@
           response.error);
       }
       return { ok: true, device: response.data };
+    }
+
+    // A newly authenticated session must be bound to a device before the app
+    // can use cloud data. Never report login/signup as successful when that
+    // authorization prerequisite could not be established.
+    async function registerSessionOrFailClosed() {
+      try {
+        const registration = await registerCurrentDevice();
+        if (!registration || registration.ok !== true) {
+          throw cloudError('DEVICE_REGISTRATION_REQUIRED', 'Email harus terverifikasi dan sesi perangkat harus terdaftar sebelum sinkronisasi cloud dapat digunakan.');
+        }
+        return registration;
+      } catch (error) {
+        // If the registration response was lost after the database committed,
+        // revoke that session server-side where possible, then clear local auth.
+        try { await client.rpc('yufa_unregister_current_device_session'); } catch (_) {}
+        try { await client.auth.signOut({ scope: 'local' }); } catch (_) {}
+        throw cloudError('DEVICE_REGISTER_FAILED', 'Login dihentikan karena keamanan sesi perangkat belum dapat diverifikasi. Periksa koneksi lalu masuk kembali.', error);
+      }
     }
 
     async function listMyDevices() {
@@ -279,9 +299,7 @@
         }
         throw cloudError('SIGN_IN_FAILED', lastError.message || 'Login failed.', lastError);
       }
-      if (result && result.data && result.data.session) {
-        try { await registerCurrentDevice(); } catch (_) { /* Device history is best-effort and must never block login. */ }
-      }
+      if (result && result.data && result.data.session) await registerSessionOrFailClosed();
       return result.data;
     }
 
