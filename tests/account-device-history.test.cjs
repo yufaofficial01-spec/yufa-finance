@@ -15,6 +15,10 @@ assert.match(adapter, /async function registerCurrentDevice\(sessionOverride\)/)
 assert.match(adapter, /async function listMyDevices\(\)/);
 assert.match(adapter, /isVerifiedUser\(session\.user\)/);
 assert.match(adapter, /client\.rpc\('yufa_register_device_session'/);
+assert.match(adapter, /client\.auth\.refreshSession\(\)/);
+assert.match(adapter, /AUTH_SESSION_REQUIRED/);
+assert.match(adapter, /deviceRegistrationInFlight/);
+assert.match(adapter, /DEVICE_METADATA_INVALID/);
 assert.match(adapter, /async function revokeDevice\(deviceId\)/);
 assert.match(adapter, /async function removeDeviceFromList\(deviceId\)/);
 assert.match(adapter, /client\.rpc\('yufa_remove_revoked_device_from_list'/);
