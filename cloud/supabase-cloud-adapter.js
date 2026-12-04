@@ -245,6 +245,7 @@
       const platform = String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || '');
       const source = (ua + ' ' + platform).toLowerCase();
       const operatingSystem = /android/.test(source) ? 'Android'
+        : /cros|chrome os/.test(source) ? 'ChromeOS'
         : /iphone|ipad|ipod|ios/.test(source) ? 'iOS'
         : /windows/.test(source) ? 'Windows'
         : /macintosh|mac os/.test(source) ? 'macOS'
@@ -340,6 +341,25 @@
       }
       const digest = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(String(endpoint)));
       return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function getPushSubscriptionStatus(endpoint) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before checking push notifications.');
+      if (!endpoint || typeof endpoint !== 'string') throw cloudError('INVALID_PUSH_SUBSCRIPTION', 'Browser push endpoint is invalid.');
+      const device = getDeviceIdentity();
+      const endpointHash = await hashPushEndpoint(endpoint);
+      const response = await client.from('yufa_push_subscriptions')
+        .select('is_active')
+        .eq('user_id', session.user.id)
+        .eq('device_id', device.device_id)
+        .eq('endpoint_hash', endpointHash)
+        .maybeSingle();
+      if (response.error) throw cloudError('PUSH_SUBSCRIPTION_STATUS_FAILED', 'Tidak dapat memeriksa status langganan Push perangkat.', response.error);
+      return {
+        exists: !!response.data,
+        active: !!(response.data && response.data.is_active === true)
+      };
     }
 
     async function savePushSubscription(subscription) {
@@ -768,7 +788,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
