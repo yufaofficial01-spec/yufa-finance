@@ -26,14 +26,14 @@ if (decoded.length !== 65 || decoded[0] !== 4) {
 }
 const path = 'dist/cloud/supabase-config.js';
 const source = fs.readFileSync(path, 'utf8');
-const placeholder = /pushVapidPublicKey:\\s*''/g;
+const placeholder = /pushVapidPublicKey:\s*''/g;
 const matches = source.match(placeholder) || [];
 if (matches.length !== 1) {
   throw new Error('Expected exactly one empty pushVapidPublicKey placeholder in the Pages config.');
 }
 const updated = source.replace(placeholder, 'pushVapidPublicKey: ' + JSON.stringify(key));
 fs.writeFileSync(path, updated);
-if (!/pushVapidPublicKey:\\s*"[A-Za-z0-9_-]{80,100}"/.test(fs.readFileSync(path, 'utf8'))) {
+if (!/pushVapidPublicKey:\s*"[A-Za-z0-9_-]{80,100}"/.test(fs.readFileSync(path, 'utf8'))) {
   throw new Error('Pages VAPID public-key injection verification failed.');
 }
 NODE
