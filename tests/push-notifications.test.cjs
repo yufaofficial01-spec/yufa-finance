@@ -59,6 +59,7 @@ assert.match(calendar, /timeZone=Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.
 assert.match(calendar, /name="time" type="time" required/);
 assert.match(calendar, /Agenda ditambahkan/);
 assert.match(edge, /YUFA_AGENDA_CRON_SECRET/);
+assert.match(edge, /import \{ localDateTimeToUtc \} from ".\/time\.ts"/);
 assert.match(edge, /30_MINUTES/);
 assert.match(edge, /AT_START/);
 assert.match(edge, /webpush\.sendNotification/);
