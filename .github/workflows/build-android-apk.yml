@@ -1,28 +1,20 @@
-name: Build YUFA Finance Android APK
+name: Optional YUFA Finance Android APK (manual only)
 
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'calendar.js'
-      - 'YUFA_Finance.html'
-      - 'capacitor.config.json'
-      - 'package.json'
-      - 'android-wrapper/**'
-      - 'cloud/**'
-      - 'storage/**'
-      - 'service-worker.js'
-      - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Build APK only when explicitly requested. Routine production releases use PWA."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build-apk:
+    if: inputs.build_apk == true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout YUFA Finance
