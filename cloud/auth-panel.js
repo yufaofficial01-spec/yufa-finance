@@ -1233,26 +1233,135 @@
           const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
           const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
           const binary = view.atob(padded);
-          return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+          const key = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+          if (key.length !== 65 || key[0] !== 4) {
+            throw Object.assign(new Error('Kunci publik Push server tidak valid. Administrator perlu memeriksa konfigurasi VAPID.'), { code: 'INVALID_VAPID_PUBLIC_KEY' });
+          }
+          return key;
         };
+        const setPushTimer = typeof view.setTimeout === 'function' ? view.setTimeout.bind(view) : setTimeout;
+        const clearPushTimer = typeof view.clearTimeout === 'function' ? view.clearTimeout.bind(view) : clearTimeout;
+        const withPushTimeout = (promise, message, timeoutMs) => new Promise((resolve, reject) => {
+          let settled = false;
+          const timer = setPushTimer(() => {
+            if (settled) return;
+            settled = true;
+            reject(Object.assign(new Error(message), { code: 'PUSH_STEP_TIMEOUT' }));
+          }, timeoutMs);
+          Promise.resolve(promise).then((value) => {
+            if (settled) return;
+            settled = true;
+            clearPushTimer(timer);
+            resolve(value);
+          }, (error) => {
+            if (settled) return;
+            settled = true;
+            clearPushTimer(timer);
+            reject(error);
+          });
+        });
+        let permissionRequestPending = false;
         pushButton.addEventListener('click', async () => {
+          if (pushButton.disabled) return;
           pushButton.disabled = true;
-          pushStatus.textContent = 'Meminta izin notifikasi…';
+          pushStatus.textContent = 'Memeriksa dukungan dan izin notifikasi…';
           try {
-            const permission = await view.Notification.requestPermission();
-            if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada pengaturan perangkat.');
-            const registration = await view.navigator.serviceWorker.ready;
-            let subscription = await registration.pushManager.getSubscription();
-            if (!subscription) subscription = await registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: decodeVapidKey(vapidPublicKey)
-            });
-            await cloud.savePushSubscription(subscription.toJSON());
+            let permission = view.Notification.permission;
+            if (permission === 'denied') {
+              throw new Error('Izin notifikasi ditolak. Ubah izin YUFA Finance melalui pengaturan situs/perangkat, lalu muat ulang aplikasi.');
+            }
+            if (permission !== 'granted') {
+              if (permissionRequestPending) {
+                throw new Error('Permintaan izin sebelumnya masih menunggu di browser. Selesaikan atau tutup dialog izin tersebut; jika macet, muat ulang halaman lalu coba lagi.');
+              }
+              // Call requestPermission synchronously inside the click gesture.
+              const permissionPromise = view.Notification.requestPermission();
+              permissionRequestPending = true;
+              Promise.resolve(permissionPromise).then(
+                () => { permissionRequestPending = false; },
+                () => { permissionRequestPending = false; }
+              );
+              pushStatus.textContent = 'Menunggu keputusan izin browser (maksimal 30 detik)…';
+              permission = await withPushTimeout(
+                permissionPromise,
+                'Permintaan izin browser belum selesai dalam 30 detik. Selesaikan/tutup dialog izin atau muat ulang halaman untuk mencoba kembali.',
+                30000
+              );
+            }
+            if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada perangkat ini.');
+
+            pushStatus.textContent = 'Memastikan layanan latar belakang siap…';
+            let registration = await withPushTimeout(
+              view.navigator.serviceWorker.getRegistration(),
+              'Pemeriksaan Service Worker melewati batas waktu 10 detik. Muat ulang aplikasi dan coba lagi.',
+              10000
+            );
+            if (!registration) {
+              registration = await withPushTimeout(
+                view.navigator.serviceWorker.register('./service-worker.js', { scope: './', updateViaCache: 'none' }),
+                'Pendaftaran Service Worker melewati batas waktu 15 detik. Periksa koneksi lalu coba lagi.',
+                15000
+              );
+            }
+            if (!registration || !registration.active) {
+              registration = await withPushTimeout(
+                view.navigator.serviceWorker.ready,
+                'Service Worker belum aktif setelah 20 detik. Muat ulang aplikasi dan coba lagi.',
+                20000
+              );
+            }
+            if (!registration || !registration.pushManager) {
+              throw new Error('Layanan Push perangkat belum tersedia. Pastikan aplikasi dibuka melalui HTTPS dan browser mendukung Web Push.');
+            }
+
+            pushStatus.textContent = 'Memverifikasi perangkat dan sesi akun…';
+            if (typeof cloud.registerCurrentDevice === 'function') {
+              const deviceResult = await withPushTimeout(
+                cloud.registerCurrentDevice(),
+                'Verifikasi perangkat melewati batas waktu 15 detik. Periksa koneksi lalu coba lagi.',
+                15000
+              );
+              if (deviceResult && deviceResult.ok === false) {
+                throw new Error('Perangkat belum dapat diverifikasi. Pastikan email akun sudah terverifikasi dan coba login ulang.');
+              }
+            }
+
+            pushStatus.textContent = 'Memeriksa langganan Push perangkat…';
+            let subscription = await withPushTimeout(
+              registration.pushManager.getSubscription(),
+              'Pemeriksaan langganan Push melewati batas waktu 10 detik.',
+              10000
+            );
+            if (!subscription) {
+              pushStatus.textContent = 'Mendaftarkan perangkat ke layanan Push…';
+              subscription = await withPushTimeout(
+                registration.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: decodeVapidKey(vapidPublicKey)
+                }),
+                'Pendaftaran Push melewati batas waktu 20 detik. Periksa koneksi dan coba lagi.',
+                20000
+              );
+            }
+            if (!subscription || typeof subscription.toJSON !== 'function') {
+              throw new Error('Browser tidak mengembalikan langganan Push yang valid.');
+            }
+
+            pushStatus.textContent = 'Menyimpan langganan secara aman ke akun…';
+            await withPushTimeout(
+              cloud.savePushSubscription(subscription.toJSON()),
+              'Penyimpanan langganan ke server melewati batas waktu 15 detik. Coba lagi; langganan perangkat tidak dihapus.',
+              15000
+            );
             pushStatus.textContent = 'Notifikasi agenda dan aktivitas antarperangkat aktif pada perangkat ini.';
             pushButton.textContent = 'Perbarui langganan notifikasi agenda & aktivitas';
           } catch (error) {
-            pushStatus.textContent = String(error && error.message || 'Notifikasi belum dapat diaktifkan.');
-          } finally { pushButton.disabled = false; }
+            const message = String(error && error.message || 'Notifikasi belum dapat diaktifkan.');
+            pushStatus.textContent = message;
+            if (options.onError && error && error.code !== 'PUSH_STEP_TIMEOUT') options.onError(error);
+          } finally {
+            pushButton.disabled = false;
+          }
         });
         pushSection.appendChild(pushButton);
         pushSection.appendChild(pushStatus);
