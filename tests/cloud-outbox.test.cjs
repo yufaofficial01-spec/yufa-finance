@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 const rows=new Map();
-const store={put(v){rows.set(v.userId,structuredClone(v));return{result:undefined};},delete(k){rows.delete(k);return{result:undefined};},get(k){const req={result:undefined};setImmediate(()=>{req.result=rows.has(k)?structuredClone(rows.get(k)):undefined;if(req.onsuccess)req.onsuccess();});return req;},getAll(){const req={result:undefined};setImmediate(()=>{req.result=[...rows.values()].map(structuredClone);if(req.onsuccess)req.onsuccess();});return req;}};
-global.indexedDB={open(){const req={result:{objectStoreNames:{contains:()=>true},transaction(){const t={objectStore:()=>store};setImmediate(()=>t.oncomplete&&t.oncomplete());return t;},close(){}}};setImmediate(()=>req.onsuccess&&req.onsuccess());return req;}};
+const store={put(v){rows.set(v.userId,structuredClone(v));return{result:undefined};},delete(k){rows.delete(k);return{result:undefined};},get(k){const req={result:undefined};setImmediate(()=>{req.result=rows.has(k)?structuredClone(rows.get(k)):undefined;if(req.onsuccess)req.onsuccess();});return req;},getAll(){const req={result:undefined};setImmediate(()=>{req.result=[...rows.values()].map(v=>structuredClone(v));if(req.onsuccess)req.onsuccess();});return req;}};
+global.indexedDB={open(){const req={result:{objectStoreNames:{contains:()=>true},transaction(){const t={objectStore:()=>store};setImmediate(()=>setImmediate(()=>t.oncomplete&&t.oncomplete()));return t;},close(){}}};setImmediate(()=>req.onsuccess&&req.onsuccess());return req;}};
 const Outbox=require('../storage/cloud-outbox.js');
 (async()=>{
  const doc={state:{wallets:[]},reports:[],onboardingComplete:false,expectedRevision:2};
