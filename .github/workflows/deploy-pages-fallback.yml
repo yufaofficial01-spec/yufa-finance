@@ -1,4 +1,4 @@
-name: Deploy YUFA Finance network fallback
+name: Deploy YUFA Finance Pages production with Push configuration
 
 on:
   push:
@@ -14,11 +14,12 @@ on:
       - "icons/**"
       - "storage/**"
       - "worker.js"
+      - "scripts/build-pages.sh"
       - ".github/workflows/deploy-pages-fallback.yml"
   workflow_dispatch:
     inputs:
       deploy_fallback:
-        description: 'Set true only after explicit fallback-release approval.'
+        description: 'Set true to deploy the Pages production hostname.'
         required: true
         type: boolean
         default: false
@@ -26,12 +27,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: yufa-finance-pages-production
+  cancel-in-progress: false
+
 jobs:
-  deploy-pages-fallback:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main'
+  deploy-pages-production:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout source
+      - name: Checkout verified source
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -39,115 +45,68 @@ jobs:
         with:
           node-version: 22
 
-      - name: Stage the same production app assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf dist node_modules
-          mkdir -p dist/vendor
-          cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
-          cp -R brand cloud icons storage dist/
-          cp worker.js dist/_worker.js
-          test -s dist/index.html
-          test -s dist/manifest.webmanifest
-          test -s dist/service-worker.js
-          test -s dist/_worker.js
-
-      - name: Bundle same-origin browser libraries and Pages proxy
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js@2.119.2 chart.js@4.4.4
-          cp node_modules/@supabase/supabase-js/dist/umd/supabase.js dist/vendor/supabase.js
-          cp node_modules/chart.js/dist/chart.umd.js dist/vendor/chart.umd.js
-          curl --fail --silent --show-error --location https://cdn.tailwindcss.com/3.4.17 -o dist/vendor/tailwind.js
-          test -s dist/vendor/supabase.js
-          test -s dist/vendor/chart.umd.js
-          test -s dist/vendor/tailwind.js
-
-      - name: Check Pages project access
-        id: pages-access
+      - name: Verify required production secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          status=$(curl -sS -o /tmp/pages-project.json -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/yufa-finance-access")
-          if [ "$status" = "200" ]; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Pages fallback deployment skipped: the current Cloudflare token cannot read the Pages project (HTTP $status). Add Pages project permissions to enable this secondary hostname."
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is missing."; exit 1; }
+          if [[ ! "$YUFA_VAPID_PUBLIC_KEY" =~ ^[A-Za-z0-9_-]{80,100}$ ]]; then
+            echo "::error::YUFA_VAPID_PUBLIC_KEY is missing or malformed."
+            exit 1
           fi
+          echo "Required Pages deployment credentials are present."
+
+      - name: Persist public VAPID key in Pages production build environment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload="$RUNNER_TEMP/yufa-pages-env.json"
+          trap 'rm -f "$payload"' EXIT
+          node -e 'const fs=require("node:fs");const key=process.env.YUFA_VAPID_PUBLIC_KEY;const decoded=Buffer.from(key.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-key.length%4)%4),"base64");if(decoded.length!==65||decoded[0]!==4)throw new Error("Invalid VAPID P-256 public key");fs.writeFileSync(process.argv[1],JSON.stringify({deployment_configs:{production:{env_vars:{YUFA_VAPID_PUBLIC_KEY:{type:"plain_text",value:key}}}}}))' "$payload"
+          response="$(curl --fail --silent --show-error --request PATCH \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary "@$payload" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/yufa-finance-access")"
+          printf '%s' "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success){console.error("Cloudflare Pages project configuration update failed:",JSON.stringify(x.errors||[]));process.exit(1)}const value=x.result?.deployment_configs?.production?.env_vars?.YUFA_VAPID_PUBLIC_KEY?.value;if(value!==process.env.YUFA_VAPID_PUBLIC_KEY){console.error("Cloudflare Pages did not confirm the expected public VAPID build variable.");process.exit(1)}console.log("Cloudflare Pages production build variable configured and verified.")})'
+
+      - name: Build Pages bundle with validated VAPID configuration
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
+        run: bash scripts/build-pages.sh
 
       - name: Install official Cloudflare Wrangler CLI
         run: npm install --global wrangler@4
 
-      - name: Verify deployment credentials
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN"
-          verify=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
-          echo "$verify" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.success||x.result?.status!=="active"){console.error("Cloudflare token verification failed");process.exit(1)}console.log("Cloudflare token: active")})'
-
-      - name: Deploy fallback hostname on Pages
-        if: steps.pages-access.outputs.allowed == 'true'
-        run: wrangler pages deploy ./dist --project-name=yufa-finance-access --branch=main
+      - name: Deploy Pages production assets
+        run: wrangler pages deploy ./dist --project-name=yufa-finance-access --branch=main --commit-hash="$GITHUB_SHA" --commit-dirty=false
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
           CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION: "false"
 
-      - name: Verify Pages hostname
-        if: steps.pages-access.outputs.allowed == 'true'
+      - name: Verify exact Pages release and Push configuration
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           BASE_URL="https://yufa-finance-access.pages.dev"
-          html=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/")
-          echo "$html" | grep -qi "YUFA Finance"
-          curl --fail --silent --show-error --location "$BASE_URL/manifest.webmanifest" | grep -q "name"
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
+          info="$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/build-info.json")"
+          printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.commit!==process.env.GITHUB_SHA){console.error("Pages is not serving the exact source commit.");process.exit(1)}console.log("Pages source commit verified.")})'
+          config="$(curl --fail --silent --show-error --location "$BASE_URL/cloud/supabase-config.js")"
+          printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const expected=process.env.YUFA_VAPID_PUBLIC_KEY;const match=s.match(/pushVapidPublicKey:\s*["\x27]([^"\x27]+)["\x27]/);if(!match||match[1]!==expected){console.error("Live Pages VAPID public-key verification failed.");process.exit(1)}console.log("Live Pages VAPID public key verified without exposing its value.")})'
+          health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$BASE_URL/healthz")"
+          printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.ok!==true)process.exit(1);console.log("Pages Worker health verified.")})'
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js service-worker.js; do
             curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
-            echo "  OK: $asset"
+            echo "OK: $asset"
           done
-          SUPABASE_PUBLIC_KEY=$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')
-          proxy_health=$(curl --fail --silent --show-error --location -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
-          unset SUPABASE_PUBLIC_KEY
-          echo "$proxy_health"
-          echo "Pages fallback and same-origin cloud proxy smoke test passed."
-
-      - name: Verify GitHub-connected Pages fallback
-        if: steps.pages-access.outputs.allowed != 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          BASE_URL="https://yufa-finance-access.pages.dev"
-          echo "Checking Pages fallback health endpoint..."
-          health=$(curl --fail --silent --show-error --location --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/healthz")
-          echo "$health"
-          case "$health" in
-            *'"ok":true'*) ;;
-            *) echo "::error::Pages fallback health endpoint returned an unexpected response."; exit 1 ;;
-          esac
-          echo "Checking Pages homepage..."
-          html=$(curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$BASE_URL/")
-          case "$html" in
-            *"YUFA Finance"*) ;;
-            *) echo "::error::Pages fallback homepage did not contain the expected app title."; exit 1 ;;
-          esac
-          echo "Checking same-origin browser libraries on Pages..."
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js; do
-            curl --fail --silent --show-error --location "$BASE_URL/$asset" -o /dev/null
-            echo "  OK: $asset"
-          done
-          SUPABASE_PUBLIC_KEY=$(node -e 'const s=require("fs").readFileSync("cloud/supabase-config.js","utf8");const line=s.split(String.fromCharCode(10)).find(x=>x.includes("publishableKey:"));const key=line&&line.split(String.fromCharCode(39))[1];if(!key)process.exit(1);process.stdout.write(key)')
-          proxy_health=$(curl --fail --silent --show-error --location -H "apikey: $SUPABASE_PUBLIC_KEY" -H "Authorization: Bearer $SUPABASE_PUBLIC_KEY" "$BASE_URL/supabase/auth/v1/health")
-          unset SUPABASE_PUBLIC_KEY
-          echo "$proxy_health"
-          echo "Pages fallback and same-origin cloud proxy smoke tests passed."

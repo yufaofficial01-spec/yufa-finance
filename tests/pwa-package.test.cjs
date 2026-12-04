@@ -67,12 +67,18 @@ assert.match(workflow, /supabase\/auth\/v1\/health/);
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
 
 const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
-assert.match(pagesWorkflow, /cp worker\.js dist\/_worker\.js/);
-assert.match(pagesWorkflow, /vendor\/supabase\.js/);
-assert.match(pagesWorkflow, /supabase\/auth\/v1\/health/);
+const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
+const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
+assert.match(pagesBuild, /cp worker\.js dist\/_worker\.js/);
+assert.match(pagesWorkflow, /bash scripts\/build-pages\.sh/);
+assert.match(pagesWorkflow, /wrangler pages deploy/);
+assert.match(pagesWorkflow, /YUFA_VAPID_PUBLIC_KEY/);
+assert.match(pagesBuild, /pushVapidPublicKey/);
+assert.match(pagesSmoke, /vendor\/supabase\.js/);
+assert.match(pagesSmoke, /supabase\/auth\/v1\/health/);
 
 assert.ok(workflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
-assert.ok(pagesWorkflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
+assert.ok(pagesSmoke.includes('apikey: $SUPABASE_PUBLIC_KEY'));
 
 assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
 

@@ -10,6 +10,34 @@ cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.
 cp -R brand cloud icons storage dist/
 cp worker.js dist/_worker.js
 
+# Pages is a separate production origin from the primary Workers deployment.
+# Inject the same public VAPID key at build time; never ship the empty source placeholder.
+YUFA_VAPID_PUBLIC_KEY="${YUFA_VAPID_PUBLIC_KEY:-}"
+if [[ ! "$YUFA_VAPID_PUBLIC_KEY" =~ ^[A-Za-z0-9_-]{80,100}$ ]]; then
+  echo "::error::YUFA_VAPID_PUBLIC_KEY is missing or malformed for the Pages production build."
+  exit 1
+fi
+YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node <<'NODE'
+const fs = require('node:fs');
+const key = process.env.YUFA_VAPID_PUBLIC_KEY || '';
+const decoded = Buffer.from(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4), 'base64');
+if (decoded.length !== 65 || decoded[0] !== 4) {
+  throw new Error('YUFA_VAPID_PUBLIC_KEY must decode to a valid uncompressed P-256 public key.');
+}
+const path = 'dist/cloud/supabase-config.js';
+const source = fs.readFileSync(path, 'utf8');
+const placeholder = /pushVapidPublicKey:\s*''/g;
+const matches = source.match(placeholder) || [];
+if (matches.length !== 1) {
+  throw new Error('Expected exactly one empty pushVapidPublicKey placeholder in the Pages config.');
+}
+const updated = source.replace(placeholder, 'pushVapidPublicKey: ' + JSON.stringify(key));
+fs.writeFileSync(path, updated);
+if (!/pushVapidPublicKey:\s*"[A-Za-z0-9_-]{80,100}"/.test(fs.readFileSync(path, 'utf8'))) {
+  throw new Error('Pages VAPID public-key injection verification failed.');
+}
+NODE
+
 DEPS_DIR="${TMPDIR:-/tmp}/yufa-finance-pages-deps"
 rm -rf "$DEPS_DIR"
 mkdir -p "$DEPS_DIR"

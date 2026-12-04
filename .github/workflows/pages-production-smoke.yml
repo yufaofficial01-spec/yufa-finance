@@ -22,23 +22,27 @@ jobs:
       - name: Wait for Pages to deploy this exact commit
         env:
           EXPECTED_SHA: ${{ github.sha }}
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
           PAGES_BASE_URL: https://yufa-finance-access.pages.dev
         shell: bash
         run: |
           set -euo pipefail
           actual=""
+          vapid_ok="false"
           for attempt in $(seq 1 36); do
             info="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/build-info.json" 2>/dev/null || true)"
             actual="$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch(_){}})' || true)"
-            if [ "$actual" = "$EXPECTED_SHA" ]; then
-              echo "Pages is serving expected commit $EXPECTED_SHA"
+            config="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/cloud/supabase-config.js" 2>/dev/null || true)"
+            vapid_ok="$(printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=s.match(/pushVapidPublicKey:\s*"([^"]+)"/);process.stdout.write(m&&m[1]===process.env.YUFA_VAPID_PUBLIC_KEY?"true":"false")})' || true)"
+            if [ "$actual" = "$EXPECTED_SHA" ] && [ "$vapid_ok" = "true" ]; then
+              echo "Pages is serving the expected commit with a verified Push public key."
               break
             fi
-            echo "Waiting for Pages deployment ($attempt/36); current commit: ${actual:-not available}"
+            echo "Waiting for Pages release ($attempt/36); current commit: ${actual:-not available}; Push config: $vapid_ok"
             sleep 10
           done
-          if [ "$actual" != "$EXPECTED_SHA" ]; then
-            echo "::error::Pages did not publish the expected commit $EXPECTED_SHA within 6 minutes."
+          if [ "$actual" != "$EXPECTED_SHA" ] || [ "$vapid_ok" != "true" ]; then
+            echo "::error::Pages did not publish the expected commit and Push configuration within 6 minutes."
             exit 1
           fi
       - name: Verify Pages homepage, health and bundled assets
