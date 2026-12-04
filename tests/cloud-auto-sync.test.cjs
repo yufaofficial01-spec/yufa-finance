@@ -78,7 +78,7 @@ assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites
 assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/, 'only a pristine device receives an automatic cloud bootstrap');
 assert.match(source, /if \(latestPending\)[\s\S]*?await cloud\.clearPendingWrite\(\)/, 'a stale offline snapshot is backed up before its outbox is cleared during cloud-authoritative login restore');
 assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document[\s\S]*?Verifikasi penerapan data cloud ke perangkat tidak cocok/, 'remote account updates are pulled and verified on every connected device');
-assert.match(source, /async function startRemoteSync\(\)[\s\S]*?cloud\.subscribeMyDataChanges[\s\S]*?scheduleRemotePoll\(\)/, 'Realtime subscription and polling fallback are both enabled');
+assert.match(source, /async function startRemoteSync\(sessionOverride\)[\s\S]*?cloud\.subscribeMyDataChanges[\s\S]*?scheduleRemotePoll\(\)/, 'Realtime subscription and polling fallback are both enabled');
 assert.match(source, /scheduleRemotePoll\(\)[\s\S]*?5000/, 'polling fallback checks for remote changes every five seconds');
 assert.match(source, /scheduleRemotePull\(0\);[\s\S]*?scheduleRemotePoll\(\)/, 'remote state is reconciled immediately after subscription setup');
 assert.match(source, /addEventListener\('focus', remoteFocusHandler\)/, 'returning to a focused tab triggers an immediate remote check');
