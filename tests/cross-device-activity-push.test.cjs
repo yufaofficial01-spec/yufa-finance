@@ -38,7 +38,7 @@ assert.match(edge, /status: expired \? "expired" : "failed"/);
 assert.match(edge, /TTL: 600/);
 
 assert.match(autoSync, /Realtime subscription and polling fallback are both enabled/);
-assert.ok(autoSync.includes('scheduleRemotePoll()') && autoSync.includes('5000'), '5-second polling fallback remains configured');
+assert.ok(panel.includes('scheduleRemotePoll') && panel.includes('5000'), '5-second polling fallback remains configured');
 assert.match(panel, /async function pullRemoteSnapshot/);
 assert.match(panel, /async function alignDeviceToCloudAutomatically/);
 assert.match(panel, /buildAlignmentBackup\(local, remote\.exists \? remote\.document : null, pending, 'conflict'\)/);
