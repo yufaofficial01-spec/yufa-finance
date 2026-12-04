@@ -1,6 +1,6 @@
 import { localDateTimeToUtc } from "./time.ts";
 
-function assertEqual(actual: string | null, expected: string, label: string) {
+function assertEqual(actual: string | null, expected: string | null, label: string) {
   if (actual !== expected) throw new Error(`${label}: expected ${expected}, received ${actual}`);
 }
 
