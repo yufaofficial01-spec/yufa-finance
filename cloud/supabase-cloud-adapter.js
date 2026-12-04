@@ -151,9 +151,11 @@
         }
       }
 
-      if (base && local && remote &&
-          typeof base === 'object' && typeof local === 'object' && typeof remote === 'object' &&
-          !Array.isArray(base) && !Array.isArray(local) && !Array.isArray(remote)) {
+      if (local && remote &&
+          typeof local === 'object' && typeof remote === 'object' &&
+          !Array.isArray(local) && !Array.isArray(remote) &&
+          (base === undefined || base === null || (typeof base === 'object' && !Array.isArray(base)))) {
+        base = base && typeof base === 'object' ? base : {};
         const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
         const result = {};
         for (const key of keys) {
