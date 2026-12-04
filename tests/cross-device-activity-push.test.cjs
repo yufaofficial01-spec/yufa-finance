@@ -23,9 +23,12 @@ assert.match(migration, /d\.status = 'active'/);
 assert.match(migration, /ds\.status = 'active'/);
 assert.match(migration, /auth_session\.not_after is null or auth_session\.not_after > pg_catalog\.now\(\)/);
 assert.match(migration, /notificationsEnabled/);
-const payloadMatch = edge.match(/const payload = \{[\s\S]*?tag: "yufa-account-activity",[\s\S]*?\};/);
-assert.ok(payloadMatch, 'generic account activity payload must exist');
-assert.doesNotMatch(payloadMatch[0], /amount|wallet|balance|merchant|note/i);
+const activityTagIndex = edge.indexOf('tag: "yufa-account-activity"');
+const payloadStart = edge.lastIndexOf("const payload = {", activityTagIndex);
+const payloadEnd = edge.indexOf("};", activityTagIndex) + 2;
+const activityPayload = edge.slice(payloadStart, payloadEnd);
+assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, 'generic account activity payload must exist');
+assert.doesNotMatch(activityPayload, /amount|wallet|balance|merchant|note/i);
 
 assert.match(migration, /unique \(event_id, endpoint_hash\)/);
 assert.match(edge, /async function claimActivityDelivery/);
