@@ -83,6 +83,108 @@
     return JSON.stringify(value);
   }
 
+  function cloneJson(value) {
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  }
+
+  function sameJson(a, b) {
+    return stableJson(a) === stableJson(b);
+  }
+
+  // Three-way merge for whole-account snapshots. Entity arrays merge by stable
+  // id; primitive arrays merge as sets; independent object fields merge
+  // recursively. Same-field conflicts use timestamp-based last-writer-wins,
+  // with cloud winning ties. Conflicting source snapshots are archived before
+  // the merged snapshot is committed.
+  function mergeDocuments(baseDocument, localDocument, remoteDocument, options) {
+    options = options || {};
+    if (!baseDocument || !localDocument || !remoteDocument) {
+      throw cloudError('MERGE_BASE_REQUIRED', 'A verified common baseline is required for automatic offline merge.');
+    }
+    const conflicts = [];
+    const localTime = Date.parse(options.localTimestamp || localDocument.updatedAt || localDocument.state?.meta?.updatedAt || '') || 0;
+    const remoteTime = Date.parse(options.remoteTimestamp || remoteDocument.updatedAt || '') || 0;
+    const localWins = localTime > remoteTime;
+
+    function mergeValue(base, local, remote, path) {
+      if (sameJson(local, base)) return cloneJson(remote);
+      if (sameJson(remote, base)) return cloneJson(local);
+      if (sameJson(local, remote)) return cloneJson(local);
+
+      if (local === undefined || remote === undefined) {
+        if (base === undefined) return cloneJson(local === undefined ? remote : local);
+        const surviving = local === undefined ? remote : local;
+        conflicts.push({ path, kind: 'delete-vs-update', winner: local === undefined ? 'cloud' : 'offline' });
+        return cloneJson(surviving);
+      }
+
+      if (Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)) {
+        const isEntityArray = [base, local, remote].every((list) =>
+          list.every((item) => item && typeof item === 'object' && !Array.isArray(item) && item.id !== undefined && item.id !== null && String(item.id) !== '')
+        );
+        if (isEntityArray) {
+          const maps = [base, local, remote].map((list) => new Map(list.map((item) => [String(item.id), item])));
+          const keys = [];
+          [maps[2], maps[1], maps[0]].forEach((map) => map.forEach((_, key) => { if (!keys.includes(key)) keys.push(key); }));
+          const merged = [];
+          for (const id of keys) {
+            const item = mergeValue(maps[0].get(id), maps[1].get(id), maps[2].get(id), path + '[' + id + ']');
+            if (item !== undefined) merged.push(item);
+          }
+          return merged;
+        }
+
+        const primitiveOnly = [base, local, remote].every((list) =>
+          list.every((item) => item === null || ['string', 'number', 'boolean'].includes(typeof item))
+        );
+        if (primitiveOnly) {
+          const values = [];
+          [base, local, remote].forEach((list) => list.forEach((item) => { if (!values.some((v) => sameJson(v, item))) values.push(item); }));
+          return values.filter((item) => {
+            const b = base.some((v) => sameJson(v, item));
+            const l = local.some((v) => sameJson(v, item));
+            const r = remote.some((v) => sameJson(v, item));
+            if (l === b) return r;
+            if (r === b) return l;
+            return l || r;
+          });
+        }
+      }
+
+      if (base && local && remote &&
+          typeof base === 'object' && typeof local === 'object' && typeof remote === 'object' &&
+          !Array.isArray(base) && !Array.isArray(local) && !Array.isArray(remote)) {
+        const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
+        const result = {};
+        for (const key of keys) {
+          const value = mergeValue(base[key], local[key], remote[key], path ? path + '.' + key : key);
+          if (value !== undefined) result[key] = value;
+        }
+        return result;
+      }
+
+      const winner = localWins ? 'offline' : 'cloud';
+      conflicts.push({ path, kind: 'same-field', winner });
+      return cloneJson(localWins ? local : remote);
+    }
+
+    const base = { state: baseDocument.state, reports: baseDocument.reports, onboardingComplete: baseDocument.onboardingComplete };
+    const local = { state: localDocument.state, reports: localDocument.reports, onboardingComplete: localDocument.onboardingComplete };
+    const remote = { state: remoteDocument.state, reports: remoteDocument.reports, onboardingComplete: remoteDocument.onboardingComplete };
+    const merged = mergeValue(base, local, remote, '');
+    return {
+      document: {
+        state: merged.state,
+        reports: merged.reports,
+        onboardingComplete: merged.onboardingComplete,
+        revision: Number(remoteDocument.revision) || 0,
+        updatedAt: remoteDocument.updatedAt || null
+      },
+      conflicts,
+      winner: localWins ? 'offline' : 'cloud'
+    };
+  }
+
   function validateDocument(document) {
     if (!document || typeof document !== 'object' || Array.isArray(document)) {
       throw cloudError('INVALID_STATE', 'State must be a JSON object.');
@@ -449,7 +551,7 @@
       if (!outbox || typeof outbox.put !== 'function' || !session || !session.user || !session.user.id) {
         throw cloudError('OUTBOX_UNAVAILABLE', 'Offline queue is unavailable; local data remains on this device.');
       }
-      const saved = await outbox.put(session.user.id, document);
+      const saved = await outbox.put(session.user.id, document, document.baseDocument || null);
       return { ok: true, queued: true, pending: true, revision: document.expectedRevision, queuedAt: saved.queuedAt };
     }
 
@@ -542,13 +644,63 @@
           remote.document.onboardingComplete === pending.document.onboardingComplete;
         if (sameCommittedPayload) {
           await outbox.remove(session.user.id);
-          return { ok: true, replayed: true, alreadyCommitted: true, revision: actual };
+          return { ok: true, replayed: true, alreadyCommitted: true, revision: actual, document: remote.document };
         }
-        await outbox.mark(session.user.id, 'conflict', 'Cloud revision changed; review before resolving.');
-        return { ok: false, conflict: true, expectedRevision: expected, actualRevision: actual };
+        if (!remote.exists || !pending.baseDocument || typeof pending.baseDocument !== 'object') {
+          await outbox.mark(session.user.id, 'conflict', 'A verified common baseline is unavailable; pending offline changes were preserved.');
+          return { ok: false, conflict: true, expectedRevision: expected, actualRevision: actual };
+        }
+        const merged = mergeDocuments(pending.baseDocument, pending.document, remote.document, {
+          localTimestamp: pending.queuedAt || pending.document.state?.meta?.updatedAt,
+          remoteTimestamp: remote.document.updatedAt
+        });
+        let archiveId = null;
+        if (typeof outbox.archive === 'function') {
+          try {
+            const archived = await outbox.archive(session.user.id, {
+              kind: 'offline-three-way-merge',
+              base: pending.baseDocument,
+              offline: pending.document,
+              cloud: remote.document,
+              merged: merged.document,
+              conflicts: merged.conflicts
+            });
+            archiveId = archived && archived.archiveId || null;
+          } catch (error) {
+            await outbox.mark(session.user.id, 'conflict', 'Merge backup could not be verified; offline changes remain queued.');
+            throw cloudError('MERGE_ARCHIVE_FAILED', 'Unable to archive both snapshots before automatic merge.', error);
+          }
+        } else {
+          await outbox.mark(session.user.id, 'conflict', 'Merge archive is unavailable; offline changes remain queued.');
+          return { ok: false, conflict: true, code: 'MERGE_ARCHIVE_UNAVAILABLE', expectedRevision: expected, actualRevision: actual };
+        }
+        const mergedWrite = await saveMyData({
+          state: merged.document.state,
+          reports: merged.document.reports,
+          onboardingComplete: merged.document.onboardingComplete,
+          expectedRevision: actual
+        });
+        if (!mergedWrite.ok || mergedWrite.queued) return { ok: false, queued: true, conflict: !!mergedWrite.conflict, archiveId };
+        const verified = await fetchMyData();
+        if (!verified.exists || Number(verified.document.revision) !== Number(mergedWrite.revision) ||
+            !sameJson(verified.document.state, merged.document.state) ||
+            !sameJson(verified.document.reports, merged.document.reports) ||
+            verified.document.onboardingComplete !== merged.document.onboardingComplete) {
+          await outbox.mark(session.user.id, 'conflict', 'Merged cloud snapshot failed verification; archived source snapshots are retained.');
+          return { ok: false, conflict: true, code: 'MERGE_VERIFY_FAILED', archiveId };
+        }
+        await outbox.remove(session.user.id);
+        return {
+          ok: true, replayed: true, merged: true, revision: verified.document.revision,
+          document: verified.document, conflicts: merged.conflicts, archiveId
+        };
       }
       const result = await saveMyData(pending.document);
-      if (result.ok && !result.queued) { await outbox.remove(session.user.id); return { ok: true, replayed: true, revision: result.revision }; }
+      if (result.ok && !result.queued) {
+        await outbox.remove(session.user.id);
+        const verified = await fetchMyData();
+        return { ok: true, replayed: true, revision: result.revision, document: verified.document };
+      }
       return { ok: false, queued: true };
     }
 
@@ -610,7 +762,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
