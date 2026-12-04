@@ -8,6 +8,7 @@ const panel = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130000650_yufa_account_devices.sql'), 'utf8');
 const securityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261203130000_yufa_device_session_revocation.sql'), 'utf8');
 const cloudSaveMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261203140000_yufa_guard_current_cloud_save_rpc.sql'), 'utf8');
+const visibilityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261205000100_yufa_admin_presence_device_list_removal.sql'), 'utf8');
 
 assert.match(adapter, /const DEVICE_TABLE = 'yufa_account_devices'/);
 assert.match(adapter, /async function registerCurrentDevice\(sessionOverride\)/);
@@ -18,13 +19,15 @@ assert.match(adapter, /async function revokeDevice\(deviceId\)/);
 assert.match(adapter, /client\.rpc\('yufa_revoke_device'/);
 assert.match(adapter, /status,revoked_at/);
 assert.match(adapter, /eq\('user_id', session\.user\.id\)/);
-assert.match(adapter, /registerCurrentDevice, listMyDevices, revokeDevice/);
+assert.match(adapter, /registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList/);
 assert.match(panel, /Perangkat yang login/);
 assert.match(panel, /PERANGKAT INI/);
 assert.match(panel, /cloud\.registerCurrentDevice\(session\)/);
 assert.doesNotMatch(panel, /refreshSession\(result\.session,\s*true\)/);
 assert.match(panel, /cloud\.listMyDevices\(\)/);
 assert.match(panel, /Keluarkan perangkat ini/);
+assert.match(panel, /Hapus dari daftar/);
+assert.match(panel, /login ulang diperlukan/);
 assert.match(panel, /Never leave cloud sync controls actionable/);
 assert.match(panel, /syncArea\.hidden = true/);
 assert.match(panel, /Cabut akses perangkat ini/);
@@ -44,6 +47,11 @@ assert.match(cloudSaveMigration, /private\.yufa_current_device_session_active\(\
 assert.match(cloudSaveMigration, /ACTIVE_DEVICE_SESSION_REQUIRED/);
 assert.match(cloudSaveMigration, /REVISION_CONFLICT/);
 assert.match(securityMigration, /legacy_session_cutoff/);
+assert.match(visibilityMigration, /removed_from_list_at/);
+assert.match(visibilityMigration, /status = 'revoked'/i);
+assert.match(visibilityMigration, /DEVICE_NOT_REVOKED_OR_NOT_FOUND/);
+assert.match(visibilityMigration, /grant execute on function public\\.yufa_remove_revoked_device_from_list\\(text\\) to authenticated/i);
+assert.match(adapter, /\\.is\\('removed_from_list_at', null\\)/);
 assert.ok(securityMigration.includes('s.created_at < ('));
 assert.ok(securityMigration.includes("revoked.status = 'revoked'"));
 
