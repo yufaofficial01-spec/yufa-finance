@@ -79,5 +79,7 @@ assert.match(html, /'Transaksi ' \+ deletedType \+ ' dihapus/);
 assert.match(html, /payload\.date \? 'Tanggal: ' \+ formatDateID\(payload\.date\)/);
 assert.match(html, /deletedTargetWallet/);
 assert.match(html, /tx\.type === 'transfer' && deletedTargetWallet/);
-assert.match(html, /tx\.note \? 'Catatan: ' \+ tx\.note/);
+assert.match(html, /tx\.note \? 'Keterangan: ' \+ tx\.note/);
+assert.match(html, /tx\.type === 'transfer' && deletedWallet/);
+assert.match(html, /deletedTargetWallet/);
 console.log('push-notifications: all source-level assertions passed');
