@@ -1,0 +1,4 @@
+project_id = "hepnfyfyxjytwvwmwbqo"
+
+[functions.agenda-push-dispatch]
+verify_jwt = false

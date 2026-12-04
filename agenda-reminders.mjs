@@ -1,0 +1,84 @@
+/**
+ * Deterministic agenda reminder calculation for server-side scheduled delivery.
+ * Agenda date/time values are local wall-clock strings from calendarAgendas.
+ * Delivery is evaluated in one-minute UTC buckets by the scheduled Worker.
+ */
+const DEFAULT_TIME_ZONE = "Asia/Jakarta";
+const REMINDER_OFFSETS = Object.freeze([
+  { kind: "30_MINUTES", offsetMinutes: 30 },
+  { kind: "AT_START", offsetMinutes: 0 }
+]);
+
+function zonedParts(epochMs, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(epochMs));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return {
+    year: Number(values.year), month: Number(values.month), day: Number(values.day),
+    hour: Number(values.hour), minute: Number(values.minute), second: Number(values.second)
+  };
+}
+
+function localDateTimeToEpoch(date, time, timeZone) {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec(String(time || ""));
+  if (!dateMatch || !timeMatch) return null;
+  const target = {
+    year: Number(dateMatch[1]), month: Number(dateMatch[2]), day: Number(dateMatch[3]),
+    hour: Number(timeMatch[1]), minute: Number(timeMatch[2]), second: 0
+  };
+  if (target.month < 1 || target.month > 12 || target.day < 1 || target.day > 31 ||
+      target.hour > 23 || target.minute > 59) return null;
+  const wallClockAsUtc = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute);
+  const normalized = new Date(wallClockAsUtc);
+  if (normalized.getUTCFullYear() !== target.year || normalized.getUTCMonth() + 1 !== target.month ||
+      normalized.getUTCDate() !== target.day) return null;
+
+  let candidate = wallClockAsUtc;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const actual = zonedParts(candidate, timeZone);
+    const actualAsUtc = Date.UTC(actual.year, actual.month - 1, actual.day, actual.hour, actual.minute, actual.second);
+    const delta = wallClockAsUtc - actualAsUtc;
+    if (delta === 0) return candidate;
+    candidate += delta;
+  }
+  const finalParts = zonedParts(candidate, timeZone);
+  return Object.keys(target).every((key) => finalParts[key] === target[key]) ? candidate : null;
+}
+
+export function getDueAgendaReminders(agendas, now = Date.now(), options = {}) {
+  if (!Array.isArray(agendas)) throw new TypeError("agendas must be an array");
+  const nowMs = Number(now);
+  if (!Number.isFinite(nowMs)) throw new TypeError("now must be a finite timestamp");
+  const timeZone = options.timeZone || DEFAULT_TIME_ZONE;
+  const bucketStart = Math.floor(nowMs / 60000) * 60000;
+  const bucketEnd = bucketStart + 60000;
+  const due = [];
+
+  for (const agenda of agendas) {
+    if (!agenda || typeof agenda !== "object" || !agenda.id || !agenda.time) continue;
+    const startAt = localDateTimeToEpoch(agenda.date, agenda.time, timeZone);
+    if (startAt === null) continue;
+    for (const reminder of REMINDER_OFFSETS) {
+      const dueAt = startAt - reminder.offsetMinutes * 60000;
+      if (dueAt < bucketStart || dueAt >= bucketEnd) continue;
+      due.push({
+        agendaId: String(agenda.id),
+        title: String(agenda.title || "Agenda"),
+        date: String(agenda.date),
+        time: String(agenda.time),
+        kind: reminder.kind,
+        dueAt: new Date(dueAt).toISOString(),
+        startsAt: new Date(startAt).toISOString(),
+        idempotencyKey: String(agenda.id) + ":" + reminder.kind + ":" + new Date(startAt).toISOString()
+      });
+    }
+  }
+  return due.sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.agendaId.localeCompare(b.agendaId));
+}
+
+export { DEFAULT_TIME_ZONE };

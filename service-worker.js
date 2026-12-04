@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v48';
+const CACHE_NAME = 'yufa-finance-shell-v49';
 const APP_SHELL = [
   './',
   './index.html',
@@ -93,6 +93,21 @@ self.addEventListener('fetch', (event) => {
       return response;
     })));
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(self.registration.showNotification(String(payload.title || 'YUFA Finance'), {
+    body: String(payload.body || 'Ada pengingat agenda dari YUFA Finance.'),
+    tag: String(payload.tag || 'yufa-server-push'),
+    icon: './icons/yufa-icon-192.png',
+    badge: './icons/yufa-icon-192.png',
+    renotify: false,
+    data: { url: String(payload.url || './') }
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {

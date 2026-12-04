@@ -118,7 +118,7 @@
 
 
     const DEVICE_TABLE = 'yufa_account_devices';
-    const DEVICE_COLUMNS = 'device_id,device_name,device_type,browser,operating_system,first_seen_at,last_seen_at';
+    const DEVICE_COLUMNS = 'device_id,device_name,device_type,browser,operating_system,first_seen_at,last_seen_at,status,revoked_at';
 
     function getDeviceIdentity() {
       const nav = typeof navigator !== 'undefined' ? navigator : {};
@@ -164,12 +164,20 @@
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before registering a device.');
       if (!isVerifiedUser(session.user)) return { ok: false, skipped: true, reason: 'EMAIL_NOT_VERIFIED' };
       const device = getDeviceIdentity();
-      const response = await client.from(DEVICE_TABLE).upsert({
-        user_id: session.user.id,
-        ...device,
-        last_seen_at: new Date().toISOString()
-      }, { onConflict: 'user_id,device_id' }).select(DEVICE_COLUMNS).single();
-      if (response.error) throw cloudError('DEVICE_REGISTER_FAILED', 'Tidak dapat mencatat perangkat pada akun ini.', response.error);
+      const response = await client.rpc('yufa_register_device_session', {
+        p_device_id: device.device_id,
+        p_device_name: device.device_name,
+        p_device_type: device.device_type,
+        p_browser: device.browser,
+        p_operating_system: device.operating_system
+      });
+      if (response.error) {
+        const message = String(response.error.message || '');
+        const revoked = /DEVICE_SESSION_REVOKED|AUTH_SESSION_REVOKED|ACTIVE_DEVICE_SESSION_REQUIRED/i.test(message);
+        throw cloudError(revoked ? 'DEVICE_SESSION_REVOKED' : 'DEVICE_REGISTER_FAILED',
+          revoked ? 'Sesi perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi.' : 'Tidak dapat mengamankan sesi perangkat pada akun ini.',
+          response.error);
+      }
       return { ok: true, device: response.data };
     }
 
@@ -185,6 +193,64 @@
       if (response.error) throw cloudError('DEVICE_LIST_FAILED', 'Tidak dapat memuat daftar perangkat akun.', response.error);
       const currentId = getDeviceIdentity().device_id;
       return (response.data || []).map((device) => ({ ...device, is_current: device.device_id === currentId }));
+    }
+
+    async function revokeDevice(deviceId) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before revoking a device.');
+      if (!/^[a-f0-9-]{32,36}$/i.test(String(deviceId || ''))) throw cloudError('INVALID_DEVICE_ID', 'Identitas perangkat tidak valid.');
+      const response = await client.rpc('yufa_revoke_device', { p_device_id: String(deviceId) });
+      if (response.error) throw cloudError('DEVICE_REVOKE_FAILED', 'Tidak dapat mencabut sesi perangkat.', response.error);
+      const currentId = getDeviceIdentity().device_id;
+      if (currentId === String(deviceId)) {
+        const signedOut = await client.auth.signOut({ scope: 'local' });
+        if (signedOut.error) throw cloudError('DEVICE_REVOKED_SIGNOUT_FAILED', 'Perangkat telah dicabut, tetapi sesi lokal belum dapat ditutup.', signedOut.error);
+      }
+      return { ok: true, current_device: currentId === String(deviceId) };
+    }
+
+    async function hashPushEndpoint(endpoint) {
+      const cryptoApi = typeof crypto !== 'undefined' ? crypto : null;
+      if (!cryptoApi || !cryptoApi.subtle || typeof TextEncoder === 'undefined') {
+        throw cloudError('CRYPTO_UNAVAILABLE', 'Perangkat tidak menyediakan Web Crypto untuk mengamankan langganan notifikasi.');
+      }
+      const digest = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(String(endpoint)));
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function savePushSubscription(subscription) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before enabling push notifications.');
+      if (!subscription || !subscription.endpoint || !subscription.keys || !subscription.keys.p256dh || !subscription.keys.auth) throw cloudError('INVALID_PUSH_SUBSCRIPTION', 'Browser push subscription is invalid.');
+      const device = getDeviceIdentity();
+      const endpoint = String(subscription.endpoint);
+      const now = new Date().toISOString();
+      const expiration = subscription.expirationTime == null ? null : Number(subscription.expirationTime);
+      const response = await client.from('yufa_push_subscriptions').upsert({
+        user_id: session.user.id,
+        device_id: device.device_id,
+        endpoint,
+        endpoint_hash: await hashPushEndpoint(endpoint),
+        p256dh: String(subscription.keys.p256dh),
+        auth_secret: String(subscription.keys.auth),
+        expiration_time: Number.isFinite(expiration) && expiration > 0 ? new Date(expiration).toISOString() : null,
+        device_label: device.device_name,
+        is_active: true,
+        revoked_at: null,
+        updated_at: now,
+        last_seen_at: now
+      }, { onConflict: 'endpoint_hash' });
+      if (response.error) throw cloudError('PUSH_SUBSCRIPTION_SAVE_FAILED', 'Tidak dapat menyimpan langganan notifikasi perangkat.', response.error);
+      return { ok: true };
+    }
+
+    async function removePushSubscription(endpoint) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before disabling push notifications.');
+      const response = await client.from('yufa_push_subscriptions').delete()
+        .eq('user_id', session.user.id).eq('endpoint', String(endpoint || ''));
+      if (response.error) throw cloudError('PUSH_SUBSCRIPTION_REMOVE_FAILED', 'Tidak dapat menghapus langganan notifikasi perangkat.', response.error);
+      return { ok: true };
     }
 
     async function signIn(input) {
@@ -517,7 +583,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });
