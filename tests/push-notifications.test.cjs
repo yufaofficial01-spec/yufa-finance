@@ -105,6 +105,8 @@ assert.match(activeRecipientMigration, /join auth\.sessions auth_session/i);
 assert.match(activeRecipientMigration, /auth_session\.not_after is null or auth_session\.not_after > pg_catalog\.now\(\)/i);
 assert.match(activeRecipientMigration, /d\.status = 'active'/i);
 assert.match(activeRecipientMigration, /s\.is_active = true/i);
+assert.match(activeRecipientMigration, /s\.expiration_time is null or s\.expiration_time > pg_catalog\.now\(\)/i);
+assert.match(activeRecipientMigration, /revoke all on function public\.yufa_get_active_push_subscriptions\(\) from public, anon, authenticated/i);
 assert.match(activeRecipientMigration, /grant execute on function public\.yufa_get_active_push_subscriptions\(\) to service_role/i);
 assert.match(edge, /yufa_get_activity_push_candidates/);
 assert.match(edge, /claimActivityDelivery/);
