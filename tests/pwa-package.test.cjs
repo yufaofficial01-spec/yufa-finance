@@ -83,3 +83,9 @@ assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
 assert.ok(workflow.includes('pull_request:'), 'automated test workflow runs for pull requests');
 assert.ok(workflow.includes('YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01'), 'release artifact is named for 1.4.21');
 assert.ok(workflow.includes('dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip'));
+
+const apkWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-android-apk.yml'), 'utf8');
+assert.match(apkWorkflow, /^on:\n  workflow_dispatch:/m, 'APK build is manual-only');
+assert.doesNotMatch(apkWorkflow, /^  (push|pull_request):/m, 'routine production and PR workflows must skip APK builds');
+assert.match(apkWorkflow, /default: false/, 'APK build requires explicit opt-in');
+assert.match(apkWorkflow, /if: inputs\.build_apk == true/, 'APK build job stays skipped unless explicitly requested');
