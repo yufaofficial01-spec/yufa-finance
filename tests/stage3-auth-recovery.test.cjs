@@ -48,6 +48,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(cloudRestoreGate >= 0 && authenticatedAppRelease > cloudRestoreGate, 'authenticated app shell is released only after cloud hydration completes');
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);
   assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);
+  assert.match(panelSource, /let refreshSessionQueue = Promise\.resolve\(\)/);
+  assert.match(panelSource, /refreshSessionQueue\.then\(run, run\)/);
+  assert.match(panelSource, /refreshSessionInternal\(sessionOverride, hasSessionOverride\)/);
   assert.match(panelSource, /const result = await cloud\.signIn\(\{ email: address, password: secret \}\)/);
   assert.match(panelSource, /identities && identities\.length === 0/);
   assert.match(panelSource, /Email ini sudah terdaftar\. Tidak perlu membuat akun atau verifikasi ulang/);
