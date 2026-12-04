@@ -41,6 +41,7 @@ type ActivityCandidate = {
   event_id: string;
   user_id: string;
   revision: number;
+  activity_label: string;
   subscription_id: string;
   device_id: string;
   endpoint: string;
@@ -138,7 +139,7 @@ async function fetchAllActivityCandidates(db: any): Promise<ActivityCandidate[]>
   const pageSize = 1000;
   const maximumRows = 20000;
   for (let offset = 0; offset < maximumRows; offset += pageSize) {
-    const { data, error } = await db.rpc("yufa_get_activity_push_candidates")
+    const { data, error } = await db.rpc("yufa_get_activity_push_candidates_v2")
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
     const page = (data || []) as unknown as ActivityCandidate[];
@@ -404,12 +405,13 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
-    // Lock-screen previews deliberately disclose no transaction amounts,
-    // merchant names, wallet names, balances, or free-form notes.
+    // The database writes only a fixed, privacy-safe action label. Never send
+    // transaction amounts, merchant/wallet names, balances, or free-form notes.
+    const activityLabel = String(candidate.activity_label || "Aktivitas akun diperbarui").slice(0, 100);
     const payload = {
-      title: "YUFA Finance diperbarui",
-      body: "Ada perubahan data akun dari perangkat lain.",
-      tag: "yufa-account-activity",
+      title: "Aktivitas YUFA Finance",
+      body: activityLabel,
+      tag: "yufa-account-activity-" + String(candidate.event_id),
       url: "./",
     };
     try {

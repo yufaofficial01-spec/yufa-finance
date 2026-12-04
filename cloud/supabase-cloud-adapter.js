@@ -223,7 +223,7 @@
 
 
     const DEVICE_TABLE = 'yufa_account_devices';
-    const DEVICE_COLUMNS = 'device_id,device_name,device_type,browser,operating_system,first_seen_at,last_seen_at,status,revoked_at';
+    const DEVICE_COLUMNS = 'device_id,device_name,device_type,browser,operating_system,first_seen_at,last_seen_at,status,revoked_at,removed_from_list_at';
 
     function getDeviceIdentity() {
       const nav = typeof navigator !== 'undefined' ? navigator : {};
@@ -313,6 +313,7 @@
       const response = await client.from(DEVICE_TABLE)
         .select(DEVICE_COLUMNS)
         .eq('user_id', session.user.id)
+        .is('removed_from_list_at', null)
         .order('last_seen_at', { ascending: false })
         .limit(50);
       if (response.error) throw cloudError('DEVICE_LIST_FAILED', 'Tidak dapat memuat daftar perangkat akun.', response.error);
@@ -332,6 +333,15 @@
         if (signedOut.error) throw cloudError('DEVICE_REVOKED_SIGNOUT_FAILED', 'Perangkat telah dicabut, tetapi sesi lokal belum dapat ditutup.', signedOut.error);
       }
       return { ok: true, current_device: currentId === String(deviceId) };
+    }
+
+    async function removeDeviceFromList(deviceId) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before removing a device from the list.');
+      if (!/^[a-f0-9-]{32,36}$/i.test(String(deviceId || ''))) throw cloudError('INVALID_DEVICE_ID', 'Identitas perangkat tidak valid.');
+      const response = await client.rpc('yufa_remove_revoked_device_from_list', { p_device_id: String(deviceId) });
+      if (response.error) throw cloudError('DEVICE_REMOVE_FAILED', 'Perangkat hanya dapat dihapus dari daftar setelah aksesnya dicabut.', response.error);
+      return { ok: true, device_id: String(deviceId) };
     }
 
     async function hashPushEndpoint(endpoint) {
@@ -788,7 +798,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

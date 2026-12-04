@@ -19,6 +19,7 @@ const baselineMigration = read('supabase/migrations/20261203101055_agenda_web_pu
 const migration = read('supabase/migrations/20261203120000_yufa_web_push_agenda_reminders.sql');
 const securityMigration = read('supabase/migrations/20261203130000_yufa_device_session_revocation.sql');
 const activeRecipientMigration = read('supabase/migrations/20261204130000_yufa_active_agenda_push_recipients.sql');
+const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
 const edge = read('supabase/functions/agenda-push-dispatch/index.ts');
 const edgeConfig = read('supabase/functions/agenda-push-dispatch/deno.json');
 
@@ -145,12 +146,30 @@ assert.match(activeRecipientMigration, /grant execute on function public\.yufa_g
 assert.match(edge, /yufa_get_activity_push_candidates/);
 assert.match(edge, /claimActivityDelivery/);
 assert.match(edge, /yufa_activity_push_delivery_ledger/);
-assert.match(edge, /Ada perubahan data akun dari perangkat lain/);
-const activityTagIndex = edge.indexOf('tag: "yufa-account-activity"');
+assert.match(edge, /candidate\.activity_label/);
+assert.match(edge, /yufa_get_activity_push_candidates_v2/);
+assert.doesNotMatch(edge, /Ada perubahan data akun dari perangkat lain/);
+const activityTagIndex = edge.indexOf('tag: "yufa-account-activity-');
 const payloadStart = edge.lastIndexOf("const payload = {", activityTagIndex);
 const payloadEnd = edge.indexOf("};", activityTagIndex) + 2;
 const activityPayload = edge.slice(payloadStart, payloadEnd);
-assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, 'generic account activity payload must exist');
+assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, 'activity-specific payload must exist');
 assert.doesNotMatch(activityPayload, /amount|wallet|balance|merchant|note/i);
+assert.match(activitySummaryMigration, /Pemasukan baru berhasil dicatat/);
+assert.match(activitySummaryMigration, /Pengeluaran baru berhasil dicatat/);
+assert.match(activitySummaryMigration, /Transfer antar-dompet berhasil dicatat/);
+assert.match(activitySummaryMigration, /Agenda berhasil ditambahkan/);
+assert.match(activitySummaryMigration, /Data dompet berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Anggaran berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Tagihan rutin berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Target impian berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Kategori transaksi berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Data referensi investasi berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Profil akun berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Pengaturan akun berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Preferensi tampilan berhasil diperbarui/);
+assert.match(activitySummaryMigration, /Laporan keuangan berhasil diperbarui/);
+assert.match(activitySummaryMigration, /revoke all on function public\.yufa_get_activity_push_candidates_v2\(\) from public, anon, authenticated/i);
+assert.match(activitySummaryMigration, /grant execute on function public\.yufa_get_activity_push_candidates_v2\(\) to service_role/i);
 
 console.log('push-notifications: all source-level assertions passed');
