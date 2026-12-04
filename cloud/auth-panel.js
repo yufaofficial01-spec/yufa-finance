@@ -40,7 +40,13 @@
     // still make the local document non-pristine. A verified local backup is
     // created before any cloud-authoritative restore.
     const collections = ['wallets', 'transactions', 'budgets', 'bills', 'dreams', 'customCategories'];
-    if (collections.some((key) => !Array.isArray(state[key]) || state[key].length !== 0)) return false;
+    if (collections.some((key) => {
+      // Older app builds may not have initialized every collection key yet.
+      // Missing/null collections are empty; actual entries and malformed
+      // non-null values still prevent cloud-authoritative replacement.
+      const value = state[key];
+      return value != null && (!Array.isArray(value) || value.length !== 0);
+    })) return false;
     const profile = state.profile && typeof state.profile === 'object' ? state.profile : {};
     if (Number(profile.monthlyIncome || 0) !== 0) return false;
     if (state.license && state.license.activated === true) return false;
@@ -710,9 +716,10 @@
         if (!backup || !backup.verified) throw new Error('Cadangan konflik belum berhasil diverifikasi.');
         if (!samePayload(local, localPayload())) throw new Error('Data perangkat berubah saat cadangan dibuat. Tidak ada data cloud yang diubah.');
         syncStatus.textContent = 'Data perangkat dan cloud berbeda. Kedua versi sudah dicadangkan; tidak ada yang ditimpa. Pilih “Pulihkan data dari cloud” untuk memakai data cloud, atau “Backup data ke cloud” hanya jika perangkat ini memang versi terbaru.';
-        // The conflict is now safely backed up and exposed for explicit resolution.
-        // It is safe to open the app; no financial snapshot has been overwritten.
-        return true;
+        // Both snapshots are backed up, but the financial source of truth is unresolved.
+        // Keep the app shell gated until the user explicitly restores cloud or backs up
+        // this device as authoritative; never present an empty local dashboard as ready.
+        return false;
       } catch (error) {
         syncStatus.textContent = 'Konflik data belum terselesaikan. Tidak ada data cloud yang ditimpa. ' + (error && error.message ? error.message : 'Cadangan aman gagal dibuat.');
         if (options.onError) options.onError(error);
