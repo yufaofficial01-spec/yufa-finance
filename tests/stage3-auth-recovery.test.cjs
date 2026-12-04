@@ -43,10 +43,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /cloud\.updatePassword\(\{ password: secret \}\)/);
   assert.match(panelSource, /secret !== String\(confirmPassword\.value \|\| ''\)/);
   assert.match(panelSource, /onSessionChange\(signedIn && !recoveryActive/);
-  assert.match(panelSource, /onSessionReady\(session \|\| null\)/);
-  assert.match(panelSource, /cloudBaselineReady = await restoreCloudToFreshDevice/);
-  assert.match(panelSource, /Perangkat baru terdeteksi\. Mencadangkan data lokal dan mengambil data akun dari cloud/);
-  assert.match(panelSource, /The app shell\/onboarding gated until the cloud baseline has been/);
+  const cloudRestoreGate = panelSource.indexOf('cloudBaselineReady = await restoreCloudToFreshDevice');
+  const authenticatedAppRelease = panelSource.indexOf('options.onSessionChange(true, session || null)');
+  assert.ok(cloudRestoreGate >= 0 && authenticatedAppRelease > cloudRestoreGate, 'authenticated app shell is released only after cloud hydration completes');
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);
   assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);
   assert.match(panelSource, /const result = await cloud\.signIn\(\{ email: address, password: secret \}\)/);
@@ -120,11 +119,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /Supabase mengembalikan kesalahan saat membaca data cloud/);
   assert.match(panelSource, /Perangkat gagal menjangkau layanan Supabase/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(html, /function handleYufaAuthSessionChange\(signedIn, sessionReady\)/);
-  assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionReady = \(\) => handleYufaAuthSessionChange\(true, true\)/);
-  assert.match(html, /if \(!sessionReady\) return/);
-  assert.match(html, /window\.YUFA_AUTH_SESSION_READY = true/);
-  assert.match(html, /if \(window\.YUFA_AUTH_SESSION_READY \|\| _yufaPendingSignedIn\) enterYufaApp\(\)/);
+  assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
   assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions\(\);\s*window\.YUFA_AUTH_SIGNED_IN = false;\s*window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionChange/);
   assert.match(html, /if \(!_yufaCoreInitialized\) \{ _yufaPendingSignedIn = true; return false; \}/);
   assert.match(html, /gate\.style\.display = 'none'/);
