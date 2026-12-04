@@ -4,16 +4,16 @@ The installed PWA receives agenda reminders from a server-side dispatcher. Brows
 
 ## Secret placement
 
-The Cloudflare Worker runs the one-minute schedule and authenticates to the Supabase Edge Function. The Edge Function performs the database scan and Web Push signing.
+The Cloudflare scheduled handler runs the one-minute Cron and authenticates directly to the Supabase Edge Function. It is an internal scheduler only; it does not call the application hostname. The Edge Function performs the database scan and Web Push signing.
 
 Configure these values as **Supabase Edge Function secrets** for `agenda-push-dispatch`:
 
 - `YUFA_VAPID_PUBLIC_KEY`: URL-safe Base64 public VAPID key.
 - `YUFA_VAPID_PRIVATE_KEY`: URL-safe Base64 private VAPID key.
 - `YUFA_VAPID_SUBJECT`: contact URI, such as a mailto URI.
-- `YUFA_AGENDA_CRON_SECRET`: high-entropy shared secret used only between the Cloudflare Worker and this Edge Function.
+- `YUFA_AGENDA_CRON_SECRET`: high-entropy shared secret used only between the internal Cloudflare Cron scheduler and this Edge Function.
 
-Configure the same `YUFA_AGENDA_CRON_SECRET` as a **Cloudflare Worker secret** named `YUFA_AGENDA_CRON_SECRET` for Worker `yufa-finance`.
+Configure the same `YUFA_AGENDA_CRON_SECRET` as a **Cloudflare Worker secret** named `YUFA_AGENDA_CRON_SECRET` for the internal scheduled handler. The public application must be served from Pages; the scheduler must not rely on the `workers.dev` hostname.
 
 The VAPID private key remains in the Edge Function secret store because that component performs the cryptographic Web Push signing. It must never be placed in browser code, Git, build artifacts, or Worker logs. Only the public VAPID key belongs in `cloud/supabase-config.js` as `pushVapidPublicKey`.
 
@@ -21,7 +21,7 @@ Do not paste secret values into source files, SQL migrations, issue comments, or
 
 ## Cloudflare scheduling
 
-The Worker configuration declares the Cron Trigger `* * * * *`. Its `scheduled()` handler invokes:
+The internal scheduler configuration declares the Cron Trigger `* * * * *`. Its `scheduled()` handler invokes:
 
 `/functions/v1/agenda-push-dispatch`
 
@@ -80,7 +80,7 @@ The GitHub Actions deployment job runs only from `main`, after the complete test
 
 Add them under GitHub repository **Settings → Secrets and variables → Actions**. Never commit them or send them in chat.
 
-The release sequence is fail-closed: validate all required secrets, link Supabase, apply ordered migrations, set Edge Function secrets, deploy the Edge Function, set the Cloudflare Worker cron secret, inject only the public VAPID key into the built browser config, then deploy the Worker (which activates its one-minute Cron Trigger). Post-deploy checks verify the public key is present and that an unauthenticated dispatcher request receives HTTP 401; the check does not send a test notification.
+The release sequence is fail-closed: validate all required secrets, link Supabase, apply ordered migrations, set Edge Function secrets, deploy the Edge Function, set the Cloudflare Worker cron secret, inject only the public VAPID key into the built browser config, then retain the internal one-minute Cron Trigger. The Pages Git integration, not a public Worker deployment, releases the application. Post-deploy checks verify the public key is present and that an unauthenticated dispatcher request receives HTTP 401; the check does not send a test notification.
 
 If any required secret is absent or any step fails, the deployment job stops. The database migration step is additive and preserves legacy sessions during enrollment; financial data is not rewritten.
 
