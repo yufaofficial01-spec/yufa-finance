@@ -94,7 +94,7 @@ assert.match(pagesBuild, /pushVapidPublicKey:/);
 assert.match(pagesBuild, /decoded\.length !== 65/);
 assert.match(pagesBuild, /exactly one pushVapidPublicKey assignment/);
 assert.match(pagesDeploy, /branches: \[main\]/);
-assert.match(pagesDeploy, /Publish public browser config when it changes/);
+assert.match(pagesDeploy, /Publish public browser config through protected-branch PR/);
 assert.match(pagesDeploy, /gh pr create --base main/);
 assert.match(pagesDeploy, /gh pr merge .*--auto --squash/);
 assert.match(pagesDeploy, /PAGES_RELEASE_SHA/);
