@@ -90,3 +90,18 @@ If any required secret is absent or any step fails, the deployment job stops. Th
 - Supabase currently reports **no deployed Edge Functions** for this project.
 - Cloudflare Worker `yufa-finance` currently has **no Cron schedules**. Its listed secret binding is `YUFA_VAPID_PRIVATE_JWK`; do not remove or overwrite it. The new `YUFA_AGENDA_CRON_SECRET` binding is absent.
 - No migration from PR #27 has been applied. This audit performed read-only database queries and made no production schema or financial-data changes.
+
+
+## Cross-device activity notifications
+
+The same dispatcher also sends a generic account-update push to other enrolled devices when a verified device saves a new cloud revision.
+
+- A database trigger writes only the account ID, source device ID, and cloud revision to a server-only event queue. It never copies transaction amounts, wallet names, balances, merchants, or notes.
+- The source device is excluded from the recipient query. Only a different device with an active device record, an active registered Auth session, a valid Auth session, an active push subscription, and a subscription created before the event can receive the push.
+- The event and per-endpoint delivery ledger are inaccessible to browser roles; only the service role can read or mutate them.
+- A unique event/revision key and unique event/endpoint delivery key prevent duplicate sends. Transient failures are retried a bounded number of times; expired endpoints are deactivated.
+- Turning off the account notification setting suppresses activity and agenda push delivery.
+- Explicitly signing out unregisters the current device session and disables that device's push subscription before local sign-out. Revoking a device continues to disable all its subscriptions and sessions.
+- The lock-screen message is deliberately generic: **“YUFA Finance diperbarui — Ada perubahan data akun dari perangkat lain.”** Detailed financial data remains inside the authenticated app.
+
+Each device must independently grant browser notification permission and enable **Notifikasi Agenda & Aktivitas Antarperangkat** in Account & Security. A permission grant on one device does not grant permission on another. Existing accounts and device records are not automatically subscribed.
