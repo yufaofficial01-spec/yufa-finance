@@ -10,7 +10,7 @@ const securityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/2
 const cloudSaveMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261203140000_yufa_guard_current_cloud_save_rpc.sql'), 'utf8');
 
 assert.match(adapter, /const DEVICE_TABLE = 'yufa_account_devices'/);
-assert.match(adapter, /async function registerCurrentDevice\(\)/);
+assert.match(adapter, /async function registerCurrentDevice\(sessionOverride\)/);
 assert.match(adapter, /async function listMyDevices\(\)/);
 assert.match(adapter, /isVerifiedUser\(session\.user\)/);
 assert.match(adapter, /client\.rpc\('yufa_register_device_session'/);
@@ -21,7 +21,7 @@ assert.match(adapter, /eq\('user_id', session\.user\.id\)/);
 assert.match(adapter, /registerCurrentDevice, listMyDevices, revokeDevice/);
 assert.match(panel, /Perangkat yang login/);
 assert.match(panel, /PERANGKAT INI/);
-assert.match(panel, /cloud\.registerCurrentDevice\(\)/);
+assert.match(panel, /cloud\.registerCurrentDevice\(session\)/);
 assert.match(panel, /cloud\.listMyDevices\(\)/);
 assert.match(panel, /Keluarkan perangkat ini/);
 assert.match(panel, /Never leave cloud sync controls actionable/);

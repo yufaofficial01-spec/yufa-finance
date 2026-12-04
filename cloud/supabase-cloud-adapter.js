@@ -264,8 +264,8 @@
       return !!(user && (user.email_confirmed_at || user.confirmed_at));
     }
 
-    async function registerCurrentDevice() {
-      const session = await currentSession();
+    async function registerCurrentDevice(sessionOverride) {
+      const session = sessionOverride || await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before registering a device.');
       if (!isVerifiedUser(session.user)) return { ok: false, skipped: true, reason: 'EMAIL_NOT_VERIFIED' };
       const device = getDeviceIdentity();
@@ -477,8 +477,8 @@
       return result.data;
     }
 
-    async function fetchMyData() {
-      const session = await currentSession();
+    async function fetchMyData(sessionOverride) {
+      const session = sessionOverride || await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accessing cloud data.');
       const authFailure = (error) => !!error && (
         Number(error.status || error.statusCode || 0) === 401 ||
@@ -628,15 +628,15 @@
       return { ok: true, revision: Number(row.revision), updatedAt: row.updated_at };
     }
 
-    async function replayQueuedWrites(currentDocument) {
-      const session = await currentSession();
+    async function replayQueuedWrites(currentDocument, sessionOverride) {
+      const session = sessionOverride || await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before replaying pending writes.');
       const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
       if (!outbox || typeof outbox.get !== 'function') return { ok: false, code: 'OUTBOX_UNAVAILABLE', replayed: false };
       const pending = await outbox.get(session.user.id);
       if (!pending) return { ok: true, replayed: false, empty: true };
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, queued: true, offline: true };
-      const remote = await fetchMyData();
+      const remote = await fetchMyData(session);
       const offlineDocument = currentDocument && currentDocument.state && Array.isArray(currentDocument.reports) &&
         typeof currentDocument.onboardingComplete === 'boolean'
         ? { state: currentDocument.state, reports: currentDocument.reports, onboardingComplete: currentDocument.onboardingComplete, expectedRevision: pending.document.expectedRevision }
@@ -710,15 +710,15 @@
       return { ok: false, queued: true };
     }
 
-    async function pendingWriteStatus() {
-      const session = await currentSession();
+    async function pendingWriteStatus(sessionOverride) {
+      const session = sessionOverride || await currentSession();
       const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
       if (!session || !outbox || !outbox.get) return null;
       return outbox.get(session.user.id);
     }
 
-    async function clearPendingWrite() {
-      const session = await currentSession();
+    async function clearPendingWrite(sessionOverride) {
+      const session = sessionOverride || await currentSession();
       const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before clearing a pending write.');
       if (!outbox || typeof outbox.remove !== 'function') throw cloudError('OUTBOX_UNAVAILABLE', 'Offline queue cannot be cleared safely.');
@@ -726,9 +726,9 @@
       return { ok: true };
     }
 
-    async function subscribeMyDataChanges(callback) {
+    async function subscribeMyDataChanges(callback, sessionOverride) {
       if (typeof callback !== 'function') throw new TypeError('callback must be a function.');
-      const session = await currentSession();
+      const session = sessionOverride || await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before subscribing to account changes.');
       if (typeof client.channel !== 'function') throw cloudError('REALTIME_UNAVAILABLE', 'Supabase Realtime is unavailable in this client.');
       const channel = client

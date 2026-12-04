@@ -13,6 +13,31 @@
     if (mounted && typeof mounted.destroy === 'function') mounted.destroy();
     mounted = null;
   }
+  function createTimeoutFetch(fetchImpl, timeoutMs) {
+    if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
+    const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10000;
+    return function timedFetch(input, init) {
+      if (typeof AbortController !== 'function') return fetchImpl(input, init);
+      const controller = new AbortController();
+      const inheritedSignal = (init && init.signal) || (input && input.signal) || null;
+      let onAbort = null;
+      if (inheritedSignal) {
+        onAbort = () => controller.abort(inheritedSignal.reason);
+        if (inheritedSignal.aborted) onAbort();
+        else inheritedSignal.addEventListener('abort', onAbort, { once: true });
+      }
+      const timer = root.setTimeout(() => {
+        const error = new Error('Permintaan layanan cloud melewati batas waktu ' + limit + ' ms.');
+        error.name = 'TimeoutError';
+        controller.abort(error);
+      }, limit);
+      const requestInit = Object.assign({}, init || {}, { signal: controller.signal });
+      return Promise.resolve().then(() => fetchImpl(input, requestInit)).finally(() => {
+        root.clearTimeout(timer);
+        if (inheritedSignal && onAbort) inheritedSignal.removeEventListener('abort', onAbort);
+      });
+    };
+  }
   function mount(container) {
     destroy();
     if (!container) return { ok:false, code:'CONTAINER_MISSING' };
@@ -34,8 +59,11 @@
       return { ok:false, code:'COMPONENTS_UNAVAILABLE' };
     }
     try {
+      const baseFetch = typeof root.fetch === 'function' ? root.fetch.bind(root) : null;
+      if (!baseFetch) throw new Error('Browser fetch is unavailable.');
       client = root.supabase.createClient(config.url, config.publishableKey, {
-        auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true }
+        auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true },
+        global: { fetch: createTimeoutFetch(baseFetch, 10000) }
       });
       const adapter = root.YufaSupabaseCloudAdapter.create(client);
       mounted = root.YufaAuthPanel.mount(container, adapter, root.YUFA_CLOUD_SYNC_OPTIONS || {});
