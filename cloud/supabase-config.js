@@ -6,5 +6,5 @@ window.YUFA_SUPABASE_CONFIG = {
   url: window.location.origin + '/supabase',
   publishableKey: 'sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX',
   // Set to the public half of the VAPID key pair after server secrets are configured.
-  pushVapidPublicKey: ''
+  pushVapidPublicKey: "BOrQhZiXpbevEoEruN7zDuNpICzUvBAZEadZxgs7wJqcLmnZvYo3Xp0IK_xyC6oGsdkF-dPMIhtOHrZESpn_rSM"
 };
