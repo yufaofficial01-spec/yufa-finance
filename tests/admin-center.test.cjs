@@ -29,7 +29,7 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(panel, /ownerCanMinimize/);
   assert.match(panel, /yusrulfalahh@gmail\.com/);
   assert.match(panel, /let adminMinimized = false/);
-  assert.match(panel, /collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail\\.com'/);
+  assert.match(panel, /const collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail\.com'/);
   assert.match(panel, /aria-expanded/);
   assert.match(panel, /target\.hidden = false/);
   assert.match(panel, /dashboard tidak menampilkan kata sandi/);
