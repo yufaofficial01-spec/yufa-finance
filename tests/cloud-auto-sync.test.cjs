@@ -26,6 +26,9 @@ const cloudAuthorityBackup = JSON.parse(panel.buildAlignmentBackup(base, cloudSn
 assert.equal(cloudAuthorityBackup.sourceOfTruth, 'cloud');
 const pristine = { state: { wallets: [], transactions: [], budgets: [], bills: [], dreams: [], customCategories: [], profile: { name: '', email: '', avatar: '', monthlyIncome: 0 }, license: { activated: false } }, reports: [], onboardingComplete: false };
 assert.equal(panel.isPristineLocalDocument(pristine), true, 'a new device with default empty data is eligible to restore cloud');
+const legacyPristine = { state: { wallets: [], transactions: [] }, reports: [], onboardingComplete: false };
+assert.equal(panel.isPristineLocalDocument(legacyPristine), true, 'legacy devices with missing empty collection keys remain eligible for cloud hydration');
+assert.equal(panel.isPristineLocalDocument({ ...legacyPristine, state: { ...legacyPristine.state, budgets: [{ id: 'legacy-budget' }] } }), false, 'a real legacy financial record still blocks automatic cloud replacement');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), transactions: [{ id: 'local-tx' }] } }), false, 'local transactions prevent automatic cloud restore');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), reports: [{ id: 'local-report' }] }), false, 'local reports prevent automatic cloud restore');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), onboardingComplete: true }), true, 'onboarding metadata alone must not block cloud restore on a device with no financial data');
