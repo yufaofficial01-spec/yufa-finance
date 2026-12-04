@@ -99,7 +99,7 @@ assert.match(edge, /yufa_get_activity_push_candidates/);
 assert.match(edge, /claimActivityDelivery/);
 assert.match(edge, /yufa_activity_push_delivery_ledger/);
 assert.match(edge, /Ada perubahan data akun dari perangkat lain/);
-const activityPayload = edge.match(/const payload = \\{[\\s\\S]*?tag: "yufa-account-activity",[\\s\\S]*?\\};/);
+const activityPayload = edge.match(/const payload = \{[\s\S]*?tag: "yufa-account-activity",[\s\S]*?\};/);
 assert.ok(activityPayload, 'generic account activity payload must exist');
 assert.doesNotMatch(activityPayload[0], /amount|wallet|balance|merchant|note/i);
 
