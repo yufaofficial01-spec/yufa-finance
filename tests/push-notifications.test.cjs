@@ -146,7 +146,7 @@ assert.match(activeRecipientMigration, /grant execute on function public\.yufa_g
 assert.match(edge, /yufa_get_activity_push_candidates/);
 assert.match(edge, /claimActivityDelivery/);
 assert.match(edge, /yufa_activity_push_delivery_ledger/);
-assert.match(edge, /candidate\\.activity_label/);
+assert.match(edge, /candidate\.activity_label/);
 assert.match(edge, /yufa_get_activity_push_candidates_v2/);
 assert.doesNotMatch(edge, /Ada perubahan data akun dari perangkat lain/);
 const activityTagIndex = edge.indexOf('tag: "yufa-account-activity"');
@@ -169,7 +169,7 @@ assert.match(activitySummaryMigration, /Profil akun berhasil diperbarui/);
 assert.match(activitySummaryMigration, /Pengaturan akun berhasil diperbarui/);
 assert.match(activitySummaryMigration, /Preferensi tampilan berhasil diperbarui/);
 assert.match(activitySummaryMigration, /Laporan keuangan berhasil diperbarui/);
-assert.match(activitySummaryMigration, /revoke all on function public\\.yufa_get_activity_push_candidates_v2\\(\\) from public, anon, authenticated/i);
-assert.match(activitySummaryMigration, /grant execute on function public\\.yufa_get_activity_push_candidates_v2\\(\\) to service_role/i);
+assert.match(activitySummaryMigration, /revoke all on function public\.yufa_get_activity_push_candidates_v2\(\) from public, anon, authenticated/i);
+assert.match(activitySummaryMigration, /grant execute on function public\.yufa_get_activity_push_candidates_v2\(\) to service_role/i);
 
 console.log('push-notifications: all source-level assertions passed');
