@@ -1,13 +1,20 @@
 'use strict';
 const assert=require('node:assert/strict');
 const rows=new Map();
-const store={put(v){rows.set(v.userId,structuredClone(v));return{result:undefined};},delete(k){rows.delete(k);return{result:undefined};},get(k){const req={result:undefined};setImmediate(()=>{req.result=rows.has(k)?structuredClone(rows.get(k)):undefined;if(req.onsuccess)req.onsuccess();});return req;}};
-global.indexedDB={open(){const req={result:{objectStoreNames:{contains:()=>true},transaction(){const t={objectStore:()=>store};setImmediate(()=>t.oncomplete&&t.oncomplete());return t;},close(){}}};setImmediate(()=>req.onsuccess&&req.onsuccess());return req;}};
+const store={put(v){rows.set(v.userId,structuredClone(v));return{result:undefined};},delete(k){rows.delete(k);return{result:undefined};},get(k){const req={result:undefined};setImmediate(()=>{req.result=rows.has(k)?structuredClone(rows.get(k)):undefined;if(req.onsuccess)req.onsuccess();});return req;},getAll(){const req={result:undefined};setImmediate(()=>{req.result=[...rows.values()].map(v=>structuredClone(v));if(req.onsuccess)req.onsuccess();});return req;}};
+global.indexedDB={open(){const req={result:{objectStoreNames:{contains:()=>true},transaction(){const t={objectStore:()=>store};setImmediate(()=>setImmediate(()=>t.oncomplete&&t.oncomplete()));return t;},close(){}}};setImmediate(()=>req.onsuccess&&req.onsuccess());return req;}};
 const Outbox=require('../storage/cloud-outbox.js');
 (async()=>{
  const doc={state:{wallets:[]},reports:[],onboardingComplete:false,expectedRevision:2};
- const a=await Outbox.put('user-a',doc);assert.equal(a.queued,true);
- const b=await Outbox.get('user-a');assert.deepEqual(b.document,doc);assert.equal(b.status,'pending');
+ const base={state:{wallets:[]},reports:[],onboardingComplete:false,revision:2};
+ const a=await Outbox.put('user-a',doc,base);assert.equal(a.queued,true);
+ const b=await Outbox.get('user-a');assert.deepEqual(b.document,doc);assert.deepEqual(b.baseDocument,base);assert.equal(b.status,'pending');
+ const newer={...doc,state:{wallets:[{id:'w1'}]}};
+ await Outbox.put('user-a',newer,{...base,revision:99});
+ assert.deepEqual((await Outbox.get('user-a')).baseDocument,base,'the first shared baseline is retained while later offline edits replace only the pending snapshot');
+ const archived=await Outbox.archive('user-a',{kind:'merge-test',local:doc,cloud:newer});
+ assert.equal(archived.ok,true);
+ assert.equal((await Outbox.getArchives('user-a')).length,1);
  await Outbox.put('user-b',{...doc,expectedRevision:7});assert.equal((await Outbox.get('user-b')).document.expectedRevision,7);
  assert.equal((await Outbox.get('user-c')),null);
  const marked=await Outbox.mark('user-a','conflict','revision mismatch');assert.equal(marked.status,'conflict');
