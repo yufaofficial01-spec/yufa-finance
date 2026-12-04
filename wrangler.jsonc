@@ -3,7 +3,7 @@
   "name": "yufa-finance",
   "main": "./worker.js",
   "compatibility_date": "2026-11-29",
-  "workers_dev": true,
+  "workers_dev": false,
   "previews": {},
   "assets": {
     "directory": "./dist",
