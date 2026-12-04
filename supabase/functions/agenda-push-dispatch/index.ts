@@ -1,0 +1,309 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "@supabase/supabase-js";
+import webpush from "web-push";
+
+type Agenda = {
+  id?: string;
+  title?: string;
+  date?: string;
+  time?: string;
+  timeZone?: string;
+  isCancelled?: boolean;
+  cancelled?: boolean;
+  status?: string;
+};
+
+type AgendaCandidate = {
+  user_id: string;
+  agenda: Agenda | null;
+  notifications_enabled: boolean;
+};
+
+type StoredSubscription = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  endpoint_hash: string;
+  p256dh: string;
+  auth_secret: string;
+  device_id: string;
+};
+
+type DeliveryKey = {
+  user_id: string;
+  agenda_id: string;
+  reminder_kind: "30_MINUTES" | "AT_START";
+  scheduled_for: string;
+  endpoint_hash: string;
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+function constantTimeEqual(left: string, right: string): boolean {
+  if (!left || !right || left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    mismatch |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return mismatch === 0;
+}
+
+function localDateTimeToUtc(date: string, time: string, timeZone: string): Date | null {
+  const dateMatch = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const timeMatch = time.match(/^(\d{2}):(\d{2})$/);
+  if (!dateMatch || !timeMatch) return null;
+  const [, year, month, day] = dateMatch.map(Number);
+  const [, hour, minute] = timeMatch.map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  const desired = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let candidate = desired;
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
+      const observed = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+        Number(parts.hour), Number(parts.minute), Number(parts.second));
+      const delta = observed - candidate;
+      if (delta === 0) break;
+      candidate -= delta;
+    }
+    const verify = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
+    if (Number(verify.year) !== year || Number(verify.month) !== month || Number(verify.day) !== day ||
+        Number(verify.hour) !== hour || Number(verify.minute) !== minute) return null;
+    return new Date(candidate);
+  } catch {
+    return null;
+  }
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function fetchAllAgendaCandidates(db: any): Promise<AgendaCandidate[]> {
+  const rows: AgendaCandidate[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_agenda_push_candidates")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as AgendaCandidate[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
+  const rows: StoredSubscription[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.from("yufa_push_subscriptions")
+      .select("id,user_id,endpoint,endpoint_hash,p256dh,auth_secret,device_id")
+      .eq("is_active", true)
+      .not("device_id", "is", null)
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as StoredSubscription[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function claimDelivery(
+  db: any,
+  key: DeliveryKey,
+  now: number,
+): Promise<string | null> {
+  const lookup = await db.from("yufa_push_delivery_ledger")
+    .select("id,status,attempt_count,updated_at")
+    .eq("user_id", key.user_id)
+    .eq("agenda_id", key.agenda_id)
+    .eq("reminder_kind", key.reminder_kind)
+    .eq("scheduled_for", key.scheduled_for)
+    .eq("endpoint_hash", key.endpoint_hash)
+    .maybeSingle();
+  if (lookup.error) throw lookup.error;
+
+  const updatedAt = new Date(now).toISOString();
+  if (!lookup.data) {
+    const inserted = await db.from("yufa_push_delivery_ledger")
+      .insert({ ...key, status: "pending", attempt_count: 1, updated_at: updatedAt })
+      .select("id")
+      .maybeSingle();
+    if (inserted.error) {
+      if (inserted.error.code === "23505") return null;
+      throw inserted.error;
+    }
+    return inserted.data?.id ? String(inserted.data.id) : null;
+  }
+
+  const existing = lookup.data as { id: string; status: string; attempt_count: number; updated_at: string };
+  const attempts = Number(existing.attempt_count || 0);
+  if (existing.status === "sent" || existing.status === "expired" || attempts >= 5) return null;
+
+  const patch = {
+    status: "pending",
+    attempt_count: attempts + 1,
+    last_error_code: null,
+    updated_at: updatedAt,
+  };
+  let update = db.from("yufa_push_delivery_ledger").update(patch).eq("id", existing.id);
+  if (existing.status === "failed") {
+    update = update.eq("status", "failed");
+  } else if (existing.status === "pending") {
+    update = update.eq("status", "pending").lt("updated_at", new Date(now - 90000).toISOString());
+  } else {
+    return null;
+  }
+  const claimed = await update.select("id").maybeSingle();
+  if (claimed.error) throw claimed.error;
+  return claimed.data?.id ? String(claimed.data.id) : null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+  const cronSecret = Deno.env.get("YUFA_AGENDA_CRON_SECRET") || "";
+  if (!constantTimeEqual(cronSecret, req.headers.get("x-yufa-cron-secret") || "")) return json({ error: "UNAUTHORIZED" }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const vapidPublicKey = Deno.env.get("YUFA_VAPID_PUBLIC_KEY") || "";
+  const vapidPrivateKey = Deno.env.get("YUFA_VAPID_PRIVATE_KEY") || "";
+  const vapidSubject = Deno.env.get("YUFA_VAPID_SUBJECT") || "";
+  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+    return json({ error: "PUSH_SERVER_CONFIGURATION_INCOMPLETE" }, 503);
+  }
+
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const now = Date.now();
+  // Cron runs once per minute. The extra minute permits recovery of a stale
+  // pending claim after a transient function interruption.
+  const lookbackMs = 3 * 60 * 1000;
+  let scanned = 0, sent = 0, skipped = 0, failed = 0;
+
+  let agendaRows: AgendaCandidate[];
+  try {
+    agendaRows = await fetchAllAgendaCandidates(db);
+  } catch (_) {
+    return json({ error: "AGENDA_SCAN_FAILED" }, 503);
+  }
+  let subscriptions: StoredSubscription[];
+  try {
+    subscriptions = await fetchAllSubscriptions(db);
+  } catch (_) {
+    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
+  }
+
+  const subscriptionsByUser = new Map<string, StoredSubscription[]>();
+  for (const subscription of subscriptions) {
+    const userId = String(subscription.user_id || "");
+    if (!userId || !/^[a-f0-9]{64}$/.test(String(subscription.endpoint_hash || ""))) continue;
+    const list = subscriptionsByUser.get(userId) || [];
+    list.push(subscription);
+    subscriptionsByUser.set(userId, list);
+  }
+
+  const agendasByUser = new Map<string, Agenda[]>();
+  for (const row of agendaRows) {
+    if (row.notifications_enabled === false || !row.user_id || !row.agenda) continue;
+    const list = agendasByUser.get(String(row.user_id)) || [];
+    list.push(row.agenda);
+    agendasByUser.set(String(row.user_id), list);
+  }
+
+  for (const [userId, agendas] of agendasByUser.entries()) {
+    const userSubscriptions = subscriptionsByUser.get(userId) || [];
+    if (!userSubscriptions.length) continue;
+
+    for (const agenda of agendas) {
+      scanned += 1;
+      if (!agenda || !agenda.id || !agenda.title || !agenda.date || !agenda.time) continue;
+      if (agenda.isCancelled === true || agenda.cancelled === true ||
+          ["cancelled", "canceled"].includes(String(agenda.status || "").toLowerCase())) continue;
+      const eventStart = localDateTimeToUtc(String(agenda.date), String(agenda.time),
+        String(agenda.timeZone || "Asia/Jakarta"));
+      if (!eventStart) continue;
+
+      const reminders = [
+        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000,
+          title: "Agenda dimulai 30 menit lagi", body: String(agenda.title) + " · Mulai pukul " + String(agenda.time) },
+        { kind: "AT_START" as const, at: eventStart.getTime(),
+          title: "Agenda dimulai sekarang", body: String(agenda.title) + " · Waktu mulai " + String(agenda.time) },
+      ];
+
+      for (const reminder of reminders) {
+        if (reminder.at > now || reminder.at <= now - lookbackMs) continue;
+        for (const subscription of userSubscriptions) {
+          const deliveryKey: DeliveryKey = {
+            user_id: userId,
+            agenda_id: String(agenda.id),
+            reminder_kind: reminder.kind,
+            scheduled_for: eventStart.toISOString(),
+            endpoint_hash: String(subscription.endpoint_hash),
+          };
+          let deliveryId: string | null;
+          try {
+            deliveryId = await claimDelivery(db, deliveryKey, now);
+          } catch (_) {
+            failed += 1;
+            continue;
+          }
+          if (!deliveryId) { skipped += 1; continue; }
+
+          const payload = {
+            title: reminder.title,
+            body: reminder.body,
+            // Lock-screen previews stay minimal; free-form notes are never sent.
+            tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.kind,
+            url: "./",
+          };
+          try {
+            const pushSubscription = {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
+            };
+            await webpush.sendNotification(pushSubscription, JSON.stringify(payload), {
+              TTL: 3600,
+              urgency: "high",
+            });
+            const marked = await db.from("yufa_push_delivery_ledger")
+              .update({ status: "sent", sent_at: new Date().toISOString(), last_error_code: null, updated_at: new Date().toISOString() })
+              .eq("id", deliveryId);
+            if (marked.error) { failed += 1; continue; }
+            sent += 1;
+          } catch (error) {
+            const statusCode = Number((error as { statusCode?: number }).statusCode || 0);
+            await db.from("yufa_push_delivery_ledger")
+              .update({
+                status: "failed",
+                last_error_code: statusCode ? "HTTP_" + statusCode : "PUSH_SEND_FAILED",
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", deliveryId);
+            if (statusCode === 404 || statusCode === 410) {
+              await db.from("yufa_push_subscriptions")
+                .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+                .eq("id", subscription.id);
+            }
+            failed += 1;
+          }
+        }
+      }
+    }
+  }
+
+  return json({ ok: true, scanned, sent, skipped, failed, checkedAt: new Date(now).toISOString() });
+});

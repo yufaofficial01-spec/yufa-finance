@@ -63,8 +63,6 @@
     let mode = 'login';
     let busy = false;
     let sessionActive = false;
-    let activeAuthSession = null;
-    let adminCenterCollapsed = false;
     let recoveryPending = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
@@ -88,6 +86,10 @@
     let remoteVisibilityHandler = null;
     let remoteFocusHandler = null;
     let remotePageShowHandler = null;
+    let deviceSessionCheckTimer = null;
+    let deviceSessionCheckBusy = false;
+    let deviceSessionCheckVisibilityHandler = null;
+    let deviceSessionCheckFocusHandler = null;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -845,13 +847,65 @@
       restoreButton.setAttribute('aria-label', 'Pulihkan data dari cloud ke perangkat ini');
     }
 
+    function stopDeviceSessionCheck() {
+      if (deviceSessionCheckTimer) clearTimeout(deviceSessionCheckTimer);
+      deviceSessionCheckTimer = null;
+      if (deviceSessionCheckVisibilityHandler) doc.removeEventListener('visibilitychange', deviceSessionCheckVisibilityHandler);
+      if (deviceSessionCheckFocusHandler && doc.defaultView) doc.defaultView.removeEventListener('focus', deviceSessionCheckFocusHandler);
+      deviceSessionCheckVisibilityHandler = null;
+      deviceSessionCheckFocusHandler = null;
+    }
+    async function runDeviceSessionCheck() {
+      if (!sessionActive || recoveryPending || deviceSessionCheckBusy || doc.hidden || typeof cloud.registerCurrentDevice !== 'function') return;
+      deviceSessionCheckBusy = true;
+      try {
+        const registration = await cloud.registerCurrentDevice();
+        if (registration && registration.ok) return;
+      } catch (error) {
+        if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
+          stopDeviceSessionCheck();
+          await refreshSession();
+          return;
+        }
+        // A transient network failure must not erase local financial data or sign out another device.
+        if (options.onError) options.onError(error);
+      } finally {
+        deviceSessionCheckBusy = false;
+      }
+    }
+    function scheduleDeviceSessionCheck(delay) {
+      if (!sessionActive || recoveryPending) return;
+      if (deviceSessionCheckTimer) clearTimeout(deviceSessionCheckTimer);
+      deviceSessionCheckTimer = setTimeout(async () => {
+        deviceSessionCheckTimer = null;
+        await runDeviceSessionCheck();
+        if (sessionActive && !recoveryPending) scheduleDeviceSessionCheck(30000);
+      }, Number.isFinite(delay) ? delay : 30000);
+    }
+    function startDeviceSessionCheck() {
+      if (!doc.defaultView) return;
+      if (!deviceSessionCheckVisibilityHandler) {
+        deviceSessionCheckVisibilityHandler = () => {
+          if (!doc.hidden) {
+            runDeviceSessionCheck();
+            scheduleDeviceSessionCheck(30000);
+          }
+        };
+        deviceSessionCheckFocusHandler = () => {
+          runDeviceSessionCheck();
+          scheduleDeviceSessionCheck(30000);
+        };
+        doc.addEventListener('visibilitychange', deviceSessionCheckVisibilityHandler);
+        doc.defaultView.addEventListener('focus', deviceSessionCheckFocusHandler);
+      }
+      scheduleDeviceSessionCheck(30000);
+    }
     async function refreshSession(sessionOverride, hasSessionOverride) {
       try {
         // Supabase supplies the authoritative session with every auth event.
         // Use it directly instead of calling getSession() during auth-event recovery;
         // this avoids waiting on the same auth initialization/lock after a successful sign-in.
         const session = hasSessionOverride ? sessionOverride : await cloud.currentSession();
-        activeAuthSession = session || null;
         const signedIn = !!session;
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
@@ -860,17 +914,54 @@
         logout.hidden = !signedIn || recoveryActive;
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
+          stopDeviceSessionCheck();
           stopAutoSync('');
           clearAlignmentRetry();
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
         intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
-        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
-          Promise.resolve().then(() => cloud.registerCurrentDevice()).catch((error) => { if (options.onError) options.onError(error); });
+          try {
+            const registration = await cloud.registerCurrentDevice();
+            deviceSessionReady = !!(registration && registration.ok);
+          } catch (error) {
+            if (options.onError) options.onError(error);
+            if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
+              stopDeviceSessionCheck();
+              try { await cloud.signOut(); } catch (_) {}
+              sessionActive = false;
+              form.hidden = false;
+              nav.hidden = false;
+              logout.hidden = true;
+              syncArea.hidden = true;
+              intro.textContent = 'Akses perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi untuk mendaftarkan sesi baru.';
+              if (typeof options.onSessionChange === 'function') options.onSessionChange(false, null);
+              return;
+            }
+            syncStatus.textContent = 'Mode lokal aktif. Sesi perangkat akan diverifikasi kembali saat koneksi tersedia; sinkronisasi cloud ditahan.';
+          }
         }
-        if (signedIn && !recoveryActive) {
+        if (signedIn && !recoveryActive && deviceSessionReady) startDeviceSessionCheck();
+        else stopDeviceSessionCheck();
+        if (!deviceSessionReady && signedIn && !recoveryActive && doc.defaultView) {
+          if (onlineHandler) doc.defaultView.removeEventListener('online', onlineHandler);
+          onlineHandler = () => {
+            doc.defaultView.removeEventListener('online', onlineHandler);
+            onlineHandler = null;
+            if (sessionActive) refreshSession();
+          };
+          doc.defaultView.addEventListener('online', onlineHandler, { once: true });
+        }
+        if (signedIn && !recoveryActive && !deviceSessionReady) {
+          // Never leave cloud sync controls actionable when the database has not
+          // registered this exact Auth session as an active device session.
+          syncArea.hidden = true;
+          syncStatus.hidden = false;
+        }
+        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        if (signedIn && !recoveryActive && deviceSessionReady) {
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
@@ -987,6 +1078,27 @@
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, String(device.device_type || '—') + ' · ' + String(device.browser || '—') + ' · ' + String(device.operating_system || '—')));
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Pertama login: ' + formatDeviceDate(device.first_seen_at)));
               card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir login: ' + formatDeviceDate(device.last_seen_at)));
+              const revoked = String(device.status || 'active') === 'revoked';
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: akses dicabut' : 'Status: aktif'));
+              if (!revoked && typeof cloud.revokeDevice === 'function') {
+                const revokeButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, device.is_current ? 'Keluar dari perangkat ini' : 'Keluarkan perangkat ini');
+                revokeButton.addEventListener('click', async () => {
+                  const confirmed = doc.defaultView && doc.defaultView.confirm
+                    ? doc.defaultView.confirm('Cabut akses perangkat ini? Perangkat tersebut harus masuk kembali menggunakan email dan kata sandi. Data keuangan tidak akan dihapus.')
+                    : false;
+                  if (!confirmed) return;
+                  revokeButton.disabled = true;
+                  try {
+                    await cloud.revokeDevice(device.device_id);
+                    if (!device.is_current) await loadDeviceHistory();
+                  } catch (error) {
+                    revokeButton.disabled = false;
+                    if (options.onError) options.onError(error);
+                    deviceList.appendChild(el('p', { className: 'mt-2 text-[10px] text-yufa-danger', role: 'alert' }, 'Pencabutan perangkat gagal. Coba kembali setelah koneksi stabil.'));
+                  }
+                });
+                card.appendChild(revokeButton);
+              }
               deviceList.appendChild(card);
             });
           } catch (error) {
@@ -996,6 +1108,59 @@
         };
         deviceRefresh.addEventListener('click', loadDeviceHistory);
         target.appendChild(deviceSection);
+
+        const pushSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
+        pushSection.appendChild(el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Notifikasi Agenda'));
+        pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'));
+        pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'iPhone/iPad: tambahkan YUFA Finance ke Layar Utama, buka dari ikon Home Screen, lalu izinkan notifikasi. Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.'));
+        const pushStatus = el('p', { className: 'mt-2 text-[10px] text-yufa-secondary', role: 'status' }, '');
+        const pushButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Aktifkan notifikasi agenda di perangkat ini');
+        const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
+        const vapidPublicKey = String(view?.YUFA_SUPABASE_CONFIG?.pushVapidPublicKey || '').trim();
+        const pushAvailable = !!(view && view.navigator && view.navigator.serviceWorker && view.Notification && view.PushManager);
+        const userAgent = String(view?.navigator?.userAgent || '');
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+          (view?.navigator?.platform === 'MacIntel' && Number(view?.navigator?.maxTouchPoints || 0) > 1);
+        const isStandalone = !!(view?.navigator?.standalone ||
+          view?.matchMedia?.('(display-mode: standalone)')?.matches);
+        if (!pushAvailable) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Browser atau perangkat ini belum mendukung Web Push.';
+        } else if (isAppleMobile && !isStandalone) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Buka menu Bagikan Safari, pilih Tambahkan ke Layar Utama, lalu buka YUFA Finance dari ikon Home Screen.';
+        } else if (!vapidPublicKey) {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Konfigurasi push server belum selesai. Tombol akan aktif setelah konfigurasi administrator.';
+        }
+        const decodeVapidKey = (value) => {
+          const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+          const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+          const binary = view.atob(padded);
+          return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        };
+        pushButton.addEventListener('click', async () => {
+          pushButton.disabled = true;
+          pushStatus.textContent = 'Meminta izin notifikasi…';
+          try {
+            const permission = await view.Notification.requestPermission();
+            if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada pengaturan perangkat.');
+            const registration = await view.navigator.serviceWorker.ready;
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: decodeVapidKey(vapidPublicKey)
+            });
+            await cloud.savePushSubscription(subscription.toJSON());
+            pushStatus.textContent = 'Notifikasi agenda aktif pada perangkat ini.';
+            pushButton.textContent = 'Perbarui langganan notifikasi';
+          } catch (error) {
+            pushStatus.textContent = String(error && error.message || 'Notifikasi belum dapat diaktifkan.');
+          } finally { pushButton.disabled = false; }
+        });
+        pushSection.appendChild(pushButton);
+        pushSection.appendChild(pushStatus);
+        target.appendChild(pushSection);
         loadDeviceHistory();
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
@@ -1009,31 +1174,23 @@
         try {
           const overview = await cloud.getAdminOverview();
           if (!sessionActive || recoveryPending) return false;
-          const ownerCanMinimize = String(activeAuthSession && activeAuthSession.user && activeAuthSession.user.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
+          const adminSession = await cloud.currentSession();
+          const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
           const wrap = el('div', { className: 'space-y-3' });
           const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
-          const content = el('div', { className: 'space-y-3' });
           const titleWrap = el('div', {});
           titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
           titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
           head.appendChild(titleWrap);
-          if (ownerCanMinimize) {
-            const toggle = el('button', { type: 'button', className: 'yufa-dashboard-action', 'aria-expanded': String(!adminCenterCollapsed), 'aria-label': adminCenterCollapsed ? 'Tampilkan YUFA Admin Center' : 'Minimalkan YUFA Admin Center' }, adminCenterCollapsed ? '⌄' : '⌃');
-            toggle.addEventListener('click', () => {
-              adminCenterCollapsed = !adminCenterCollapsed;
-              content.hidden = adminCenterCollapsed;
-              toggle.textContent = adminCenterCollapsed ? '⌄' : '⌃';
-              toggle.setAttribute('aria-expanded', String(!adminCenterCollapsed));
-              toggle.setAttribute('aria-label', adminCenterCollapsed ? 'Tampilkan YUFA Admin Center' : 'Minimalkan YUFA Admin Center');
-            });
-            head.appendChild(toggle);
-          }
           const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
           refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
+          let collapse = null;
+          if (ownerCanMinimize) {
+            collapse = el('button', { type: 'button', className: 'yufa-dashboard-action', 'aria-label': 'Minimalkan YUFA Admin Center', 'aria-expanded': 'true' }, '⌃');
+            head.appendChild(collapse);
+          }
           head.appendChild(refresh);
           wrap.appendChild(head);
-          wrap.appendChild(content);
-          content.hidden = ownerCanMinimize && adminCenterCollapsed;
 
           const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2' });
           [
@@ -1046,8 +1203,8 @@
             card.appendChild(el('p', { className: 'mt-1 text-xl font-extrabold text-yufa-primary' }, String(Number(value) || 0)));
             stats.appendChild(card);
           });
-          content.appendChild(stats);
-          content.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
+          wrap.appendChild(stats);
+          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
             'Privasi: dashboard tidak menampilkan kata sandi atau rincian keuangan pribadi pengguna. Ringkasan keuangan individual hanya dapat dibuka melalui alur dukungan dengan persetujuan pemilik data.'));
 
           const tableWrap = el('div', { className: 'overflow-x-auto rounded-xl border border-yufa-border' });
@@ -1069,9 +1226,27 @@
             ].forEach((value) => tr.appendChild(el('td', { className: 'p-2 text-yufa-primary whitespace-nowrap' }, String(value))));
             tbody.appendChild(tr);
           });
-          table.appendChild(tbody); tableWrap.appendChild(table); content.appendChild(tableWrap);
+          table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
           const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-          content.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
+          wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
+          if (ownerCanMinimize && collapse) {
+            const collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail.com';
+            const applyAdminMinimized = (minimized) => {
+              Array.from(wrap.children).slice(1).forEach(child => { child.hidden = minimized; });
+              collapse.textContent = minimized ? '⌄' : '⌃';
+              collapse.setAttribute('aria-expanded', minimized ? 'false' : 'true');
+              collapse.setAttribute('aria-label', minimized ? 'Perluas YUFA Admin Center' : 'Minimalkan YUFA Admin Center');
+              collapse.title = minimized ? 'Perluas' : 'Minimalkan';
+            };
+            let adminMinimized = false;
+            try { adminMinimized = doc.defaultView.localStorage.getItem(collapseKey) === 'true'; } catch (_) {}
+            collapse.addEventListener('click', () => {
+              adminMinimized = !adminMinimized;
+              try { doc.defaultView.localStorage.setItem(collapseKey, String(adminMinimized)); } catch (_) {}
+              applyAdminMinimized(adminMinimized);
+            });
+            applyAdminMinimized(adminMinimized);
+          }
           target.appendChild(wrap);
           target.hidden = false;
           return true;
@@ -1084,7 +1259,7 @@
           target.appendChild(retry); target.hidden = false; return false;
         }
       },
-      destroy() { stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
+      destroy() { stopDeviceSessionCheck(); stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
   return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup, isPristineLocalDocument });

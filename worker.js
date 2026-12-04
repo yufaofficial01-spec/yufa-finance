@@ -1,5 +1,26 @@
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
+const SECURITY_HEADERS = Object.freeze({
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000"
+});
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function secureJson(data, init = {}) {
+  const headers = new Headers(init.headers || {});
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  return Response.json(data, { ...init, headers });
+}
+
 const SUPABASE_PROXY_PATH = /^\/supabase\/(?:auth|rest|realtime|storage|functions|graphql)\/v1(?:\/|$)/;
+const SUPABASE_PROXY_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 const METAL_TROY_OUNCE_GRAMS = 31.1034768;
 const GOLD_API_ORIGIN = "https://api.gold-api.com";
 const USD_FX_ORIGIN = "https://open.er-api.com";
@@ -286,7 +307,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/healthz") {
-      return Response.json({
+      return secureJson({
         ok: true,
         service: "yufa-finance",
         runtime: "cloudflare-workers"
@@ -298,7 +319,7 @@ export default {
     // Read-only precious-metal spot quotes. Fixed upstreams only; this is not an open proxy.
     if (url.pathname === "/market-data/spot") {
       if (request.method !== "GET") {
-        return Response.json({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
+        return secureJson({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
       }
       try {
         const options = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 60, cacheEverything: true } };
@@ -387,7 +408,7 @@ export default {
           { id:"silver-spot",provider:"spot",metal:"silver",kind:"reference",label:"Perak Dunia · Spot 999,9",source:"Gold-API + kurs USD/IDR",sourceUrl:GOLD_API_ORIGIN+"/price/XAG",sourceDate:null,sourceDateIso:null,updatedAt:silverQuote.updatedAt,userBuyPricePerGram:null,userSellPricePerGram:null,referencePricePerGram:silverQuote.priceIdrPerGram,unit:"IDR/gram" }
         );
         sourceStatus.unshift({ id:"galeri24",name:"Galeri24 · produk fisik",status:products.some(p=>p.provider==="galeri24")?"updated":"unavailable",products:products.filter(p=>p.provider==="galeri24").length,sourceDate:productCatalog.sourceDate });
-        return Response.json({
+        return secureJson({
           gold: goldQuote, silver: silverQuote,
           products, sources:sourceStatus,
           productSource: "Multi-sumber; setiap produk menyimpan penerbit dan waktu sumber",
@@ -398,7 +419,7 @@ export default {
           headers: { "Cache-Control": "public, max-age=60, s-maxage=60", "X-Content-Type-Options": "nosniff" }
         });
       } catch (_) {
-        return Response.json({
+        return secureJson({
           code: "METAL_MARKET_UNAVAILABLE",
           message: "Harga spot emas/perak sementara tidak dapat diperbarui."
         }, { status: 502, headers: { "Cache-Control": "no-store" } });
@@ -409,9 +430,16 @@ export default {
     // from becoming an arbitrary open proxy; RLS remains enforced by Supabase.
     if (url.pathname.startsWith("/supabase/")) {
       if (!SUPABASE_PROXY_PATH.test(url.pathname)) {
-        return Response.json({ code: "NOT_FOUND" }, {
+        return secureJson({ code: "NOT_FOUND" }, {
           status: 404,
           headers: { "Cache-Control": "no-store" }
+        });
+      }
+
+      if (!SUPABASE_PROXY_METHODS.has(request.method.toUpperCase())) {
+        return secureJson({ code: "METHOD_NOT_ALLOWED" }, {
+          status: 405,
+          headers: { "Allow": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS", "Cache-Control": "no-store" }
         });
       }
 
@@ -439,21 +467,22 @@ export default {
           const pair = new WebSocketPair();
           const [clientSocket, serverSocket] = Object.values(pair);
           bridgeWebSockets(serverSocket, upstreamSocket);
-          return new Response(null, { status: 101, webSocket: clientSocket });
+          return new Response(null, { status: 101, webSocket: clientSocket, headers: SECURITY_HEADERS });
         }
 
         const upstreamRequest = new Request(upstreamUrl.toString(), request);
+        upstreamRequest.headers.delete("cookie");
         const upstreamResponse = await fetch(upstreamRequest);
         const headers = new Headers(upstreamResponse.headers);
         headers.set("Cache-Control", "no-store, max-age=0");
         headers.set("X-Content-Type-Options", "nosniff");
-        return new Response(upstreamResponse.body, {
+        return withSecurityHeaders(new Response(upstreamResponse.body, {
           status: upstreamResponse.status,
           statusText: upstreamResponse.statusText,
           headers
-        });
+        }));
       } catch (_) {
-        return Response.json({
+        return secureJson({
           code: "SUPABASE_UPSTREAM_UNAVAILABLE",
           message: "Layanan akun sementara tidak dapat dijangkau melalui server YUFA Finance."
         }, {
@@ -463,6 +492,45 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
+  },
+
+  // Cloudflare Cron invokes the Supabase dispatcher even when no browser is open.
+  // The shared cron secret is a Worker secret; never log request headers or payloads.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil((async () => {
+      const cronSecret = String(env.YUFA_AGENDA_CRON_SECRET || "");
+      if (!cronSecret) {
+        console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_worker_secret" }));
+        return;
+      }
+      try {
+        const response = await fetch(SUPABASE_ORIGIN + "/functions/v1/agenda-push-dispatch", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-yufa-cron-secret": cronSecret
+          },
+          body: "{}"
+        });
+        const result = await response.json().catch(() => ({}));
+        console.log(JSON.stringify({
+          event: "yufa_agenda_dispatch",
+          ok: response.ok && result.ok === true,
+          status: response.status,
+          scanned: Number(result.scanned) || 0,
+          sent: Number(result.sent) || 0,
+          skipped: Number(result.skipped) || 0,
+          failed: Number(result.failed) || 0
+        }));
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "yufa_agenda_dispatch",
+          ok: false,
+          reason: "upstream_unavailable",
+          errorType: String(error && error.name || "Error")
+        }));
+      }
+    })());
   }
 };
