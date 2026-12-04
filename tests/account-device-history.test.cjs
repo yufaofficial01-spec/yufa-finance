@@ -22,6 +22,7 @@ assert.match(adapter, /registerCurrentDevice, listMyDevices, revokeDevice/);
 assert.match(panel, /Perangkat yang login/);
 assert.match(panel, /PERANGKAT INI/);
 assert.match(panel, /cloud\.registerCurrentDevice\(session\)/);
+assert.doesNotMatch(panel, /refreshSession\(result\.session,\s*true\)/);
 assert.match(panel, /cloud\.listMyDevices\(\)/);
 assert.match(panel, /Keluarkan perangkat ini/);
 assert.match(panel, /Never leave cloud sync controls actionable/);
