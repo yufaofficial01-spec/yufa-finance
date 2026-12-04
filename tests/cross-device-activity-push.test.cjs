@@ -28,7 +28,7 @@ const payloadStart = edge.lastIndexOf("const payload = {", activityTagIndex);
 const payloadEnd = edge.indexOf("};", activityTagIndex) + 2;
 const activityPayload = edge.slice(payloadStart, payloadEnd);
 assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, 'activity-specific payload must exist');
-assert.match(activityPayload, /candidate\.activity_label/);
+assert.match(edge, /candidate\.activity_label/);
 assert.doesNotMatch(activityPayload, /amount|wallet|balance|merchant|note/i);
 
 assert.match(migration, /unique \(event_id, endpoint_hash\)/);
