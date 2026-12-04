@@ -12076,16 +12076,23 @@
       // authenticated session behind the login overlay.
       _yufaCoreInitialized = true;
       window.YUFA_CORE_BOOT_WARNINGS = failures.slice();
-      if (window.YUFA_AUTH_SIGNED_IN || _yufaPendingSignedIn) enterYufaApp();
+      if (window.YUFA_AUTH_SESSION_READY || _yufaPendingSignedIn) enterYufaApp();
       return failures;
     }
 
-    function handleYufaAuthSessionChange(signedIn) {
+    function handleYufaAuthSessionChange(signedIn, sessionReady) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
-      if (signedIn) {
-        if (!_yufaCoreInitialized) initializeYufaCoreSafely();
-        else enterYufaApp();
-      } else leaveYufaAppForLogin();
+      if (!signedIn) {
+        window.YUFA_AUTH_SESSION_READY = false;
+        leaveYufaAppForLogin();
+        return;
+      }
+      // A valid Auth session alone must not reveal onboarding or dashboard.
+      // Wait for the account's cloud snapshot to be reconciled first.
+      if (!sessionReady) return;
+      window.YUFA_AUTH_SESSION_READY = true;
+      if (!_yufaCoreInitialized) initializeYufaCoreSafely();
+      else enterYufaApp();
     }
 
     function mountYufaAuthPanel() {
@@ -12102,7 +12109,9 @@
       // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
-      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
+      window.YUFA_AUTH_SESSION_READY = false;
+      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn, false);
+      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionReady = () => handleYufaAuthSessionChange(true, true);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
       // The local SDK can finish loading before initApp registers its listener.
       // Check readiness explicitly to avoid leaving Android on the welcome screen.
