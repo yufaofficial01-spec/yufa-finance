@@ -33,7 +33,7 @@ jobs:
             info="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/build-info.json" 2>/dev/null || true)"
             actual="$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch(_){}})' || true)"
             config="$(curl --fail --silent --show-error --location --max-time 15 "$PAGES_BASE_URL/cloud/supabase-config.js" 2>/dev/null || true)"
-            vapid_ok="$(printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=s.match(/pushVapidPublicKey:\\s*["\\x27]([^"\\x27]+)["\\x27]/);process.stdout.write(m&&m[1]===process.env.YUFA_VAPID_PUBLIC_KEY?"true":"false")})' || true)"
+            vapid_ok="$(printf '%s' "$config" | YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=s.match(/pushVapidPublicKey:\s*"([^"]+)"/);process.stdout.write(m&&m[1]===process.env.YUFA_VAPID_PUBLIC_KEY?"true":"false")})' || true)"
             if [ "$actual" = "$EXPECTED_SHA" ] && [ "$vapid_ok" = "true" ]; then
               echo "Pages is serving the expected commit with a verified Push public key."
               break
