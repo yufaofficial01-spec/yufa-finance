@@ -59,5 +59,68 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  const signupResult=await signupCloud.signUp({email:'user@example.test',password:'not-a-real-password'});
  assert.equal(signupResult.session,verifiedSession);
  assert.equal(signupRegistrationCalls,1);
- console.log('cloud-adapter: existing assertions plus fail-closed device enrollment passed');
+ // A stale access token may fail the session_id guard once. Refresh the same
+ // user's Auth session and retry exactly once without bypassing the database RPC.
+ let refreshCalls = 0, registrationAttempts = 0;
+ const recoveredSession = { user: verifiedSession.user, access_token: 'refreshed-test-token' };
+ const recoverableRegistrationClient = {
+  auth: {
+   async getSession(){ return { data: { session: verifiedSession }, error: null }; },
+   async refreshSession(){ refreshCalls++; return { data: { session: recoveredSession }, error: null }; }
+  },
+  from(){ return {}; },
+  async rpc(name){
+   if(name === 'yufa_register_device_session'){
+    registrationAttempts++;
+    if(registrationAttempts === 1) return { data: null, error: { code: '42501', message: 'AUTH_SESSION_REQUIRED' } };
+    return { data: { ok: true, status: 'active' }, error: null };
+   }
+   return { data: { ok: true }, error: null };
+  }
+ };
+ const recoveryCloud = Adapter.create(recoverableRegistrationClient);
+ const recovered = await recoveryCloud.registerCurrentDevice();
+ assert.equal(recovered.ok, true);
+ assert.equal(refreshCalls, 1);
+ assert.equal(registrationAttempts, 2);
+
+ // The heartbeat and the Push activation button share one enrollment request.
+ let concurrentRegistrationCalls = 0;
+ const concurrentRegistrationClient = {
+  auth: { async getSession(){ return { data: { session: verifiedSession }, error: null }; } },
+  from(){ return {}; },
+  async rpc(name){
+   if(name === 'yufa_register_device_session'){
+    concurrentRegistrationCalls++;
+    await new Promise(resolve => setTimeout(resolve, 15));
+    return { data: { ok: true, status: 'active' }, error: null };
+   }
+   return { data: { ok: true }, error: null };
+  }
+ };
+ const concurrentCloud = Adapter.create(concurrentRegistrationClient);
+ const concurrentResults = await Promise.all([
+  concurrentCloud.registerCurrentDevice(),
+  concurrentCloud.registerCurrentDevice()
+ ]);
+ assert.equal(concurrentResults.every(result => result.ok), true);
+ assert.equal(concurrentRegistrationCalls, 1);
+
+ // Device metadata failures are actionable and are never mislabeled as an
+ // expired/revoked Auth session.
+ const invalidMetadataClient = {
+  auth: { async getSession(){ return { data: { session: verifiedSession }, error: null }; } },
+  from(){ return {}; },
+  async rpc(name){
+   if(name === 'yufa_register_device_session') return { data: null, error: { code: '22023', message: 'INVALID_DEVICE_METADATA' } };
+   return { data: { ok: true }, error: null };
+  }
+ };
+ const invalidMetadataCloud = Adapter.create(invalidMetadataClient);
+ await assert.rejects(
+  () => invalidMetadataCloud.registerCurrentDevice(),
+  error => error.code === 'DEVICE_METADATA_INVALID' && /Informasi browser atau perangkat/.test(error.message)
+ );
+
+ console.log('cloud-adapter: session refresh, single-flight device enrollment, and fail-closed tests passed');
 })().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});
