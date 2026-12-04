@@ -27,15 +27,12 @@ assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 assert.match(html, /window\.YUFA_NOTIFY_DEVICE/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance'/);
 console.log('pwa-package: update and device-notification assertions passed');
-
 assert.doesNotMatch(html,/Pasang aplikasi di Android|yufa-login-install-app|_yufaRunInstallPrompt/);
 assert.match(sw,/if \(!sameOrigin\) return/);
-
 assert.match(html,/\.\/vendor\/supabase\.js/);
 assert.match(html,/Komponen login lokal gagal dimuat/);
 assert.doesNotMatch(html,/cdn\.jsdelivr\.net\/npm\/@supabase/);
 assert.match(sw,/vendor\/supabase\.js/);
-
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
 const config = fs.readFileSync(path.join(root, 'cloud/supabase-config.js'), 'utf8');
 const wrangler = fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8');
@@ -62,11 +59,10 @@ assert.match(workerSource, /functions\/v1\/agenda-push-dispatch/);
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
-assert.match(fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8'), /chart\\.js@4\\.4\\.4/);
-assert.match(workflow, /cdn\.tailwindcss\.com\/3\.4\.17/);
-assert.match(workflow, /supabase\/auth\/v1\/health/);
+assert.ok(fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8').includes('chart.js@4.4.4'));
+assert.ok(fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8').includes('https://cdn.tailwindcss.com/3.4.17'));
+assert.ok(fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8').includes('/supabase/auth/v1/health'));
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
-
 const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
 const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
@@ -81,12 +77,9 @@ assert.match(pagesWorkflow, /PAGES_RELEASE_SHA/);
 assert.match(pagesBuild, /pushVapidPublicKey/);
 assert.match(pagesSmoke, /vendor\/supabase\.js/);
 assert.match(pagesSmoke, /supabase\/auth\/v1\/health/);
-
-assert.ok(workflow.includes('apikey: $SUPABASE_PUBLIC_KEY'));
+assert.ok(fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8').includes('apikey: $SUPABASE_PUBLIC_KEY'));
 assert.ok(pagesSmoke.includes('apikey: $SUPABASE_PUBLIC_KEY'));
-
 assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
-
 assert.ok(workflow.includes('pull_request:'), 'automated test workflow runs for pull requests');
 assert.ok(workflow.includes('YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01'), 'release artifact is named for 1.4.21');
 assert.ok(workflow.includes('dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip'));
