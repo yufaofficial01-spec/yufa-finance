@@ -318,8 +318,17 @@
     }
 
     async function signOut() {
-      // Keep sign-out scoped to this device; global sign-out would invalidate
-      // refresh tokens on the user's other signed-in devices.
+      // Revoke this device's server-side session and push endpoint before
+      // removing the local Auth session. Other devices remain signed in.
+      const session = await currentSession();
+      if (session && session.user && session.user.id) {
+        const unregistered = await client.rpc('yufa_unregister_current_device_session');
+        if (unregistered.error) {
+          throw cloudError('DEVICE_UNREGISTER_FAILED',
+            'Perangkat belum dapat dinonaktifkan di server. Periksa koneksi, lalu coba keluar kembali agar notifikasi tidak tertinggal aktif.',
+            unregistered.error);
+        }
+      }
       const result = await client.auth.signOut({ scope: 'local' });
       if (result.error) throw cloudError('SIGN_OUT_FAILED', 'Sign out failed.', result.error);
       return { ok: true };
