@@ -16,3 +16,8 @@ No production financial rows, Supabase schema, credentials, or user data are cha
 
 ## Verification
 The cloud auto-sync regression test now covers profile/onboarding-only local metadata, while asserting that real local financial content still blocks automatic replacement.
+
+
+## Follow-up correction
+- Missing collection keys in older local schemas count as empty during pristine-device detection; actual financial entries and malformed non-null values remain protected.
+- A backed-up but unresolved local/cloud conflict no longer counts as completed hydration. The empty local dashboard stays gated until the user explicitly chooses a source of truth.
