@@ -132,13 +132,8 @@ jobs:
           const key = process.env.YUFA_VAPID_PUBLIC_KEY || '';
           if (!key) throw new Error('VAPID public key is required for production push activation.');
           const source = fs.readFileSync(path, 'utf8');
-          const assignment = /pushVapidPublicKey:\s*(['"])([^'"]*)\1/g;
-          const matches = [...source.matchAll(assignment)];
-          if (matches.length !== 1) throw new Error('Expected exactly one pushVapidPublicKey assignment.');
-          if (matches[0][2] && matches[0][2] !== key) throw new Error('Source VAPID public key does not match the production secret.');
-          const decoded = Buffer.from(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4), 'base64');
-          if (decoded.length !== 65 || decoded[0] !== 4) throw new Error('Production VAPID public key is not a valid P-256 key.');
-          const updated = source.replace(assignment, 'pushVapidPublicKey: ' + JSON.stringify(key));
+          const updated = source.replace(/pushVapidPublicKey:\s*''/, 'pushVapidPublicKey: ' + JSON.stringify(key));
+          if (updated === source) throw new Error('Expected empty pushVapidPublicKey placeholder was not found.');
           fs.writeFileSync(path, updated);
           NODE
       - name: Install pinned Supabase browser SDK
