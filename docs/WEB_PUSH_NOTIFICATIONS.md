@@ -106,3 +106,17 @@ The same dispatcher also sends a generic account-update push to other enrolled d
 - The lock-screen message is deliberately generic: **“YUFA Finance diperbarui — Ada perubahan data akun dari perangkat lain.”** Detailed financial data remains inside the authenticated app.
 
 Each device must independently grant browser notification permission and enable **Notifikasi Agenda & Aktivitas Antarperangkat** in Account & Security. A permission grant on one device does not grant permission on another. Existing accounts and device records are not automatically subscribed.
+
+## Two-device acceptance test
+
+This final check requires two real browsers or devices signed in to the same test account; source-level CI cannot prove browser push delivery or cross-device Realtime behavior.
+
+1. Sign in on both devices and confirm both are registered as active devices with active Auth sessions.
+2. Enable push independently on each device and grant its browser notification permission.
+3. On device A, change a benign non-financial profile or preference field. Confirm device B receives the generic activity notification and its visible app data converges to the same cloud revision.
+4. Confirm device A does not receive its own activity push.
+5. Log out or revoke device B, then make another benign change on A. Confirm B is excluded from both agenda and activity push delivery.
+6. Sign B back in, re-enable push if needed, then repeat the benign update test.
+7. For offline recovery, make a benign local preference change while A is offline, reconnect it, and verify the queued revision reaches cloud without overwriting a newer cloud revision.
+
+Do not create fake financial transactions or modify production financial records for this test. Record the cloud revision, device-session eligibility counts, and delivery status only; never record push endpoints, auth tokens, or subscription key material.
