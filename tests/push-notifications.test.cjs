@@ -94,7 +94,7 @@ assert.match(pagesBuild, /pushVapidPublicKey:/);
 assert.match(pagesBuild, /decoded\.length !== 65/);
 assert.match(pagesBuild, /exactly one pushVapidPublicKey assignment/);
 assert.match(pagesDeploy, /workflow_dispatch:/);
-assert.doesNotMatch(pagesDeploy, /^  push:/m, 'Pages fallback must be manual-only and not deploy on main pushes');
+assert.match(pagesDeploy, /^  push:/m, 'Pages production must rebuild automatically from main pushes');
 assert.match(pagesDeploy, /inputs\.deploy_fallback == true/);
 assert.match(pagesDeploy, /Publish public browser config when it changes/);
 assert.match(pagesDeploy, /git push origin HEAD:main/);
