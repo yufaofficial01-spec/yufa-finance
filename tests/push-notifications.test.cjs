@@ -149,7 +149,7 @@ assert.match(edge, /yufa_activity_push_delivery_ledger/);
 assert.match(edge, /candidate\.activity_label/);
 assert.match(edge, /yufa_get_activity_push_candidates_v2/);
 assert.doesNotMatch(edge, /Ada perubahan data akun dari perangkat lain/);
-const activityTagIndex = edge.indexOf('tag: "yufa-account-activity"');
+const activityTagIndex = edge.indexOf('tag: "yufa-account-activity-');
 const payloadStart = edge.lastIndexOf("const payload = {", activityTagIndex);
 const payloadEnd = edge.indexOf("};", activityTagIndex) + 2;
 const activityPayload = edge.slice(payloadStart, payloadEnd);
