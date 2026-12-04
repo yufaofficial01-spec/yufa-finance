@@ -137,3 +137,53 @@ begin
   return v_result;
 end;
 $function$;
+
+-- Mark the durable device-history row inactive on ordinary sign-out as well.
+-- This lets another signed-in device remove the logged-out device from its list.
+create or replace function public.yufa_unregister_current_device_session()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_session_id uuid;
+  v_device_id text;
+begin
+  if v_user_id is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  end if;
+
+  v_session_id := nullif(auth.jwt() ->> 'session_id', '')::uuid;
+  if v_session_id is null then
+    return pg_catalog.jsonb_build_object('ok', true, 'unregistered', false);
+  end if;
+
+  select ds.device_id into v_device_id
+  from public.yufa_device_sessions ds
+  where ds.session_id = v_session_id
+    and ds.user_id = v_user_id
+    and ds.status = 'active'
+  for update;
+
+  if v_device_id is not null then
+    update public.yufa_device_sessions
+    set status = 'revoked', revoked_at = pg_catalog.now(), revoked_by = v_user_id
+    where session_id = v_session_id and user_id = v_user_id and status = 'active';
+
+    update public.yufa_account_devices
+    set status = 'revoked', revoked_at = pg_catalog.now(), revoked_by = v_user_id
+    where user_id = v_user_id and device_id = v_device_id;
+
+    update public.yufa_push_subscriptions
+    set is_active = false, revoked_at = pg_catalog.now(), updated_at = pg_catalog.now()
+    where user_id = v_user_id and device_id = v_device_id;
+  end if;
+
+  return pg_catalog.jsonb_build_object('ok', true, 'unregistered', v_device_id is not null);
+end;
+$function$;
+
+revoke all on function public.yufa_unregister_current_device_session() from public, anon;
+grant execute on function public.yufa_unregister_current_device_session() to authenticated;
