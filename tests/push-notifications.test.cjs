@@ -21,7 +21,7 @@ const edgeConfig = read('supabase/functions/agenda-push-dispatch/deno.json');
 assert.equal(html, duplicate, 'published HTML entry copies must stay identical');
 assert.match(sw, /addEventListener\('push'/);
 assert.match(sw, /showNotification\(String\(payload\.title/);
-assert.match(sw, /yufa-finance-shell-v49/);
+assert.match(sw, /yufa-finance-shell-v50/);
 assert.match(adapter, /async function savePushSubscription/);
 assert.match(adapter, /async function removePushSubscription/);
 assert.match(adapter, /yufa_push_subscriptions/);
