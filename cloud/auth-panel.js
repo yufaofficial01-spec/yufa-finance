@@ -411,8 +411,6 @@
         lastSyncedDocument = remote.document;
         lastObservedSignature = syncFingerprint(applied);
         syncStatus.textContent = 'Data terbaru dari perangkat lain berhasil diterapkan otomatis. Revisi cloud: ' + remoteRevision + '.';
-        const notifyDevice = doc.defaultView && doc.defaultView.YUFA_NOTIFY_DEVICE;
-        if (typeof notifyDevice === 'function') Promise.resolve(notifyDevice('YUFA Finance', 'Data akun Anda diperbarui dari perangkat lain.', 'yufa-cloud-update-' + remoteRevision)).catch(() => {});
         return true;
       } catch (error) {
         syncStatus.textContent = 'Pembaruan dari cloud tertunda. Data perangkat tetap dipertahankan; sistem akan mencoba kembali otomatis.';
