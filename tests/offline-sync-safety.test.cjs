@@ -41,7 +41,7 @@ assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({
 assert.match(source, /addEventListener\('online', onlineHandler, \{ once: true \}\)/);
 // A non-pristine local snapshot or queued write must not be silently replaced
 // by the remote snapshot during initial session hydration.
-assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline\)/);
+assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline, session\)/);
 assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\) \{\s*cloudBaselineReady = await restoreCloudToFreshDevice/);
 
 console.log('offline-sync-safety: pristine bootstrap and offline conflict protection passed');
