@@ -34,7 +34,7 @@ assert.match(panel, /display-mode: standalone/);
 assert.match(panel, /const withPushTimeout =/);
 assert.match(panel, /PUSH_STEP_TIMEOUT/);
 assert.match(panel, /permissionRequestPending/);
-assert.match(panel, /Meminta izin browser \(maksimal 30 detik\)/);
+assert.match(panel, /Menunggu keputusan izin browser \(maksimal 30 detik\)/);
 assert.match(panel, /serviceWorker\.getRegistration\(\)/);
 assert.match(panel, /serviceWorker\.register\('\.\/service-worker\.js'/);
 assert.match(panel, /cloud\.registerCurrentDevice\(\)/);
