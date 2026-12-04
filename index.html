@@ -6273,8 +6273,18 @@
       renderTransactionManagementPanel(); renderWalletManagementPanel();
       const deletedState = getState();
       const deletedWallet = (deletedState.wallets || []).find(wallet => String(wallet.id) === String(tx.walletId));
+      const deletedTargetWallet = tx.type === 'transfer'
+        ? (deletedState.wallets || []).find(wallet => String(wallet.id) === String(tx.toWalletId))
+        : null;
       const deletedType = tx.type === 'income' ? 'pemasukan' : tx.type === 'expense' ? 'pengeluaran' : 'transfer antar dompet';
-      const deletedDetails = [formatRupiah(Number(tx.amount) || 0), tx.category || null, tx.note ? 'Keterangan: ' + tx.note : 'Tanpa keterangan', deletedWallet ? 'Dompet: ' + deletedWallet.name : null].filter(Boolean).join(' · ');
+      const deletedDetails = [
+        formatRupiah(Number(tx.amount) || 0),
+        tx.category || null,
+        tx.date ? 'Tanggal: ' + formatDateID(tx.date) : null,
+        tx.note ? 'Keterangan: ' + tx.note : 'Tanpa keterangan',
+        tx.type === 'transfer' && deletedWallet ? 'Dari: ' + deletedWallet.name : (deletedWallet ? 'Dompet: ' + deletedWallet.name : null),
+        tx.type === 'transfer' && deletedTargetWallet ? 'Ke: ' + deletedTargetWallet.name : null
+      ].filter(Boolean).join(' · ');
       showToast('Transaksi ' + deletedType + ' dihapus · ' + deletedDetails + ' · saldo diperbarui.', 'success');
     }
 
