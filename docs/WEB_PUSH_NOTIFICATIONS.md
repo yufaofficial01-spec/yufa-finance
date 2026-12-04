@@ -37,6 +37,8 @@ Apply migrations in order:
 2. `20261203120000_yufa_web_push_agenda_reminders.sql` — extends the existing subscription and delivery-ledger tables with device binding, endpoint-specific idempotency, service-role grants, and a least-privilege agenda-only RPC. It does not create parallel push tables or grant the dispatcher broad SELECT access to financial state.
 3. `20261203130000_yufa_device_session_revocation.sql` — adds device-session enforcement and per-device revocation while preserving pre-migration Auth sessions during gradual enrollment; explicitly revoked sessions do not receive this compatibility fallback. It also restricts each push subscription to its owning active device session.
 4. `20261203140000_yufa_guard_current_cloud_save_rpc.sql` — guards the four-argument cloud-save RPC used by the current app.
+5. `20261204120000_yufa_cross_device_activity_push.sql` — queues privacy-minimal account activity events and sends them only to other currently enrolled devices.
+6. `20261204130000_yufa_active_agenda_push_recipients.sql` — applies the same active-device and valid-Auth-session requirement to agenda reminder recipients.
 
 These migrations are additive and do not rewrite financial records.
 
