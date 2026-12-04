@@ -98,7 +98,7 @@ assert.match(pagesDeploy, /Publish public browser config when it changes/);
 assert.match(pagesDeploy, /git push origin HEAD:main/);
 assert.match(pagesDeploy, /PAGES_RELEASE_SHA/);
 assert.match(pagesDeploy, /git push origin HEAD:main/);
-assert.match(pagesDeploy, /Live Pages VAPID public-key verification failed/);
+assert.match(pagesDeploy, /Pages did not publish the exact commit and valid Push configuration/);
 assert.match(pagesSmoke, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesSmoke, /Push configuration within 6 minutes/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance', message,/);
