@@ -710,7 +710,9 @@
         if (!backup || !backup.verified) throw new Error('Cadangan konflik belum berhasil diverifikasi.');
         if (!samePayload(local, localPayload())) throw new Error('Data perangkat berubah saat cadangan dibuat. Tidak ada data cloud yang diubah.');
         syncStatus.textContent = 'Data perangkat dan cloud berbeda. Kedua versi sudah dicadangkan; tidak ada yang ditimpa. Pilih “Pulihkan data dari cloud” untuk memakai data cloud, atau “Backup data ke cloud” hanya jika perangkat ini memang versi terbaru.';
-        return false;
+        // The conflict is now safely backed up and exposed for explicit resolution.
+        // It is safe to open the app; no financial snapshot has been overwritten.
+        return true;
       } catch (error) {
         syncStatus.textContent = 'Konflik data belum terselesaikan. Tidak ada data cloud yang ditimpa. ' + (error && error.message ? error.message : 'Cadangan aman gagal dibuat.');
         if (options.onError) options.onError(error);
@@ -964,7 +966,11 @@
           syncArea.hidden = true;
           syncStatus.hidden = false;
         }
+        // Authenticated is not yet equivalent to ready for the financial app.
+        // Keep the app shell/onboarding gated until the cloud baseline has been
+        // reconciled and (for a fresh device) the remote snapshot is restored.
         if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        let cloudBaselineReady = !!(signedIn && !recoveryActive && deviceSessionReady && autoSyncEnabled);
         if (signedIn && !recoveryActive && deviceSessionReady) {
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
@@ -973,11 +979,13 @@
               if (remoteBaseline.exists && samePayload(localPayload(), remoteBaseline.document)) {
                 await enableAutoSync();
                 syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dan cloud sudah cocok.';
+                cloudBaselineReady = true;
               } else if (!remoteBaseline.exists) {
                 const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
                 if (!pendingBaseline) {
                   await enableAutoSync();
                   syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dikirim sebagai data awal akun karena cloud masih kosong.';
+                  cloudBaselineReady = true;
                 } else {
                   syncStatus.textContent = 'Cloud masih kosong tetapi ada antrean offline. Antrean dipertahankan; gunakan penyelarasan setelah memeriksa cadangan.';
                 }
@@ -988,9 +996,9 @@
                 // automatically. A non-pristine local snapshot may contain offline
                 // edits; preserve both versions and require an explicit resolution.
                 if (pendingBaseline || !isPristineLocalDocument(localBaseline)) {
-                  await alignDeviceToCloudAutomatically();
+                  cloudBaselineReady = await alignDeviceToCloudAutomatically();
                 } else {
-                  await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
+                  cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
                 }
               }
             } catch (error) {
@@ -1022,6 +1030,10 @@
               else if (r && r.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + r.revision + '.';
             }).catch(() => {});
           }
+        }
+        if (signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&
+            typeof options.onSessionReady === 'function') {
+          options.onSessionReady(session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
       } catch (error) { say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
