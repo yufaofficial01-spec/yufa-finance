@@ -37,6 +37,18 @@ type DeliveryKey = {
   endpoint_hash: string;
 };
 
+type ActivityCandidate = {
+  event_id: string;
+  user_id: string;
+  revision: number;
+  subscription_id: string;
+  device_id: string;
+  endpoint: string;
+  endpoint_hash: string;
+  p256dh: string;
+  auth_secret: string;
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -121,6 +133,21 @@ async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
   throw new Error("PUSH_SCAN_CAP_REACHED");
 }
 
+async function fetchAllActivityCandidates(db: any): Promise<ActivityCandidate[]> {
+  const rows: ActivityCandidate[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_activity_push_candidates")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as ActivityCandidate[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("ACTIVITY_PUSH_SCAN_CAP_REACHED");
+}
+
 async function claimDelivery(
   db: any,
   key: DeliveryKey,
@@ -172,6 +199,47 @@ async function claimDelivery(
   return claimed.data?.id ? String(claimed.data.id) : null;
 }
 
+async function claimActivityDelivery(
+  db: any,
+  eventId: string,
+  endpointHash: string,
+  now: number,
+): Promise<string | null> {
+  const lookup = await db.from("yufa_activity_push_delivery_ledger")
+    .select("id,status,attempt_count,updated_at")
+    .eq("event_id", eventId)
+    .eq("endpoint_hash", endpointHash)
+    .maybeSingle();
+  if (lookup.error) throw lookup.error;
+
+  const updatedAt = new Date(now).toISOString();
+  if (!lookup.data) {
+    const inserted = await db.from("yufa_activity_push_delivery_ledger")
+      .insert({ event_id: eventId, endpoint_hash: endpointHash, status: "pending", attempt_count: 1, updated_at: updatedAt })
+      .select("id")
+      .maybeSingle();
+    if (inserted.error) {
+      if (inserted.error.code === "23505") return null;
+      throw inserted.error;
+    }
+    return inserted.data?.id ? String(inserted.data.id) : null;
+  }
+
+  const existing = lookup.data as { id: string; status: string; attempt_count: number; updated_at: string };
+  const attempts = Number(existing.attempt_count || 0);
+  if (existing.status === "sent" || existing.status === "expired" || attempts >= 5) return null;
+
+  let update = db.from("yufa_activity_push_delivery_ledger")
+    .update({ status: "pending", attempt_count: attempts + 1, last_error_code: null, updated_at: updatedAt })
+    .eq("id", existing.id);
+  if (existing.status === "failed") update = update.eq("status", "failed");
+  else if (existing.status === "pending") update = update.eq("status", "pending").lt("updated_at", new Date(now - 90000).toISOString());
+  else return null;
+  const claimed = await update.select("id").maybeSingle();
+  if (claimed.error) throw claimed.error;
+  return claimed.data?.id ? String(claimed.data.id) : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
   const cronSecret = Deno.env.get("YUFA_AGENDA_CRON_SECRET") || "";
@@ -193,6 +261,8 @@ Deno.serve(async (req: Request) => {
   // pending claim after a transient function interruption.
   const lookbackMs = 3 * 60 * 1000;
   let scanned = 0, sent = 0, skipped = 0, failed = 0;
+  let activityScanned = 0, activitySent = 0, activitySkipped = 0, activityFailed = 0;
+  let activityScanFailed = false;
 
   let agendaRows: AgendaCandidate[];
   try {
@@ -305,5 +375,83 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ ok: true, scanned, sent, skipped, failed, checkedAt: new Date(now).toISOString() });
+  let activityCandidates: ActivityCandidate[] = [];
+  try {
+    activityCandidates = await fetchAllActivityCandidates(db);
+  } catch (_) {
+    activityScanFailed = true;
+    activityFailed += 1;
+  }
+
+  for (const candidate of activityCandidates) {
+    activityScanned += 1;
+    if (!candidate.event_id || !candidate.user_id || !candidate.subscription_id ||
+        !candidate.endpoint || !candidate.device_id ||
+        !/^[a-f0-9]{64}$/.test(String(candidate.endpoint_hash || ""))) {
+      activityFailed += 1;
+      continue;
+    }
+
+    let deliveryId: string | null;
+    try {
+      deliveryId = await claimActivityDelivery(db, String(candidate.event_id), String(candidate.endpoint_hash), now);
+    } catch (_) {
+      activityFailed += 1;
+      continue;
+    }
+    if (!deliveryId) {
+      activitySkipped += 1;
+      continue;
+    }
+
+    // Lock-screen previews deliberately disclose no transaction amounts,
+    // merchant names, wallet names, balances, or free-form notes.
+    const payload = {
+      title: "YUFA Finance diperbarui",
+      body: "Ada perubahan data akun dari perangkat lain.",
+      tag: "yufa-account-activity",
+      url: "./",
+    };
+    try {
+      await webpush.sendNotification({
+        endpoint: candidate.endpoint,
+        keys: { p256dh: candidate.p256dh, auth: candidate.auth_secret },
+      }, JSON.stringify(payload), { TTL: 600, urgency: "normal" });
+      const marked = await db.from("yufa_activity_push_delivery_ledger")
+        .update({ status: "sent", sent_at: new Date().toISOString(), last_error_code: null, updated_at: new Date().toISOString() })
+        .eq("id", deliveryId);
+      if (marked.error) { activityFailed += 1; continue; }
+      activitySent += 1;
+    } catch (error) {
+      const statusCode = Number((error as { statusCode?: number }).statusCode || 0);
+      const expired = statusCode === 404 || statusCode === 410;
+      await db.from("yufa_activity_push_delivery_ledger")
+        .update({
+          status: expired ? "expired" : "failed",
+          last_error_code: statusCode ? "HTTP_" + statusCode : "PUSH_SEND_FAILED",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", deliveryId);
+      if (expired) {
+        await db.from("yufa_push_subscriptions")
+          .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+          .eq("id", candidate.subscription_id);
+      }
+      activityFailed += 1;
+    }
+  }
+
+  // Bound retention for the metadata-only event queue; cascading deletes remove
+  // its delivery ledger after seven days.
+  await db.from("yufa_activity_push_events")
+    .delete()
+    .lt("created_at", new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString());
+
+  const ok = !activityScanFailed;
+  return json({
+    ok, scanned, sent, skipped, failed,
+    activityScanned, activitySent, activitySkipped, activityFailed,
+    activityScanFailed,
+    checkedAt: new Date(now).toISOString()
+  }, ok ? 200 : 503);
 });

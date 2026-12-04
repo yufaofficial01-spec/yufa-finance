@@ -1114,7 +1114,7 @@
         pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'));
         pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'iPhone/iPad: tambahkan YUFA Finance ke Layar Utama, buka dari ikon Home Screen, lalu izinkan notifikasi. Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.'));
         const pushStatus = el('p', { className: 'mt-2 text-[10px] text-yufa-secondary', role: 'status' }, '');
-        const pushButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Aktifkan notifikasi agenda di perangkat ini');
+        const pushButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Aktifkan notifikasi agenda & aktivitas antarperangkat');
         const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
         const vapidPublicKey = String(view?.YUFA_SUPABASE_CONFIG?.pushVapidPublicKey || '').trim();
         const pushAvailable = !!(view && view.navigator && view.navigator.serviceWorker && view.Notification && view.PushManager);
@@ -1152,8 +1152,8 @@
               applicationServerKey: decodeVapidKey(vapidPublicKey)
             });
             await cloud.savePushSubscription(subscription.toJSON());
-            pushStatus.textContent = 'Notifikasi agenda aktif pada perangkat ini.';
-            pushButton.textContent = 'Perbarui langganan notifikasi';
+            pushStatus.textContent = 'Notifikasi agenda dan aktivitas antarperangkat aktif pada perangkat ini.';
+            pushButton.textContent = 'Perbarui langganan notifikasi agenda & aktivitas';
           } catch (error) {
             pushStatus.textContent = String(error && error.message || 'Notifikasi belum dapat diaktifkan.');
           } finally { pushButton.disabled = false; }
