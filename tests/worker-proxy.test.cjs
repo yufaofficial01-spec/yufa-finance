@@ -38,9 +38,11 @@ test('same-origin Supabase proxy preserves authenticated POST body and headers',
   const originalFetch = global.fetch;
   let receivedBody = '';
   let receivedKey = '';
+  let receivedCookie = null;
   global.fetch = async (request) => {
     receivedBody = await request.text();
     receivedKey = request.headers.get('apikey');
+    receivedCookie = request.headers.get('cookie');
     return new Response(JSON.stringify({ ok: true }), {
       status: 200, headers: { 'content-type': 'application/json' }
     });
@@ -48,12 +50,13 @@ test('same-origin Supabase proxy preserves authenticated POST body and headers',
   try {
     const request = new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', apikey: 'public-test-key' },
+      headers: { 'content-type': 'application/json', apikey: 'public-test-key', cookie: 'app-session=must-not-leak' },
       body: JSON.stringify({ p_expected_revision: 3 })
     });
     const response = await worker.fetch(request, { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 200);
     assert.equal(receivedKey, 'public-test-key');
+    assert.equal(receivedCookie, null, 'application cookies must not cross the Supabase proxy boundary');
     assert.deepEqual(JSON.parse(receivedBody), { p_expected_revision: 3 });
   } finally {
     global.fetch = originalFetch;
@@ -75,6 +78,22 @@ test('proxy rejects unsupported paths and does not become an arbitrary URL proxy
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test('proxy rejects unsupported HTTP methods before contacting Supabase', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const originalFetch = global.fetch;
+  let called = false;
+  global.fetch = async () => { called = true; return new Response('unexpected'); };
+  try {
+    const response = await worker.fetch(
+      new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', { method: 'PROPFIND' }),
+      { ASSETS: { fetch: () => new Response('asset') } }
+    );
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+    assert.equal(called, false);
+  } finally { global.fetch = originalFetch; }
 });
 
 test('Realtime WebSocket proxy bridges both directions and preserves half-open semantics', () => {
@@ -235,4 +254,25 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
     assert.ok(data.sources.some(item => item.id === 'indogoldDigital' && item.status === 'updated'));
     assert.ok(data.sources.some(item => item.id === 'indogoldPhysical' && item.status === 'updated'));
   } finally { global.fetch = originalFetch; }
+});
+
+
+test('Worker API and static asset responses include baseline security headers', async () => {
+  const { default: worker } = await import(moduleUrl);
+  const assertSecurityHeaders = response => {
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+    assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
+  };
+  const health = await worker.fetch(new Request('https://app.example/healthz'), { ASSETS: { fetch: () => new Response('asset') } });
+  assert.equal(health.status, 200);
+  assertSecurityHeaders(health);
+  const notFound = await worker.fetch(new Request('https://app.example/supabase/admin/v1/secrets'), { ASSETS: { fetch: () => new Response('asset') } });
+  assert.equal(notFound.status, 404);
+  assertSecurityHeaders(notFound);
+  const asset = await worker.fetch(new Request('https://app.example/manifest.webmanifest'), { ASSETS: { fetch: () => new Response('manifest') } });
+  assert.equal(await asset.text(), 'manifest');
+  assertSecurityHeaders(asset);
 });
