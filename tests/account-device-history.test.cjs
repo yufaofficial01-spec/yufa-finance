@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const adapter = fs.readFileSync(path.join(root, 'cloud/supabase-cloud-adapter.js'), 'utf8');
 const panel = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130090000_yufa_account_devices.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261130000650_yufa_account_devices.sql'), 'utf8');
 const securityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261203130000_yufa_device_session_revocation.sql'), 'utf8');
 const cloudSaveMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261203140000_yufa_guard_current_cloud_save_rpc.sql'), 'utf8');
 
