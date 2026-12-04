@@ -31,6 +31,8 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test agenda timezone conversion
+        run: deno test supabase/functions/agenda-push-dispatch/time.test.ts
       - name: Type-check agenda push Edge Function
         run: deno check --config supabase/functions/agenda-push-dispatch/deno.json supabase/functions/agenda-push-dispatch/index.ts
       - name: Set up Wrangler for Worker validation
