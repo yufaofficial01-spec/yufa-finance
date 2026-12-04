@@ -236,7 +236,10 @@
           if (mode === 'login') {
             const result = await cloud.signIn({ email: address, password: secret });
             say('Permintaan masuk berhasil. Membuka ruang keuangan…');
-            if (result && result.session) await refreshSession(result.session, true);
+            // The Supabase SIGNED_IN event is the single owner of session hydration.
+            // Do not start a second concurrent refresh here: it can race device registration,
+            // cloud restoration, and the app-shell readiness gate.
+            if (result && result.session) say('Login berhasil. Menyiapkan sesi perangkat dan memulihkan data cloud…');
           } else if (mode === 'signup') {
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             const identities = result && result.user && Array.isArray(result.user.identities) ? result.user.identities : null;
@@ -1004,7 +1007,7 @@
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
           try {
-            const registration = await cloud.registerCurrentDevice();
+            const registration = await cloud.registerCurrentDevice(session);
             deviceSessionReady = !!(registration && registration.ok);
           } catch (error) {
             if (options.onError) options.onError(error);
