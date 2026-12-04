@@ -1188,7 +1188,7 @@
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Pertama login: ' + formatDeviceDate(device.first_seen_at)));
               card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir aktif: ' + formatDeviceDate(device.last_seen_at)));
               const revoked = String(device.status || 'active') === 'revoked';
-              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: akses dicabut · login ulang diperlukan' : 'Status: aktif'));
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: logout/akses dicabut · login ulang diperlukan' : 'Status: aktif'));
               if (!revoked && typeof cloud.revokeDevice === 'function') {
                 const revokeButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, device.is_current ? 'Keluar dari perangkat ini' : 'Keluarkan perangkat ini');
                 revokeButton.addEventListener('click', async () => {
