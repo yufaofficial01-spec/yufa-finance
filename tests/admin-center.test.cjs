@@ -37,6 +37,19 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.doesNotMatch(panel, /password_hash|encrypted_password/);
 });
 
+test('Admin presence is visible only through the owner-gated Admin Center response', () => {
+  const migration = read('supabase/migrations/20261205000100_yufa_admin_presence_device_list_removal.sql');
+  const panel = read('cloud/auth-panel.js');
+  assert.match(migration, /yusrulfalahh@gmail\\.com/);
+  assert.match(migration, /'last_seen_at'/);
+  assert.match(migration, /'is_online'/);
+  assert.match(migration, /interval '2 minutes'/);
+  assert.match(migration, /private\\.yufa_current_device_session_active\\(\\)/);
+  assert.match(panel, /'Status', 'Terakhir dilihat'/);
+  assert.match(panel, /user\\.is_online \\? 'Online' : 'Offline'/);
+  assert.match(panel, /user\\.last_seen_at \\|\\| user\\.last_sign_in_at/);
+});
+
 test('Admin section is mounted from Settings without changing ordinary account navigation', () => {
   const html = read('index.html');
   assert.match(html, /id="yufa-admin-section"/);
