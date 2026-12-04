@@ -94,7 +94,7 @@ assert.match(source, /async function saveDeviceToCloud\(\)[\s\S]*?persistAlignme
 assert.match(source, /async function restoreCloudToDevice\(\)[\s\S]*?persistAlignmentBackup\(buildAlignmentBackup\(local, remote\.document, null, 'cloud'\)\)[\s\S]*?await enableAutoSync\(\)/, 'manual restore backs up current device data before replacing it and resumes Auto Sync');
 assert.match(source, /downloadAlignmentBackup\(backup\)/, 'cloud and local snapshots are backed up before alignment');
 assert.match(source, /Verifikasi cloud gagal/, 'alignment verifies the saved cloud payload before enabling Auto Sync');
-assert.match(source, /const offlineDocument = currentDocument && currentDocument\.state/, 'reconnect replay uses the latest local snapshot');
+assert.match(source, /cloud\.replayQueuedWrites\(localPayload\(\)\)/, 'reconnect replay uses the latest local snapshot');
 assert.match(source, /async function persistAlignmentBackup\(serialized\)/, 'conflict handling persists a local backup');
 assert.match(source, /yufa-sync-alignment-backups/, 'alignment backups use a durable IndexedDB store');
 assert.match(source, /async function alignDeviceToCloudAutomatically\(\)/, 'automatic conflict detection remains available');
@@ -105,6 +105,7 @@ assert.doesNotMatch(automaticAlignment, /clearPendingWrite\(/, 'automatic confli
 assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null\)/, 'pristine devices restore the account cloud snapshot after verified local backup');
 assert.match(source, /if \(!reconciled\) await alignDeviceToCloudAutomatically\(\)/, 'unreconciled revision conflicts use safe conflict handling');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
+assert.match(adapterSource, /const offlineDocument = currentDocument && currentDocument\.state/, 'adapter replay uses current local state, not only the older queued snapshot');
 assert.doesNotMatch(adapterSource, /signInWithOAuth|signInWithGoogle|provider: 'google'/, 'third-party OAuth is absent from the account adapter');
 assert.doesNotMatch(source, /signInWithOAuth|signInWithGoogle|provider:\s*['\"]google['\"]|OAuth/, 'login panel exposes only first-party account access');
 (async () => {
