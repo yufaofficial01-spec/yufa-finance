@@ -31,7 +31,11 @@ assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({
   state: { ...pristineDocument().state, wallets: [{ id: 'wallet-1' }] }
 })), false);
 assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({ reports: [{ id: 'report-1' }] })), false);
-assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({ onboardingComplete: true })), false);
+assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({ onboardingComplete: true })), true, 'onboarding metadata alone must not block cloud hydration when there are no financial edits');
+assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({
+  state: { ...pristineDocument().state, profile: { name: 'Local profile', email: 'local@example.test', avatar: 'avatar', monthlyIncome: 0 } },
+  onboardingComplete: true
+})), true, 'profile-only local state must remain eligible for cloud hydration');
 
 // A failed first cloud read must arm a one-shot reconnect retry.
 assert.match(source, /addEventListener\('online', onlineHandler, \{ once: true \}\)/);
