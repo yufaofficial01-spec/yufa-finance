@@ -471,7 +471,7 @@
         scheduleRemotePoll();
       }, 5000);
     }
-    async function startRemoteSync() {
+    async function startRemoteSync(sessionOverride) {
       if (!autoSyncEnabled) return;
       if (typeof cloud.subscribeMyDataChanges === 'function') {
         try {
@@ -484,7 +484,7 @@
               return;
             }
             scheduleRemotePull(180);
-          });
+          }, sessionOverride);
           if (autoSyncEnabled) unsubscribeRemote = stop;
           else if (typeof stop === 'function') await stop();
         } catch (_) {
@@ -506,10 +506,10 @@
       scheduleRemotePull(0);
       scheduleRemotePoll();
     }
-    async function enableAutoSync() {
+    async function enableAutoSync(sessionOverride) {
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
       syncStatus.textContent = 'Memeriksa kesesuaian data lokal dan cloud…';
-      const remote = await cloud.fetchMyData();
+      const remote = await cloud.fetchMyData(sessionOverride);
       const local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
         throw Object.assign(new Error('Local and cloud data differ'), { code: 'AUTO_SYNC_BASELINE_MISMATCH' });
@@ -557,7 +557,7 @@
         } catch (_) { syncStatus.textContent = 'Koneksi pulih, tetapi antrean belum terkirim. Data lokal tetap dipertahankan.'; }
       };
       if (doc.defaultView) doc.defaultView.addEventListener('online', onlineHandler);
-      await startRemoteSync();
+      await startRemoteSync(sessionOverride);
       if (!remote.exists) {
         // A confirmed empty cloud baseline must be seeded once immediately.
         autoSyncPending = true;
@@ -716,7 +716,7 @@
       if (doc.defaultView) doc.defaultView.addEventListener('online', alignmentRetryOnlineHandler);
     }
 
-    async function restoreCloudToFreshDevice(localSnapshot, remoteSnapshot, pendingSnapshot) {
+    async function restoreCloudToFreshDevice(localSnapshot, remoteSnapshot, pendingSnapshot, sessionOverride) {
       if (cloudRestoreBusy) return false;
       cloudRestoreBusy = true;
       try {
@@ -732,13 +732,13 @@
           throw Object.assign(new Error('Data lokal berubah saat cadangan dibuat. Pemulihan dibatalkan agar perubahan baru tidak tertimpa.'), { code: 'RESTORE_LOCAL_CHANGED' });
         }
 
-        const latestRemote = await cloud.fetchMyData();
+        const latestRemote = await cloud.fetchMyData(sessionOverride);
         if (!latestRemote.exists ||
             Number(latestRemote.document.revision) !== Number(remoteSnapshot.document.revision) ||
             !samePayload(remoteSnapshot.document, latestRemote.document)) {
           throw Object.assign(new Error('Data cloud berubah saat proses pemulihan. Tidak ada data yang ditimpa; ulangi setelah data stabil.'), { code: 'RESTORE_CLOUD_CHANGED' });
         }
-        const latestPending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+        const latestPending = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus(sessionOverride) : null;
         if (stableJson(pendingSnapshot) !== stableJson(latestPending)) {
           throw Object.assign(new Error('Antrean sinkronisasi lokal berubah. Pemulihan ditunda agar antrean tidak hilang.'), { code: 'RESTORE_PENDING_CHANGED' });
         }
@@ -746,7 +746,7 @@
           if (typeof cloud.clearPendingWrite !== 'function') {
             throw Object.assign(new Error('Antrean offline tidak dapat diamankan untuk pemulihan cloud otomatis.'), { code: 'RESTORE_PENDING_UNSUPPORTED' });
           }
-          await cloud.clearPendingWrite();
+          await cloud.clearPendingWrite(sessionOverride);
         }
 
         const restored = options.replaceLocalDocument(latestRemote.document);
@@ -756,7 +756,7 @@
           throw Object.assign(new Error('Verifikasi data setelah pemulihan tidak cocok. Cadangan lokal tetap dipertahankan.'), { code: 'RESTORE_VERIFY_FAILED' });
         }
 
-        await enableAutoSync();
+        await enableAutoSync(sessionOverride);
         clearAlignmentRetry();
         syncStatus.textContent = 'Berhasil: data akun dari cloud sudah diterapkan ke perangkat ini, diverifikasi, dan sinkronisasi dua arah aktif. Revisi cloud: ' + autoSyncRevision + '.';
         return true;
@@ -939,7 +939,7 @@
       if (!sessionActive || recoveryPending || deviceSessionCheckBusy || doc.hidden || typeof cloud.registerCurrentDevice !== 'function') return;
       deviceSessionCheckBusy = true;
       try {
-        const registration = await cloud.registerCurrentDevice();
+        const registration = await cloud.registerCurrentDevice(session);
         if (registration && registration.ok) return;
       } catch (error) {
         if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
@@ -1054,15 +1054,15 @@
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
-              const remoteBaseline = await cloud.fetchMyData();
+              const remoteBaseline = await cloud.fetchMyData(session);
               const localBaseline = localPayload();
-              const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+              const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus(session) : null;
               if (pendingBaseline) {
                 // A durable offline outbox is replayed before the app shell opens.
                 // The current local snapshot is supplied so edits made after the
                 // last queued write are included; the original common baseline is
                 // retained by the outbox for a safe three-way merge.
-                const replay = await cloud.replayQueuedWrites(localBaseline);
+                const replay = await cloud.replayQueuedWrites(localBaseline, session);
                 if (replay && replay.conflict) {
                   cloudBaselineReady = await alignDeviceToCloudAutomatically();
                 } else if (replay && replay.replayed && replay.document) {
@@ -1071,7 +1071,7 @@
                     throw Object.assign(new Error('Hasil antrean offline gagal diterapkan ke perangkat.'), { code: 'OUTBOX_LOCAL_APPLY_FAILED' });
                   }
                   if (!samePayload(localPayload(), replay.document)) throw Object.assign(new Error('Verifikasi penerapan antrean offline gagal.'), { code: 'OUTBOX_LOCAL_VERIFY_FAILED' });
-                  await enableAutoSync();
+                  await enableAutoSync(session);
                   syncStatus.textContent = replay.merged
                     ? 'Perubahan offline dan cloud berhasil digabung otomatis. Sinkronisasi dua arah aktif.'
                     : 'Antrean offline berhasil dikirim dan diverifikasi. Sinkronisasi dua arah aktif.';
@@ -1080,15 +1080,15 @@
                   syncStatus.textContent = 'Antrean offline masih menunggu koneksi atau verifikasi. Data lokal dan cloud tetap dipertahankan.';
                 }
               } else if (remoteBaseline.exists && samePayload(localBaseline, remoteBaseline.document)) {
-                await enableAutoSync();
+                await enableAutoSync(session);
                 syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dan cloud sudah cocok.';
                 cloudBaselineReady = true;
               } else if (!remoteBaseline.exists) {
-                await enableAutoSync();
+                await enableAutoSync(session);
                 syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dikirim sebagai data awal akun karena cloud masih kosong.';
                 cloudBaselineReady = true;
               } else if (isPristineLocalDocument(localBaseline)) {
-                cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, null);
+                cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, null, session);
               } else {
                 cloudBaselineReady = await alignDeviceToCloudAutomatically();
               }
