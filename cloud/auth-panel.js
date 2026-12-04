@@ -31,13 +31,17 @@
 
   function isPristineLocalDocument(document) {
     if (!document || !document.state || typeof document.state !== 'object' ||
-        !Array.isArray(document.reports) || document.reports.length !== 0 ||
-        document.onboardingComplete === true) return false;
+        !Array.isArray(document.reports) || document.reports.length !== 0) return false;
     const state = document.state;
+    // Profile identity and onboarding flags may be created locally before login
+    // on a new iPhone/PWA. They are not financial edits and must not block the
+    // account's cloud snapshot from being restored. Actual financial collections,
+    // report archives, income settings, custom categories, and license state
+    // still make the local document non-pristine. A verified local backup is
+    // created before any cloud-authoritative restore.
     const collections = ['wallets', 'transactions', 'budgets', 'bills', 'dreams', 'customCategories'];
     if (collections.some((key) => !Array.isArray(state[key]) || state[key].length !== 0)) return false;
     const profile = state.profile && typeof state.profile === 'object' ? state.profile : {};
-    if (['name', 'email', 'avatar'].some((key) => String(profile[key] || '').trim() !== '')) return false;
     if (Number(profile.monthlyIncome || 0) !== 0) return false;
     if (state.license && state.license.activated === true) return false;
     return true;
@@ -989,8 +993,9 @@
                   await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
                 }
               }
-            } catch (_) {
-              syncStatus.textContent = 'Akun terhubung. Status sinkronisasi akan diperiksa kembali saat koneksi tersedia.';
+            } catch (error) {
+              const detail = error && error.message ? ' ' + String(error.message) : '';
+              syncStatus.textContent = 'Akun terhubung, tetapi pemulihan data cloud belum selesai.' + detail + ' Data lokal tidak dihapus; sistem akan mencoba kembali saat koneksi tersedia.';
               // If the saved session is restored while offline or behind a
               // captive/blocked network, retry baseline hydration on reconnect.
               // Do not overwrite a non-pristine local snapshot automatically.
