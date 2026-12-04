@@ -62,7 +62,7 @@ assert.match(workerSource, /functions\/v1\/agenda-push-dispatch/);
 assert.match(worker, /SUPABASE_PROXY_PATH/);
 assert.match(worker, /realtime/);
 assert.match(worker, /Upgrade/);
-assert.match(workflow, /chart\.js@4\.4\.4/);
+assert.match(fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8'), /chart\\.js@4\\.4\\.4/);
 assert.match(workflow, /cdn\.tailwindcss\.com\/3\.4\.17/);
 assert.match(workflow, /supabase\/auth\/v1\/health/);
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
