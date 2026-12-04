@@ -132,5 +132,5 @@ assert.match(source, /cloud\.mergeDocuments\(lastSyncedDocument, localDocument, 
 assert.match(source, /replay\.document/);
 
 assert.match(source, /const replay = await cloud\.replayQueuedWrites\(localBaseline\)/, 'a saved offline outbox is replayed before the authenticated app shell is released');
-assert.match(source, /const offlineDocument = currentDocument && currentDocument\.state/, 'replay uses the newest current local snapshot, including edits made after the last queued write');
+assert.match(adapterSource, /const offlineDocument = currentDocument && currentDocument\.state/, 'replay uses the newest current local snapshot, including edits made after the last queued write');
 assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline\)/, 'a valid offline baseline is automatically reconciled during session hydration');
