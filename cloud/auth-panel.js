@@ -969,7 +969,12 @@
         // Authenticated is not yet equivalent to ready for the financial app.
         // Keep the app shell/onboarding gated until the cloud baseline has been
         // reconciled and (for a fresh device) the remote snapshot is restored.
-        if (typeof options.onSessionChange === 'function') options.onSessionChange(signedIn && !recoveryActive, session || null);
+        // Do not reveal the app shell/onboarding until the account's cloud
+        // baseline is reconciled. Signed-out and password-recovery states remain
+        // immediately visible; a signed-in user is released only after hydration.
+        if ((!signedIn || recoveryActive) && typeof options.onSessionChange === 'function') {
+          options.onSessionChange(false, session || null);
+        }
         let cloudBaselineReady = !!(signedIn && !recoveryActive && deviceSessionReady && autoSyncEnabled);
         if (signedIn && !recoveryActive && deviceSessionReady) {
           renderSyncActions();
@@ -1032,8 +1037,8 @@
           }
         }
         if (signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&
-            typeof options.onSessionReady === 'function') {
-          options.onSessionReady(session || null);
+            typeof options.onSessionChange === 'function') {
+          options.onSessionChange(true, session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
       } catch (error) { say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
