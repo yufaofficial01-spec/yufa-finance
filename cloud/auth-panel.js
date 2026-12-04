@@ -1186,9 +1186,9 @@
               top.appendChild(title); top.appendChild(marker); card.appendChild(top);
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, String(device.device_type || '—') + ' · ' + String(device.browser || '—') + ' · ' + String(device.operating_system || '—')));
               card.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Pertama login: ' + formatDeviceDate(device.first_seen_at)));
-              card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir login: ' + formatDeviceDate(device.last_seen_at)));
+              card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Terakhir aktif: ' + formatDeviceDate(device.last_seen_at)));
               const revoked = String(device.status || 'active') === 'revoked';
-              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: akses dicabut' : 'Status: aktif'));
+              card.appendChild(el('p', { className: 'mt-1 text-[10px] ' + (revoked ? 'text-yufa-danger' : 'text-yufa-emerald') }, revoked ? 'Status: akses dicabut · login ulang diperlukan' : 'Status: aktif'));
               if (!revoked && typeof cloud.revokeDevice === 'function') {
                 const revokeButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, device.is_current ? 'Keluar dari perangkat ini' : 'Keluarkan perangkat ini');
                 revokeButton.addEventListener('click', async () => {
@@ -1207,6 +1207,25 @@
                   }
                 });
                 card.appendChild(revokeButton);
+              }
+              if (revoked && typeof cloud.removeDeviceFromList === 'function') {
+                const removeButton = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2 w-full' }, 'Hapus dari daftar');
+                removeButton.addEventListener('click', async () => {
+                  const confirmed = doc.defaultView && doc.defaultView.confirm
+                    ? doc.defaultView.confirm('Hapus perangkat ini dari daftar? Riwayat keamanan tetap disimpan, sesi yang dicabut tetap tidak berlaku, dan data keuangan tidak dihapus. Untuk menggunakan perangkat ini lagi, pengguna harus masuk kembali dengan email dan kata sandi.')
+                    : false;
+                  if (!confirmed) return;
+                  removeButton.disabled = true;
+                  try {
+                    await cloud.removeDeviceFromList(device.device_id);
+                    await loadDeviceHistory();
+                  } catch (error) {
+                    removeButton.disabled = false;
+                    if (options.onError) options.onError(error);
+                    deviceList.appendChild(el('p', { className: 'mt-2 text-[10px] text-yufa-danger', role: 'alert' }, 'Perangkat belum dapat dihapus dari daftar. Pastikan aksesnya sudah dicabut.'));
+                  }
+                });
+                card.appendChild(removeButton);
               }
               deviceList.appendChild(card);
             });
@@ -1449,7 +1468,7 @@
           const table = el('table', { className: 'w-full text-left text-[11px]' });
           const thead = el('thead', { className: 'bg-yufa-elevated text-yufa-secondary' });
           const headerRow = el('tr', {});
-          ['Email akun', 'Verifikasi', 'Cloud', 'Terdaftar', 'Login terakhir'].forEach((label) => headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
+          ['Email akun', 'Verifikasi', 'Cloud', 'Terdaftar', 'Login terakhir', 'Status', 'Terakhir dilihat'].forEach((label) => headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
           thead.appendChild(headerRow); table.appendChild(thead);
           const tbody = el('tbody', {});
           (overview.users || []).forEach((user) => {
@@ -1460,8 +1479,15 @@
               user.email_confirmed_at ? 'Terverifikasi' : 'Belum',
               user.has_cloud_data ? 'Aktif' : 'Belum ada',
               date(user.created_at),
-              date(user.last_sign_in_at)
-            ].forEach((value) => tr.appendChild(el('td', { className: 'p-2 text-yufa-primary whitespace-nowrap' }, String(value))));
+              date(user.last_sign_in_at),
+              user.is_online ? 'Online' : 'Offline',
+              date(user.last_seen_at || user.last_sign_in_at)
+            ].forEach((value, index) => {
+              const presenceClass = index === 5
+                ? (user.is_online ? ' text-yufa-emerald font-bold' : ' text-yufa-secondary')
+                : ' text-yufa-primary';
+              tr.appendChild(el('td', { className: 'p-2 whitespace-nowrap' + presenceClass }, String(value)));
+            });
             tbody.appendChild(tr);
           });
           table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
