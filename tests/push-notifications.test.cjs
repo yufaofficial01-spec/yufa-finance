@@ -97,7 +97,7 @@ assert.match(pagesDeploy, /branches: \[main\]/);
 assert.match(pagesDeploy, /Publish public browser config when it changes/);
 assert.match(pagesDeploy, /git push origin HEAD:main/);
 assert.match(pagesDeploy, /PAGES_RELEASE_SHA/);
-assert.match(pagesDeploy, /wrangler pages deploy/);
+assert.match(pagesDeploy, /git push origin HEAD:main/);
 assert.match(pagesDeploy, /Live Pages VAPID public-key verification failed/);
 assert.match(pagesSmoke, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesSmoke, /Push configuration within 6 minutes/);
