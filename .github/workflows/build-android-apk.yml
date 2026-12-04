@@ -1,6 +1,8 @@
 name: Build YUFA Finance Android APK
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     paths:
