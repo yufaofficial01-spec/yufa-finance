@@ -28,7 +28,11 @@ const pristine = { state: { wallets: [], transactions: [], budgets: [], bills: [
 assert.equal(panel.isPristineLocalDocument(pristine), true, 'a new device with default empty data is eligible to restore cloud');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), transactions: [{ id: 'local-tx' }] } }), false, 'local transactions prevent automatic cloud restore');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), reports: [{ id: 'local-report' }] }), false, 'local reports prevent automatic cloud restore');
-assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), onboardingComplete: true }), false, 'completed local onboarding is not treated as a pristine device');
+assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), onboardingComplete: true }), true, 'onboarding metadata alone must not block cloud restore on a device with no financial data');
+const profileOnly = { ...clone(pristine), state: { ...clone(pristine.state), profile: { name: 'Pengguna iPhone', email: 'local@example.test', avatar: 'local-avatar' }, ui: { onboardingCompleted: true } }, onboardingComplete: true };
+assert.equal(panel.isPristineLocalDocument(profileOnly), true, 'locally initialized profile and onboarding metadata must not block account cloud hydration');
+assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), profile: { monthlyIncome: 1000000 } } }), false, 'a local financial income setting must prevent automatic cloud replacement');
+assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), customCategories: [{ id: 'local-category' }] } }), false, 'custom local categories must be preserved as meaningful local data');
 assert.deepEqual(alignmentBackup.local, base, 'alignment backup preserves the complete local snapshot');
 assert.deepEqual(alignmentBackup.cloud, cloudSnapshot, 'alignment backup preserves the prior cloud snapshot');
 assert.deepEqual(alignmentBackup.pendingOffline, pendingSnapshot, 'alignment backup preserves a pending offline snapshot before clearing it');
