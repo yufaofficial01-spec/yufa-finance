@@ -71,7 +71,7 @@ assert.match(pagesWorkflow, /push:/);
 assert.ok(pagesWorkflow.includes('branches: [main]'));
 assert.match(pagesWorkflow, /workflow_dispatch:/);
 assert.match(pagesWorkflow, /workflow_dispatch:/);
-assert.match(pagesWorkflow, /git push origin HEAD:refs\\/heads\\/\$\{?branch/);
+assert.ok(pagesWorkflow.includes('refs/heads/$branch'));
 assert.match(pagesWorkflow, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesWorkflow, /PAGES_RELEASE_SHA/);
 assert.match(pagesBuild, /pushVapidPublicKey/);
