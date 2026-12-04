@@ -70,7 +70,10 @@ const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-
 const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
 assert.match(pagesBuild, /cp worker\.js dist\/_worker\.js/);
-assert.match(pagesWorkflow, /scripts\/build-pages\.sh/);
+assert.match(pagesWorkflow, /workflow_dispatch:/);
+assert.doesNotMatch(pagesWorkflow, /^  push:/m, 'Pages fallback must be manual-only and not deploy on main pushes');
+assert.match(pagesWorkflow, /workflow_dispatch:/);
+assert.doesNotMatch(pagesWorkflow, /^  push:/m, 'Pages fallback must not deploy automatically on main pushes');
 assert.match(pagesWorkflow, /git push origin HEAD:main/);
 assert.match(pagesWorkflow, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesWorkflow, /PAGES_RELEASE_SHA/);

@@ -1,21 +1,6 @@
 name: Deploy YUFA Finance Pages production with Push configuration
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "index.html"
-      - "YUFA_Finance.html"
-      - "manifest.webmanifest"
-      - "service-worker.js"
-      - "_headers"
-      - "brand/**"
-      - "cloud/**"
-      - "icons/**"
-      - "storage/**"
-      - "worker.js"
-      - "scripts/build-pages.sh"
-      - ".github/workflows/deploy-pages-fallback.yml"
   workflow_dispatch:
     inputs:
       deploy_fallback:
@@ -33,7 +18,7 @@ concurrency:
 
 jobs:
   publish-pages-push-config:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_fallback == true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
