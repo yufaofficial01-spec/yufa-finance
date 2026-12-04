@@ -265,26 +265,111 @@
       return !!(user && (user.email_confirmed_at || user.confirmed_at));
     }
 
+    // Device registration is called by both the 30-second session heartbeat
+    // and the Push activation button. Share one in-flight request per account so
+    // simultaneous callers cannot race the same Auth/device upserts.
+    let deviceRegistrationInFlight = null;
+    let deviceRegistrationUserId = null;
+
     async function registerCurrentDevice(sessionOverride) {
       const session = sessionOverride || await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before registering a device.');
       if (!isVerifiedUser(session.user)) return { ok: false, skipped: true, reason: 'EMAIL_NOT_VERIFIED' };
-      const device = getDeviceIdentity();
-      const response = await client.rpc('yufa_register_device_session', {
-        p_device_id: device.device_id,
-        p_device_name: device.device_name,
-        p_device_type: device.device_type,
-        p_browser: device.browser,
-        p_operating_system: device.operating_system
-      });
-      if (response.error) {
-        const message = String(response.error.message || '');
-        const revoked = /DEVICE_SESSION_REVOKED|AUTH_SESSION_REVOKED|ACTIVE_DEVICE_SESSION_REQUIRED/i.test(message);
-        throw cloudError(revoked ? 'DEVICE_SESSION_REVOKED' : 'DEVICE_REGISTER_FAILED',
-          revoked ? 'Sesi perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi.' : 'Tidak dapat mengamankan sesi perangkat pada akun ini.',
-          response.error);
+
+      if (deviceRegistrationInFlight) {
+        if (deviceRegistrationUserId === session.user.id) return deviceRegistrationInFlight;
+        await deviceRegistrationInFlight.catch(() => {});
       }
-      return { ok: true, device: response.data };
+
+      const operation = (async () => {
+        const device = getDeviceIdentity();
+        const register = () => client.rpc('yufa_register_device_session', {
+          p_device_id: device.device_id,
+          p_device_name: device.device_name,
+          p_device_type: device.device_type,
+          p_browser: device.browser,
+          p_operating_system: device.operating_system
+        });
+
+        let response = await register();
+        if (response.error) {
+          const firstError = response.error;
+          const firstMessage = [
+            firstError.message || '',
+            firstError.details || '',
+            firstError.hint || ''
+          ].join(' ');
+          const sessionClaimMissing = /AUTH_SESSION_REQUIRED/i.test(firstMessage);
+          const sessionWasRevoked = /DEVICE_SESSION_REVOKED|AUTH_SESSION_REVOKED/i.test(firstMessage);
+
+          // A stale access token can lack a usable session_id even while the
+          // refresh token still represents the same signed-in user. Refresh
+          // once and retry with the SDK's newly stored Auth token; never use a
+          // service-role shortcut or bypass the database session checks.
+          if (sessionClaimMissing && !sessionWasRevoked &&
+              client.auth && typeof client.auth.refreshSession === 'function') {
+            let refreshed;
+            try {
+              refreshed = await client.auth.refreshSession();
+            } catch (error) {
+              throw cloudError('AUTH_SESSION_REFRESH_FAILED',
+                'Sesi akun belum dapat diperbarui. Muat ulang aplikasi, lalu masuk kembali.',
+                error);
+            }
+            const refreshedSession = refreshed && refreshed.data && refreshed.data.session;
+            if (refreshed.error || !refreshedSession ||
+                !refreshedSession.user || refreshedSession.user.id !== session.user.id) {
+              throw cloudError('AUTH_SESSION_REFRESH_FAILED',
+                'Sesi akun belum dapat diperbarui. Muat ulang aplikasi, lalu masuk kembali.',
+                refreshed.error || firstError);
+            }
+            response = await register();
+          }
+        }
+
+        if (response.error) {
+          const cause = response.error;
+          const diagnostic = [
+            cause.message || '',
+            cause.details || '',
+            cause.hint || ''
+          ].join(' ');
+          const revoked = /DEVICE_SESSION_REVOKED|AUTH_SESSION_REVOKED/i.test(diagnostic);
+          if (revoked) {
+            throw cloudError('DEVICE_SESSION_REVOKED',
+              'Sesi perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi.',
+              cause);
+          }
+          if (/AUTH_SESSION_REQUIRED/i.test(diagnostic)) {
+            throw cloudError('AUTH_SESSION_REQUIRED',
+              'Token akun belum memuat identitas sesi yang valid. Muat ulang aplikasi; bila tetap gagal, keluar lalu masuk kembali.',
+              cause);
+          }
+          if (/INVALID_DEVICE_METADATA/i.test(diagnostic)) {
+            throw cloudError('DEVICE_METADATA_INVALID',
+              'Informasi browser atau perangkat belum valid. Perbarui halaman YUFA Finance, lalu coba lagi.',
+              cause);
+          }
+          const serverCode = /^[A-Z0-9_]+$/i.test(String(cause.code || ''))
+            ? String(cause.code).toUpperCase()
+            : 'UNKNOWN';
+          throw cloudError('DEVICE_REGISTER_FAILED',
+            'Server menolak pendaftaran sesi perangkat (kode ' + serverCode + '). Muat ulang aplikasi, lalu coba lagi.',
+            cause);
+        }
+        return { ok: true, device: response.data };
+      })();
+
+      deviceRegistrationInFlight = operation;
+      deviceRegistrationUserId = session.user.id;
+      try {
+        return await operation;
+      } finally {
+        if (deviceRegistrationInFlight === operation) {
+          deviceRegistrationInFlight = null;
+          deviceRegistrationUserId = null;
+        }
+      }
     }
 
     // A newly authenticated session must be bound to a device before the app
