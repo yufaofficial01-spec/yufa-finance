@@ -628,7 +628,7 @@
       return { ok: true, revision: Number(row.revision), updatedAt: row.updated_at };
     }
 
-    async function replayQueuedWrites() {
+    async function replayQueuedWrites(currentDocument) {
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before replaying pending writes.');
       const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
@@ -637,13 +637,17 @@
       if (!pending) return { ok: true, replayed: false, empty: true };
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, queued: true, offline: true };
       const remote = await fetchMyData();
+      const offlineDocument = currentDocument && currentDocument.state && Array.isArray(currentDocument.reports) &&
+        typeof currentDocument.onboardingComplete === 'boolean'
+        ? { state: currentDocument.state, reports: currentDocument.reports, onboardingComplete: currentDocument.onboardingComplete, expectedRevision: pending.document.expectedRevision }
+        : pending.document;
       const expected = pending.document.expectedRevision;
       const actual = remote.exists ? remote.document.revision : 0;
       if (actual !== expected) {
         const sameCommittedPayload = remote.exists && actual > expected &&
-          stableJson(remote.document.state) === stableJson(pending.document.state) &&
-          stableJson(remote.document.reports) === stableJson(pending.document.reports) &&
-          remote.document.onboardingComplete === pending.document.onboardingComplete;
+          stableJson(remote.document.state) === stableJson(offlineDocument.state) &&
+          stableJson(remote.document.reports) === stableJson(offlineDocument.reports) &&
+          remote.document.onboardingComplete === offlineDocument.onboardingComplete;
         if (sameCommittedPayload) {
           await outbox.remove(session.user.id);
           return { ok: true, replayed: true, alreadyCommitted: true, revision: actual, document: remote.document };
@@ -652,8 +656,8 @@
           await outbox.mark(session.user.id, 'conflict', 'A verified common baseline is unavailable; pending offline changes were preserved.');
           return { ok: false, conflict: true, expectedRevision: expected, actualRevision: actual };
         }
-        const merged = mergeDocuments(pending.baseDocument, pending.document, remote.document, {
-          localTimestamp: pending.queuedAt || pending.document.state?.meta?.updatedAt,
+        const merged = mergeDocuments(pending.baseDocument, offlineDocument, remote.document, {
+          localTimestamp: offlineDocument.state?.meta?.updatedAt || pending.queuedAt || pending.document.state?.meta?.updatedAt,
           remoteTimestamp: remote.document.updatedAt
         });
         let archiveId = null;
@@ -697,7 +701,7 @@
           document: verified.document, conflicts: merged.conflicts, archiveId
         };
       }
-      const result = await saveMyData(pending.document);
+      const result = await saveMyData(offlineDocument);
       if (result.ok && !result.queued) {
         await outbox.remove(session.user.id);
         const verified = await fetchMyData();
