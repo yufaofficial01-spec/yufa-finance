@@ -15,6 +15,7 @@ assert.match(adapter, /async function signOut\(\)[\s\S]*?yufa_unregister_current
 assert.match(migration, /update public\.yufa_device_sessions[\s\S]*?where session_id = v_session_id and user_id = v_user_id/);
 assert.match(migration, /update public\.yufa_push_subscriptions[\s\S]*?where user_id = v_user_id and device_id = v_device_id/);
 assert.doesNotMatch(adapter, /signOut\(\{ scope: 'global' \}\)/);
+assert.doesNotMatch(panel, /Data akun Anda diperbarui dari perangkat lain/);
 
 assert.match(migration, /source_device_id text not null/);
 assert.match(migration, /s\.device_id <> e\.source_device_id/);
