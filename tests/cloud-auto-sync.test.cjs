@@ -72,10 +72,10 @@ assert.match(source, /async function reconcileAutoSyncRevisionConflict\(attempte
 assert.match(source, /Transient errors must not silently turn the user's switch off/, 'transient save failures must preserve the enabled Auto Sync state');
 assert.match(source, /async function alignDeviceToCloud\(\)/, 'internal local-source alignment handler remains available');
 assert.match(source, /async function restoreCloudToDevice\(\)/, 'internal cloud restore handler remains available');
-assert.match(source, /async function restoreCloudToFreshDevice\(localSnapshot, remoteSnapshot, pendingSnapshot\)/, 'a pristine new device restores the signed-in account snapshot from cloud');
+assert.match(source, /async function restoreCloudToFreshDevice\(localSnapshot, remoteSnapshot, pendingSnapshot, sessionOverride\)/, 'a pristine new device restores the signed-in account snapshot from cloud');
 assert.match(source, /if \(cloudRestoreBusy\) return false;[\s\S]*?finally \{\s*cloudRestoreBusy = false;/, 'duplicate auth events cannot run concurrent restore and create duplicate Auto Sync subscriptions');
-assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline\)/, 'offline outbox is replayed and merged before the app shell is released');
-assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null\)/, 'only a pristine device receives an automatic cloud bootstrap');
+assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline, session\)/, 'offline outbox is replayed and merged before the app shell is released');
+assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/, 'only a pristine device receives an automatic cloud bootstrap');
 assert.match(source, /if \(latestPending\)[\s\S]*?await cloud\.clearPendingWrite\(\)/, 'a stale offline snapshot is backed up before its outbox is cleared during cloud-authoritative login restore');
 assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document[\s\S]*?Verifikasi penerapan data cloud ke perangkat tidak cocok/, 'remote account updates are pulled and verified on every connected device');
 assert.match(source, /async function startRemoteSync\(\)[\s\S]*?cloud\.subscribeMyDataChanges[\s\S]*?scheduleRemotePoll\(\)/, 'Realtime subscription and polling fallback are both enabled');
@@ -102,7 +102,7 @@ const automaticAlignment = source.slice(source.indexOf('async function alignDevi
 assert.match(automaticAlignment, /buildAlignmentBackup\(local, remote\.exists \? remote\.document : null, pending, 'conflict'\)/, 'conflicts preserve both snapshots and mark authority as unresolved');
 assert.doesNotMatch(automaticAlignment, /cloud\.saveMyData\(/, 'automatic conflict handling must never overwrite cloud data');
 assert.doesNotMatch(automaticAlignment, /clearPendingWrite\(/, 'automatic conflict handling must not discard offline writes');
-assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null\)/, 'pristine devices restore the account cloud snapshot after verified local backup');
+assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\)[\s\S]*?restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/, 'pristine devices restore the account cloud snapshot after verified local backup');
 assert.match(source, /if \(!reconciled\) await alignDeviceToCloudAutomatically\(\)/, 'unreconciled revision conflicts use safe conflict handling');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.match(adapterSource, /const offlineDocument = currentDocument && currentDocument\.state/, 'adapter replay uses current local state, not only the older queued snapshot');
@@ -131,6 +131,6 @@ assert.match(source, /async function mergeAndPublishRemote\(localDocument, remot
 assert.match(source, /cloud\.mergeDocuments\(lastSyncedDocument, localDocument, remoteDocument/);
 assert.match(source, /replay\.document/);
 
-assert.match(source, /const replay = await cloud\.replayQueuedWrites\(localBaseline\)/, 'a saved offline outbox is replayed before the authenticated app shell is released');
+assert.match(source, /const replay = await cloud\.replayQueuedWrites\(localBaseline, session\)/, 'a saved offline outbox is replayed before the authenticated app shell is released');
 assert.match(adapterSource, /const offlineDocument = currentDocument && currentDocument\.state/, 'replay uses the newest current local snapshot, including edits made after the last queued write');
-assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline\)/, 'a valid offline baseline is automatically reconciled during session hydration');
+assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline, session\)/, 'a valid offline baseline is automatically reconciled during session hydration');
