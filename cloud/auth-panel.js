@@ -532,7 +532,7 @@
       if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
       onlineHandler = async () => {
         try {
-          const replay = await cloud.replayQueuedWrites();
+          const replay = await cloud.replayQueuedWrites(localPayload());
           if (replay && replay.conflict) { await alignDeviceToCloudAutomatically(); return; }
           if (replay && replay.replayed && Number.isInteger(replay.revision)) {
             autoSyncRevision = replay.revision;
@@ -1055,30 +1055,42 @@
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
               const remoteBaseline = await cloud.fetchMyData();
-              if (remoteBaseline.exists && samePayload(localPayload(), remoteBaseline.document)) {
+              const localBaseline = localPayload();
+              const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
+              if (pendingBaseline) {
+                // A durable offline outbox is replayed before the app shell opens.
+                // The current local snapshot is supplied so edits made after the
+                // last queued write are included; the original common baseline is
+                // retained by the outbox for a safe three-way merge.
+                const replay = await cloud.replayQueuedWrites(localBaseline);
+                if (replay && replay.conflict) {
+                  cloudBaselineReady = await alignDeviceToCloudAutomatically();
+                } else if (replay && replay.replayed && replay.document) {
+                  if (!samePayload(localPayload(), replay.document) &&
+                      (!options.replaceLocalDocument || !options.replaceLocalDocument(replay.document, { reason: 'cloud-merge' }))) {
+                    throw Object.assign(new Error('Hasil antrean offline gagal diterapkan ke perangkat.'), { code: 'OUTBOX_LOCAL_APPLY_FAILED' });
+                  }
+                  if (!samePayload(localPayload(), replay.document)) throw Object.assign(new Error('Verifikasi penerapan antrean offline gagal.'), { code: 'OUTBOX_LOCAL_VERIFY_FAILED' });
+                  await enableAutoSync();
+                  syncStatus.textContent = replay.merged
+                    ? 'Perubahan offline dan cloud berhasil digabung otomatis. Sinkronisasi dua arah aktif.'
+                    : 'Antrean offline berhasil dikirim dan diverifikasi. Sinkronisasi dua arah aktif.';
+                  cloudBaselineReady = true;
+                } else {
+                  syncStatus.textContent = 'Antrean offline masih menunggu koneksi atau verifikasi. Data lokal dan cloud tetap dipertahankan.';
+                }
+              } else if (remoteBaseline.exists && samePayload(localBaseline, remoteBaseline.document)) {
                 await enableAutoSync();
                 syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dan cloud sudah cocok.';
                 cloudBaselineReady = true;
               } else if (!remoteBaseline.exists) {
-                const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-                if (!pendingBaseline) {
-                  await enableAutoSync();
-                  syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dikirim sebagai data awal akun karena cloud masih kosong.';
-                  cloudBaselineReady = true;
-                } else {
-                  syncStatus.textContent = 'Cloud masih kosong tetapi ada antrean offline. Antrean dipertahankan; gunakan penyelarasan setelah memeriksa cadangan.';
-                }
+                await enableAutoSync();
+                syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dikirim sebagai data awal akun karena cloud masih kosong.';
+                cloudBaselineReady = true;
+              } else if (isPristineLocalDocument(localBaseline)) {
+                cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, null);
               } else {
-                const localBaseline = localPayload();
-                const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus() : null;
-                // Only a genuinely pristine device may be initialized from cloud
-                // automatically. A non-pristine local snapshot may contain offline
-                // edits; preserve both versions and require an explicit resolution.
-                if (pendingBaseline || !isPristineLocalDocument(localBaseline)) {
-                  cloudBaselineReady = await alignDeviceToCloudAutomatically();
-                } else {
-                  cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, pendingBaseline);
-                }
+                cloudBaselineReady = await alignDeviceToCloudAutomatically();
               }
             } catch (error) {
               const detail = error && error.message ? ' ' + String(error.message) : '';
@@ -1096,18 +1108,6 @@
                 doc.defaultView.addEventListener('online', onlineHandler, { once: true });
               }
             }
-          }
-          if (typeof cloud.replayQueuedWrites === 'function' && (!doc.defaultView || doc.defaultView.navigator.onLine !== false)) {
-            Promise.resolve(typeof cloud.pendingWriteStatus === 'function' ? cloud.pendingWriteStatus() : null).then(async (pending) => {
-              if (pending && !samePayload(localPayload(), pending.document)) {
-                await alignDeviceToCloudAutomatically();
-                return null;
-              }
-              return cloud.replayQueuedWrites();
-            }).then(async (r) => {
-              if (r && r.conflict) await alignDeviceToCloudAutomatically();
-              else if (r && r.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + r.revision + '.';
-            }).catch(() => {});
           }
         }
         if (signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&
