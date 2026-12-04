@@ -983,7 +983,17 @@
       }
       scheduleDeviceSessionCheck(30000);
     }
-    async function refreshSession(sessionOverride, hasSessionOverride) {
+    // Auth SDK may emit INITIAL_SESSION and SIGNED_IN close together. Serialize
+    // hydration so device registration, cloud baseline reads, restore and app-shell
+    // release cannot race over shared panel state or run duplicate restore flows.
+    let refreshSessionQueue = Promise.resolve();
+    function refreshSession(sessionOverride, hasSessionOverride) {
+      const run = () => refreshSessionInternal(sessionOverride, hasSessionOverride);
+      const task = refreshSessionQueue.then(run, run);
+      refreshSessionQueue = task.catch(() => {});
+      return task;
+    }
+    async function refreshSessionInternal(sessionOverride, hasSessionOverride) {
       try {
         // Supabase supplies the authoritative session with every auth event.
         // Use it directly instead of calling getSession() during auth-event recovery;
