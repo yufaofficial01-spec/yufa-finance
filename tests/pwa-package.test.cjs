@@ -71,7 +71,8 @@ const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'u
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
 assert.match(pagesBuild, /cp worker\.js dist\/_worker\.js/);
 assert.match(pagesWorkflow, /scripts\/build-pages\.sh/);
-assert.match(pagesWorkflow, /git push origin HEAD:main/);
+assert.match(pagesWorkflow, /gh pr create --base main/);
+assert.match(pagesWorkflow, /gh pr merge .*--auto --squash/);
 assert.match(pagesWorkflow, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesWorkflow, /PAGES_RELEASE_SHA/);
 assert.match(pagesBuild, /pushVapidPublicKey/);
