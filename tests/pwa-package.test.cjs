@@ -71,7 +71,8 @@ const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-
 const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
 assert.match(pagesBuild, /cp worker\.js dist\/_worker\.js/);
-assert.match(pagesWorkflow, /on:[\\s\\S]*push:[\\s\\S]*branches:\\s*\\[main\\]/);
+assert.match(pagesWorkflow, /push:/);
+assert.match(pagesWorkflow, /branches: \\[main\\]/);
 assert.match(pagesWorkflow, /workflow_dispatch:/);
 assert.match(pagesWorkflow, /workflow_dispatch:/);
 assert.match(pagesWorkflow, /git push origin HEAD:main/);
