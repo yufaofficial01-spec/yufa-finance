@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+# capacitor.config.json and the Android wrapper are retained for a future explicit APK build.
+# Routine PR and production releases intentionally do not invoke this workflow.
+
 jobs:
   build-apk:
     if: inputs.build_apk == true
