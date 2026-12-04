@@ -97,7 +97,8 @@ If any required secret is absent or any step fails, the deployment job stops. Th
 The same dispatcher also sends a generic account-update push to other enrolled devices when a verified device saves a new cloud revision.
 
 - A database trigger writes only the account ID, source device ID, and cloud revision to a server-only event queue. It never copies transaction amounts, wallet names, balances, merchants, or notes.
-- The source device is excluded from the recipient query. Only a different device with an active device record, an active registered Auth session, a valid Auth session, an active push subscription, and a subscription created before the event can receive the push.
+- The source device is excluded from the activity recipient query. Only a different device with an active device record, an active registered Auth session, a valid Auth session, an active push subscription, and a subscription created before the event can receive the push.
+- Agenda reminders use the same active-device and valid-Auth-session gate. A stale push subscription cannot receive agenda reminders after its Auth session expires, is deleted, or its device is revoked.
 - The event and per-endpoint delivery ledger are inaccessible to browser roles; only the service role can read or mutate them.
 - A unique event/revision key and unique event/endpoint delivery key prevent duplicate sends. Transient failures are retried a bounded number of times; expired endpoints are deactivated.
 - Turning off the account notification setting suppresses activity and agenda push delivery.
