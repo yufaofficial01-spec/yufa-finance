@@ -121,3 +121,10 @@ assert.match(source, /autoSyncPending = true;[\s\S]*?const retryDelays = \[1000,
 assert.match(source, /autoSyncTimer = setTimeout\(runAutoSync, retryDelay\)/);
 assert.match(source, /setelah beberapa percobaan/);
 assert.match(source, /autoSyncPending && autoSyncEnabled && !autoSyncTimer/);
+
+
+assert.match(source, /lastSyncedDocument = remote\.exists \? remote\.document/);
+assert.match(source, /baseDocument: lastSyncedDocument/);
+assert.match(source, /async function mergeAndPublishRemote\(localDocument, remoteDocument\)/);
+assert.match(source, /cloud\.mergeDocuments\(lastSyncedDocument, localDocument, remoteDocument/);
+assert.match(source, /replay\.document/);
