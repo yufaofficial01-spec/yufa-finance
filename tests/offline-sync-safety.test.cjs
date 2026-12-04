@@ -42,6 +42,6 @@ assert.match(source, /addEventListener\('online', onlineHandler, \{ once: true \
 // A non-pristine local snapshot or queued write must not be silently replaced
 // by the remote snapshot during initial session hydration.
 assert.match(source, /if \(pendingBaseline \|\| !isPristineLocalDocument\(localBaseline\)\)/);
-assert.match(source, /await alignDeviceToCloudAutomatically\(\);\s*\}\s*else\s*\{\s*await restoreCloudToFreshDevice/);
+assert.match(source, /cloudBaselineReady = await alignDeviceToCloudAutomatically\(\);\s*\}\s*else\s*\{\s*cloudBaselineReady = await restoreCloudToFreshDevice/);
 
 console.log('offline-sync-safety: pristine bootstrap and offline conflict protection passed');

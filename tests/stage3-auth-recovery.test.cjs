@@ -42,7 +42,10 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode = 'update-password'/);
   assert.match(panelSource, /cloud\.updatePassword\(\{ password: secret \}\)/);
   assert.match(panelSource, /secret !== String\(confirmPassword\.value \|\| ''\)/);
-  assert.match(panelSource, /onSessionChange\(signedIn && !recoveryActive/);
+  assert.match(panelSource, /onSessionChange\(true, session \|\| null\)/);
+  const cloudRestoreGate = panelSource.indexOf('cloudBaselineReady = await restoreCloudToFreshDevice');
+  const authenticatedAppRelease = panelSource.indexOf('options.onSessionChange(true, session || null)');
+  assert.ok(cloudRestoreGate >= 0 && authenticatedAppRelease > cloudRestoreGate, 'authenticated app shell is released only after cloud hydration completes');
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);
   assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);
   assert.match(panelSource, /const result = await cloud\.signIn\(\{ email: address, password: secret \}\)/);
