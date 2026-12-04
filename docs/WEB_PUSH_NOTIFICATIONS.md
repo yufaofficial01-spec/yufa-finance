@@ -37,6 +37,8 @@ Apply migrations in order:
 2. `20261203120000_yufa_web_push_agenda_reminders.sql` — extends the existing subscription and delivery-ledger tables with device binding, endpoint-specific idempotency, service-role grants, and a least-privilege agenda-only RPC. It does not create parallel push tables or grant the dispatcher broad SELECT access to financial state.
 3. `20261203130000_yufa_device_session_revocation.sql` — adds device-session enforcement and per-device revocation while preserving pre-migration Auth sessions during gradual enrollment; explicitly revoked sessions do not receive this compatibility fallback. It also restricts each push subscription to its owning active device session.
 4. `20261203140000_yufa_guard_current_cloud_save_rpc.sql` — guards the four-argument cloud-save RPC used by the current app.
+5. `20261204120000_yufa_cross_device_activity_push.sql` — queues privacy-minimal account activity events and sends them only to other currently enrolled devices.
+6. `20261204130000_yufa_active_agenda_push_recipients.sql` — applies the same active-device and valid-Auth-session requirement to agenda reminder recipients.
 
 These migrations are additive and do not rewrite financial records.
 
@@ -97,7 +99,8 @@ If any required secret is absent or any step fails, the deployment job stops. Th
 The same dispatcher also sends a generic account-update push to other enrolled devices when a verified device saves a new cloud revision.
 
 - A database trigger writes only the account ID, source device ID, and cloud revision to a server-only event queue. It never copies transaction amounts, wallet names, balances, merchants, or notes.
-- The source device is excluded from the recipient query. Only a different device with an active device record, an active registered Auth session, a valid Auth session, an active push subscription, and a subscription created before the event can receive the push.
+- The source device is excluded from the activity recipient query. Only a different device with an active device record, an active registered Auth session, a valid Auth session, an active push subscription, and a subscription created before the event can receive the push.
+- Agenda reminders use the same active-device and valid-Auth-session gate. A stale push subscription cannot receive agenda reminders after its Auth session expires, is deleted, or its device is revoked.
 - The event and per-endpoint delivery ledger are inaccessible to browser roles; only the service role can read or mutate them.
 - A unique event/revision key and unique event/endpoint delivery key prevent duplicate sends. Transient failures are retried a bounded number of times; expired endpoints are deactivated.
 - Turning off the account notification setting suppresses activity and agenda push delivery.
@@ -105,3 +108,17 @@ The same dispatcher also sends a generic account-update push to other enrolled d
 - The lock-screen message is deliberately generic: **“YUFA Finance diperbarui — Ada perubahan data akun dari perangkat lain.”** Detailed financial data remains inside the authenticated app.
 
 Each device must independently grant browser notification permission and enable **Notifikasi Agenda & Aktivitas Antarperangkat** in Account & Security. A permission grant on one device does not grant permission on another. Existing accounts and device records are not automatically subscribed.
+
+## Two-device acceptance test
+
+This final check requires two real browsers or devices signed in to the same test account; source-level CI cannot prove browser push delivery or cross-device Realtime behavior.
+
+1. Sign in on both devices and confirm both are registered as active devices with active Auth sessions.
+2. Enable push independently on each device and grant its browser notification permission.
+3. On device A, change a benign non-financial profile or preference field. Confirm device B receives the generic activity notification and its visible app data converges to the same cloud revision.
+4. Confirm device A does not receive its own activity push.
+5. Log out or revoke device B, then make another benign change on A. Confirm B is excluded from both agenda and activity push delivery.
+6. Sign B back in, re-enable push if needed, then repeat the benign update test.
+7. For offline recovery, make a benign local preference change while A is offline, reconnect it, and verify the queued revision reaches cloud without overwriting a newer cloud revision.
+
+Do not create fake financial transactions or modify production financial records for this test. Record the cloud revision, device-session eligibility counts, and delivery status only; never record push endpoints, auth tokens, or subscription key material.

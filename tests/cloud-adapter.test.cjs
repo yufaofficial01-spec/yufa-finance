@@ -27,5 +27,37 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  queued={userId:'user-1',document:{...doc,expectedRevision:3},status:'conflict'};
  const cleared=await cloud.clearPendingWrite();assert.equal(cleared.ok,true);assert.equal(queued,null);
  assert.equal(typeof cloud.createFamilySpace,'undefined');assert.equal(typeof cloud.createFamilyInvitation,'undefined');assert.equal(typeof cloud.acceptFamilyInvitation,'undefined');
- console.log('cloud-adapter: 20/20 assertions passed');
+ // Fresh sessions must not be treated as logged in when device enrollment fails.
+ let registrationCalls=0,cleanupCalls=0,localSignOutCalls=0;
+ const verifiedSession={user:{id:'user-2',email_confirmed_at:'2026-12-04T00:00:00Z'}};
+ const failedRegistrationClient={
+  auth:{
+   async getSession(){return{data:{session:verifiedSession},error:null};},
+   async signInWithPassword(){return{data:{session:verifiedSession},error:null};},
+   async signOut(options){assert.equal(options.scope,'local');localSignOutCalls++;return{error:null};}
+  },
+  from(){return{};},
+  async rpc(name){if(name==='yufa_register_device_session'){registrationCalls++;return{data:null,error:{message:'temporary registration failure'}};}if(name==='yufa_unregister_current_device_session'){cleanupCalls++;return{data:{ok:true},error:null};}return{data:null,error:null};}
+ };
+ const guardedCloud=Adapter.create(failedRegistrationClient);
+ await assert.rejects(()=>guardedCloud.signIn({email:'user@example.test',password:'not-a-real-password'}),error=>error.code==='DEVICE_REGISTER_FAILED');
+ assert.equal(registrationCalls,1);
+ assert.equal(cleanupCalls,1);
+ assert.equal(localSignOutCalls,1);
+
+ // Signup flows that return an immediate session must enroll the device too.
+ let signupRegistrationCalls=0;
+ const signupClient={
+  auth:{
+   async getSession(){return{data:{session:verifiedSession},error:null};},
+   async signUp(){return{data:{user:verifiedSession.user,session:verifiedSession},error:null};}
+  },
+  from(){return{};},
+  async rpc(name){if(name==='yufa_register_device_session'){signupRegistrationCalls++;return{data:{ok:true},error:null};}return{data:{ok:true},error:null};}
+ };
+ const signupCloud=Adapter.create(signupClient);
+ const signupResult=await signupCloud.signUp({email:'user@example.test',password:'not-a-real-password'});
+ assert.equal(signupResult.session,verifiedSession);
+ assert.equal(signupRegistrationCalls,1);
+ console.log('cloud-adapter: existing assertions plus fail-closed device enrollment passed');
 })().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});

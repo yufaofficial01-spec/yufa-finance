@@ -9,11 +9,12 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
 
 (async () => {
   let calls = [];
+  let activeSession = null;
   const fakeClient = {
     auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
+      getSession: async () => ({ data: { session: activeSession }, error: null }),
       signUp: async (args) => { calls.push(['signUp', args]); return { data: { user: { id: 'u1' }, session: null }, error: null }; },
-      signInWithPassword: async (args) => { calls.push(['signInWithPassword', args]); return { data: { session: { user: { id: 'u1' } } }, error: null }; },
+      signInWithPassword: async (args) => { calls.push(['signInWithPassword', args]); activeSession = { user: { id: 'u1', email_confirmed_at: '2026-12-04T00:00:00Z' } }; return { data: { session: activeSession }, error: null }; },
       resend: async (args) => { calls.push(['resend', args]); return { data: {}, error: null }; },
       resetPasswordForEmail: async (email, options) => { calls.push(['resetPasswordForEmail', email, options]); return { data: {}, error: null }; },
       updateUser: async (args) => { calls.push(['updateUser', args]); return { data: { user: { id: 'u1' } }, error: null }; },
@@ -24,7 +25,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
     rpc: async () => ({ data: null, error: null })
   };
   let signOutScope = null;
-  fakeClient.auth.signOut = async (args) => { signOutScope = args && args.scope; return { error: null }; };
+  fakeClient.auth.signOut = async (args) => { signOutScope = args && args.scope; activeSession = null; return { error: null }; };
   const cloud = adapter.create(fakeClient);
   await cloud.signUp({ email: 'test@example.test', password: 'StrongPassword123', redirectTo: 'https://app.example.test/' });
   await cloud.signIn({ email: 'test@example.test', password: 'StrongPassword123' });

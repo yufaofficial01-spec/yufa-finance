@@ -120,10 +120,10 @@ async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
   const pageSize = 1000;
   const maximumRows = 20000;
   for (let offset = 0; offset < maximumRows; offset += pageSize) {
-    const { data, error } = await db.from("yufa_push_subscriptions")
-      .select("id,user_id,endpoint,endpoint_hash,p256dh,auth_secret,device_id")
-      .eq("is_active", true)
-      .not("device_id", "is", null)
+    // Only subscriptions backed by a currently active device and valid Auth
+    // session may receive agenda reminders. Logout, revocation, and expired
+    // Auth sessions are enforced at the database authorization boundary.
+    const { data, error } = await db.rpc("yufa_get_active_push_subscriptions")
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
     const page = (data || []) as unknown as StoredSubscription[];
