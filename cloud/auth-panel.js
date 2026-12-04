@@ -1345,6 +1345,26 @@
               'Pemeriksaan langganan Push melewati batas waktu 10 detik.',
               10000
             );
+            if (subscription && typeof cloud.getPushSubscriptionStatus === 'function') {
+              pushStatus.textContent = 'Memastikan langganan Push masih aktif di server…';
+              const serverStatus = await withPushTimeout(
+                cloud.getPushSubscriptionStatus(subscription.endpoint),
+                'Verifikasi status langganan Push melewati batas waktu 10 detik.',
+                10000
+              );
+              if (serverStatus && serverStatus.exists && !serverStatus.active) {
+                pushStatus.textContent = 'Langganan lama sudah tidak aktif. Memperbarui langganan perangkat…';
+                const unsubscribed = await withPushTimeout(
+                  subscription.unsubscribe(),
+                  'Pelepasan langganan Push lama melewati batas waktu 10 detik.',
+                  10000
+                );
+                if (!unsubscribed) {
+                  throw Object.assign(new Error('Langganan Push lama tidak dapat diperbarui otomatis. Muat ulang aplikasi lalu coba lagi.'), { code: 'PUSH_UNSUBSCRIBE_FAILED' });
+                }
+                subscription = null;
+              }
+            }
             if (!subscription) {
               pushStatus.textContent = 'Mendaftarkan perangkat ke layanan Push…';
               subscription = await withPushTimeout(
