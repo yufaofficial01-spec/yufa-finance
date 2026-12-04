@@ -76,7 +76,7 @@ assert.match(config, /pushVapidPublicKey: ''/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance', message,/);
 assert.match(html, /activityType \+ \(tx \? ' diperbarui' : ' dicatat'\)/);
 assert.match(html, /'Transaksi ' \+ deletedType \+ ' dihapus/);
-assert.match(html, /transactionDate \? 'Tanggal: ' \+ formatDateID\(transactionDate\)/);
+assert.match(html, /payload\.date \? 'Tanggal: ' \+ formatDateID\(payload\.date\)/);
 assert.match(html, /deletedTargetWallet/);
 assert.match(html, /tx\.type === 'transfer' && deletedTargetWallet/);
 assert.match(html, /tx\.note \? 'Catatan: ' \+ tx\.note/);
