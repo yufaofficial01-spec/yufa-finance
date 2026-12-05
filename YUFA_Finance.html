@@ -80,7 +80,6 @@
   <link rel="stylesheet" href="cloud/auth-panel.css" />
   <script src="./vendor/supabase.js" onload="window.YUFA_SUPABASE_SDK_STATUS='ready';window.dispatchEvent(new Event('yufa:supabase-sdk-ready'))" onerror="window.YUFA_SUPABASE_SDK_STATUS='unavailable';var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Komponen login lokal gagal dimuat. Periksa koneksi ke server YUFA Finance lalu muat ulang.'"></script>
   <script src="cloud/supabase-config.js"></script>
-  <script src="storage/cloud-outbox.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
   <script src="cloud/auth-panel.js"></script>
   <script src="cloud/cloud-auth-integration.js"></script>
@@ -4146,241 +4145,52 @@
      * @returns {{ ok: boolean, savedAt: string | null, bytes: number, code: string, error: string }}
      */
     function saveState(stateToSave = appState, options = {}) {
-      const {
-        force = false,
-        silent = false,
-        notifySuccess = false,
-        isAutosave = false,
-        commitToAppState = true
-      } = options;
-
-      // Batalkan timer autosave tertunda agar tidak terjadi penulisan ganda setelah save langsung
-      if (typeof scheduleAutosave === 'function' && typeof scheduleAutosave.cancel === 'function') {
-        scheduleAutosave.cancel();
-      }
-      _hasPendingAutosave = false;
-
-      // Lindungi data lama apabila saat load ditemukan data rusak / versi lebih baru
-      if (_persistenceStatus.preserveExistingStorage && (!force || isAutosave)) {
-        const msg =
-          'Penyimpanan otomatis ditahan untuk melindungi data lama yang rusak atau versi lebih baru. Gunakan Reset Data jika ingin memulai ulang.';
-        if (!silent && !isAutosave) {
-          _notifyStorageErrorToast(msg, 'warning');
-        }
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code: 'PROTECTED_EXISTING_DATA',
-          error: msg
-        };
-      }
-
-      // Pastikan data dapat diserialisasi sebelum modifikasi apa pun
+      const { commitToAppState = true } = options;
       const serialCheck = _checkSerializable(stateToSave);
-      if (!serialCheck.serializable) {
-        console.error('[YUFA Finance] Gagal menyimpan karena state tidak dapat diserialisasi:', serialCheck);
-        if (!silent) {
-          _notifyStorageErrorToast('Data mengandung format tidak valid sehingga tidak dapat disimpan.', 'error');
-        }
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code: 'NON_SERIALIZABLE',
-          error: serialCheck.reason
-        };
-      }
-
+      if (!serialCheck.serializable) return { ok: false, savedAt: null, bytes: 0, code: 'NON_SERIALIZABLE', error: serialCheck.reason };
       const validation = validateState(stateToSave);
-      if (!validation.isValid) {
-        console.error('[YUFA Finance] Validasi gagal sebelum penyimpanan:', validation.errors);
-        if (!silent) {
-          _notifyStorageErrorToast('Struktur data tidak valid. Perubahan tidak disimpan.', 'error');
-        }
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code: 'VALIDATION_ERROR',
-          error: validation.errors.join('; ')
-        };
-      }
-
-      const storage = _getStorageBackend();
-      if (!storage) {
-        const msg = 'Local Storage tidak tersedia pada browser ini.';
-        _persistenceStatus.available = false;
-        _persistenceStatus.preserveExistingStorage = true;
-        _persistenceStatus.lastError = 'STORAGE_UNAVAILABLE';
-        _persistenceStatus.lastErrorAt = new Date().toISOString();
-        console.error('[YUFA Finance]', msg);
-        if (!silent) {
-          _notifyStorageErrorToast('Penyimpanan lokal tidak tersedia. Perubahan hanya tersimpan sementara.', 'warning');
-        }
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code: 'STORAGE_UNAVAILABLE',
-          error: msg
-        };
-      }
-
+      if (!validation.isValid) return { ok: false, savedAt: null, bytes: 0, code: 'VALIDATION_ERROR', error: validation.errors.join('; ') };
       const nowIso = new Date().toISOString();
       const snapshot = normalizeState(stateToSave);
-      if (!snapshot.meta.createdAt) {
-        snapshot.meta.createdAt = nowIso;
-      }
+      if (!snapshot.meta.createdAt) snapshot.meta.createdAt = nowIso;
       snapshot.meta.updatedAt = nowIso;
       snapshot.meta.lastSavedAt = nowIso;
-
-      let serialized = '';
-      try {
-        serialized = JSON.stringify(snapshot);
-      } catch (serializeErr) {
-        console.error('[YUFA Finance] JSON.stringify gagal:', serializeErr);
-        if (!silent) {
-          _notifyStorageErrorToast('Gagal mengonversi data aplikasi untuk disimpan.', 'error');
-        }
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code: 'SERIALIZATION_ERROR',
-          error: 'Gagal melakukan serialisasi JSON.'
-        };
-      }
-
-      try {
-        storage.setItem(STORAGE_KEY, serialized);
-      } catch (writeErr) {
-        console.error('[YUFA Finance] Gagal menulis ke Local Storage:', writeErr);
-        _persistenceStatus.available = false;
-        _persistenceStatus.preserveExistingStorage = true;
-        _persistenceStatus.lastError = 'STORAGE_WRITE_ERROR';
-        _persistenceStatus.lastErrorAt = nowIso;
-
-        const isQuota =
-          writeErr &&
-          (writeErr.name === 'QuotaExceededError' ||
-            writeErr.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
-            writeErr.code === 22 ||
-            writeErr.code === 1014);
-
-        const code = isQuota ? 'QUOTA_EXCEEDED' : 'STORAGE_WRITE_ERROR';
-        const userMessage = isQuota
-          ? 'Kapasitas penyimpanan browser penuh. Hapus data lama atau kosongkan ruang penyimpanan.'
-          : 'Gagal menyimpan data ke browser. Periksa izin penyimpanan atau mode privat.';
-
-        if (!silent) {
-          _notifyStorageErrorToast(userMessage, 'error');
-        }
-
-        // Jangan mengklaim data tersimpan jika penyimpanan gagal
-        return {
-          ok: false,
-          savedAt: null,
-          bytes: 0,
-          code,
-          error: userMessage
-        };
-      }
-
-      // Sinkronkan appState dengan snapshot yang berhasil disimpan (termasuk meta.lastSavedAt)
-      if (commitToAppState && (stateToSave === appState || force)) {
-        appState = snapshot;
-      }
-      _persistenceStatus.available = true;
-      _persistenceStatus.preserveExistingStorage = false;
-      _persistenceStatus.lastError = null;
-
-      if (notifySuccess && !silent) {
-        showToast('Data berhasil disimpan ke penyimpanan lokal.', 'success');
-      }
-
-      return {
-        ok: true,
-        savedAt: nowIso,
-        bytes: serialized.length,
-        code: 'OK',
-        error: ''
-      };
-    }
-
-    /**
-     * Menghapus data aplikasi dari Local Storage pada STORAGE_KEY secara aman.
-     * @returns {{ ok: boolean, error: string }}
-     */
-    function clearStoredState() {
-      if (typeof scheduleAutosave === 'function' && typeof scheduleAutosave.cancel === 'function') {
-        scheduleAutosave.cancel();
-      }
+      if (commitToAppState) appState = snapshot;
       _hasPendingAutosave = false;
+      if (typeof scheduleAutosave === 'function' && typeof scheduleAutosave.cancel === 'function') scheduleAutosave.cancel();
+      // Financial state is held only as an in-memory view of the verified cloud snapshot.
+      // The authenticated cloud adapter is the only persistence writer.
+      return { ok: true, savedAt: nowIso, bytes: JSON.stringify(snapshot).length, code: 'CLOUD_MEMORY_ONLY', error: '' };
+    }
 
-      let storage = null;
-      try {
-        storage = _getStorageBackend();
-        if (!storage) {
-          return { ok: false, error: 'Local Storage tidak tersedia.' };
-        }
-
-        storage.removeItem(STORAGE_KEY);
-        _persistenceStatus.available = true;
-        _persistenceStatus.preserveExistingStorage = false;
-        _persistenceStatus.lastError = null;
-        _persistenceStatus.lastErrorAt = null;
-        return { ok: true, error: '' };
-      } catch (err) {
-        console.error('[YUFA Finance] Gagal menghapus data dari Local Storage:', err);
-        return { ok: false, error: 'Gagal menghapus data dari penyimpanan lokal.' };
+    function _yufaCloudOnlyFingerprint(state) {
+      const copy = _deepClone(state || {});
+      if (copy && copy.ui && typeof copy.ui === 'object') {
+        delete copy.ui.activePage;
+        delete copy.ui.sidebarCollapsed;
+        delete copy.ui.theme;
       }
+      if (copy && copy.meta && typeof copy.meta === 'object') {
+        delete copy.meta.updatedAt;
+        delete copy.meta.lastSavedAt;
+        delete copy.meta.lastOpenedAt;
+      }
+      return JSON.stringify(copy);
+    }
+    function _yufaCanMutateCloudState(previous, next, reason) {
+      if (String(reason || '').startsWith('cloud-')) return true;
+      if (_yufaCloudOnlyFingerprint(previous) === _yufaCloudOnlyFingerprint(next)) return true;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showToast('Koneksi internet diperlukan. Data keuangan hanya dapat dilihat saat offline.', 'warning');
+        return false;
+      }
+      if (window.YUFA_AUTH_SIGNED_IN !== true) {
+        showToast('Masuk dan hubungkan akun sebelum mengubah data keuangan.', 'warning');
+        return false;
+      }
+      return true;
     }
 
-    // --- 2.7 STATE MANAGER (SINGLE SOURCE OF TRUTH & PUB/SUB) ---
-
-    /**
-     * Satu-satunya pusat penyimpanan state aplikasi yang aktif di memori.
-     * Diinisialisasi dengan default state dan diperbarui secara terkontrol.
-     */
-    let appState = createDefaultState();
-
-    /**
-     * Kumpulan listener subscriber aktif.
-     */
-    const _stateSubscribers = new Set();
-
-    /**
-     * Helper internal untuk menetapkan appState hasil loadState() dan memberi tahu subscriber.
-     * @param {Object} loadedState
-     */
-    function _commitLoadedState(loadedState) {
-      const prevState = getState();
-      appState = normalizeState(loadedState);
-      notifySubscribers(prevState, getState(), { reason: 'load' });
-    }
-
-    /**
-     * Mengembalikan salinan terisolasi (deep clone) dari state terkini
-     * sehingga pemanggil tidak dapat memutasi appState secara tidak terkontrol.
-     * @returns {Object}
-     */
-    function getState() {
-      return _deepClone(appState);
-    }
-
-    /**
-     * Mengganti seluruh appState dengan state baru setelah melalui validasi dan normalisasi.
-     * Memicu sinkronisasi tema, penyimpanan (autosave atau langsung), dan notifikasi subscriber.
-     *
-     * @param {Object} nextState
-     * @param {Object} [options]
-     * @param {boolean} [options.persist=true]
-     * @param {boolean} [options.immediate=false]
-     * @param {boolean} [options.force=false]
-     * @param {string} [options.reason='setState']
-     * @returns {Object | null} State terbaru jika valid, atau null jika ditolak validasi
-     */
     function setState(nextState, options = {}) {
       const {
         persist = true,
@@ -4397,6 +4207,7 @@
       }
 
       const prevState = getState();
+      if (!_yufaCanMutateCloudState(prevState, nextState, reason)) return null;
       const normalized = normalizeState(nextState);
       normalized.meta.updatedAt = new Date().toISOString();
 
@@ -4481,6 +4292,7 @@
         return null;
       }
 
+      if (!_yufaCanMutateCloudState(prevState, candidate, reason)) return null;
       const normalized = normalizeState(candidate);
       normalized.meta.updatedAt = new Date().toISOString();
       appState = normalized;
@@ -4753,7 +4565,6 @@
     }
 
     function shouldShowOnboarding(state = getState()) {
-      try { if (localStorage.getItem('yufa_finance_onboarding_complete_v1') === '1') return false; } catch (_) {}
       return !(state && state.ui && state.ui.onboardingCompleted === true);
     }
 
@@ -4928,7 +4739,6 @@
       }
 
       scheduleAutosave.cancel();
-      try { localStorage.setItem('yufa_finance_onboarding_complete_v1','1'); } catch (_) {}
       const layer = document.getElementById('onboarding-layer');
       const shell = document.getElementById('app-shell');
       if (layer) {
@@ -4943,7 +4753,6 @@
     }
 
     function initializeOnboarding() {
-      try { if (localStorage.getItem('yufa_finance_onboarding_complete_v1') === '1' && !getState().ui.onboardingCompleted) updateState({ui:{onboardingCompleted:true}},{persist:true,immediate:true,reason:'onboarding-marker-reconcile'}); } catch (_) {}
       _onboardingDraft = {
         name: getState().profile.name || '',
         email: getState().profile.email || '',
@@ -8763,15 +8572,19 @@
     }
     function _stage13Restore(parsed) {
       if (!parsed?.ok || !_isPlainObject(parsed.state)) return { ok:false, errors:parsed?.errors || ['Import tidak valid.'] };
-      const validation = validateState(parsed.state);
+      const candidate = _deepClone(parsed.state);
+      if (typeof parsed.onboardingComplete === 'boolean') {
+        candidate.ui = { ...(candidate.ui || {}), onboardingCompleted: parsed.onboardingComplete };
+      }
+      const validation = validateState(candidate);
       if (!validation.isValid) return { ok:false, errors:validation.errors };
-      // Persist validated candidate first. If storage fails, the active state stays untouched.
-      const persisted = saveState(parsed.state,{force:true,silent:true,commitToAppState:false});
-      if (!persisted?.ok) return { ok:false, errors:['Restore gagal menyimpan backup ke LocalStorage: '+String(persisted?.error||persisted?.code||'unknown error')] };
-      const committed = setState(parsed.state,{persist:false,immediate:true,reason:'stage13-restore'});
-      if (!committed) return { ok:false, errors:['Restore ditolak oleh state manager setelah validasi.'] };
-      try { if(Array.isArray(parsed.reports)) _stage13WriteReports(parsed.reports); else localStorage.removeItem(STAGE13_REPORTS_KEY); } catch(e) {}
-      try { if(typeof parsed.onboardingComplete==='boolean') localStorage.setItem('yufa_finance_onboarding_complete_v1',parsed.onboardingComplete?'true':'false'); } catch(e) {}
+      // Imported backup is applied to memory, then the authenticated cloud sync
+      // pipeline writes it to the account's single authoritative cloud snapshot.
+      const committed = setState(candidate,{persist:false,immediate:true,reason:'stage13-restore'});
+      if (!committed) return { ok:false, errors:['Restore ditolak. Pastikan akun aktif dan koneksi internet tersedia.'] };
+      if (!_stage13WriteReports(Array.isArray(parsed.reports) ? parsed.reports : [])) {
+        return { ok:false, errors:['Arsip laporan belum dapat diterapkan. Periksa koneksi internet.'] };
+      }
       return { ok:true,state:committed };
     }
 
@@ -8922,30 +8735,31 @@
     // Safe, bounded report-archive access. These helpers were missing from the
     // deployed bundle, causing both report rendering and readable backup export
     // to throw ReferenceError after authentication.
+    let _stage13CloudReportsCache = null;
     function _stage13ReadReports(){
+      if (Array.isArray(_stage13CloudReportsCache)) return _deepClone(_stage13CloudReportsCache);
+      // One-time legacy import only; after cloud hydration, the account snapshot replaces this cache.
       try {
         const raw=window.localStorage.getItem(STAGE13_REPORTS_KEY);
-        if(raw===null||raw==='')return [];
-        const parsed=JSON.parse(raw);
-        if(!Array.isArray(parsed))throw new Error('Arsip laporan bukan array.');
-        if(parsed.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))throw new Error('Arsip laporan memiliki data yang tidak valid.');
-        return parsed;
+        const parsed=raw ? JSON.parse(raw) : [];
+        if(!Array.isArray(parsed) || parsed.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string')) throw new Error('Arsip laporan lama tidak valid.');
+        _stage13CloudReportsCache = _deepClone(parsed);
+        return _deepClone(_stage13CloudReportsCache);
       } catch(error) {
-        console.error('[YUFA Finance] Arsip laporan tidak dapat dibaca; data mentah tetap dipertahankan:',error);
-        window.dispatchEvent(new CustomEvent('yufa:reports-read-error',{detail:{message:String(error&&error.message||error)}}));
+        console.error('[YUFA Finance] Arsip laporan lama tidak dapat dibaca; cloud akan menjadi acuan:',error);
+        _stage13CloudReportsCache = [];
         return [];
       }
     }
     function _stage13WriteReports(reports){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
-      try {
-        window.localStorage.setItem(STAGE13_REPORTS_KEY,JSON.stringify(reports));
-        window.dispatchEvent(new CustomEvent('yufa:reports-changed'));
-        return true;
-      } catch(error) {
-        console.error('[YUFA Finance] Arsip laporan gagal disimpan:',error);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showToast('Koneksi internet diperlukan untuk memperbarui data cloud.', 'warning');
         return false;
       }
+      _stage13CloudReportsCache = _deepClone(reports);
+      window.dispatchEvent(new CustomEvent('yufa:reports-changed'));
+      return true;
     }
     function _stage13DateOnly(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
     function _stage13ShiftDays(date,n){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()+n);return d;}
@@ -9068,6 +8882,11 @@
           reports: _stage13ReadReports(),
           onboardingComplete: getState()?.ui?.onboardingCompleted === true
         }),
+        getEmptyDocument: () => ({
+          state: createDefaultState({ timestamp: new Date().toISOString() }),
+          reports: [],
+          onboardingComplete: false
+        }),
         subscribeLocalChanges: (listener) => {
           const unsubscribeState = subscribe(listener);
           const reportsChanged = () => listener(getState(), getState(), { reason: 'reports-changed' });
@@ -9075,14 +8894,15 @@
           return () => { unsubscribeState(); window.removeEventListener('yufa:reports-changed', reportsChanged); };
         },
         replaceLocalDocument: (document) => {
-          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports)) return false;
-          const restored = setState(document.state, { persist: true, immediate: true, force: true, reason: 'cloud-restore' });
+          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports) ||
+              typeof document.onboardingComplete !== 'boolean') return false;
+          const cloudState = {
+            ...document.state,
+            ui: { ...(document.state.ui || {}), onboardingCompleted: document.onboardingComplete }
+          };
+          const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
           if (!_stage13WriteReports(document.reports)) return false;
-          try {
-            if (document.onboardingComplete) localStorage.setItem('yufa_finance_onboarding_complete_v1', '1');
-            else localStorage.removeItem('yufa_finance_onboarding_complete_v1');
-          } catch (_) {}
           return true;
         }
       };
@@ -12080,8 +11900,68 @@
       return failures;
     }
 
+    let _yufaCloudOnlyNetworkGuardStarted = false;
+    function updateYufaCloudOnlyNetworkGuard() {
+      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const signedIn = window.YUFA_AUTH_SIGNED_IN === true;
+      const locked = signedIn && !online;
+      const shell = document.getElementById('app-shell');
+      if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'offline' : 'online';
+      let banner = document.getElementById('yufa-cloud-only-offline-banner');
+      if (locked && !banner) {
+        banner = document.createElement('div');
+        banner.id = 'yufa-cloud-only-offline-banner';
+        banner.setAttribute('role', 'alert');
+        banner.setAttribute('aria-live', 'assertive');
+        banner.className = 'fixed top-0 inset-x-0 z-[10000] px-4 py-3 text-center text-xs font-semibold text-white bg-amber-700 shadow-lg';
+        banner.textContent = 'Koneksi internet diperlukan untuk mengakses dan memperbarui data. Mode hanya-baca aktif; input dan perubahan dikunci.';
+        document.body.appendChild(banner);
+      } else if (!locked && banner) {
+        banner.remove();
+      }
+      if (!shell) return;
+      shell.querySelectorAll('input, textarea, select').forEach((control) => {
+        const identifier = String(control.id || control.name || '').toLowerCase();
+        const isSearch = control.type === 'search' || /search|cari|filter/.test(identifier);
+        if (locked && !isSearch && !control.disabled) {
+          control.disabled = true;
+          control.dataset.yufaCloudOnlyLocked = '1';
+        } else if (!locked && control.dataset.yufaCloudOnlyLocked === '1') {
+          control.disabled = false;
+          delete control.dataset.yufaCloudOnlyLocked;
+        }
+      });
+      shell.querySelectorAll('button').forEach((button) => {
+        const label = String(button.textContent || '').trim().toLowerCase();
+        const identifier = String(button.id || '').toLowerCase();
+        const isWriteAction = button.type === 'submit' ||
+          /^(simpan|tambah|buat|hapus|edit|ubah|perbarui|bayar|transfer|konfirmasi|import|restore|backup|selesaikan)/.test(label) ||
+          /(^|[-_])(save|add|delete|edit|submit|confirm|import|restore|backup|transfer|pay)([-_]|$)/.test(identifier);
+        if (locked && isWriteAction && !button.disabled) {
+          button.disabled = true;
+          button.dataset.yufaCloudOnlyLocked = '1';
+        } else if (!locked && button.dataset.yufaCloudOnlyLocked === '1') {
+          button.disabled = false;
+          delete button.dataset.yufaCloudOnlyLocked;
+        }
+      });
+    }
+    function setupYufaCloudOnlyNetworkGuard() {
+      if (_yufaCloudOnlyNetworkGuardStarted) return;
+      _yufaCloudOnlyNetworkGuardStarted = true;
+      window.addEventListener('offline', updateYufaCloudOnlyNetworkGuard);
+      window.addEventListener('online', updateYufaCloudOnlyNetworkGuard);
+      const shell = document.getElementById('app-shell');
+      if (shell && typeof MutationObserver === 'function') {
+        const observer = new MutationObserver(updateYufaCloudOnlyNetworkGuard);
+        observer.observe(shell, { childList: true, subtree: true });
+      }
+      updateYufaCloudOnlyNetworkGuard();
+    }
+
     function handleYufaAuthSessionChange(signedIn) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      updateYufaCloudOnlyNetworkGuard();
       if (signedIn) {
         if (!_yufaCoreInitialized) initializeYufaCoreSafely();
         else enterYufaApp();
@@ -12099,6 +11979,7 @@
     }
 
     function initApp() {
+      setupYufaCloudOnlyNetworkGuard();
       // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
