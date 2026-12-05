@@ -6,9 +6,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const mirror = fs.readFileSync(path.join(root, 'YUFA_Finance.html'), 'utf8');
-
-assert.equal(index, mirror, 'published HTML entrypoints must remain byte-identical');
+assert.equal(fs.existsSync(path.join(root, 'YUFA_Finance.html')), false, 'only index.html is the production entrypoint');
 
 const config = index.match(/const CHARTS_CONFIG = Object\.freeze\(\{\s*defaultPeriod:\s*'([^']+)'/);
 assert.ok(config, 'analysis chart configuration must declare its default period');
