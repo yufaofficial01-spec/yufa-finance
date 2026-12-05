@@ -8,8 +8,9 @@ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:false}
 const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}}};}},from(){return{select(){return{maybeSingle:async()=>({data:revision?{state:remoteState,reports:[],onboarding_complete:false,revision,updated_at:'now'}:null,error:null})};}};},async rpc(name,args){rpcCalls++;revision=args.p_expected_revision+1;return{data:{ok:true,revision,updated_at:'now'},error:null};},channel(name){realtimeChannelName=name;return{on(type,filter,callback){assert.equal(type,'postgres_changes');realtimeFilter=filter;realtimeCallback=callback;return this;},subscribe(callback){callback('SUBSCRIBED');return this;}};},async removeChannel(){removedChannels++;return'ok';}};
 (async()=>{
  const cloud=Adapter.create(client),doc={state:{a:1},reports:[],onboardingComplete:false,expectedRevision:0};
- const offline=await cloud.saveMyData(doc);assert.equal(offline.queued,true);assert.equal(queued.userId,'user-1');assert.equal(rpcCalls,0);
- const status=await cloud.pendingWriteStatus();assert.equal(status.status,'pending');
+ await assert.rejects(()=>cloud.saveMyData(doc),error=>error.code==='NETWORK_OFFLINE');
+ assert.equal(rpcCalls,0,'offline writes must never reach the cloud RPC');
+ assert.equal(await cloud.pendingWriteStatus(),null,'legacy local outbox is not an active sync source');
  const realtimeEvents=[];
  const stopRealtime=await cloud.subscribeMyDataChanges((event)=>realtimeEvents.push(event));
  assert.equal(realtimeChannelName,'yufa-user-data:user-1');
@@ -19,13 +20,15 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  assert.equal(realtimeEvents[1].type,'CHANGE');
  await stopRealtime();assert.equal(removedChannels,1);
  Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true}});
- const replay=await cloud.replayQueuedWrites();assert.equal(replay.replayed,true);assert.equal(replay.revision,1);assert.equal(queued,null);assert.equal(rpcCalls,1);
- revision=3;remoteState={a:2};queued={userId:'user-1',document:{...doc,expectedRevision:1},status:'pending'};
- const conflict=await cloud.replayQueuedWrites();assert.equal(conflict.conflict,true);assert.equal(queued.status,'conflict');
- remoteState={a:1};queued={userId:'user-1',document:{...doc,expectedRevision:1},status:'pending'};
- const reconciled=await cloud.replayQueuedWrites();assert.equal(reconciled.alreadyCommitted,true);assert.equal(queued,null);
- queued={userId:'user-1',document:{...doc,expectedRevision:3},status:'conflict'};
- const cleared=await cloud.clearPendingWrite();assert.equal(cleared.ok,true);assert.equal(queued,null);
+ const saved=await cloud.saveMyData(doc);
+ assert.equal(saved.ok,true);
+ assert.equal(saved.revision,1);
+ assert.equal(rpcCalls,1,'online writes go directly to the Supabase RPC');
+ queued={userId:'user-1',document:doc,status:'pending'};
+ await assert.rejects(()=>cloud.replayQueuedWrites(),error=>error.code==='CLOUD_ONLY_MODE');
+ assert.equal(await cloud.pendingWriteStatus(),null);
+ assert.equal((await cloud.clearPendingWrite()).preserved,true);
+ assert.equal(queued.status,'pending','legacy outbox data is preserved and never replayed or silently deleted');
  assert.equal(typeof cloud.createFamilySpace,'undefined');assert.equal(typeof cloud.createFamilyInvitation,'undefined');assert.equal(typeof cloud.acceptFamilyInvitation,'undefined');
  // Fresh sessions must not be treated as logged in when device enrollment fails.
  let registrationCalls=0,cleanupCalls=0,localSignOutCalls=0;
