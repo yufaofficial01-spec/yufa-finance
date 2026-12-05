@@ -39,10 +39,11 @@ assert.match(edge, /status === "sent" \|\| existing\.status === "expired"/);
 assert.match(edge, /status: expired \? "expired" : "failed"/);
 assert.match(edge, /TTL: 600/);
 
-assert.match(autoSync, /Realtime subscription and polling fallback are both enabled/);
-assert.ok(panel.includes('scheduleRemotePoll') && panel.includes('5000'), '5-second polling fallback remains configured');
+assert.ok(panel.includes('subscribeMyDataChanges') && panel.includes('scheduleRemotePoll') && panel.includes('5000'), 'Realtime and five-second polling fallback remain configured');
 assert.match(panel, /async function pullRemoteSnapshot/);
-assert.match(panel, /async function alignDeviceToCloudAutomatically/);
-assert.match(panel, /buildAlignmentBackup\(local, remote\.exists \? remote\.document : null, pending, 'conflict'\)/);
+assert.doesNotMatch(panel, /async function alignDeviceToCloudAutomatically/);
+assert.doesNotMatch(panel, /buildAlignmentBackup\(local, remote\.exists/);
+assert.match(panel, /options\.replaceLocalDocument\(remote\.document/);
+assert.match(panel, /Cloud menjadi acuan utama/);
 
 console.log('cross-device-activity-push: security and sync assertions passed');
