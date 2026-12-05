@@ -58,7 +58,8 @@ const eventSetup = html.match(/function setupEventListeners\(\)[\s\S]*?\n    }\n
 assert.ok(eventSetup.includes("document.addEventListener('click'") && eventSetup.includes("closest?.('#app-bottom-nav [data-nav-page]')"), 'primary navigation uses delegated click handling that survives inner page rerenders');
 assert.ok(eventSetup.indexOf('_yufaNavigationDelegationBound = true') < eventSetup.indexOf('initializeSafely(\'modal\''), 'primary navigation is attached before optional initializers');
 assert.ok(!eventSetup.includes("querySelectorAll('[data-nav-page]')"), 'navigation avoids brittle per-button bindings');
-assert.ok(menu.includes('id="yufa-admin-menu-section"') && menu.includes("mountAdminTools?.(document.getElementById('yufa-admin-menu-section'))"), 'owner Admin Center is exposed from the main Menu view');
+assert.ok(!menu.includes('yufa-admin-menu-section') && !menu.includes('mountAdminTools'), 'Menu contains feature tiles only and does not mount Admin Center');
+assert.ok(html.includes("mountAdminTools?.(document.getElementById('yufa-admin-section'))"), 'owner Admin Center remains mounted from Settings');
 assert.ok(html.includes('function recoverStaleModalLayer()'), 'stale full-screen modal click shields can be cleared');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
 
