@@ -6,21 +6,23 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('global mobile layout guardrails constrain controls and flex/grid children', () => {
+test('global mobile layout guardrails cover the complete app shell and pseudo-elements', () => {
   const html = read('index.html');
-  assert.match(html, /#app-main :where\(\.grid, \.flex\) > \*[,\s\S]*?min-width: 0/);
-  assert.match(html, /width: 100%;[\s\S]*?max-width: 100%;[\s\S]*?min-width: 0;[\s\S]*?-webkit-appearance: none;[\s\S]*?appearance: none;/);
+  assert.match(html, /#app-root,\s*#app-root \*,\s*#app-root \*::before,\s*#app-root \*::after/);
+  assert.match(html, /#app-root :where\(\.grid, \.flex\) > \*\s*\{\s*min-width: 0;/);
+  assert.match(html, /#app-root :where\(input, select, textarea\)\s*\{[\s\S]*?width: 100%;[\s\S]*?max-width: 100%;[\s\S]*?min-width: 0;[\s\S]*?-webkit-appearance: none;[\s\S]*?appearance: none;/);
   assert.match(html, /input\[type="date"\], input\[type="time"\], input\[type="datetime-local"\]/);
-  assert.match(html, /overflow-wrap: anywhere/);
+  assert.match(html, /#app-root input::-webkit-date-and-time-value/);
 });
 
-test('all Menu back controls share one arrow icon, border, size and spacing', () => {
+test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
   const html = read('index.html');
-  assert.match(html, /\[data-yufa-menu-back\] svg\s*\{\s*display: none !important;/);
-  assert.match(html, /\[data-yufa-menu-back\]::before\s*\{\s*content: "←";/);
-  assert.match(html, /\[data-yufa-menu-back\][\s\S]*?min-height: 44px;/);
+  assert.match(html, /#app-root \[data-yufa-menu-back\] svg\s*\{\s*display: none !important;/);
+  assert.match(html, /#app-root \[data-yufa-menu-back\]::before\s*\{\s*content: "←";/);
+  assert.match(html, /#app-root \[data-yufa-menu-back\][\s\S]*?min-height: 44px;/);
   assert.match(html, /border: 1px solid var\(--yufa-border\);/);
-  assert.match(html, /margin: 0 0 \.75rem;/);
+  assert.match(html, /margin: 0 0 1rem;/);
+  assert.match(html, /data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu<\/button>/);
 });
 
 test('known date/time overflow forms remain covered by the global guardrails', () => {
@@ -33,7 +35,7 @@ test('known date/time overflow forms remain covered by the global guardrails', (
   assert.match(calendar, /name="time" type="time"/);
 });
 
-test('Admin Center uses a separated responsive header, action group and metrics grid', () => {
+test('Admin Center uses separated responsive header, action group and metrics spacing', () => {
   const panel = read('cloud/auth-panel.js');
   assert.match(panel, /className: 'yufa-admin-layout'/);
   assert.match(panel, /className: 'yufa-admin-header'/);
@@ -41,6 +43,7 @@ test('Admin Center uses a separated responsive header, action group and metrics 
   assert.match(panel, /className: 'yufa-admin-actions'/);
   assert.match(panel, /className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 yufa-admin-stats'/);
   assert.match(panel, /className: 'yufa-dashboard-action yufa-admin-refresh'/);
+  assert.doesNotMatch(panel, /head\.appendChild\(titleWrap\);[\s\S]{0,160}head\.appendChild\(titleWrap\);/);
 });
 
 test('PWA shell cache is incremented so installed iOS clients receive layout fixes', () => {
