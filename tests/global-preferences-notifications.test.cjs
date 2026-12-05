@@ -45,9 +45,22 @@ test('agenda Push registration starts automatically once device permission is gr
   assert.match(authPanel, /yufa:notification-permission-granted/);
 });
 
-test('calendar visible dates and agenda alerts use the shared compact format', () => {
+test('calendar, agenda, and Smart Paste use the shared compact format without changing ISO drafts', () => {
   assert.match(calendar, /function formatShort\(d\)/);
   assert.match(calendar, /esc\(formatShort\(d\)\)/);
   assert.match(calendar, /agendaDateLabel=formatShort\(fromKey\(date\)\)/);
   assert.match(calendar, /formatShort\(fromKey\(removed\.date\)\)/);
+  const smartPaste = html.match(/function renderSmartPastePanel\(\)[\s\S]*?function openSmartPasteEditor/)?.[0] || '';
+  assert.match(smartPaste, /formatDateID\(d\.date\)/);
+  assert.doesNotMatch(smartPaste, /escapeHTML\(d\.date\s*\|\|/);
+  assert.match(html, /formatDateID\(tx\.date\)/);
+  assert.match(html, /draft\.date\s*\|\|\s*''/);
+});
+
+test('device notification preference follows runtime permission changes', () => {
+  assert.match(html, /YUFA_DEVICE_NOTIFICATION_PERMISSION_WATCHER/);
+  assert.match(html, /addEventListener\('focus', resyncDevicePermission/);
+  assert.match(html, /visibilitychange/);
+  assert.match(html, /permissions\.query\(\{ name: 'notifications' \}\)/);
+  assert.match(html, /addEventListener\('change', onPermissionChange\)/);
 });

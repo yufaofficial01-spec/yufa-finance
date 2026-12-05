@@ -7,15 +7,18 @@ const root = path.resolve(__dirname, '..');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.worker.jsonc'), 'utf8'));
 
-test('production release deploys the built Worker after Supabase migrations and Edge Function', () => {
-  const migration = workflow.indexOf('Apply ordered Supabase migrations');
-  const edge = workflow.indexOf('Deploy agenda push Edge Function');
+test('production release deploys Cloudflare Worker assets without mutating Supabase', () => {
   const assets = workflow.indexOf('Build production Worker assets');
   const deploy = workflow.indexOf('Deploy Cloudflare Worker and minute-boundary Durable Object');
-  assert.ok(migration >= 0 && edge > migration && assets > edge && deploy > assets);
+  assert.ok(assets >= 0 && deploy > assets);
   assert.ok(workflow.includes('wrangler deploy --config wrangler.worker.jsonc --keep-vars'));
   assert.ok(workflow.includes('scripts/build-pages.sh'));
   assert.ok(workflow.includes('scripts/build-worker-assets.sh'));
+  assert.ok(!workflow.includes('supabase db push'));
+  assert.ok(!workflow.includes('Apply ordered Supabase migrations'));
+  assert.ok(!workflow.includes('supabase secrets set'));
+  assert.ok(!workflow.includes('Deploy agenda push Edge Function'));
+  assert.ok(workflow.includes('No Supabase database or Edge Function mutation'));
   assert.ok(workflow.includes('publish-required-status'));
   assert.ok(workflow.includes('createCommitStatus'));
   assert.ok(workflow.includes("context: 'test'"));

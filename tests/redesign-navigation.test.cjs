@@ -54,4 +54,16 @@ assert.ok(html.includes("else if (page === 'budget') renderBudgetPage();"), 'bud
 assert.ok(html.includes("else if (page === 'bills') renderBillsPage();"), 'bill page is routed');
 assert.ok(html.includes("else if (page === 'reports') renderReportsPage();"), 'report page is routed');
 assert.ok(html.includes("else if (page === 'categories') renderCategoriesPage();"), 'category page is routed');
+const eventSetup = html.match(/function setupEventListeners\(\)[\s\S]*?\n    }\n\n\n    \/\* =/)?.[0] || '';
+assert.ok(eventSetup.includes("document.addEventListener('click'") && eventSetup.includes("closest?.('#app-bottom-nav [data-nav-page]')"), 'primary navigation uses delegated click handling that survives inner page rerenders');
+assert.ok(eventSetup.indexOf('_yufaNavigationDelegationBound = true') < eventSetup.indexOf('initializeSafely(\'modal\''), 'primary navigation is attached before optional initializers');
+assert.ok(!eventSetup.includes("querySelectorAll('[data-nav-page]')"), 'navigation avoids brittle per-button bindings');
+assert.ok(menu.includes('id="yufa-admin-menu-section"') && menu.includes("mountAdminTools?.(document.getElementById('yufa-admin-menu-section'))"), 'owner Admin Center is exposed from the main Menu view');
+assert.ok(html.includes('function recoverStaleModalLayer()'), 'stale full-screen modal click shields can be cleared');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
+
+assert.ok(html.includes("layer.style.display = 'flex'") && html.includes("layer.style.display = 'none'"), 'modal layer has explicit open/closed display states');
+assert.ok(html.includes("layer.style.pointerEvents = 'none'") && html.includes("layer.setAttribute('hidden', '')"), 'closed modal cannot intercept Settings taps');
+assert.ok(html.includes("attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']"), 'modal observer detects every visibility state mutation');
+assert.ok(html.includes("layer.hidden = false") && html.includes("layer.hidden = true"), 'modal hidden attribute follows modal state');
+console.log('interaction-recovery: modal shield and navigation guard assertions passed');

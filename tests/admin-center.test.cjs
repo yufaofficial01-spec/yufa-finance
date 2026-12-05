@@ -25,6 +25,14 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(adapter, /client\.rpc\('yufa_admin_overview'\)/);
   assert.match(adapter, /ADMIN_ACCESS_DENIED/);
   assert.match(panel, /async mountAdminTools\(target\)/);
+  assert.match(panel, /const ADMIN_OVERVIEW_TIMEOUT_MS = 12000/);
+  assert.match(panel, /let adminMountSequence = 0/);
+  assert.match(panel, /const requestId = \+\+adminMountSequence/);
+  assert.match(panel, /const adminEmail = String\(adminSession\?\.user\?\.email/);
+  assert.match(panel, /String\(verifiedSession\?\.user\?\.email/);
+  assert.match(panel, /Promise\.race\(/);
+  assert.match(panel, /isCurrentRequest\(\)/);
+  assert.doesNotMatch(panel, /if \(!sessionActive \|\| recoveryPending \|\| typeof cloud\.getAdminOverview/);
   assert.match(panel, /cloud\.getAdminOverview\(\)/);
   assert.match(panel, /ownerCanMinimize/);
   assert.match(panel, /yusrulfalahh@gmail\.com/);
@@ -34,7 +42,10 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(panel, /target\.hidden = false/);
   assert.match(panel, /Memuat YUFA Admin Center/);
   assert.match(panel, /Sesi admin belum lolos verifikasi server/);
-  assert.match(panel, /if \(!ownerCanMinimize\) return false/);
+  assert.match(panel, /if \(!ownerCanMinimize\) return hideAdminTarget\(\)/);
+  assert.match(panel, /ADMIN_OVERVIEW_TIMEOUT/);
+  assert.match(panel, /const latestSession = await withAdminTimeout\(\(\) => cloud\.currentSession\(\)/);
+  assert.match(panel, /ADMIN_SESSION_TIMEOUT/);
   assert.match(panel, /dashboard tidak menampilkan kata sandi/);
   assert.match(integration, /mountAdminTools/);
   assert.doesNotMatch(panel, /password_hash|encrypted_password/);
@@ -56,8 +67,12 @@ test('Admin presence is visible only through the owner-gated Admin Center respon
 test('Admin section is mounted from Settings without changing ordinary account navigation', () => {
   const html = read('index.html');
   assert.match(html, /id="yufa-admin-section"/);
+  assert.match(html, /id="yufa-admin-menu-section"/);
+  assert.match(html, /mountAdminTools\?\.\(document\.getElementById\('yufa-admin-menu-section'\)\)/);
   assert.match(html, /mountAdminTools\?\./);
   assert.match(html, /renderSettingsPage\(\)/);
+  assert.match(html, /function recoverStaleModalLayer\(\)/);
+  assert.match(html, /function setupYufaModalLayerGuard\(\)/);
   assert.match(html, /function recoverStaleModalLayer\(\)/);
   assert.match(html, /visible empty modal layer is an invisible full-screen click shield/);
   assert.match(html, /recoverStaleModalLayer\(\);/);
