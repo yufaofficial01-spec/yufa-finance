@@ -753,15 +753,19 @@
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
                 cloudBaselineReady = true;
               } else {
-                // Import legacy device data only when the cloud account has no
-                // row yet. If legacy storage is corrupt/unreadable, keep the
-                // app gated instead of seeding an empty snapshot over it.
-                if (_persistenceStatus.preserveExistingStorage &&
-                    _persistenceStatus.lastError !== 'STORAGE_UNAVAILABLE') {
-                  throw Object.assign(new Error('Data lama pada perangkat tidak dapat diverifikasi. Cloud masih kosong; baseline tidak dibuat agar data lama tidak tertimpa.'), { code: 'LEGACY_LOCAL_UNVERIFIED' });
+                // A missing cloud row is an empty account, never permission to
+                // copy unowned legacy device data into this user's account.
+                if (typeof options.getEmptyDocument !== 'function' ||
+                    typeof options.replaceLocalDocument !== 'function') {
+                  throw Object.assign(new Error('Template data cloud kosong tidak tersedia.'), { code: 'CLOUD_EMPTY_TEMPLATE_UNAVAILABLE' });
+                }
+                const emptyDocument = options.getEmptyDocument();
+                if (!emptyDocument || !options.replaceLocalDocument(emptyDocument, { reason: 'cloud-authoritative-empty-account' }) ||
+                    !samePayload(localPayload(), emptyDocument)) {
+                  throw Object.assign(new Error('Perangkat gagal menerapkan data awal kosong dari cloud.'), { code: 'CLOUD_EMPTY_APPLY_FAILED' });
                 }
                 await enableAutoSync(session);
-                syncStatus.textContent = 'Cloud akun masih kosong. Data awal akun sedang disimpan dan diverifikasi di cloud.';
+                syncStatus.textContent = 'Akun cloud baru berhasil diinisialisasi. Data awal kosong telah disimpan dan dikonfirmasi di cloud.';
                 cloudBaselineReady = true;
               }
             } catch (error) {
