@@ -43,9 +43,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /cloud\.updatePassword\(\{ password: secret \}\)/);
   assert.match(panelSource, /secret !== String\(confirmPassword\.value \|\| ''\)/);
   assert.match(panelSource, /onSessionChange\(true, session \|\| null\)/);
-  const cloudRestoreGate = panelSource.indexOf('cloudBaselineReady = await restoreCloudToFreshDevice');
+  const cloudHydrationGate = panelSource.indexOf("options.replaceLocalDocument(remoteBaseline.document");
   const authenticatedAppRelease = panelSource.indexOf('options.onSessionChange(true, session || null)');
-  assert.ok(cloudRestoreGate >= 0 && authenticatedAppRelease > cloudRestoreGate, 'authenticated app shell is released only after cloud hydration completes');
+  assert.ok(cloudHydrationGate >= 0 && authenticatedAppRelease > cloudHydrationGate, 'authenticated app shell is released only after cloud-authoritative hydration completes');
   assert.match(panelSource, /Promise\.resolve\(\)\.then\(\(\) => refreshSession\(change \? change\.session : null, true\)\)/);
   assert.match(panelSource, /hasSessionOverride \? sessionOverride : await cloud\.currentSession\(\)/);
   assert.match(panelSource, /let refreshSessionQueue = Promise\.resolve\(\)/);
