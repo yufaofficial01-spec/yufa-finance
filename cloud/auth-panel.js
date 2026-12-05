@@ -1175,17 +1175,25 @@
         if (!target) return false;
         target.replaceChildren();
         target.hidden = true;
-        if (!sessionActive || recoveryPending || typeof cloud.getAdminOverview !== 'function') return false;
-        const adminSession = await cloud.currentSession();
-        const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
-        // Keep the owner-only section visible while loading. A backend error must
-        // be diagnosable instead of silently making the Admin Center disappear.
-        if (!ownerCanMinimize) return false;
+        if (recoveryPending) return false;
+        // Read the authenticated session directly. The app can render Settings/Menu
+        // before the local auth-panel hydration flag is fully updated.
+        let adminSession = null;
+        try { adminSession = await cloud.currentSession(); }
+        catch (_) { return false; }
+        const adminEmail = String(adminSession?.user?.email || '').trim().toLowerCase();
+        const ownerCanMinimize = adminEmail === 'yusrulfalahh@gmail.com';
+        if (!ownerCanMinimize || typeof cloud.getAdminOverview !== 'function') return false;
+        // Keep the owner-only section visible while the server verifies the session.
+        if (!target.isConnected) return false;
         target.hidden = false;
         target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memuat YUFA Admin Center…'));
         try {
           const overview = await cloud.getAdminOverview();
-          if (!sessionActive || recoveryPending) {
+          const verifiedSession = await cloud.currentSession();
+          if (recoveryPending ||
+              String(verifiedSession?.user?.email || '').trim().toLowerCase() !== adminEmail ||
+              !target.isConnected) {
             target.replaceChildren();
             target.hidden = true;
             return false;
