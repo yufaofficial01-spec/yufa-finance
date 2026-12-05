@@ -70,7 +70,7 @@ jobs:
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              sha: context.sha,
+              sha: context.payload.pull_request?.head?.sha || context.sha,
               state: 'success',
               context: 'test',
               description: 'Application tests, Deno checks, and Wrangler dry-run passed.'
