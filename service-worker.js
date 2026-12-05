@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v51';
+const CACHE_NAME = 'yufa-finance-shell-v52';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,7 +11,6 @@ const APP_SHELL = [
   './vendor/supabase.js',
   './vendor/tailwind.js',
   './vendor/chart.umd.js',
-  './storage/cloud-outbox.js',
   './cloud/supabase-cloud-adapter.js',
   './cloud/auth-panel.js',
   './cloud/cloud-auth-integration.js'

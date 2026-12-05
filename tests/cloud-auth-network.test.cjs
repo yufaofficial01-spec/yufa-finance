@@ -69,8 +69,9 @@ test('auth hydration passes the authoritative event session through all initial 
   const source = fs.readFileSync(require.resolve('../cloud/auth-panel.js'), 'utf8');
   assert.match(source, /registerCurrentDevice\(session\)/);
   assert.match(source, /fetchMyData\(session\)/);
-  assert.match(source, /pendingWriteStatus\(session\)/);
-  assert.match(source, /replayQueuedWrites\(localBaseline, session\)/);
+  assert.match(source, /fetchMyData\(session\)/);
+  assert.match(source, /options\.replaceLocalDocument\(remoteBaseline\.document/);
   assert.match(source, /enableAutoSync\(session\)/);
-  assert.match(source, /restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/);
+  assert.doesNotMatch(source, /replayQueuedWrites\(localBaseline, session\)/);
+  assert.doesNotMatch(source, /restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/);
 });

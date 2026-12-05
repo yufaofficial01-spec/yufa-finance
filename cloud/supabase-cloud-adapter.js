@@ -663,20 +663,15 @@
       };
     }
 
-    async function queueOffline(document, session) {
-      const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
-      if (!outbox || typeof outbox.put !== 'function' || !session || !session.user || !session.user.id) {
-        throw cloudError('OUTBOX_UNAVAILABLE', 'Offline queue is unavailable; local data remains on this device.');
-      }
-      const saved = await outbox.put(session.user.id, document, document.baseDocument || null);
-      return { ok: true, queued: true, pending: true, revision: document.expectedRevision, queuedAt: saved.queuedAt };
+    async function queueOffline() {
+      throw cloudError('NETWORK_OFFLINE', 'YUFA Finance berjalan dalam mode cloud-only. Perubahan offline tidak disimpan atau dimasukkan ke antrean.');
     }
 
     async function saveMyData(document) {
       validateDocument(document);
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before saving cloud data.');
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return queueOffline(document, session);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw cloudError('NETWORK_OFFLINE', 'Koneksi internet diperlukan. Perubahan offline tidak disimpan.');
       const rpcArgs = {
         p_state: document.state,
         p_reports: document.reports,
@@ -716,7 +711,7 @@
             }
           } catch (_) { /* Preserve the original save failure. */ }
         }
-        if (isRetryable(lastError)) return queueOffline(document, session);
+        if (isRetryable(lastError)) throw cloudError('CLOUD_SAVE_NETWORK_FAILED', 'Cloud tidak dapat dijangkau. Perubahan tidak dimasukkan ke antrean offline.', lastError);
         throw cloudError(lastError.code === 'NETWORK_OFFLINE' ? 'NETWORK_OFFLINE' : 'CLOUD_SAVE_FAILED', 'Cloud save failed after bounded retry.', lastError);
       }
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
@@ -743,102 +738,18 @@
       return { ok: true, revision: Number(row.revision), updatedAt: row.updated_at };
     }
 
-    async function replayQueuedWrites(currentDocument, sessionOverride) {
-      const session = sessionOverride || await currentSession();
-      if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before replaying pending writes.');
-      const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
-      if (!outbox || typeof outbox.get !== 'function') return { ok: false, code: 'OUTBOX_UNAVAILABLE', replayed: false };
-      const pending = await outbox.get(session.user.id);
-      if (!pending) return { ok: true, replayed: false, empty: true };
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, queued: true, offline: true };
-      const remote = await fetchMyData(session);
-      const offlineDocument = currentDocument && currentDocument.state && Array.isArray(currentDocument.reports) &&
-        typeof currentDocument.onboardingComplete === 'boolean'
-        ? { state: currentDocument.state, reports: currentDocument.reports, onboardingComplete: currentDocument.onboardingComplete, expectedRevision: pending.document.expectedRevision }
-        : pending.document;
-      const expected = pending.document.expectedRevision;
-      const actual = remote.exists ? remote.document.revision : 0;
-      if (actual !== expected) {
-        const sameCommittedPayload = remote.exists && actual > expected &&
-          stableJson(remote.document.state) === stableJson(offlineDocument.state) &&
-          stableJson(remote.document.reports) === stableJson(offlineDocument.reports) &&
-          remote.document.onboardingComplete === offlineDocument.onboardingComplete;
-        if (sameCommittedPayload) {
-          await outbox.remove(session.user.id);
-          return { ok: true, replayed: true, alreadyCommitted: true, revision: actual, document: remote.document };
-        }
-        if (!remote.exists || !pending.baseDocument || typeof pending.baseDocument !== 'object') {
-          await outbox.mark(session.user.id, 'conflict', 'A verified common baseline is unavailable; pending offline changes were preserved.');
-          return { ok: false, conflict: true, expectedRevision: expected, actualRevision: actual };
-        }
-        const merged = mergeDocuments(pending.baseDocument, offlineDocument, remote.document, {
-          localTimestamp: offlineDocument.state?.meta?.updatedAt || pending.queuedAt || pending.document.state?.meta?.updatedAt,
-          remoteTimestamp: remote.document.updatedAt
-        });
-        let archiveId = null;
-        if (typeof outbox.archive === 'function') {
-          try {
-            const archived = await outbox.archive(session.user.id, {
-              kind: 'offline-three-way-merge',
-              base: pending.baseDocument,
-              offline: pending.document,
-              cloud: remote.document,
-              merged: merged.document,
-              conflicts: merged.conflicts
-            });
-            archiveId = archived && archived.archiveId || null;
-          } catch (error) {
-            await outbox.mark(session.user.id, 'conflict', 'Merge backup could not be verified; offline changes remain queued.');
-            throw cloudError('MERGE_ARCHIVE_FAILED', 'Unable to archive both snapshots before automatic merge.', error);
-          }
-        } else {
-          await outbox.mark(session.user.id, 'conflict', 'Merge archive is unavailable; offline changes remain queued.');
-          return { ok: false, conflict: true, code: 'MERGE_ARCHIVE_UNAVAILABLE', expectedRevision: expected, actualRevision: actual };
-        }
-        const mergedWrite = await saveMyData({
-          state: merged.document.state,
-          reports: merged.document.reports,
-          onboardingComplete: merged.document.onboardingComplete,
-          expectedRevision: actual
-        });
-        if (!mergedWrite.ok || mergedWrite.queued) return { ok: false, queued: true, conflict: !!mergedWrite.conflict, archiveId };
-        const verified = await fetchMyData();
-        if (!verified.exists || Number(verified.document.revision) !== Number(mergedWrite.revision) ||
-            !sameJson(verified.document.state, merged.document.state) ||
-            !sameJson(verified.document.reports, merged.document.reports) ||
-            verified.document.onboardingComplete !== merged.document.onboardingComplete) {
-          await outbox.mark(session.user.id, 'conflict', 'Merged cloud snapshot failed verification; archived source snapshots are retained.');
-          return { ok: false, conflict: true, code: 'MERGE_VERIFY_FAILED', archiveId };
-        }
-        await outbox.remove(session.user.id);
-        return {
-          ok: true, replayed: true, merged: true, revision: verified.document.revision,
-          document: verified.document, conflicts: merged.conflicts, archiveId
-        };
-      }
-      const result = await saveMyData(offlineDocument);
-      if (result.ok && !result.queued) {
-        await outbox.remove(session.user.id);
-        const verified = await fetchMyData();
-        return { ok: true, replayed: true, revision: result.revision, document: verified.document };
-      }
-      return { ok: false, queued: true };
+    // Cloud-only mode deliberately never replays legacy offline outbox records.
+    // Existing records are left untouched as a safety archive; they cannot overwrite cloud.
+    async function replayQueuedWrites() {
+      throw cloudError('CLOUD_ONLY_MODE', 'Antrean offline lama dinonaktifkan. Cloud adalah satu-satunya sumber data aktif.');
     }
 
-    async function pendingWriteStatus(sessionOverride) {
-      const session = sessionOverride || await currentSession();
-      const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
-      if (!session || !outbox || !outbox.get) return null;
-      return outbox.get(session.user.id);
+    async function pendingWriteStatus() {
+      return null;
     }
 
-    async function clearPendingWrite(sessionOverride) {
-      const session = sessionOverride || await currentSession();
-      const outbox = typeof globalThis !== 'undefined' ? globalThis.YufaCloudOutbox : null;
-      if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before clearing a pending write.');
-      if (!outbox || typeof outbox.remove !== 'function') throw cloudError('OUTBOX_UNAVAILABLE', 'Offline queue cannot be cleared safely.');
-      await outbox.remove(session.user.id);
-      return { ok: true };
+    async function clearPendingWrite() {
+      return { ok: true, preserved: true };
     }
 
     async function subscribeMyDataChanges(callback, sessionOverride) {

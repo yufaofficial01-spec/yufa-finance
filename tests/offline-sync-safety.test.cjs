@@ -37,11 +37,24 @@ assert.equal(AuthPanel.isPristineLocalDocument(pristineDocument({
   onboardingComplete: true
 })), true, 'profile-only local state must remain eligible for cloud hydration');
 
-// A failed first cloud read must arm a one-shot reconnect retry.
-assert.match(source, /addEventListener\('online', onlineHandler, \{ once: true \}\)/);
-// A non-pristine local snapshot or queued write must not be silently replaced
-// by the remote snapshot during initial session hydration.
-assert.match(source, /if \(pendingBaseline\) \{[\s\S]*?cloud\.replayQueuedWrites\(localBaseline, session\)/);
-assert.match(source, /else if \(isPristineLocalDocument\(localBaseline\)\) \{\s*cloudBaselineReady = await restoreCloudToFreshDevice/);
+// Cloud-only login never exposes a local-data conflict choice or replays queued writes.
+assert.match(source, /cloud\.fetchMyData\(session\)/);
+assert.match(source, /options\.replaceLocalDocument\(remoteBaseline\.document/);
+assert.match(source, /Koneksi internet diperlukan untuk memuat data akun dari cloud/);
+assert.doesNotMatch(source, /replayQueuedWrites\(localBaseline/);
+assert.doesNotMatch(source, /syncButton\('Backup data ke cloud|syncButton\('Pulihkan data dari cloud/);
 
-console.log('offline-sync-safety: pristine bootstrap and offline conflict protection passed');
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const saveStart = appSource.indexOf('function saveState(');
+const saveEnd = appSource.indexOf('function setState(', saveStart);
+assert.ok(saveStart >= 0 && saveEnd > saveStart);
+assert.doesNotMatch(appSource.slice(saveStart, saveEnd), /localStorage|storage\.setItem/, 'financial state save is memory-only; cloud adapter persists it');
+assert.match(appSource, /function _yufaCanMutateCloudState/);
+assert.match(appSource, /window\.YUFA_CLOUD_CONNECTED !== true/);
+assert.match(appSource, /yufa:cloud-connection-state/);
+assert.match(appSource, /Koneksi internet diperlukan\. Data keuangan hanya dapat dilihat saat offline/);
+const reportsStart = appSource.indexOf('function _stage13ReadReports');
+const reportsEnd = appSource.indexOf('function _stage13DateOnly', reportsStart);
+assert.doesNotMatch(appSource.slice(reportsStart, reportsEnd), /localStorage/, 'report cache never reads or writes local storage');
+
+console.log('offline-sync-safety: cloud-only hydration and offline mutation guard passed');
