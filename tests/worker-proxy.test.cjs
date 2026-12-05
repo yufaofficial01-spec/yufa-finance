@@ -241,12 +241,13 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
     const data = await response.json();
     const indoDigital = data.products.find(item => item.id === 'indogold-gold-digital');
     const treasuryDigital = data.products.find(item => item.id === 'treasury-gold-digital');
-    const shariaSilverQuote = data.products.find(item => item.id === 'shariacoin-silver-digital');
+    const shariaSilverQuote = data.products.find(item => item.id === 'shariacoin-silver-physical');
     const indoSilverPhysical = data.products.find(item => item.id === 'perak-indogold');
     assert.equal(indoDigital.userBuyPricePerGram,2300000);
     assert.equal(indoDigital.userSellPricePerGram,2250000);
     assert.equal(treasuryDigital.userBuyPricePerGram,2410000);
     assert.equal(shariaSilverQuote.userSellPricePerGram,45000);
+    assert.equal(shariaSilverQuote.kind,'physical','ShariaCoin public source identifies this as physical silver, not digital silver');
     assert.equal(indoSilverPhysical.userBuyPricePerGram,77500);
     assert.equal(indoSilverPhysical.userSellPricePerGram,39000);
     assert.equal(indoSilverPhysical.sourceDateIso,'2026-08-05');
