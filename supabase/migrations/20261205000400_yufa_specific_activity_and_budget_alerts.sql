@@ -181,8 +181,44 @@ begin
         when v_new_count < v_old_count then 'Agenda berhasil dihapus'
         else 'Agenda berhasil diperbarui'
       end;
+      select item.value into v_changed_record
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(new.state -> 'calendarAgendas') = 'array'
+          then new.state -> 'calendarAgendas' else '[]'::jsonb end
+      ) item(value)
+      where not exists (
+        select 1 from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(old.state -> 'calendarAgendas') = 'array'
+            then old.state -> 'calendarAgendas' else '[]'::jsonb end
+        ) previous(value)
+        where previous.value ->> 'id' = item.value ->> 'id'
+          and previous.value is not distinct from item.value
+      )
+      limit 1;
+      if nullif(pg_catalog.btrim(v_changed_record ->> 'title'), '') is not null then
+        v_activity_label := v_activity_label || ' · ' ||
+          pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'title', '[[:cntrl:]]', '', 'g'), 40);
+      end if;
     elsif new.state -> 'wallets' is distinct from old.state -> 'wallets' then
-      v_activity_label := 'Data dompet berhasil diperbarui';
+      select item.value into v_changed_record
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(new.state -> 'wallets') = 'array'
+          then new.state -> 'wallets' else '[]'::jsonb end
+      ) item(value)
+      where not exists (
+        select 1 from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(old.state -> 'wallets') = 'array'
+            then old.state -> 'wallets' else '[]'::jsonb end
+        ) previous(value)
+        where previous.value ->> 'id' = item.value ->> 'id'
+          and previous.value is not distinct from item.value
+      )
+      limit 1;
+      v_activity_label := 'Dompet diperbarui';
+      if nullif(pg_catalog.btrim(v_changed_record ->> 'name'), '') is not null then
+        v_activity_label := v_activity_label || ' · ' ||
+          pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'name', '[[:cntrl:]]', '', 'g'), 40);
+      end if;
     elsif new.state -> 'debts' is distinct from old.state -> 'debts' then
       select item.value into v_changed_record
       from pg_catalog.jsonb_array_elements(
@@ -229,9 +265,45 @@ begin
           pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'title', '[[:cntrl:]]', '', 'g'), 40);
       end if;
     elsif new.state -> 'dreams' is distinct from old.state -> 'dreams' then
-      v_activity_label := 'Target impian berhasil diperbarui';
+      select item.value into v_changed_record
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(new.state -> 'dreams') = 'array'
+          then new.state -> 'dreams' else '[]'::jsonb end
+      ) item(value)
+      where not exists (
+        select 1 from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(old.state -> 'dreams') = 'array'
+            then old.state -> 'dreams' else '[]'::jsonb end
+        ) previous(value)
+        where previous.value ->> 'id' = item.value ->> 'id'
+          and previous.value is not distinct from item.value
+      )
+      limit 1;
+      v_activity_label := 'Target impian diperbarui';
+      if nullif(pg_catalog.btrim(v_changed_record ->> 'title'), '') is not null then
+        v_activity_label := v_activity_label || ' · ' ||
+          pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'title', '[[:cntrl:]]', '', 'g'), 40);
+      end if;
     elsif new.state -> 'customCategories' is distinct from old.state -> 'customCategories' then
-      v_activity_label := 'Kategori transaksi berhasil diperbarui';
+      select item.value into v_changed_record
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(new.state -> 'customCategories') = 'array'
+          then new.state -> 'customCategories' else '[]'::jsonb end
+      ) item(value)
+      where not exists (
+        select 1 from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(old.state -> 'customCategories') = 'array'
+            then old.state -> 'customCategories' else '[]'::jsonb end
+        ) previous(value)
+        where previous.value ->> 'id' = item.value ->> 'id'
+          and previous.value is not distinct from item.value
+      )
+      limit 1;
+      v_activity_label := 'Kategori transaksi diperbarui';
+      if nullif(pg_catalog.btrim(v_changed_record ->> 'name'), '') is not null then
+        v_activity_label := v_activity_label || ' · ' ||
+          pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'name', '[[:cntrl:]]', '', 'g'), 40);
+      end if;
     elsif new.state -> 'investmentQuotes' is distinct from old.state -> 'investmentQuotes' then
       v_activity_label := 'Data referensi investasi berhasil diperbarui';
     elsif new.state -> 'profile' is distinct from old.state -> 'profile' then
