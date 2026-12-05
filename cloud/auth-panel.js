@@ -1186,7 +1186,6 @@
           const titleWrap = el('div', { className: 'yufa-admin-heading' });
           titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
           titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
-          head.appendChild(titleWrap);
           const actions = el('div', { className: 'yufa-admin-actions' });
           const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-refresh' }, 'Perbarui');
           refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
