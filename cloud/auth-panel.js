@@ -1175,12 +1175,49 @@
         if (!target) return false;
         target.replaceChildren();
         target.hidden = true;
-        if (!sessionActive || recoveryPending || typeof cloud.getAdminOverview !== 'function') return false;
+        if (recoveryPending) return false;
+
+        // Read the current Supabase session directly. Settings/Menu can render
+        // before the auth panel finishes its first hydration; relying only on
+        // the module's sessionActive flag used to hide the owner panel forever.
+        let adminSession = null;
+        try { adminSession = await cloud.currentSession(); }
+        catch (_) { return false; }
+        const adminEmail = String(adminSession?.user?.email || '').trim().toLowerCase();
+        if (adminEmail !== 'yusrulfalahh@gmail.com') return false;
+
+        const showAdminStatus = (message) => {
+          target.replaceChildren();
+          const status = el('div', { className: 'space-y-2' });
+          status.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
+          status.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary', role: 'status' }, message));
+          const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-1' }, 'Periksa akses lagi');
+          retry.addEventListener('click', async () => {
+            retry.disabled = true;
+            await this.mountAdminTools(target);
+          });
+          status.appendChild(retry);
+          target.appendChild(status);
+          target.hidden = false;
+        };
+
+        if (!target.isConnected) return false;
+        showAdminStatus('Memverifikasi akun pemilik dan sesi perangkat melalui server…');
+        if (typeof cloud.getAdminOverview !== 'function') {
+          showAdminStatus('Layanan Admin Center belum siap. Muat ulang aplikasi atau periksa koneksi, lalu coba lagi.');
+          return false;
+        }
         try {
           const overview = await cloud.getAdminOverview();
-          if (!sessionActive || recoveryPending) return false;
-          const adminSession = await cloud.currentSession();
-          const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
+          const verifiedSession = await cloud.currentSession();
+          if (recoveryPending ||
+              String(verifiedSession?.user?.email || '').trim().toLowerCase() !== adminEmail ||
+              !target.isConnected) {
+            target.replaceChildren();
+            target.hidden = true;
+            return false;
+          }
+          const ownerCanMinimize = true;
           const wrap = el('div', { className: 'space-y-3' });
           const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
           const titleWrap = el('div', {});
@@ -1263,12 +1300,11 @@
           target.hidden = false;
           return true;
         } catch (error) {
-          target.replaceChildren();
-          if (String(error && error.code || '') === 'ADMIN_ACCESS_DENIED') { target.hidden = true; return false; }
-          target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Admin Center belum dapat dimuat. Sistem akan mencoba lagi saat koneksi pulih.'));
-          const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2' }, 'Coba muat Admin Center lagi');
-          retry.addEventListener('click', async () => { retry.disabled = true; await this.mountAdminTools(target); });
-          target.appendChild(retry); target.hidden = false; return false;
+          const denied = String(error && error.code || '') === 'ADMIN_ACCESS_DENIED';
+          showAdminStatus(denied
+            ? 'Akun pemilik terdeteksi, tetapi server belum mengesahkan sesi perangkat ini. Buka Akun & keamanan, perbarui daftar perangkat, lalu periksa akses lagi.'
+            : 'Admin Center belum dapat dimuat karena koneksi atau layanan server. Data tidak ditampilkan sampai verifikasi berhasil.');
+          return false;
         }
       },
       destroy() { stopDeviceSessionCheck(); stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
