@@ -12,6 +12,12 @@ const baseActivityMigration = read('supabase/migrations/20261204120000_yufa_cros
 const html = read('index.html');
 const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
 
+test('activity migration contains complete, balanced SQL function bodies', () => {
+  assert.equal((migration.match(/create or replace function /g) || []).length, 3);
+  assert.equal((migration.match(/as \\$function\\$/g) || []).length, 3);
+  assert.equal((migration.match(/\\$function\\$;/g) || []).length, 3);
+});
+
 test('cross-device notifications identify transaction type and category', () => {
   assert.match(migration, /Pemasukan baru berhasil dicatat/);
   assert.match(migration, /Pengeluaran baru berhasil dicatat/);
