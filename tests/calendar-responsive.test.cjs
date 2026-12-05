@@ -1,0 +1,16 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const css = fs.readFileSync(path.join(root, 'calendar-responsive.css'), 'utf8');
+const calendar = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.match(html, /calendar-responsive\.css/, 'calendar responsive stylesheet is loaded');
+assert.match(calendar, /id="yufa-calendar-page"/, 'calendar has a scoped responsive root');
+assert.match(calendar, /yufa-calendar-date-time-grid/, 'date and time fields use a constrained grid');
+assert.match(calendar, /yufa-calendar-control/, 'calendar controls use the responsive control class');
+assert.match(css, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/, 'two-column grid can shrink below intrinsic control width');
+assert.match(css, /\.yufa-calendar-control[\s\S]*?min-width:\s*0[\s\S]*?max-width:\s*100%[\s\S]*?font-size:\s*16px/, 'inputs stay inside cards and avoid iOS focus zoom');
+assert.match(css, /\.yufa-calendar-page[\s\S]*?overflow-x:\s*clip/, 'calendar content cannot widen the page');
+console.log('calendar-responsive: 7/7 assertions passed');
