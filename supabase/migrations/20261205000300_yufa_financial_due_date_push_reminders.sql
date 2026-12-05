@@ -64,12 +64,111 @@ as $function$
       case when pg_catalog.jsonb_typeof(a.state -> 'bills') = 'array'
         then a.state -> 'bills' else '[]'::jsonb end
     ) b(value)
-    where b.value ->> 'id' is not null
+    where nullif(b.value ->> 'id', '') is not null
       and b.value ->> 'title' is not null
       and b.value ->> 'isActive' = 'true'
-      and (b.value ->> 'endDate' is null
-        or b.value ->> 'endDate' !~ '^\\d{4}-\\d{2}-\\d{2}$'
-        or (b.value ->> 'endDate')::date >= a.local_today)
+      and (case when b.value ->> 'endDate' ~ '^\\d{4}-\\d{2}-\\d{2}
+  ),
+  unpaid_bills as (
+    select b.* from bill_rows b
+    where b.due_date is not null
+      and not exists (
+        select 1
+        from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(b.bill -> 'paymentHistory') = 'array'
+            then b.bill -> 'paymentHistory' else '[]'::jsonb end
+        ) h(value)
+        where h.value ->> 'dueDate' = b.due_date::text
+          and h.value ->> 'transactionId' is not null
+          and exists (
+            select 1
+            from pg_catalog.jsonb_array_elements(
+              case when pg_catalog.jsonb_typeof(b.state -> 'transactions') = 'array'
+                then b.state -> 'transactions' else '[]'::jsonb end
+            ) tx(value)
+            where tx.value ->> 'id' = h.value ->> 'transactionId'
+              and tx.value ->> 'billId' = b.bill ->> 'id'
+              and tx.value ->> 'billDueDate' = b.due_date::text
+              and tx.value ->> 'type' = 'expense'
+          )
+      )
+  ),
+  debt_rows as (
+    select
+      a.user_id,
+      'debt:' || coalesce(r.value ->> 'id', '') as reminder_id,
+      case when r.value ->> 'kind' = 'receivable'
+        then 'Piutang dari ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
+        else 'Utang kepada ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
+      end as title,
+      case when r.value ->> 'dueDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+        then (r.value ->> 'dueDate')::date end as due_date,
+      a.local_today,
+      case when coalesce(r.value ->> 'amount', '') ~ '^\\d+(\\.\\d+)?$'
+        then (r.value ->> 'amount')::numeric else 0 end as amount,
+      coalesce((
+        select sum(case when p.value ->> 'amount' ~ '^\\d+(\\.\\d+)?$'
+          then (p.value ->> 'amount')::numeric else 0 end)
+        from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(r.value -> 'payments') = 'array'
+            then r.value -> 'payments' else '[]'::jsonb end
+        ) p(value)
+      ), 0) as paid
+    from account_state a
+    cross join lateral pg_catalog.jsonb_array_elements(
+      case when pg_catalog.jsonb_typeof(a.state -> 'debts') = 'array'
+        then a.state -> 'debts' else '[]'::jsonb end
+    ) r(value)
+    where nullif(r.value ->> 'id', '') is not null
+      and r.value ->> 'kind' in ('payable', 'receivable')
+  ),
+  reminders as (
+    select user_id, reminder_id, 'ONE_DAY_BEFORE'::text as reminder_kind,
+      ((due_date - 1)::timestamp at time zone 'Asia/Jakarta') as scheduled_for,
+      title, title || ' jatuh tempo besok.' as body
+    from unpaid_bills
+    where due_date > local_today
+    union all
+    select user_id, reminder_id, 'DUE_TODAY',
+      (due_date::timestamp at time zone 'Asia/Jakarta'),
+      title, title || ' jatuh tempo hari ini.' 
+    from unpaid_bills
+    where due_date = local_today
+    union all
+    select user_id, reminder_id, 'OVERDUE_DAILY',
+      (local_today::timestamp at time zone 'Asia/Jakarta'),
+      title, title || ' masih belum diselesaikan dan sudah melewati jatuh tempo.'
+    from unpaid_bills
+    where due_date < local_today
+    union all
+    select user_id, reminder_id, 'ONE_DAY_BEFORE',
+      ((due_date - 1)::timestamp at time zone 'Asia/Jakarta'),
+      title, title || ' jatuh tempo besok.'
+    from debt_rows
+    where due_date > local_today + 1 and amount > paid
+    union all
+    select user_id, reminder_id, 'DUE_TODAY',
+      (due_date::timestamp at time zone 'Asia/Jakarta'),
+      title, title || ' jatuh tempo hari ini.'
+    from debt_rows
+    where due_date = local_today and amount > paid
+    union all
+    select user_id, reminder_id, 'OVERDUE_DAILY',
+      (local_today::timestamp at time zone 'Asia/Jakarta'),
+      title, title || ' masih memiliki sisa dan sudah melewati jatuh tempo.'
+    from debt_rows
+    where due_date < local_today and amount > paid
+  )
+  select r.user_id, r.reminder_id, r.reminder_kind, r.scheduled_for, r.title, r.body
+  from reminders r
+  where r.reminder_id not like '%:'
+  order by r.scheduled_for asc, r.reminder_id asc;
+$function$;
+
+revoke all on function public.yufa_get_financial_reminder_candidates() from public, anon, authenticated;
+grant execute on function public.yufa_get_financial_reminder_candidates() to service_role;
+
+        then (b.value ->> 'endDate')::date >= a.local_today else true end)
   ),
   unpaid_bills as (
     select b.* from bill_rows b
@@ -129,7 +228,7 @@ as $function$
       ((due_date - 1)::timestamp at time zone 'Asia/Jakarta') as scheduled_for,
       title, title || ' jatuh tempo besok.' as body
     from unpaid_bills
-    where due_date > local_today + 1
+    where due_date > local_today
     union all
     select user_id, reminder_id, 'DUE_TODAY',
       (due_date::timestamp at time zone 'Asia/Jakarta'),
