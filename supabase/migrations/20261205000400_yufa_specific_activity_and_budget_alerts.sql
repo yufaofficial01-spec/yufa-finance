@@ -276,7 +276,7 @@ revoke all on function private.yufa_enqueue_activity_push_event() from public, a
   ) b(value)
   where b.value ->> 'active' is distinct from 'false'
     and b.value ->> 'isArchived' is distinct from 'true'
-    and coalesce(b.value ->> 'month', b.value ->> 'period', v_today::text) = pg_catalog.to_char(v_today, 'YYYY-MM');
+    and coalesce(nullif(b.value ->> 'month', ''), nullif(b.value ->> 'period', ''), pg_catalog.to_char(v_today, 'YYYY-MM')) = pg_catalog.to_char(v_today, 'YYYY-MM');
 
   v_days_in_month := extract(day from (
     pg_catalog.date_trunc('month', v_today::timestamp) + interval '1 month' - interval '1 day'
