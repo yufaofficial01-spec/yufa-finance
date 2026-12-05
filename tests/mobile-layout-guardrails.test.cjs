@@ -18,7 +18,9 @@ test('all Menu back controls share one arrow icon, border, size and spacing', ()
   const html = read('index.html');
   assert.match(html, /\[data-yufa-menu-back\] svg\s*\{\s*display: none !important;/);
   assert.match(html, /\[data-yufa-menu-back\]::before\s*\{\s*content: "←";/);
-  assert.match(html, /\[data-yufa-menu-back\][\s\S]*?min-height: 44px;/);\n  assert.match(html, /border: 1px solid var\(--yufa-border\);/);\n  assert.match(html, /margin: 0 0 \.75rem;/);
+  assert.match(html, /\[data-yufa-menu-back\][\s\S]*?min-height: 44px;/);
+  assert.match(html, /border: 1px solid var\(--yufa-border\);/);
+  assert.match(html, /margin: 0 0 \.75rem;/);
 });
 
 test('known date/time overflow forms remain covered by the global guardrails', () => {
