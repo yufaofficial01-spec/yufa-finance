@@ -6,7 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 rm -rf dist
 mkdir -p dist/vendor
-cp index.html YUFA_Finance.html calendar.js manifest.webmanifest service-worker.js _headers dist/
+cp index.html calendar.js manifest.webmanifest service-worker.js _headers dist/
 cp -R brand cloud icons storage dist/
 cp worker.js dist/_worker.js
 
