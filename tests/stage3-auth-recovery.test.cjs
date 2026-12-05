@@ -118,9 +118,10 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /AUTH_SESSION_REFRESH_FAILED/);
   assert.match(panelSource, /CLOUD_READ_FAILED/);
   assert.match(panelSource, /CLOUD_READ_NETWORK_FAILED/);
-  assert.match(panelSource, /RESTORE_LOCAL_APPLY_FAILED/);
-  assert.match(panelSource, /Supabase mengembalikan kesalahan saat membaca data cloud/);
-  assert.match(panelSource, /Perangkat gagal menjangkau layanan Supabase/);
+  assert.match(panelSource, /CLOUD_HYDRATION_APPLY_FAILED/);
+  assert.match(panelSource, /CLOUD_HYDRATION_VERIFY_FAILED/);
+  assert.match(panelSource, /Tidak dapat membaca data cloud/);
+  assert.match(panelSource, /Data cloud belum berhasil dimuat/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
   assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions\(\);\s*window\.YUFA_AUTH_SIGNED_IN = false;\s*window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionChange/);
