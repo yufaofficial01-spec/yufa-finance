@@ -32,7 +32,7 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /investmentUnrealizedGainLossPercent/);
   assert.match(html, /kosongkan kolom lalu simpan/i);
   assert.match(html, /Merek \/ sumber harga perak/);
-  assert.match(html, /shariacoin-silver-digital/);
+  assert.match(html, /shariacoin-silver-physical/);
   assert.match(html, /ibank-silversaving/);
   assert.doesNotMatch(html, /wallet-investment-silver-brand/);
   assert.doesNotMatch(html, /investment-manual-form/);
@@ -195,7 +195,7 @@ test('investment market catalogue is unified across physical and digital provide
   assert.match(html, /Harga jual \/ gram/);
   assert.match(html, /IndoGold · Emas Digital/);
   assert.match(html, /Treasury · Emas Digital/);
-  assert.match(html, /ShariaCoin · Perak Digital/);
+  assert.match(html, /ShariaCoin · Perak Fisik/);
   assert.match(html, /iBank · SilverSaving/);
   assert.match(html, /marketCards\('gold'\)/);
   assert.match(html, /marketCards\('silver'\)/);
