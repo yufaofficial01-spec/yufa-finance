@@ -11925,7 +11925,44 @@
     let _yufaPendingSignedIn = false;
     let _yufaAuthMountStarted = false;
 
+    function recoverStaleModalLayer() {
+      const layer = document.getElementById('modal-layer');
+      if (!layer) return false;
+      const hasPanel = !!layer.querySelector('#yufa-modal-panel');
+      const isVisible = !layer.classList.contains('hidden') && !layer.hidden;
+      // A visible empty modal layer is an invisible full-screen click shield.
+      // Recover it without touching an active, correctly mounted dialog.
+      if (isVisible && (!_modalState.isOpen || !hasPanel)) {
+        if (_modalState.isOpen) closeModal('stale-modal-layer-recovery');
+        else {
+          layer.classList.add('hidden');
+          layer.setAttribute('aria-hidden', 'true');
+          layer.removeAttribute('aria-labelledby');
+          layer.replaceChildren();
+          _unlockBackgroundForModal();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    let _yufaModalLayerGuardStarted = false;
+    function setupYufaModalLayerGuard() {
+      if (_yufaModalLayerGuardStarted || typeof MutationObserver !== 'function') return;
+      const layer = document.getElementById('modal-layer');
+      if (!layer) return;
+      _yufaModalLayerGuardStarted = true;
+      const observer = new MutationObserver(() => {
+        const visible = !layer.classList.contains('hidden') && !layer.hidden;
+        if (visible && (!_modalState.isOpen || !layer.querySelector('#yufa-modal-panel'))) {
+          recoverStaleModalLayer();
+        }
+      });
+      observer.observe(layer, { attributes: true, attributeFilter: ['class'], childList: true });
+    }
+
     function enterYufaApp() {
+      recoverStaleModalLayer();
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
       // Cloud authorization, a verified cloud snapshot, and core readiness are
@@ -12112,6 +12149,7 @@
     }
 
     function initApp() {
+      setupYufaModalLayerGuard();
       setupYufaCloudOnlyNetworkGuard();
       // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
