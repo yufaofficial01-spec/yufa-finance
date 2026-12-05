@@ -184,32 +184,23 @@ test('gold wallets use the selected brand current buyback quote while silver rem
   assert.equal(staleGold.quoteStale, true);
 });
 
-test('investment market catalogue is unified across physical and digital providers without apply-price action', () => {
-  assert.match(html, /Pusat Update & Sync Harga/);
-  assert.match(html, /Auto-Sync Harga Terkini/);
-  assert.match(html, /Harga terkini manual per gram/);
-  assert.match(html, /investment-manual-price/);
-  assert.match(html, /Harga Pasar Emas/);
-  assert.match(html, /Harga Pasar Perak/);
-  assert.match(html, /Harga beli \/ gram/);
-  assert.match(html, /Harga jual \/ gram/);
-  assert.match(html, /IndoGold · Emas Digital/);
-  assert.match(html, /Treasury · Emas Digital/);
-  assert.match(html, /ShariaCoin · Perak Fisik/);
-  assert.match(html, /iBank · SilverSaving/);
-  assert.match(html, /marketCards\('gold'\)/);
-  assert.match(html, /marketCards\('silver'\)/);
-  assert.doesNotMatch(html, /Terapkan Harga Ini/);
-  assert.ok(!html.includes('const goldPrice = Number(quotes.gold?.priceIdrPerGram'), 'spot prices are no longer rendered as separate cards');
-  assert.match(html, /Harga referensi \/ gram/);
-  assert.match(html, /Pegadaian · Tabungan Emas Tring!/);
-  assert.doesNotMatch(html, /Status sumber data/);
-  assert.match(html, /verifiedAvailable && buy > 0/);
-  assert.match(html, /verifiedAvailable && sell > 0/);
-  assert.match(html, /Date.now\(\) - fetchedAtValue > 10 \* 60 \* 1000/);
+test('investment page is an account asset inventory without live market prices or sync controls', () => {
+  const start = html.indexOf('    function renderInvestmentsPage()');
+  const end = html.indexOf('    async function confirmDeleteWallet(', start);
+  assert.ok(start >= 0 && end > start, 'inventory-only investment renderer exists');
+  const page = html.slice(start, end);
+  assert.match(page, /Daftar aset investasi yang tercatat pada akun ini/);
+  assert.match(page, /renderGroup\('Emas', gold, 'gold'\)/);
+  assert.match(page, /renderGroup\('Perak', silver, 'silver'\)/);
+  assert.match(page, /data-investment-add/);
+  assert.match(page, /data-wallet-edit/);
+  for (const removed of ['Harga Pasar Emas', 'Harga Pasar Perak', 'Pusat Update & Sync Harga', 'Auto-Sync Harga Terkini', 'investment-auto-sync', 'investment-refresh', 'Harga beli \/ gram', 'Harga jual \/ gram']) {
+    assert.ok(!page.includes(removed), removed + ' is removed from the investment page');
+  }
+  assert.ok(!html.includes('id="wallet-investment-manual-price"'), 'manual market price input is removed from wallet editor');
+  assert.match(html, /Identitas aset emas/);
+  assert.match(html, /Identitas aset perak/);
 });
-
-
 
 test('calendar is an eighth menu item with agenda CRUD and annual observances', () => {
   const calendar = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
