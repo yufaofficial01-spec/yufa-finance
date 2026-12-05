@@ -1185,6 +1185,21 @@
           }
           return false;
         };
+        const withAdminTimeout = (operation, code) => {
+          let timeoutHandle = null;
+          return Promise.race([
+            Promise.resolve().then(operation),
+            new Promise((_, reject) => {
+              timeoutHandle = setTimeout(() => {
+                const error = new Error('Pemeriksaan Admin Center melewati batas waktu.');
+                error.code = code;
+                reject(error);
+              }, ADMIN_OVERVIEW_TIMEOUT_MS);
+            })
+          ]).finally(() => {
+            if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+          });
+        };
         if (!target.isConnected) return false;
         target.replaceChildren();
         target.hidden = true;
@@ -1192,7 +1207,7 @@
 
         // Resolve the live Supabase user; do not depend on a possibly late UI hydration flag.
         let adminSession = null;
-        try { adminSession = await cloud.currentSession(); }
+        try { adminSession = await withAdminTimeout(() => cloud.currentSession(), 'ADMIN_SESSION_TIMEOUT'); }
         catch (_) { return hideAdminTarget(); }
         if (requestId !== adminMountSequence || recoveryPending || !target.isConnected) return hideAdminTarget();
 
@@ -1210,25 +1225,8 @@
         }
 
         try {
-          let timeoutHandle = null;
-          let overview = null;
-          try {
-            const timeoutPromise = new Promise((_, reject) => {
-              timeoutHandle = setTimeout(() => {
-                const timeoutError = new Error('Admin Center tidak merespons dalam batas waktu.');
-                timeoutError.code = 'ADMIN_OVERVIEW_TIMEOUT';
-                reject(timeoutError);
-              }, ADMIN_OVERVIEW_TIMEOUT_MS);
-            });
-            overview = await Promise.race([
-              Promise.resolve().then(() => cloud.getAdminOverview()),
-              timeoutPromise
-            ]);
-          } finally {
-            if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-          }
-
-          const verifiedSession = await cloud.currentSession();
+          const overview = await withAdminTimeout(() => cloud.getAdminOverview(), 'ADMIN_OVERVIEW_TIMEOUT');
+          const verifiedSession = await withAdminTimeout(() => cloud.currentSession(), 'ADMIN_SESSION_TIMEOUT');
           if (!isCurrentRequest() ||
               String(verifiedSession?.user?.email || '').trim().toLowerCase() !== adminEmail) {
             return hideAdminTarget();
@@ -1321,7 +1319,7 @@
           // Reconfirm the live account before rendering any Admin Center error state.
           let stillOwner = false;
           try {
-            const latestSession = await cloud.currentSession();
+            const latestSession = await withAdminTimeout(() => cloud.currentSession(), 'ADMIN_SESSION_TIMEOUT');
             stillOwner = isCurrentRequest() &&
               String(latestSession?.user?.email || '').trim().toLowerCase() === adminEmail;
           } catch (_) {}
@@ -1332,8 +1330,8 @@
           const errorCode = String(error && error.code || '');
           const message = errorCode === 'ADMIN_ACCESS_DENIED'
             ? 'Sesi admin belum lolos verifikasi server. Periksa kembali status akun dan perangkat.'
-            : errorCode === 'ADMIN_OVERVIEW_TIMEOUT'
-              ? 'Admin Center melewati batas waktu respons. Periksa koneksi, lalu coba kembali.'
+            : errorCode === 'ADMIN_OVERVIEW_TIMEOUT' || errorCode === 'ADMIN_SESSION_TIMEOUT'
+              ? 'Pemeriksaan Admin Center melewati batas waktu. Periksa koneksi, lalu coba kembali.'
               : 'Admin Center belum dapat dimuat. Periksa koneksi, lalu coba kembali.';
           target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' }, message));
           const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2' }, 'Coba muat Admin Center lagi');

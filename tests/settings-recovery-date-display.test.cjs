@@ -63,5 +63,6 @@ test('Admin Center failure cannot remain in an endless loading state', () => {
   assert.match(auth, /ADMIN_OVERVIEW_TIMEOUT_MS = 12000/);
   assert.match(auth, /Promise\.race\(/);
   assert.match(auth, /ADMIN_OVERVIEW_TIMEOUT/);
-  assert.match(auth, /const latestSession = await cloud\.currentSession\(\)/);
+  assert.match(auth, /const latestSession = await withAdminTimeout\(\(\) => cloud\.currentSession\(\)/);
+  assert.match(auth, /ADMIN_SESSION_TIMEOUT/);
 });
