@@ -54,7 +54,7 @@ as $function$
       a.user_id,
       'bill:' || coalesce(b.value ->> 'id', '') as reminder_id,
       pg_catalog.btrim(coalesce(b.value ->> 'title', 'Tagihan rutin')) as title,
-      case when b.value ->> 'nextDueDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      case when b.value ->> 'nextDueDate' ~ '^\d{4}-\d{2}-\d{2}$'
         then (b.value ->> 'nextDueDate')::date end as due_date,
       a.local_today,
       a.state,
@@ -67,7 +67,7 @@ as $function$
     where nullif(b.value ->> 'id', '') is not null
       and b.value ->> 'title' is not null
       and b.value ->> 'isActive' = 'true'
-      and (case when b.value ->> 'endDate' ~ '^\\d{4}-\\d{2}-\\d{2}
+      and (case when b.value ->> 'endDate' ~ '^\d{4}-\d{2}-\d{2}
   ),
   unpaid_bills as (
     select b.* from bill_rows b
@@ -101,13 +101,13 @@ as $function$
         then 'Piutang dari ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
         else 'Utang kepada ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
       end as title,
-      case when r.value ->> 'dueDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      case when r.value ->> 'dueDate' ~ '^\d{4}-\d{2}-\d{2}$'
         then (r.value ->> 'dueDate')::date end as due_date,
       a.local_today,
-      case when coalesce(r.value ->> 'amount', '') ~ '^\\d+(\\.\\d+)?$'
+      case when coalesce(r.value ->> 'amount', '') ~ '^\d+(\.\d+)?$'
         then (r.value ->> 'amount')::numeric else 0 end as amount,
       coalesce((
-        select sum(case when p.value ->> 'amount' ~ '^\\d+(\\.\\d+)?$'
+        select sum(case when p.value ->> 'amount' ~ '^\d+(\.\d+)?$'
           then (p.value ->> 'amount')::numeric else 0 end)
         from pg_catalog.jsonb_array_elements(
           case when pg_catalog.jsonb_typeof(r.value -> 'payments') = 'array'
@@ -202,13 +202,13 @@ grant execute on function public.yufa_get_financial_reminder_candidates() to ser
         then 'Piutang dari ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
         else 'Utang kepada ' || coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak')
       end as title,
-      case when r.value ->> 'dueDate' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      case when r.value ->> 'dueDate' ~ '^\d{4}-\d{2}-\d{2}$'
         then (r.value ->> 'dueDate')::date end as due_date,
       a.local_today,
-      case when coalesce(r.value ->> 'amount', '') ~ '^\\d+(\\.\\d+)?$'
+      case when coalesce(r.value ->> 'amount', '') ~ '^\d+(\.\d+)?$'
         then (r.value ->> 'amount')::numeric else 0 end as amount,
       coalesce((
-        select sum(case when p.value ->> 'amount' ~ '^\\d+(\\.\\d+)?$'
+        select sum(case when p.value ->> 'amount' ~ '^\d+(\.\d+)?$'
           then (p.value ->> 'amount')::numeric else 0 end)
         from pg_catalog.jsonb_array_elements(
           case when pg_catalog.jsonb_typeof(r.value -> 'payments') = 'array'
