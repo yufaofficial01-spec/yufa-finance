@@ -48,7 +48,7 @@ test('budget warnings are emitted only when a threshold is crossed', () => {
   assert.match(migration, /v_budget_alert_label := private\.yufa_budget_transition_label/);
   assert.match(migration, /Anggaran harian terlampaui/);
   assert.match(migration, /Pengeluaran hari ini mendekati batas anggaran harian/);
-  assert.match(migration, /calculateDailySpendingStatus/);
+  assert.match(migration, /v_daily_limit := v_monthly_limit \/ v_days_in_month/);
   assert.match(migration, /not in \('void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending'\)/);
   assert.match(migration, /isDeleted' is distinct from 'true'/);
 });
