@@ -8760,6 +8760,7 @@
           <section class="rounded-2xl p-4 bg-gradient-to-br from-yufa-emerald-soft to-yufa-elevated border border-yufa-emerald/20">
             <p class="text-xs text-yufa-secondary">Pusat fitur</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Semua Menu</h2><p class="mt-1 text-xs text-yufa-secondary">Pilih fitur yang ingin dibuka.</p>
           </section>
+          <section id="yufa-admin-menu-section" class="yufa-settings-section p-4" aria-label="Area khusus administrator" hidden></section>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <button type="button" class="yufa-menu-tile" data-yufa-menu="wallets"><span class="text-2xl">👛</span><strong class="text-sm text-yufa-primary">Dompet</strong><span class="text-[10px] text-yufa-secondary">Saldo & rekening</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="dreams"><span class="text-2xl">🌱</span><strong class="text-sm text-yufa-primary">Impian</strong><span class="text-[10px] text-yufa-secondary">Target keuangan</span></button>
@@ -8784,6 +8785,9 @@
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
       }));
+      // The protected Admin Center appears here only after the server confirms
+      // this authenticated account is the designated owner.
+      window.YufaCloudAccount?.mountAdminTools?.(document.getElementById('yufa-admin-menu-section'));
     }
 
 
@@ -10244,6 +10248,7 @@
        ======================================================================= */
 
     let _coreHandlersInitialized = false;
+    let _yufaNavigationDelegationBound = false;
 
     /**
      * Memeriksa kesiapan library eksternal (Tailwind & Chart.js) saat shell dimuat.
@@ -10414,27 +10419,45 @@
 
     function setupEventListeners() {
       if (_coreHandlersInitialized) return;
+
+      // Bind primary navigation first with delegation. A failure in any optional
+      // initializer must never leave the entire application without navigation.
+      if (!_yufaNavigationDelegationBound) {
+        document.addEventListener('click', (event) => {
+          const navButton = event.target?.closest?.('#app-bottom-nav [data-nav-page]');
+          if (!navButton || navButton.disabled || navButton.getAttribute('aria-disabled') === 'true') return;
+          const destination = navButton.getAttribute('data-nav-page');
+          if (!destination) return;
+          event.preventDefault();
+          navigateToPage(destination);
+        }, true);
+        _yufaNavigationDelegationBound = true;
+      }
       _coreHandlersInitialized = true;
 
-      setupModalHandlers();
-      setupKeyboardHandlers();
-      setupPersistenceLifecycleHandlers();
-      _yufaClickFeedbackInit();
+      const initializeSafely = (label, initializer) => {
+        try { initializer(); }
+        catch (error) {
+          console.error('[YUFA Finance] Inisialisasi ' + label + ' gagal; navigasi utama tetap aktif.', error);
+        }
+      };
+      initializeSafely('modal', setupModalHandlers);
+      initializeSafely('keyboard', setupKeyboardHandlers);
+      initializeSafely('lifecycle', setupPersistenceLifecycleHandlers);
+      initializeSafely('feedback', _yufaClickFeedbackInit);
 
-      const themeToggleBtn = document.getElementById('shell-theme-toggle');
-      if (themeToggleBtn) {
+      initializeSafely('tombol tema', () => {
+        const themeToggleBtn = document.getElementById('shell-theme-toggle');
+        if (!themeToggleBtn) return;
         themeToggleBtn.addEventListener('click', () => {
           triggerHapticFeedback('light');
           const nextTheme = getState().ui.theme === 'dark' ? 'light' : 'dark';
           setAppTheme(nextTheme);
         });
-      }
-
-      document.querySelectorAll('[data-nav-page]').forEach((button) => {
-        button.addEventListener('click', () => navigateToPage(button.getAttribute('data-nav-page')));
       });
 
-      if (!_dashboardStateUnsubscribe) {
+      initializeSafely('sinkronisasi tampilan', () => {
+        if (_dashboardStateUnsubscribe) return;
         _dashboardStateUnsubscribe = subscribe((latestState, previousState, context = {}) => {
           // A theme-only change updates CSS variables and this one control in place.
           // Do not rebuild Settings: that would collapse its open accordion and reset scroll.
@@ -10448,7 +10471,7 @@
           }
           renderStage8Page(latestState.ui.activePage || 'dashboard', latestState);
         });
-      }
+      });
     }
 
 
