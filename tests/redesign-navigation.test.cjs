@@ -54,7 +54,7 @@ assert.ok(html.includes("else if (page === 'budget') renderBudgetPage();"), 'bud
 assert.ok(html.includes("else if (page === 'bills') renderBillsPage();"), 'bill page is routed');
 assert.ok(html.includes("else if (page === 'reports') renderReportsPage();"), 'report page is routed');
 assert.ok(html.includes("else if (page === 'categories') renderCategoriesPage();"), 'category page is routed');
-const eventSetup = html.match(/function setupEventListeners\(\)[\\s\\S]*?\\n    }\\n\\n\\n    \\/\\* =/)?.[0] || '';
+const eventSetup = html.match(/function setupEventListeners\(\)[\s\S]*?\n    }\n\n\n    \/\* =/)?.[0] || '';
 assert.ok(eventSetup.includes("document.addEventListener('click'") && eventSetup.includes("closest?.('#app-bottom-nav [data-nav-page]')"), 'primary navigation uses delegated click handling that survives inner page rerenders');
 assert.ok(eventSetup.indexOf('_yufaNavigationDelegationBound = true') < eventSetup.indexOf('initializeSafely(\'modal\''), 'primary navigation is attached before optional initializers');
 assert.ok(!eventSetup.includes("querySelectorAll('[data-nav-page]')"), 'navigation avoids brittle per-button bindings');
