@@ -35,6 +35,9 @@ test('budget warnings are emitted only when a threshold is crossed', () => {
   assert.match(migration, /\|\| ' terlampaui'/);
   assert.match(migration, /\|\| ' mendekati batas'/);
   assert.match(migration, /v_budget_alert_label := private\.yufa_budget_transition_label/);
+  assert.match(migration, /Anggaran harian terlampaui/);
+  assert.match(migration, /Pengeluaran hari ini mendekati batas anggaran harian/);
+  assert.match(migration, /calculateDailySpendingStatus/);
 });
 
 test('activity delivery remains cross-device, idempotent and privacy-minimal', () => {
