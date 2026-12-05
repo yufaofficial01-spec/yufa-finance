@@ -11869,6 +11869,10 @@
 
     function leaveYufaAppForLogin() {
       _yufaPendingSignedIn = false;
+      // A signed-out or recovery session must not retain the previous account's
+      // financial snapshot in this page's memory.
+      appState = createDefaultState();
+      _stage13CloudReportsCache = [];
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
       if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
