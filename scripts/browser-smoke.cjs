@@ -39,7 +39,7 @@ async function main() {
     const runtimeErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => typeof window.navigateToPage === 'function', null, { timeout: 20000 });
+    await page.waitForSelector('#app-bottom-nav [data-nav-page="dashboard"]', { timeout: 20000 });
 
     const pages = [
       ['dashboard', 'Ringkasan Keuangan'],
@@ -50,7 +50,12 @@ async function main() {
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
-        window.navigateToPage(route);
+        if (route === 'calendar') {
+          document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
+          document.querySelector('#app-main [data-yufa-menu="calendar"]')?.click();
+        } else {
+          document.querySelector('#app-bottom-nav [data-nav-page="' + route + '"]')?.click();
+        }
         const main = document.getElementById('app-main');
         const text = main?.innerText || '';
         return { text, found: text.includes(expected), length: text.length };
@@ -62,10 +67,10 @@ async function main() {
     }
 
     const ui = await page.evaluate(() => {
-      window.navigateToPage('menu');
+      document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
       const menuText = document.getElementById('app-main')?.innerText || '';
       const menuHasAdmin = menuText.includes('YUFA Admin Center');
-      window.navigateToPage('dashboard');
+      document.querySelector('#app-bottom-nav [data-nav-page="dashboard"]')?.click();
       const balance = document.getElementById('dashboard-balance-toggle');
       const theme = document.getElementById('shell-theme-toggle');
       const dimensions = element => {
