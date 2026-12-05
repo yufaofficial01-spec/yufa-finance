@@ -25,7 +25,7 @@ const edgeConfig = read('supabase/functions/agenda-push-dispatch/deno.json');
 assert.equal(fs.existsSync(path.join(root, 'YUFA_Finance.html')), false, 'duplicate HTML entrypoint must not exist');
 assert.match(sw, /addEventListener\('push'/);
 assert.match(sw, /showNotification\(String\(payload\.title/);
-assert.match(sw, /yufa-finance-shell-v53/);
+assert.match(sw, /yufa-finance-shell-v54/);
 assert.match(adapter, /async function getPushSubscriptionStatus/);
 assert.match(adapter, /\.select\('is_active'\)[\s\S]*?\.eq\('device_id', device\.device_id\)[\s\S]*?\.eq\('endpoint_hash', endpointHash\)/);
 assert.match(adapter, /cros\|chrome os/);

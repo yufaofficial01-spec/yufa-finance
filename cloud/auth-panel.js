@@ -1051,6 +1051,9 @@
                 30000
               );
             }
+            if (typeof view.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES === 'function') {
+              view.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES(permission);
+            }
             if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada perangkat ini.');
 
             pushStatus.textContent = 'Memastikan layanan latar belakang siap…';
@@ -1149,6 +1152,20 @@
         pushSection.appendChild(pushButton);
         pushSection.appendChild(pushStatus);
         target.appendChild(pushSection);
+        const autoActivatePush = () => {
+          if (!pushAvailable || !vapidPublicKey || !view.Notification ||
+              view.Notification.permission !== 'granted' || pushButton.disabled) return false;
+          setPushTimer(() => {
+            if (pushButton.isConnected && !pushButton.disabled) pushButton.click();
+          }, 0);
+          return true;
+        };
+        // Existing device permission is sufficient: register this device for agenda Push automatically.
+        if (view.Notification && view.Notification.permission === 'granted') {
+          autoActivatePush();
+        } else if (typeof view.addEventListener === 'function') {
+          view.addEventListener('yufa:notification-permission-granted', autoActivatePush, { once: true });
+        }
         loadDeviceHistory();
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
