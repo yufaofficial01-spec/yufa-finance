@@ -172,8 +172,7 @@ test('investment page is an account asset inventory without live market prices o
   assert.ok(html.includes('id="wallet-investment-manual-price"'), 'manual current price input is available');
   assert.ok(!html.includes('id="wallet-investment-product"'), 'legacy catalog selector is removed');
   assert.ok(!html.includes('_ensureInvestmentRefreshHooks'), 'automatic market refresh hooks are removed');
-  assert.match(html, /Identitas aset emas/);
-  assert.match(html, /Identitas aset perak/);
+  assert.match(html, /Identitas aset \\(isi manual\\)/);
 });
 
 test('calendar is an eighth menu item with agenda CRUD and annual observances', () => {
