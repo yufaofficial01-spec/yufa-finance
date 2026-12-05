@@ -120,7 +120,8 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /CLOUD_READ_NETWORK_FAILED/);
   assert.match(panelSource, /CLOUD_HYDRATION_APPLY_FAILED/);
   assert.match(panelSource, /CLOUD_HYDRATION_VERIFY_FAILED/);
-  assert.match(panelSource, /Tidak dapat membaca data cloud/);
+  assert.match(panelSource, /Data cloud belum berhasil dimuat/);
+  assert.match(panelSource, /Aplikasi tetap terkunci/);
   assert.match(panelSource, /Data cloud belum berhasil dimuat/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
