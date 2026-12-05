@@ -11933,6 +11933,10 @@
         return false;
       }
 
+      // Only after all cloud/session gates pass may the financial shell be shown.
+      if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; gate.setAttribute('aria-hidden', 'true'); }
+      if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
+
       if (!_yufaAppInitializedAfterGate) {
         const main = document.getElementById('app-main');
         try {
@@ -12080,6 +12084,8 @@
 
     function handleYufaAuthSessionChange(signedIn) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      // Auth panel emits true only after device validation and cloud snapshot read/apply/verify.
+      _yufaCloudSnapshotReady = !!signedIn;
       if (!signedIn) window.YUFA_CLOUD_CONNECTED = false;
       updateYufaCloudOnlyNetworkGuard();
       if (signedIn) {
