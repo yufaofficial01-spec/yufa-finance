@@ -3345,6 +3345,11 @@
       return fresh;
     }
 
+    // Subscribers are initialized before any state mutation or cloud hydration.
+    // Both subscribe() and notifySubscribers() close over this Set; without it,
+    // the first cloud restore throws ReferenceError and permanently locks login.
+    const _stateSubscribers = new Set();
+
     // The application uses a single in-memory state object as its state store.
     // Cloud hydration and all UI modules read through this getter; keeping it
     // in this scope prevents a missing global/store import from breaking login.
