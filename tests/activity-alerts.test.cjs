@@ -8,7 +8,8 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const migration = read('supabase/migrations/20261205000400_yufa_specific_activity_and_budget_alerts.sql');
 const dispatcher = read('supabase/functions/agenda-push-dispatch/index.ts');
-const baseActivityMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
+const baseActivityMigration = read('supabase/migrations/20261204120000_yufa_cross_device_activity_push.sql');
+const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
 
 test('cross-device notifications identify transaction type and category', () => {
   assert.match(migration, /Pemasukan baru berhasil dicatat/);
@@ -37,7 +38,7 @@ test('budget warnings are emitted only when a threshold is crossed', () => {
 });
 
 test('activity delivery remains cross-device, idempotent and privacy-minimal', () => {
-  assert.match(baseActivityMigration, /s\.device_id <> e\.source_device_id/);
+  assert.match(activitySummaryMigration, /s\.device_id <> e\.source_device_id/);
   assert.match(baseActivityMigration, /unique \(event_id, endpoint_hash\)/);
   assert.match(dispatcher, /candidate\.activity_label/);
   assert.match(dispatcher, /tag: "yufa-account-activity-/);
