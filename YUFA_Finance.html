@@ -8757,8 +8757,9 @@
     }
     function _stage13WriteReports(reports, options = {}){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
-      if (!options.cloudRestore && typeof navigator !== 'undefined' && navigator.onLine === false) {
-        showToast('Koneksi internet diperlukan untuk memperbarui data cloud.', 'warning');
+      if (!options.cloudRestore &&
+          ((typeof navigator !== 'undefined' && navigator.onLine === false) || window.YUFA_CLOUD_CONNECTED !== true)) {
+        showToast('Koneksi internet dan cloud diperlukan untuk memperbarui data.', 'warning');
         return false;
       }
       _stage13CloudReportsCache = _deepClone(reports);
