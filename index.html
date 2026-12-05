@@ -4241,7 +4241,7 @@
       notifySubscribers(prevState, currentSnapshot, { reason });
       // Remote/cloud snapshots already generate cross-device push events. Avoid
       // duplicating those on this device; local budget transitions get a clear alert.
-      if (!/^(cloud-|remote-|sync-)/i.test(String(reason || ''))) {
+      if (persist && !/^(cloud-|remote-|sync-)/i.test(String(reason || ''))) {
         const budgetMessage = _yufaBudgetTransitionMessage(prevState, currentSnapshot);
         if (budgetMessage) showToast(budgetMessage, 'success');
       }
