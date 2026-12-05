@@ -1051,6 +1051,9 @@
                 30000
               );
             }
+            if (typeof view.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES === 'function') {
+              view.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES(permission);
+            }
             if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan pada perangkat ini.');
 
             pushStatus.textContent = 'Memastikan layanan latar belakang siap…';
