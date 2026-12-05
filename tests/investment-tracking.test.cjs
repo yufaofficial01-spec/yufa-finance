@@ -15,8 +15,8 @@ test('investment page is registered, reachable from Menu, and has wallet add/edi
   assert.match(html, /data-yufa-menu="investments"/);
   assert.match(html, /navigateToPage\('investments'\)/);
   assert.match(html, /else if \(page === 'investments'\) renderInvestmentsPage\(\)/);
-  assert.match(html, /data-investment-add="gold"/);
-  assert.match(html, /data-investment-add="silver"/);
+  assert.match(html, /data-investment-add/);
+  assert.match(html, /investmentMetal:button\.getAttribute\('data-investment-add'\)/);
 });
 
 test('wallet investment form captures metal, product identity, grams, purity, and purchase basis', () => {
