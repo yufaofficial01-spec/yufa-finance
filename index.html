@@ -8904,6 +8904,11 @@
         if (enabled) window.dispatchEvent(new Event('yufa:notification-permission-granted'));
         return updated;
       };
+      // Shared with the account panel so every permission-grant entry point updates the same device flags.
+      window.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES = syncDeviceNotificationPreferences;
+      const __notificationPermissionSyncReady = true;
+
+      };
       osEnable?.addEventListener('click', async () => {
         if (!('Notification' in window)) return refreshOsNotificationStatus();
         try {
