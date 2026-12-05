@@ -1,22 +1,26 @@
-# YUFA Finance — Investment Inventory
+# YUFA Finance — Investment Inventory and Manual Valuation
 
 ## Scope
 
-The Investments page is reachable from Menu and is an account-scoped inventory of assets categorized as gold and silver. It displays the user's recorded asset name, metal category, product/asset identity label, weight in grams, and purity. Users can add, edit, and review their own investment records.
+The Investments page is reachable from Menu and is an account-scoped inventory of assets categorized as gold and silver. Each asset stores a free-text identity entered by the user, weight in grams, purity, purchase price per gram, and optional manually entered current price per gram.
 
-## Product and valuation policy
+## Identity and valuation policy
 
-- The page is intentionally inventory-only. It does not display current market prices, provider price cards, spot references, price-refresh timestamps, automatic synchronization controls, market valuations, or unrealized gain/loss estimates.
-- Product identity choices are retained as descriptive labels for existing records and are not presented as verified live-price sources.
-- The optional average purchase cost per gram remains historical acquisition information in the wallet record; it is not treated as a current market price.
-- Legacy quote fields and previously stored quote snapshots may remain in existing account data for backward compatibility, but the Investments page does not render them or request fresh market quotes.
+- Asset identity is free text. The form does not offer a fixed brand, provider, product, or market catalog.
+- Purchase price per gram is historical acquisition information entered by the user.
+- Current price per gram is entered and refreshed manually by the user. The investment valuation engine does not fall back to live spot prices or provider quotes.
+- Current asset value = grams × manual current price per gram × purity / 999.9.
+- Purchase basis = grams × purchase price per gram × purity / 999.9.
+- Unrealized gain/loss and percentage are shown only when both purchase price and manual current price are available.
+- If no manual current price is entered, the portfolio uses purchase basis for the financial balance fallback and explicitly does not present it as current market value.
+- No automatic price polling, market-price refresh controls, or external quote requests are used by the Investments page.
+- Existing legacy quote snapshots and legacy identity fields may remain in account data for backward compatibility; they are not used to calculate current investment value.
+
+## Compatibility and data safety
+
 - Existing investment records, wallet IDs, transactions, and financial storage are preserved. This UI change does not delete or rewrite user investment data and does not change Supabase schemas.
-
-## Compatibility
-
-- Existing cash, bank, e-wallet, savings, transaction, budget, bill, and investment records are retained.
+- Existing investment identity metadata is used as an editable initial value when opening older records; the user can replace it with any text.
 - No production financial rows are cleared, reset, or overwritten by this feature.
-- Existing investment data remains editable; new records are categorized by gold or silver and retain weight and purity.
 
 ## Financial Health score and history coverage
 
