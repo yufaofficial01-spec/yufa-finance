@@ -123,7 +123,7 @@ test('market quote proxy uses fixed sources, validates values, and converts troy
   assert.match(worker, /url\.pathname === "\/market-data\/spot"/);
   assert.match(worker, /priceIdrPerGram: usdOz \* usdIdr \/ METAL_TROY_OUNCE_GRAMS/);
   assert.ok(!worker.includes('url.searchParams'), 'the proxy does not accept caller-supplied upstream URLs');
-  for (const provider of ['indogold.id','logammulia.com','shariacoin.co.id','portal.ibank.co.id','treasury.id','harga-emas.org']) assert.ok(worker.includes(provider), provider + ' adapter is registered');
+  for (const provider of ['indogold.id','logammulia.com','shariacoin.co.id','pegadaian.co.id/harga-emas','portal.ibank.co.id','treasury.id','harga-emas.org']) assert.ok(worker.includes(provider), provider + ' adapter is registered');
   assert.match(worker, /Never assume an arbitrary currency value is a gram quote/);
 });
 
@@ -202,6 +202,10 @@ test('investment market catalogue is unified across physical and digital provide
   assert.doesNotMatch(html, /Terapkan Harga Ini/);
   assert.ok(!html.includes('const goldPrice = Number(quotes.gold?.priceIdrPerGram'), 'spot prices are no longer rendered as separate cards');
   assert.match(html, /Harga referensi \/ gram/);
+  assert.match(html, /Pegadaian · Tabungan Emas Tring!/);
+  assert.doesNotMatch(html, /Status sumber data/);
+  assert.match(html, /verifiedAvailable && buy > 0/);
+  assert.match(html, /verifiedAvailable && sell > 0/);
 });
 
 
