@@ -64,3 +64,10 @@ test('device notification preference follows runtime permission changes', () => 
   assert.match(html, /permissions\.query\(\{ name: 'notifications' \}\)/);
   assert.match(html, /addEventListener\('change', onPermissionChange\)/);
 });
+
+test('Smart Paste confirmation and report export display localized dates', () => {
+  assert.match(html, /formatDateID\(d\.date\) — \\$\{d\.note\}/);
+  assert.match(html, /formatDateID\(tx\.date\)/);
+  assert.match(html, /reportStartLabel=report\.start\?formatDateID\(report\.start\)/);
+  assert.match(html, /reportEndLabel=report\.end\?formatDateID\(report\.end\)/);
+});

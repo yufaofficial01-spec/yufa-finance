@@ -31,6 +31,19 @@ test('Smart Paste date is formatted only at render time; ISO remains the stored 
   assert.doesNotMatch(renderer, /escapeHTML\(d\.date\s*\|\|/);
   assert.match(html, /parseLocalDate\(String\(draft\.date\|\|''\)\)/);
   assert.match(html, /date:\s*dateInfo\.date/);
+  const recapStart = html.indexOf('const recap=chosen.map');
+  const recapEnd = html.indexOf('if(!window.confirm', recapStart);
+  const recap = html.slice(recapStart, recapEnd);
+  assert.match(recap, /formatDateID\(d\.date\)/);
+  assert.doesNotMatch(recap, /\$\{d\.date\}/);
+  const reportStart = html.indexOf('function _stage13ReportHtml(report)');
+  const reportEnd = html.indexOf('\n    function ', reportStart + 10);
+  const report = html.slice(reportStart, reportEnd);
+  assert.match(report, /formatDateID\(tx\.date\)/);
+  assert.match(report, /formatDateID\(report\.start\)/);
+  assert.match(report, /formatDateID\(report\.end\)/);
+  assert.match(report, /reportCreatedLabel/);
+  assert.doesNotMatch(report, /escapeHTML\(tx\.date\|\|/);
 });
 
 test('modal layer is explicitly inert while closed and actively visible only with a panel', () => {
