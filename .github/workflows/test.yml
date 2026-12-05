@@ -38,10 +38,11 @@ jobs:
       - name: Set up Wrangler for Worker validation
         run: npm install --global wrangler@4
       - name: Build Cloudflare Worker without deployment
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          cp index.html dist/index.html
+          bash scripts/build-pages.sh
           wrangler deploy --dry-run --outdir /tmp/yufa-wrangler-dry-run --config wrangler.jsonc
       - name: Package verified source
         run: |
