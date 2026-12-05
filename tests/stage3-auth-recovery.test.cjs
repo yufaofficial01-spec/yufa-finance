@@ -127,6 +127,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
   assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions\(\);\s*window\.YUFA_AUTH_SIGNED_IN = false;\s*window\.YUFA_CLOUD_CONNECTED = false;\s*window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionChange/);
   assert.match(html, /if \(!_yufaCoreInitialized\) \{ _yufaPendingSignedIn = true; return false; \}/);
+  assert.match(html, /_yufaCloudSnapshotReady !== true/);
+  assert.match(html, /_yufaCloudSnapshotReady = !!signedIn/);
+  assert.match(html, /Only after all cloud\/session gates pass may the financial shell be shown/);
   assert.match(html, /gate\.style\.display = 'none'/);
   assert.match(html, /shell\.style\.display = 'flex'/);
   assert.match(html, /shell\.style\.display = 'none'/);
@@ -135,7 +138,8 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(html.includes('function initializeYufaCoreSafely()'));
   assert.ok(html.includes("try { setupEventListeners(); }"));
   assert.ok(html.includes("failures.push('event-listeners')"));
-  assert.ok(html.includes("const loaded = loadState();"));
+  assert.match(html, /appState = createDefaultState\(\);[\s\S]*?applyTheme\(appState\.ui/);
+  assert.doesNotMatch(html.slice(html.indexOf('function initializeYufaCoreSafely()'), html.indexOf('let _yufaCloudOnlyNetworkGuardStarted')), /loadState\s*\(/);
   assert.ok(html.includes("_yufaCoreInitialized = true;"));
   assert.ok(html.includes("window.YUFA_CORE_BOOT_WARNINGS = failures.slice()"));
   assert.ok(html.includes("if (!_yufaCoreInitialized) initializeYufaCoreSafely()"));

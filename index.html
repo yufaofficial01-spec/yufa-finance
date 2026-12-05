@@ -3345,6 +3345,14 @@
       return fresh;
     }
 
+    // The application uses a single in-memory state object as its state store.
+    // Cloud hydration and all UI modules read through this getter; keeping it
+    // in this scope prevents a missing global/store import from breaking login.
+    let appState = createDefaultState();
+    function getState() {
+      return appState;
+    }
+
     // --- 2.4 VALIDATION & NORMALIZATION ---
 
     /**
@@ -3983,9 +3991,9 @@
     }
 
     /**
-     * Memuat state dengan prioritas membaca data lama terlebih dahulu.
-     * Tidak melakukan probe setItem() sebelum getItem(), karena kapasitas penuh
-     * tidak menghalangi pembacaan data yang sudah tersimpan.
+     * Legacy-only loader retained for isolated migration/QA tooling.
+     * Production boot and authenticated sessions never call this function:
+     * the active financial snapshot must come from Supabase cloud.
      */
     function loadState(options = {}) {
       const { silent = false, commitToAppState = true } = options;
@@ -4133,10 +4141,12 @@
     }
 
     /**
-     * Menyimpan state ke Local Storage pada STORAGE_KEY secara terpusat.
-     * - Memastikan serializability & validitas struktur sebelum menulis.
-     * - Hanya memperbarui meta.lastSavedAt apabila penulisan ke Local Storage benar-benar berhasil.
-     * - Tidak menampilkan toast sukses rutin pada autosave.
+     * Validates and publishes the active in-memory view for cloud synchronization.
+     * This function deliberately performs no persistent device write. The cloud
+     * sync coordinator is the only writer of financial state.
+     * - Validates serializability and schema before publishing.
+     * - Updates the in-memory timestamp only.
+     * - Never treats a device store as an authoritative save target.
      *
      * @param {Object} [stateToSave=appState]
      * @param {Object} [options]
@@ -7381,23 +7391,22 @@
         }
       });
 
-      bindClick('wb3-btn-reload', () => {
+      bindClick('wb3-btn-reload', async () => {
         triggerHapticFeedback('light');
-        const res = loadState({ silent: false, commitToAppState: true });
-        if (res.ok) {
+        try {
+          if (window.YUFA_AUTH_SIGNED_IN !== true || !window.YufaCloudAccount?.refresh) {
+            throw new Error('Login cloud diperlukan untuk memuat ulang data.');
+          }
+          await window.YufaCloudAccount.refresh();
+          const state = getState();
           const nameInput = document.getElementById('wb3-profile-name-input');
           const incomeInput = document.getElementById('wb3-profile-income-input');
-          if (nameInput) nameInput.value = res.state.profile.name || '';
-          if (incomeInput) {
-            incomeInput.value =
-              res.state.profile.monthlyIncome > 0 ? String(res.state.profile.monthlyIncome) : '';
-          }
-          showToast(
-            res.source === 'storage'
-              ? 'State berhasil dimuat ulang dari Local Storage.'
-              : 'Local Storage kosong; default state dimuat.',
-            'info'
-          );
+          if (nameInput) nameInput.value = state.profile.name || '';
+          if (incomeInput) incomeInput.value = state.profile.monthlyIncome > 0 ? String(state.profile.monthlyIncome) : '';
+          updateStage3StateInspector(state);
+          showToast('Data akun dimuat ulang dari cloud.', 'success');
+        } catch (error) {
+          showToast(error && error.message || 'Data cloud belum berhasil dimuat ulang.', 'error');
         }
       });
 
@@ -8900,6 +8909,7 @@
           const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
           if (!_stage13WriteReports(document.reports, { cloudRestore: true })) return false;
+          _yufaCloudSnapshotReady = true;
           return true;
         }
       };
@@ -9093,43 +9103,97 @@
         const button=document.getElementById('stage13-export-verified');
         const setStatus=(message)=>{if(status)status.textContent=message;};
         if(button)button.disabled=true;
-        setStatus('Memeriksa tiga kelompok penyimpanan dan integritas backup…');
+        setStatus('Memverifikasi snapshot cloud dan integritas backup…');
         try {
-          const backend=_getStorageBackend();
-          if(!backend||typeof backend.getItem!=='function')throw new Error('Penyimpanan lokal tidak dapat diakses. Tidak ada file yang dibuat.');
-          if(!window.crypto?.subtle||typeof TextEncoder==='undefined')throw new Error('Web Crypto SHA-256 tidak tersedia. Buka aplikasi melalui HTTPS atau konteks aman.');
-          const keys={state:STORAGE_KEY,reports:STAGE13_REPORTS_KEY,onboarding:'yufa_finance_onboarding_complete_v1'};
-          const raw={};
-          for(const [name,key] of Object.entries(keys))raw[name]=backend.getItem(key);
-          if(raw.state===null)throw new Error('Data utama tidak ditemukan. Backup dibatalkan.');
-          let parsedState;
-          try{parsedState=JSON.parse(raw.state);}catch(_){throw new Error('Data utama bukan JSON valid. Backup dibatalkan.');}
-          if(!_isPlainObject(parsedState)||!validateState(parsedState).isValid)throw new Error('Data utama gagal validasi skema. Backup dibatalkan.');
-          let parsedReports=[];
-          if(raw.reports!==null){try{parsedReports=JSON.parse(raw.reports);}catch(_){throw new Error('Arsip laporan bukan JSON valid. Backup dibatalkan.');}if(!Array.isArray(parsedReports)||parsedReports.some(r=>!_isPlainObject(r)||typeof r.id!=='string'))throw new Error('Struktur arsip laporan tidak valid. Backup dibatalkan.');}
-          const digest=async(value)=>{
-            if(value===null)return null;
-            const bytes=new TextEncoder().encode(value);
-            const hash=await window.crypto.subtle.digest('SHA-256',bytes);
-            return 'sha256-'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
-          };
-          const digests={};const lengths={};
-          for(const name of Object.keys(keys)){digests[name]=await digest(raw[name]);lengths[name]=raw[name]===null?0:raw[name].length;}
-          const payload={format:STAGE13_EXPORT_FORMAT,exportVersion:STAGE13_EXPORT_VERSION,exportedAt:new Date().toISOString(),createdAt:new Date().toISOString(),appVersion:APP_VERSION,schemaVersion:CURRENT_SCHEMA_VERSION,data:_deepClone(parsedState),reports:parsedReports,onboardingComplete:raw.onboarding!==null?raw.onboarding==='true':null,verified:true,integrity:{algorithm:'SHA-256',digests,lengths,counts:{wallets:parsedState.wallets.length,transactions:parsedState.transactions.length,budgets:parsedState.budgets.length,bills:parsedState.bills.length,dreams:parsedState.dreams.length,reports:parsedReports.length}}};
-          const serialized=JSON.stringify(payload,null,2);
-          const roundTrip=JSON.parse(serialized);
-          for(const name of Object.keys(keys)){
-            if(await digest(raw[name])!==roundTrip.integrity.digests[name])throw new Error('Verifikasi integritas gagal pada '+name+'. File tidak dibuat.');
-            if((raw[name]===null?0:raw[name].length)!==roundTrip.integrity.lengths[name])throw new Error('Verifikasi panjang data gagal pada '+name+'. File tidak dibuat.');
+          if (window.YUFA_AUTH_SIGNED_IN !== true || window.YUFA_CLOUD_CONNECTED !== true) {
+            throw new Error('Hubungkan akun dan pastikan cloud tersambung sebelum membuat backup terverifikasi.');
           }
-          const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-          const readable=_stage13ReadableBackupHtml(payload);const result=_stage13Download('YUFA_Finance_Verified_Backup_'+stamp+'.html',readable,'text/html;charset=utf-8');
-          if(!result.ok)throw new Error('Unduhan gagal: '+result.error);
-          setStatus('Backup terverifikasi berhasil dibuat. Simpan file di lokasi aman. Data aplikasi tidak diubah.');
-          showToast('Backup lengkap terverifikasi siap diunduh.','success');
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            throw new Error('Koneksi internet diperlukan untuk mengambil backup dari cloud.');
+          }
+          if (window.YUFA_CLOUD_SYNC_PENDING === true) {
+            throw new Error('Masih ada perubahan yang menunggu konfirmasi cloud. Tunggu sinkronisasi selesai lalu coba lagi.');
+          }
+          const revision = Number(window.YUFA_CLOUD_REVISION);
+          if (!Number.isInteger(revision) || revision < 0) {
+            throw new Error('Revisi cloud belum terverifikasi. Muat ulang data cloud lalu coba lagi.');
+          }
+          if (!window.crypto?.subtle || typeof TextEncoder === 'undefined') {
+            throw new Error('Web Crypto SHA-256 tidak tersedia. Buka aplikasi melalui HTTPS atau konteks aman.');
+          }
+          const parsedState = getState();
+          const parsedReports = _stage13ReadReports();
+          const onboardingComplete = parsedState?.ui?.onboardingCompleted === true;
+          if (!_isPlainObject(parsedState) || !validateState(parsedState).isValid) {
+            throw new Error('Snapshot cloud gagal validasi skema. Backup dibatalkan.');
+          }
+          if (!Array.isArray(parsedReports) || parsedReports.some(r => !_isPlainObject(r) || typeof r.id !== 'string')) {
+            throw new Error('Arsip laporan cloud tidak valid. Backup dibatalkan.');
+          }
+          const raw = {
+            state: JSON.stringify(parsedState),
+            reports: JSON.stringify(parsedReports),
+            onboarding: JSON.stringify(onboardingComplete)
+          };
+          const digest = async value => {
+            const bytes = new TextEncoder().encode(value);
+            const hash = await window.crypto.subtle.digest('SHA-256', bytes);
+            return {
+              digest: 'sha256-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join(''),
+              length: bytes.length
+            };
+          };
+          const integrity = {};
+          for (const name of Object.keys(raw)) integrity[name] = await digest(raw[name]);
+          const payload = {
+            format: STAGE13_EXPORT_FORMAT,
+            exportVersion: STAGE13_EXPORT_VERSION,
+            exportedAt: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+            appVersion: APP_VERSION,
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+            data: _deepClone(parsedState),
+            reports: _deepClone(parsedReports),
+            onboardingComplete,
+            cloud: { provider: 'Supabase', revision, verifiedAt: new Date().toISOString() },
+            verified: true,
+            integrity: {
+              algorithm: 'SHA-256',
+              digests: Object.fromEntries(Object.entries(integrity).map(([name, value]) => [name, value.digest])),
+              lengths: Object.fromEntries(Object.entries(integrity).map(([name, value]) => [name, value.length])),
+              counts: {
+                wallets: parsedState.wallets.length,
+                transactions: parsedState.transactions.length,
+                budgets: parsedState.budgets.length,
+                bills: parsedState.bills.length,
+                dreams: parsedState.dreams.length,
+                reports: parsedReports.length
+              }
+            }
+          };
+          const serialized = JSON.stringify(payload, null, 2);
+          const roundTrip = JSON.parse(serialized);
+          for (const name of Object.keys(raw)) {
+            const verified = await digest(raw[name]);
+            if (verified.digest !== roundTrip.integrity.digests[name] ||
+                verified.length !== roundTrip.integrity.lengths[name]) {
+              throw new Error('Verifikasi integritas gagal pada ' + name + '. File tidak dibuat.');
+            }
+          }
+          if (window.YUFA_CLOUD_SYNC_PENDING === true ||
+              Number(window.YUFA_CLOUD_REVISION) !== revision ||
+              window.YUFA_CLOUD_CONNECTED !== true) {
+            throw new Error('Snapshot cloud berubah saat backup dibuat. Ulangi setelah sinkronisasi stabil.');
+          }
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const readable = _stage13ReadableBackupHtml(payload);
+          const result = _stage13Download('YUFA_Finance_Verified_Backup_' + stamp + '.html', readable, 'text/html;charset=utf-8');
+          if (!result.ok) throw new Error('Unduhan gagal: ' + result.error);
+          setStatus('Backup cloud terverifikasi berhasil dibuat pada revisi ' + revision + '. Data aplikasi tidak diubah.');
+          showToast('Backup cloud terverifikasi siap diunduh.', 'success');
         } catch(error) {
-          setStatus('Backup terverifikasi dibatalkan: '+String(error?.message||error));
-          showToast('Backup terverifikasi gagal. Data aplikasi tidak diubah.','error');
+          setStatus('Backup terverifikasi dibatalkan: ' + String(error?.message || error));
+          showToast('Backup terverifikasi gagal. Data aplikasi tidak diubah.', 'error');
         } finally {if(button)button.disabled=false;}
       });
       document.getElementById('stage13-export-csv')?.addEventListener('click',()=>{
@@ -11842,25 +11906,36 @@
     }
 
     /**
-     * Inisialisasi aplikasi pada Tahap 3:
-     * 1. Daftarkan event listener inti.
-     * 2. Muat state dari Local Storage (loadState()).
-     * 3. Terapkan tema yang bersumber dari appState.ui.theme menggunakan applyTheme().
-     * 4. Render Workbench, inisialisasi onboarding, & verifikasi runtime library.
+     * Initialize the cloud-only application shell:
+     * 1. Register core event listeners.
+     * 2. Create an empty in-memory view (never hydrate finance data from device storage).
+     * 3. Wait for authenticated cloud hydration before revealing the financial app.
+     * 4. Initialize optional runtime checks and post-login UI after cloud verification.
      */
     let _yufaAppInitializedAfterGate = false;
     let _yufaCoreInitialized = false;
+    let _yufaCloudSnapshotReady = false;
     let _yufaPendingSignedIn = false;
     let _yufaAuthMountStarted = false;
 
     function enterYufaApp() {
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
-      // Reveal the authenticated shell immediately; optional post-login jobs
-      // must never replace a successfully rendered page with a blank screen.
+      // Cloud authorization, a verified cloud snapshot, and core readiness are
+      // all mandatory. Never reveal a financial screen from an empty/device state.
+      if (!_yufaCoreInitialized) { _yufaPendingSignedIn = true; return false; }
+      if (window.YUFA_AUTH_SIGNED_IN !== true ||
+          window.YUFA_CLOUD_CONNECTED !== true ||
+          _yufaCloudSnapshotReady !== true) {
+        _yufaPendingSignedIn = false;
+        if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
+        if (shell) { shell.classList.add('hidden'); shell.style.display = 'none'; shell.setAttribute('aria-hidden', 'true'); }
+        return false;
+      }
+
+      // Only after all cloud/session gates pass may the financial shell be shown.
       if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; gate.setAttribute('aria-hidden', 'true'); }
       if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
-      if (!_yufaCoreInitialized) { _yufaPendingSignedIn = true; return false; }
 
       if (!_yufaAppInitializedAfterGate) {
         const main = document.getElementById('app-main');
@@ -11903,6 +11978,12 @@
 
     function leaveYufaAppForLogin() {
       _yufaPendingSignedIn = false;
+      // A signed-out or recovery session must not retain the previous account's
+      // financial snapshot in this page's memory.
+      appState = createDefaultState();
+      _stage13CloudReportsCache = [];
+      _yufaCloudSnapshotReady = false;
+      _yufaAppInitializedAfterGate = false;
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
       if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
@@ -11917,12 +11998,15 @@
       catch (error) { failures.push('event-listeners'); console.error('[YUFA Finance] Event listener startup failed:', error); }
 
       try {
-        const loaded = loadState();
-        if (!loaded || !loaded.state) throw new Error('Local state hydration returned no usable state.');
-        applyTheme(loaded.state.ui && loaded.state.ui.theme);
+        // Financial data is cloud-authoritative. Start with an empty in-memory
+        // shell only; the authenticated cloud hydration gate replaces it before
+        // enterYufaApp() can reveal the financial UI. Never read device finance data here.
+        appState = createDefaultState();
+        _stage13CloudReportsCache = [];
+        applyTheme(appState.ui && appState.ui.theme);
       } catch (error) {
-        failures.push('local-state');
-        console.error('[YUFA Finance] Local state hydration failed; preserving existing storage:', error);
+        failures.push('memory-state');
+        console.error('[YUFA Finance] In-memory shell initialization failed:', error);
       }
 
       try { verifyFoundationRuntime(); }
@@ -12000,6 +12084,8 @@
 
     function handleYufaAuthSessionChange(signedIn) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      // Auth panel emits true only after device validation and cloud snapshot read/apply/verify.
+      _yufaCloudSnapshotReady = !!signedIn;
       if (!signedIn) window.YUFA_CLOUD_CONNECTED = false;
       updateYufaCloudOnlyNetworkGuard();
       if (signedIn) {
