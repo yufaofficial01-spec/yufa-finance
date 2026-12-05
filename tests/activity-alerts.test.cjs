@@ -28,6 +28,10 @@ test('cross-device notifications identify bills and debt/receivable records', ()
   assert.match(migration, /counterparty/);
   assert.match(migration, /Tagihan rutin diperbarui/);
   assert.match(migration, /v_changed_record ->> 'title'/);
+  assert.match(migration, /calendarAgendas/);
+  assert.match(migration, /Dompet diperbarui/);
+  assert.match(migration, /Target impian diperbarui/);
+  assert.match(migration, /Kategori transaksi diperbarui/);
 });
 
 test('budget warnings are emitted only when a threshold is crossed', () => {
