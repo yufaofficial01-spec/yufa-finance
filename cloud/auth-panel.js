@@ -573,6 +573,7 @@
       const applied = localPayload();
       if (!samePayload(applied, remote.document)) throw Object.assign(new Error('Verifikasi snapshot cloud setelah konflik gagal.'), { code: 'CLOUD_CONFLICT_VERIFY_FAILED' });
       autoSyncRevision = Number(remote.document.revision) || 0;
+      publishCloudSyncMetadata();
       lastSyncedDocument = remote.document;
       lastObservedSignature = syncFingerprint(applied);
       autoSyncPending = false;
@@ -585,6 +586,7 @@
       if (!autoSyncEnabled || !autoSyncPending || autoSyncBusy) return;
       autoSyncBusy = true;
       autoSyncPending = false;
+      publishCloudSyncMetadata();
       try {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           throw Object.assign(new Error('Koneksi internet diperlukan. Perubahan offline tidak disimpan.'), { code: 'NETWORK_OFFLINE' });
