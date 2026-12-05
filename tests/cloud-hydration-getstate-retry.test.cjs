@@ -20,9 +20,9 @@ test('cloud hydration uses the application in-memory state getter', () => {
 test('failed cloud hydration offers a retry without releasing the app shell', () => {
   assert.match(authSource, /const retryCloudButton = el\('button',[\s\S]*?'Coba Lagi'/,
     'a dedicated retry control is created');
-  assert.match(authSource, /retryCloudButton\.addEventListener\('click',[\s\S]*?refreshSession\(activeSession, true\)/,
+  assert.match(authSource, /retryCloudButton\.addEventListener\('click',[\s\S]*?refreshSession\(retrySession, !!retrySession\)/,
     'retry reuses the authenticated session and repeats the serialized hydration flow');
-  assert.match(authSource, /Data cloud belum berhasil dimuat\.[\s\S]*?retryCloudButton\.hidden = false/,
+  assert.match(authSource, /Status sesi belum dapat diperiksa\.[\s\S]*?retryCloudButton\.hidden = false/);\n  assert.match(authSource, /Data cloud belum berhasil dimuat\.[\s\S]*?retryCloudButton\.hidden = false/,
     'retry is exposed when the cloud baseline cannot be loaded');
   assert.match(authSource, /if \(signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&[\s\S]*?retryCloudButton\.hidden = true;\s*options\.onSessionChange\(true/,
     'the app shell is released only after successful cloud hydration');
