@@ -30,7 +30,7 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /Pilih logam investasi: emas atau perak/);
   assert.match(html, /investmentManualPricePerGram/);
   assert.match(html, /investmentUnrealizedGainLossPercent/);
-  assert.match(html, /Identitas aset perak/);
+  assert.match(html, /Identitas aset \\(isi manual\\)/);
   assert.match(html, /wallet-investment-manual-price/);
   assert.match(html, /investmentIdentity/);
   assert.match(html, /investmentManualPricePerGram/);
