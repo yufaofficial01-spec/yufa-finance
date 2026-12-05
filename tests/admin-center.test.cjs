@@ -61,4 +61,7 @@ test('Admin section is mounted from Settings without changing ordinary account n
   assert.match(html, /function recoverStaleModalLayer\(\)/);
   assert.match(html, /visible empty modal layer is an invisible full-screen click shield/);
   assert.match(html, /recoverStaleModalLayer\(\);/);
+  assert.match(html, /function setupYufaModalLayerGuard\(\)/);
+  assert.match(html, /new MutationObserver\(\(\) =>/);
+  assert.match(html, /setupYufaModalLayerGuard\(\);/);
 });
