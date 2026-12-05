@@ -1,3 +1,6 @@
+import { DurableObject } from "cloudflare:workers";
+import { nextMinuteBoundary } from "./agenda-clock.mjs";
+
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
@@ -302,6 +305,67 @@ function bridgeWebSockets(serverSocket, upstreamSocket) {
   bridge(upstreamSocket, serverSocket);
 }
 
+async function dispatchAgendaNotifications(env) {
+  const cronSecret = String(env.YUFA_AGENDA_CRON_SECRET || "");
+  if (!cronSecret) {
+    console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_worker_secret" }));
+    return false;
+  }
+  try {
+    const response = await fetch(SUPABASE_ORIGIN + "/functions/v1/agenda-push-dispatch", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-yufa-cron-secret": cronSecret
+      },
+      body: "{}"
+    });
+    const result = await response.json().catch(() => ({}));
+    const ok = response.ok && result.ok === true;
+    console.log(JSON.stringify({
+      event: "yufa_agenda_dispatch",
+      ok,
+      status: response.status,
+      scanned: Number(result.scanned) || 0,
+      sent: Number(result.sent) || 0,
+      skipped: Number(result.skipped) || 0,
+      failed: Number(result.failed) || 0,
+      checkedAt: String(result.checkedAt || "")
+    }));
+    return ok;
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "yufa_agenda_dispatch",
+      ok: false,
+      reason: "upstream_unavailable",
+      errorType: String(error && error.name || "Error")
+    }));
+    return false;
+  }
+}
+
+// A singleton Durable Object keeps an alarm aligned to each minute boundary.
+// Cron remains as a recovery mechanism that re-arms the clock if needed.
+export class AgendaReminderClock extends DurableObject {
+  async fetch(request) {
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    const nextAlarm = nextMinuteBoundary(Date.now());
+    if (currentAlarm === null || currentAlarm <= Date.now()) {
+      await this.ctx.storage.setAlarm(nextAlarm);
+      return Response.json({ ok: true, created: true, alarmAt: new Date(nextAlarm).toISOString() });
+    }
+    return Response.json({ ok: true, created: false, alarmAt: new Date(currentAlarm).toISOString() });
+  }
+
+  async alarm() {
+    // Arm the following boundary before doing network work so a slow upstream
+    // cannot permanently stop the minute-aligned reminder clock.
+    await this.ctx.storage.setAlarm(nextMinuteBoundary(Date.now()));
+    await dispatchAgendaNotifications(this.env);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -495,41 +559,29 @@ export default {
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 
-  // Cloudflare Cron invokes the Supabase dispatcher even when no browser is open.
-  // The shared cron secret is a Worker secret; never log request headers or payloads.
+  // Cron keeps the singleton alarm armed. The alarm performs dispatches on
+  // minute boundaries; a one-time catch-up runs if the alarm had to be created.
   async scheduled(controller, env, ctx) {
     ctx.waitUntil((async () => {
-      const cronSecret = String(env.YUFA_AGENDA_CRON_SECRET || "");
-      if (!cronSecret) {
-        console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_worker_secret" }));
-        return;
-      }
       try {
-        const response = await fetch(SUPABASE_ORIGIN + "/functions/v1/agenda-push-dispatch", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-yufa-cron-secret": cronSecret
-          },
-          body: "{}"
-        });
-        const result = await response.json().catch(() => ({}));
-        console.log(JSON.stringify({
-          event: "yufa_agenda_dispatch",
-          ok: response.ok && result.ok === true,
-          status: response.status,
-          scanned: Number(result.scanned) || 0,
-          sent: Number(result.sent) || 0,
-          skipped: Number(result.skipped) || 0,
-          failed: Number(result.failed) || 0
-        }));
+        const clockId = env.AGENDA_REMINDER_CLOCK.idFromName("global-agenda-reminder-clock");
+        const clock = env.AGENDA_REMINDER_CLOCK.get(clockId);
+        const response = await clock.fetch("https://agenda-reminder-clock.internal/arm", { method: "POST" });
+        if (!response.ok) {
+          await dispatchAgendaNotifications(env);
+          return;
+        }
+        const state = await response.json().catch(() => ({}));
+        if (state.created === true) await dispatchAgendaNotifications(env);
       } catch (error) {
         console.error(JSON.stringify({
-          event: "yufa_agenda_dispatch",
+          event: "yufa_agenda_clock",
           ok: false,
-          reason: "upstream_unavailable",
+          reason: "clock_unavailable",
           errorType: String(error && error.name || "Error")
         }));
+        // Preserve the previous once-per-minute dispatcher as a safe fallback.
+        await dispatchAgendaNotifications(env);
       }
     })());
   }
