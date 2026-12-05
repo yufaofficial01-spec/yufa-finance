@@ -45,6 +45,11 @@ begin
     ) tx(value)
     where tx.value ->> 'type' = 'expense'
       and tx.value ->> 'category' = v_category
+      and nullif(tx.value ->> 'walletId', '') is not null
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending')
+      and tx.value ->> 'deleted' is distinct from 'true'
+      and tx.value ->> 'voided' is distinct from 'true'
+      and tx.value ->> 'isDeleted' is distinct from 'true'
       and pg_catalog.left(coalesce(tx.value ->> 'date', ''), 7) = v_month;
 
     select coalesce(sum(case when tx.value ->> 'amount' ~ '^\d+(\.\d+)?$'
@@ -56,6 +61,11 @@ begin
     ) tx(value)
     where tx.value ->> 'type' = 'expense'
       and tx.value ->> 'category' = v_category
+      and nullif(tx.value ->> 'walletId', '') is not null
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending')
+      and tx.value ->> 'deleted' is distinct from 'true'
+      and tx.value ->> 'voided' is distinct from 'true'
+      and tx.value ->> 'isDeleted' is distinct from 'true'
       and pg_catalog.left(coalesce(tx.value ->> 'date', ''), 7) = v_month;
 
     if v_new_spent >= v_limit and v_old_spent < v_limit then
@@ -792,7 +802,15 @@ revoke all on function private.yufa_enqueue_activity_push_event() from public, a
       case when pg_catalog.jsonb_typeof(p_new -> 'transactions') = 'array'
         then p_new -> 'transactions' else '[]'::jsonb end
     ) tx(value)
-    where private.yufa_try_date(tx.value ->> 'date') = v_today;
+    where private.yufa_try_date(tx.value ->> 'date') = v_today
+      and nullif(tx.value ->> 'walletId', '') is not null
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending')
+      and tx.value ->> 'deleted' is distinct from 'true'
+      and tx.value ->> 'voided' is distinct from 'true'
+      and tx.value ->> 'isDeleted' is distinct from 'true'
+      and (tx.value ->> 'type' <> 'transfer'
+        or (nullif(tx.value ->> 'toWalletId', '') is not null
+          and tx.value ->> 'toWalletId' <> tx.value ->> 'walletId'));
 
     select coalesce(sum(case
       when tx.value ->> 'type' = 'expense' and tx.value ->> 'amount' ~ '^[0-9]+([.][0-9]+)?(jsonb, jsonb) from public, anon, authenticated;
@@ -1203,7 +1221,15 @@ revoke all on function private.yufa_enqueue_activity_push_event() from public, a
       case when pg_catalog.jsonb_typeof(p_old -> 'transactions') = 'array'
         then p_old -> 'transactions' else '[]'::jsonb end
     ) tx(value)
-    where private.yufa_try_date(tx.value ->> 'date') = v_today;
+    where private.yufa_try_date(tx.value ->> 'date') = v_today
+      and nullif(tx.value ->> 'walletId', '') is not null
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending')
+      and tx.value ->> 'deleted' is distinct from 'true'
+      and tx.value ->> 'voided' is distinct from 'true'
+      and tx.value ->> 'isDeleted' is distinct from 'true'
+      and (tx.value ->> 'type' <> 'transfer'
+        or (nullif(tx.value ->> 'toWalletId', '') is not null
+          and tx.value ->> 'toWalletId' <> tx.value ->> 'walletId'));
 
     if v_new_daily_spent > v_daily_limit and v_old_daily_spent <= v_daily_limit then
       return 'Anggaran harian terlampaui';
