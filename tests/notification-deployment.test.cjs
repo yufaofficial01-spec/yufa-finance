@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
-const config = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'));
+const config = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.worker.jsonc'), 'utf8'));
 
 test('production release deploys the built Worker after Supabase migrations and Edge Function', () => {
   const migration = workflow.indexOf('Apply ordered Supabase migrations');
@@ -21,6 +21,7 @@ test('production Worker preserves dashboard variables and has the singleton cloc
   assert.equal(config.name, 'yufa-finance');
   assert.equal(config.account_id, 'bb6e757d8d59eb9e54475a7243de9e2d');
   assert.equal(config.keep_vars, true);
+  assert.equal(config.assets.directory, './dist-worker');
   assert.deepEqual(config.durable_objects.bindings, [
     { name: 'AGENDA_REMINDER_CLOCK', class_name: 'AgendaReminderClock' }
   ]);
