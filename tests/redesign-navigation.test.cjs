@@ -40,6 +40,10 @@ assert.ok(!html.includes("if (target === 'family')"), 'family route is removed')
 assert.ok(auth.includes('mountAccountTools(target)'), 'account tools can be moved into settings');
 assert.ok(integration.includes('function signOut()') && integration.includes('function mountAccountTools(target)'), 'integration exposes settings account actions');
 assert.ok(html.includes('<details>'), 'settings are presented as expandable sections');
+const fadeIn = html.match(/@keyframes yufaFadeIn\s*\{[\s\S]*?\n    \}/)?.[0] || '';
+const fadeClass = html.match(/\.animate-yufa-in\s*\{[^}]*\}/)?.[0] || '';
+assert.ok(fadeIn && !/opacity\s*:/.test(fadeIn), 'page entrance animation never animates opacity, preventing translucent content during repeated renders');
+assert.ok(/opacity\s*:\s*1\s*!important/.test(fadeClass), 'animated page content is forced fully opaque on iOS Safari');
 assert.ok(auth.includes('signOut: () => cloud.signOut()'), 'settings can sign out through the auth adapter');
 assert.ok(!auth.includes('type: \'checkbox\''), 'account sync no longer requires a visible checkbox');
 assert.ok(html.includes('function renderMenuPage()'), 'menu has a dedicated page renderer');
