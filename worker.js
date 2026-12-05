@@ -188,6 +188,7 @@ function _sourceDateFromLines(lines) {
 function parseLabeledMarketProduct(html, config, fetchedAt = new Date().toISOString()) {
   const lines = _htmlToPriceLines(html);
   const pageText = lines.join(' ');
+  // Never assume an arbitrary currency value is a gram quote.
   // Accept an explicit per-gram quote, or the provider's published 0.01 g unit.
   const perGramQuote = /(?:\/\s*gram|per\s+gram|\/\s*gr\b|per\s+gr\b)/i.test(pageText);
   const per001GramQuote = /0[.,]01\s*(?:gr|gram|g)\b/i.test(pageText);
