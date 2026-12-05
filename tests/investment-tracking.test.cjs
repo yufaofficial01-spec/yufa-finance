@@ -206,6 +206,7 @@ test('investment market catalogue is unified across physical and digital provide
   assert.doesNotMatch(html, /Status sumber data/);
   assert.match(html, /verifiedAvailable && buy > 0/);
   assert.match(html, /verifiedAvailable && sell > 0/);
+  assert.match(html, /Date.now\(\) - fetchedAtValue > 10 \* 60 \* 1000/);
 });
 
 
