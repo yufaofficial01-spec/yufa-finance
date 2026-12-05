@@ -1176,11 +1176,21 @@
         target.replaceChildren();
         target.hidden = true;
         if (!sessionActive || recoveryPending || typeof cloud.getAdminOverview !== 'function') return false;
+        const adminSession = await cloud.currentSession();
+        const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
+        // Keep the owner-only section visible while loading. A backend error must
+        // be diagnosable instead of silently making the Admin Center disappear.
+        if (!ownerCanMinimize) return false;
+        target.hidden = false;
+        target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memuat YUFA Admin Center…'));
         try {
           const overview = await cloud.getAdminOverview();
-          if (!sessionActive || recoveryPending) return false;
-          const adminSession = await cloud.currentSession();
-          const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
+          if (!sessionActive || recoveryPending) {
+            target.replaceChildren();
+            target.hidden = true;
+            return false;
+          }
+          target.replaceChildren();
           const wrap = el('div', { className: 'yufa-admin-layout' });
           const head = el('div', { className: 'yufa-admin-header' });
           const titleWrap = el('div', { className: 'yufa-admin-heading' });
@@ -1266,8 +1276,11 @@
           return true;
         } catch (error) {
           target.replaceChildren();
-          if (String(error && error.code || '') === 'ADMIN_ACCESS_DENIED') { target.hidden = true; return false; }
-          target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Admin Center belum dapat dimuat. Sistem akan mencoba lagi saat koneksi pulih.'));
+          target.hidden = false;
+          target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' },
+            String(error && error.code || '') === 'ADMIN_ACCESS_DENIED'
+              ? 'Sesi admin belum lolos verifikasi server. Muat ulang sesi akun, lalu coba kembali.'
+              : 'Admin Center belum dapat dimuat. Sistem akan mencoba lagi saat koneksi pulih.'));
           const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2' }, 'Coba muat Admin Center lagi');
           retry.addEventListener('click', async () => { retry.disabled = true; await this.mountAdminTools(target); });
           target.appendChild(retry); target.hidden = false; return false;
