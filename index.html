@@ -7387,23 +7387,22 @@
         }
       });
 
-      bindClick('wb3-btn-reload', () => {
+      bindClick('wb3-btn-reload', async () => {
         triggerHapticFeedback('light');
-        const res = loadState({ silent: false, commitToAppState: true });
-        if (res.ok) {
+        try {
+          if (window.YUFA_AUTH_SIGNED_IN !== true || !window.YufaCloudAccount?.refresh) {
+            throw new Error('Login cloud diperlukan untuk memuat ulang data.');
+          }
+          await window.YufaCloudAccount.refresh();
+          const state = getState();
           const nameInput = document.getElementById('wb3-profile-name-input');
           const incomeInput = document.getElementById('wb3-profile-income-input');
-          if (nameInput) nameInput.value = res.state.profile.name || '';
-          if (incomeInput) {
-            incomeInput.value =
-              res.state.profile.monthlyIncome > 0 ? String(res.state.profile.monthlyIncome) : '';
-          }
-          showToast(
-            res.source === 'storage'
-              ? 'State berhasil dimuat ulang dari Local Storage.'
-              : 'Local Storage kosong; default state dimuat.',
-            'info'
-          );
+          if (nameInput) nameInput.value = state.profile.name || '';
+          if (incomeInput) incomeInput.value = state.profile.monthlyIncome > 0 ? String(state.profile.monthlyIncome) : '';
+          updateStage3StateInspector(state);
+          showToast('Data akun dimuat ulang dari cloud.', 'success');
+        } catch (error) {
+          showToast(error && error.message || 'Data cloud belum berhasil dimuat ulang.', 'error');
         }
       });
 
