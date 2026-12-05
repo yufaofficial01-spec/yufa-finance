@@ -45,6 +45,8 @@ test('activity delivery remains cross-device, idempotent and privacy-minimal', (
   assert.match(baseActivityMigration, /unique \(event_id, endpoint_hash\)/);
   assert.match(dispatcher, /candidate\.activity_label/);
   assert.match(dispatcher, /tag: "yufa-account-activity-/);
+  assert.match(migration, /interval '7 days'/);
+  assert.match(migration, /delivered\.status in \('sent', 'expired'\)/);
   assert.doesNotMatch(migration, /v_new_transaction ->> 'amount'/);
   assert.doesNotMatch(migration, /v_new_transaction ->> 'note'/);
 });
