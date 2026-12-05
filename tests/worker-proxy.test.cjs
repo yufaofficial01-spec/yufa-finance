@@ -9,7 +9,11 @@ const testSource = source
   .replace('import { buildPushPayload } from "@block65/webcrypto-web-push";',
     'const buildPushPayload = async () => ({ method: "POST" });')
   .replace('import { getDueAgendaReminders } from "./agenda-reminders.mjs";',
-    'const getDueAgendaReminders = () => [];');
+    'const getDueAgendaReminders = () => [];')
+  .replace('import { DurableObject } from "cloudflare:workers";',
+    'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
+  .replace('import { nextMinuteBoundary } from "./agenda-clock.mjs";',
+    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;');
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
 
 test('same-origin Supabase proxy forwards allowed API paths to the fixed project origin', async () => {

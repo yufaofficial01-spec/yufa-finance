@@ -38,6 +38,15 @@ type DeliveryKey = {
   endpoint_hash: string;
 };
 
+type FinancialReminderCandidate = {
+  user_id: string;
+  reminder_id: string;
+  reminder_kind: "ONE_DAY_BEFORE" | "DUE_TODAY" | "OVERDUE_DAILY";
+  scheduled_for: string;
+  title: string;
+  body: string;
+};
+
 type ActivityCandidate = {
   event_id: string;
   user_id: string;
@@ -117,6 +126,62 @@ async function fetchAllActivityCandidates(db: any): Promise<ActivityCandidate[]>
     if (page.length < pageSize) return rows;
   }
   throw new Error("ACTIVITY_PUSH_SCAN_CAP_REACHED");
+}
+
+async function fetchAllFinancialCandidates(db: any): Promise<FinancialReminderCandidate[]> {
+  const rows: FinancialReminderCandidate[] = [];
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_financial_reminder_candidates")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as unknown as FinancialReminderCandidate[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new Error("FINANCIAL_REMINDER_SCAN_CAP_REACHED");
+}
+
+async function claimFinancialDelivery(
+  db: any,
+  key: Omit<FinancialReminderCandidate, "title" | "body"> & { endpoint_hash: string },
+  now: number,
+): Promise<string | null> {
+  const lookup = await db.from("yufa_financial_push_delivery_ledger")
+    .select("id,status,attempt_count")
+    .eq("user_id", key.user_id)
+    .eq("reminder_id", key.reminder_id)
+    .eq("reminder_kind", key.reminder_kind)
+    .eq("scheduled_for", key.scheduled_for)
+    .eq("endpoint_hash", key.endpoint_hash)
+    .maybeSingle();
+  if (lookup.error) throw lookup.error;
+  const updatedAt = new Date(now).toISOString();
+  if (!lookup.data) {
+    const inserted = await db.from("yufa_financial_push_delivery_ledger")
+      .insert({ user_id: key.user_id, reminder_id: key.reminder_id, reminder_kind: key.reminder_kind,
+        scheduled_for: key.scheduled_for, endpoint_hash: key.endpoint_hash,
+        status: "pending", attempt_count: 1, updated_at: updatedAt })
+      .select("id").maybeSingle();
+    if (inserted.error) {
+      if (inserted.error.code === "23505") return null;
+      throw inserted.error;
+    }
+    return inserted.data?.id ? String(inserted.data.id) : null;
+  }
+  const existing = lookup.data as { id: string; status: string; attempt_count: number };
+  const attempts = Number(existing.attempt_count || 0);
+  if (existing.status === "sent" || existing.status === "expired" || attempts >= 5) return null;
+  let update = db.from("yufa_financial_push_delivery_ledger")
+    .update({ status: "pending", attempt_count: attempts + 1, last_error_code: null, updated_at: updatedAt })
+    .eq("id", existing.id);
+  if (existing.status === "failed") update = update.eq("status", "failed");
+  else if (existing.status === "pending") update = update.eq("status", "pending").lt("updated_at", new Date(now - 90000).toISOString());
+  else return null;
+  const claimed = await update.select("id").maybeSingle();
+  if (claimed.error) throw claimed.error;
+  return claimed.data?.id ? String(claimed.data.id) : null;
 }
 
 async function claimDelivery(
@@ -346,6 +411,73 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  let financialCandidates: FinancialReminderCandidate[] = [];
+  let financialScanFailed = false;
+  let financialScanned = 0, financialSent = 0, financialSkipped = 0, financialFailed = 0;
+  try {
+    financialCandidates = await fetchAllFinancialCandidates(db);
+  } catch (_) {
+    financialScanFailed = true;
+    financialFailed += 1;
+  }
+
+  // Financial due dates use local 00:00 Asia/Jakarta. A 24-hour catch-up
+  // window recovers delayed dispatches; the ledger prevents duplicate pushes.
+  const financialLookbackMs = 24 * 60 * 60 * 1000;
+  for (const candidate of financialCandidates) {
+    financialScanned += 1;
+    const scheduledAt = Date.parse(String(candidate.scheduled_for || ""));
+    const userId = String(candidate.user_id || "");
+    const reminderId = String(candidate.reminder_id || "");
+    if (!userId || !reminderId || !Number.isFinite(scheduledAt) ||
+        scheduledAt > now || scheduledAt <= now - financialLookbackMs ||
+        !candidate.title || !candidate.body) continue;
+    const userSubscriptions = subscriptionsByUser.get(userId) || [];
+    for (const subscription of userSubscriptions) {
+      const endpointHash = String(subscription.endpoint_hash || "");
+      if (!/^[a-f0-9]{64}$/.test(endpointHash)) continue;
+      const key = {
+        user_id: userId, reminder_id: reminderId, reminder_kind: candidate.reminder_kind,
+        scheduled_for: new Date(scheduledAt).toISOString(), endpoint_hash: endpointHash,
+      };
+      let deliveryId: string | null;
+      try { deliveryId = await claimFinancialDelivery(db, key, now); }
+      catch (_) { financialFailed += 1; continue; }
+      if (!deliveryId) { financialSkipped += 1; continue; }
+      const payload = {
+        title: String(candidate.title).slice(0, 100),
+        body: String(candidate.body).slice(0, 180),
+        tag: "yufa-financial-" + reminderId + "-" + candidate.reminder_kind + "-" + new Date(scheduledAt).toISOString().slice(0, 10),
+        url: "./",
+      };
+      try {
+        await webpush.sendNotification({
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
+        }, JSON.stringify(payload), { TTL: 86400, urgency: "high" });
+        const marked = await db.from("yufa_financial_push_delivery_ledger")
+          .update({ status: "sent", sent_at: new Date().toISOString(), last_error_code: null, updated_at: new Date().toISOString() })
+          .eq("id", deliveryId);
+        if (marked.error) { financialFailed += 1; continue; }
+        financialSent += 1;
+      } catch (error) {
+        const statusCode = Number((error as { statusCode?: number }).statusCode || 0);
+        const expired = statusCode === 404 || statusCode === 410;
+        await db.from("yufa_financial_push_delivery_ledger")
+          .update({ status: expired ? "expired" : "failed",
+            last_error_code: statusCode ? "HTTP_" + statusCode : "PUSH_SEND_FAILED",
+            updated_at: new Date().toISOString() })
+          .eq("id", deliveryId);
+        if (expired) {
+          await db.from("yufa_push_subscriptions")
+            .update({ is_active: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+            .eq("id", subscription.id);
+        }
+        financialFailed += 1;
+      }
+    }
+  }
+
   let activityCandidates: ActivityCandidate[] = [];
   try {
     activityCandidates = await fetchAllActivityCandidates(db);
@@ -419,9 +551,10 @@ Deno.serve(async (req: Request) => {
     .delete()
     .lt("created_at", new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString());
 
-  const ok = !activityScanFailed;
+  const ok = !activityScanFailed && !financialScanFailed;
   return json({
     ok, scanned, sent, skipped, failed,
+    financialScanned, financialSent, financialSkipped, financialFailed, financialScanFailed,
     activityScanned, activitySent, activitySkipped, activityFailed,
     activityScanFailed,
     checkedAt: new Date(now).toISOString()
