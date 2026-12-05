@@ -914,6 +914,66 @@
       }
     }
 
+
+    /* Center native date values consistently, including the iOS Safari WebKit control. */
+    #app-root input[type="date"] {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      height: 44px;
+      min-height: 44px;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      line-height: 44px;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      #app-root input[type="date"]::-webkit-date-and-time-value {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        line-height: 1;
+      }
+      #app-root input[type="date"]::-webkit-datetime-edit,
+      #app-root input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+        display: inline-flex;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        line-height: 1;
+        font: inherit;
+      }
+    }
+
+    /* Keep these icon hit areas square even inside flex/grid parents. */
+    .yufa-square-icon-button {
+      box-sizing: border-box;
+      display: inline-flex;
+      flex: 0 0 44px;
+      flex-shrink: 0;
+      align-self: center;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 44px;
+      max-height: 44px;
+      padding: 0;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+    }
+
+    .yufa-admin-accordion > summary { list-style: none; cursor: pointer; }
+    .yufa-admin-accordion > summary::-webkit-details-marker { display: none; }
+    .yufa-admin-accordion[open] > summary .yufa-chevron { transform: rotate(180deg); }
   </style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
@@ -969,7 +1029,7 @@
           <button
             id="shell-theme-toggle"
             type="button"
-            class="touch-target inline-flex items-center justify-center rounded-xl bg-yufa-surface border border-yufa-border text-yufa-secondary hover:text-yufa-primary hover:border-yufa-emerald/60 transition-colors"
+            class="touch-target yufa-square-icon-button inline-flex items-center justify-center rounded-xl bg-yufa-surface border border-yufa-border text-yufa-secondary hover:text-yufa-primary hover:border-yufa-emerald/60 transition-colors"
             aria-label="Ganti tema tampilan"
             title="Ganti Tema Gelap / Terang"
           >
@@ -7681,7 +7741,7 @@
                 <h2 class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-yufa-primary">Ringkasan Keuangan</h2>
                 <p class="mt-1 text-xs sm:text-sm text-yufa-secondary">Kondisi finansial Anda berdasarkan data aktual YUFA Finance.</p>
               </div>
-              <button id="dashboard-balance-toggle" type="button" class="touch-target shrink-0 rounded-xl border border-yufa-border bg-yufa-surface/70 text-yufa-secondary hover:text-yufa-primary flex items-center justify-center" aria-label="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}" title="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}">
+              <button id="dashboard-balance-toggle" type="button" class="touch-target yufa-square-icon-button shrink-0 rounded-xl border border-yufa-border bg-yufa-surface/70 text-yufa-secondary hover:text-yufa-primary flex items-center justify-center" aria-label="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}" title="${_dashboardBalanceVisible ? 'Sembunyikan saldo' : 'Tampilkan saldo'}">
                 ${renderIcon(_dashboardBalanceVisible ? 'eye' : 'eyeOff', 'w-5 h-5')}
               </button>
             </div>
@@ -8968,7 +9028,6 @@
           <section class="rounded-2xl p-4 bg-gradient-to-br from-yufa-emerald-soft to-yufa-elevated border border-yufa-emerald/20">
             <p class="text-xs text-yufa-secondary">Pusat fitur</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Semua Menu</h2><p class="mt-1 text-xs text-yufa-secondary">Pilih fitur yang ingin dibuka.</p>
           </section>
-          <section id="yufa-admin-menu-section" class="yufa-settings-section p-4" aria-label="Area khusus administrator" hidden></section>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <button type="button" class="yufa-menu-tile" data-yufa-menu="wallets"><span class="text-2xl">👛</span><strong class="text-sm text-yufa-primary">Dompet</strong><span class="text-[10px] text-yufa-secondary">Saldo & rekening</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="dreams"><span class="text-2xl">🌱</span><strong class="text-sm text-yufa-primary">Impian</strong><span class="text-[10px] text-yufa-secondary">Target keuangan</span></button>
@@ -8993,8 +9052,6 @@
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
       }));
-      // Only the verified owner receives this section; server RPC authorizes the data.
-      window.YufaCloudAccount?.mountAdminTools?.(document.getElementById('yufa-admin-menu-section'));
     }
 
 
