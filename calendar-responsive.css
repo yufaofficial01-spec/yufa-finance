@@ -1,0 +1,53 @@
+/* Calendar-only responsive guardrails. Visual layout only; no data or behavior changes. */
+#app-main {
+  min-width: 0;
+  width: 100%;
+}
+
+#app-main .yufa-calendar-page,
+#app-main .yufa-calendar-page > *,
+#app-main .yufa-calendar-form,
+#app-main .yufa-calendar-form > *,
+#app-main .yufa-calendar-form label {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#app-main .yufa-calendar-page {
+  width: 100%;
+  overflow-x: clip;
+}
+
+#app-main .yufa-calendar-date-time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+}
+
+#app-main .yufa-calendar-control {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.25rem;
+}
+
+#app-main .yufa-calendar-form button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 360px) {
+  #app-main .yufa-calendar-form {
+    padding: .75rem;
+  }
+
+  #app-main .yufa-calendar-date-time-grid {
+    gap: .5rem;
+  }
+}
