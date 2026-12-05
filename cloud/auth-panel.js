@@ -103,6 +103,8 @@
     let deviceSessionCheckBusy = false;
     let deviceSessionCheckVisibilityHandler = null;
     let deviceSessionCheckFocusHandler = null;
+    let adminMountSequence = 0;
+    const ADMIN_OVERVIEW_TIMEOUT_MS = 12000;
 
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
@@ -1173,30 +1175,63 @@
       },
       async mountAdminTools(target) {
         if (!target) return false;
-        target.replaceChildren();
-        target.hidden = true;
-        if (recoveryPending) return false;
-        // Read the authenticated session directly. The app can render Settings/Menu
-        // before the local auth-panel hydration flag is fully updated.
-        let adminSession = null;
-        try { adminSession = await cloud.currentSession(); }
-        catch (_) { return false; }
-        const adminEmail = String(adminSession?.user?.email || '').trim().toLowerCase();
-        const ownerCanMinimize = adminEmail === 'yusrulfalahh@gmail.com';
-        if (!ownerCanMinimize || typeof cloud.getAdminOverview !== 'function') return false;
-        // Keep the owner-only section visible while the server verifies the session.
-        if (!target.isConnected) return false;
-        target.hidden = false;
-        target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memuat YUFA Admin Center…'));
-        try {
-          const overview = await cloud.getAdminOverview();
-          const verifiedSession = await cloud.currentSession();
-          if (recoveryPending ||
-              String(verifiedSession?.user?.email || '').trim().toLowerCase() !== adminEmail ||
-              !target.isConnected) {
+        const requestId = ++adminMountSequence;
+        const isCurrentRequest = () => requestId === adminMountSequence &&
+          !recoveryPending && target.isConnected;
+        const hideAdminTarget = () => {
+          if (requestId === adminMountSequence) {
             target.replaceChildren();
             target.hidden = true;
-            return false;
+          }
+          return false;
+        };
+        if (!target.isConnected) return false;
+        target.replaceChildren();
+        target.hidden = true;
+        if (recoveryPending || typeof cloud.currentSession !== 'function') return false;
+
+        // Resolve the live Supabase user; do not depend on a possibly late UI hydration flag.
+        let adminSession = null;
+        try { adminSession = await cloud.currentSession(); }
+        catch (_) { return hideAdminTarget(); }
+        if (requestId !== adminMountSequence || recoveryPending || !target.isConnected) return hideAdminTarget();
+
+        const adminEmail = String(adminSession?.user?.email || '').trim().toLowerCase();
+        const ownerCanMinimize = adminEmail === 'yusrulfalahh@gmail.com';
+        // Fail closed: ordinary accounts never see a loading label or empty Admin Center shell.
+        if (!ownerCanMinimize) return hideAdminTarget();
+
+        target.hidden = false;
+        target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memverifikasi akun pemilik dan sesi perangkat…'));
+        if (typeof cloud.getAdminOverview !== 'function') {
+          target.replaceChildren();
+          target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' }, 'Layanan Admin Center belum siap. Coba muat ulang halaman atau periksa koneksi.'));
+          return false;
+        }
+
+        try {
+          let timeoutHandle = null;
+          let overview = null;
+          try {
+            const timeoutPromise = new Promise((_, reject) => {
+              timeoutHandle = setTimeout(() => {
+                const timeoutError = new Error('Admin Center tidak merespons dalam batas waktu.');
+                timeoutError.code = 'ADMIN_OVERVIEW_TIMEOUT';
+                reject(timeoutError);
+              }, ADMIN_OVERVIEW_TIMEOUT_MS);
+            });
+            overview = await Promise.race([
+              Promise.resolve().then(() => cloud.getAdminOverview()),
+              timeoutPromise
+            ]);
+          } finally {
+            if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+          }
+
+          const verifiedSession = await cloud.currentSession();
+          if (!isCurrentRequest() ||
+              String(verifiedSession?.user?.email || '').trim().toLowerCase() !== adminEmail) {
+            return hideAdminTarget();
           }
           target.replaceChildren();
           const wrap = el('div', { className: 'yufa-admin-layout' });
@@ -1283,15 +1318,28 @@
           target.hidden = false;
           return true;
         } catch (error) {
+          // Reconfirm the live account before rendering any Admin Center error state.
+          let stillOwner = false;
+          try {
+            const latestSession = await cloud.currentSession();
+            stillOwner = isCurrentRequest() &&
+              String(latestSession?.user?.email || '').trim().toLowerCase() === adminEmail;
+          } catch (_) {}
+          if (!stillOwner) return hideAdminTarget();
+
           target.replaceChildren();
           target.hidden = false;
-          target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' },
-            String(error && error.code || '') === 'ADMIN_ACCESS_DENIED'
-              ? 'Sesi admin belum lolos verifikasi server. Muat ulang sesi akun, lalu coba kembali.'
-              : 'Admin Center belum dapat dimuat. Sistem akan mencoba lagi saat koneksi pulih.'));
+          const errorCode = String(error && error.code || '');
+          const message = errorCode === 'ADMIN_ACCESS_DENIED'
+            ? 'Akun pemilik terdeteksi, tetapi server belum mengesahkan sesi perangkat ini. Periksa kembali status akun dan perangkat.'
+            : errorCode === 'ADMIN_OVERVIEW_TIMEOUT'
+              ? 'Admin Center melewati batas waktu respons. Periksa koneksi, lalu coba kembali.'
+              : 'Admin Center belum dapat dimuat. Periksa koneksi, lalu coba kembali.';
+          target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' }, message));
           const retry = el('button', { type: 'button', className: 'yufa-dashboard-action mt-2' }, 'Coba muat Admin Center lagi');
           retry.addEventListener('click', async () => { retry.disabled = true; await this.mountAdminTools(target); });
-          target.appendChild(retry); target.hidden = false; return false;
+          target.appendChild(retry);
+          return false;
         }
       },
       destroy() { stopDeviceSessionCheck(); stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }

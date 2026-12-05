@@ -61,3 +61,9 @@ assert.ok(!eventSetup.includes("querySelectorAll('[data-nav-page]')"), 'navigati
 assert.ok(menu.includes('id="yufa-admin-menu-section"') && menu.includes("mountAdminTools?.(document.getElementById('yufa-admin-menu-section'))"), 'owner Admin Center is exposed from the main Menu view');
 assert.ok(html.includes('function recoverStaleModalLayer()'), 'stale full-screen modal click shields can be cleared');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
+
+assert.ok(html.includes("layer.style.display = 'flex'") && html.includes("layer.style.display = 'none'"), 'modal layer has explicit open/closed display states');
+assert.ok(html.includes("layer.style.pointerEvents = 'none'") && html.includes("layer.setAttribute('hidden', '')"), 'closed modal cannot intercept Settings taps');
+assert.ok(html.includes("attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']"), 'modal observer detects every visibility state mutation');
+assert.ok(html.includes("layer.hidden = false") && html.includes("layer.hidden = true"), 'modal hidden attribute follows modal state');
+console.log('interaction-recovery: modal shield and navigation guard assertions passed');

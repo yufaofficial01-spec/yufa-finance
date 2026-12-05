@@ -771,7 +771,12 @@
 
     #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
       min-inline-size: 0;
+      min-height: 44px;
+      padding-block: 0;
       padding-inline: .75rem;
+      font-family: inherit;
+      font-weight: 400;
+      line-height: inherit;
       text-align: left;
     }
 
@@ -875,14 +880,37 @@
 
     @supports (-webkit-touch-callout: none) {
       #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
-        font-size: 16px;
+        font-family: inherit !important;
+        font-size: inherit !important;
+        font-weight: 400 !important;
+        line-height: inherit !important;
+        letter-spacing: normal;
+        -webkit-text-size-adjust: 100%;
         -webkit-appearance: none;
         appearance: none;
       }
       #app-root input::-webkit-date-and-time-value {
+        display: inline-flex;
+        align-items: center;
         min-width: 0;
         max-width: 100%;
+        min-height: 1em;
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 400;
+        line-height: inherit;
         text-align: left;
+      }
+      #app-root input::-webkit-datetime-edit,
+      #app-root input::-webkit-datetime-edit-fields-wrapper {
+        display: inline-flex;
+        align-items: center;
+        min-width: 0;
+        padding: 0;
+        font: inherit;
+        font-weight: 400;
       }
     }
 
@@ -995,7 +1023,8 @@
     <div
       id="modal-layer"
       class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      style="background-color: var(--yufa-overlay);"
+      hidden
+      style="display: none; pointer-events: none; background-color: var(--yufa-overlay);"
       role="dialog"
       aria-modal="true"
       aria-hidden="true"
@@ -2955,6 +2984,10 @@
       layer.className = isSheet
         ? 'fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4'
         : 'fixed inset-0 z-40 flex items-center justify-center p-4';
+      layer.hidden = false;
+      layer.removeAttribute('hidden');
+      layer.style.display = 'flex';
+      layer.style.pointerEvents = 'auto';
 
       const panelRounding = isSheet
         ? 'rounded-t-2xl sm:rounded-2xl max-h-[90dvh]'
@@ -3060,9 +3093,13 @@
 
       if (layer) {
         layer.classList.add('hidden');
+        layer.hidden = true;
+        layer.setAttribute('hidden', '');
+        layer.style.display = 'none';
+        layer.style.pointerEvents = 'none';
         layer.setAttribute('aria-hidden', 'true');
         layer.removeAttribute('aria-labelledby');
-        layer.innerHTML = '';
+        layer.replaceChildren();
       }
 
       _unlockBackgroundForModal();
@@ -8054,7 +8091,7 @@
         const wallet=getState().wallets.find(w=>String(w.id)===String(d.walletId));
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2">
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
-          <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date||'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
+          <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
           <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}</p>
           ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
@@ -9064,7 +9101,13 @@
       };
       const syncDeviceNotificationPreferences = (permission) => {
         const enabled = permission === 'granted';
-        const updated = updateState(prev => ({
+        const currentSettings = getState()?.settings || {};
+        const changed = currentSettings.dateFormat !== 'DD MMM YYYY' ||
+          currentSettings.firstDayOfWeek !== 1 ||
+          currentSettings.notificationsEnabled !== enabled ||
+          currentSettings.soundEnabled !== enabled ||
+          currentSettings.hapticEnabled !== enabled;
+        const updated = changed ? updateState(prev => ({
           ...prev,
           settings: {
             ...(prev.settings || {}),
@@ -9074,12 +9117,38 @@
             soundEnabled: enabled,
             hapticEnabled: enabled
           }
-        }), { persist: true, immediate: true, reason: 'device-notification-permission' });
+        }), { persist: true, immediate: true, reason: 'device-notification-permission' }) : true;
         if (enabled) window.dispatchEvent(new Event('yufa:notification-permission-granted'));
         return updated;
       };
       // Shared with the account panel so every permission-grant entry point updates the same device flags.
       window.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES = syncDeviceNotificationPreferences;
+      window.YUFA_REFRESH_DEVICE_NOTIFICATION_STATUS = refreshOsNotificationStatus;
+      if (!window.YUFA_DEVICE_NOTIFICATION_PERMISSION_WATCHER) {
+        const resyncDevicePermission = () => {
+          let permission = 'default';
+          try { if ('Notification' in window) permission = window.Notification.permission; } catch (_) {}
+          window.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES?.(permission);
+          window.YUFA_REFRESH_DEVICE_NOTIFICATION_STATUS?.();
+        };
+        window.addEventListener('focus', resyncDevicePermission, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) resyncDevicePermission();
+        });
+        try {
+          if (navigator.permissions?.query) {
+            navigator.permissions.query({ name: 'notifications' }).then(permissionStatus => {
+              const onPermissionChange = () => resyncDevicePermission();
+              if (typeof permissionStatus.addEventListener === 'function') {
+                permissionStatus.addEventListener('change', onPermissionChange);
+              } else {
+                permissionStatus.onchange = onPermissionChange;
+              }
+            }).catch(() => {});
+          }
+        } catch (_) {}
+        window.YUFA_DEVICE_NOTIFICATION_PERMISSION_WATCHER = true;
+      }
       osEnable?.addEventListener('click', async () => {
         if (!('Notification' in window)) return refreshOsNotificationStatus();
         try {
@@ -10605,7 +10674,9 @@
       const initializeSafely = (label, initializer) => {
         try { initializer(); }
         catch (error) {
-          console.error('[YUFA Finance] Inisialisasi ' + label + ' gagal; navigasi utama tetap aktif.', error);
+          window.YUFA_BOOT_WARNINGS = Array.isArray(window.YUFA_BOOT_WARNINGS) ? window.YUFA_BOOT_WARNINGS : [];
+          window.YUFA_BOOT_WARNINGS.push({ label, message: String(error && error.message || error) });
+          console.warn('[YUFA Finance] Inisialisasi ' + label + ' gagal; navigasi utama tetap aktif.', error);
         }
       };
       initializeSafely('modal', setupModalHandlers);
@@ -11951,13 +12022,25 @@
       const layer = document.getElementById('modal-layer');
       if (!layer) return false;
       const hasPanel = !!layer.querySelector('#yufa-modal-panel');
-      const isVisible = !layer.classList.contains('hidden') && !layer.hidden;
-      // A visible empty modal layer is an invisible full-screen click shield.
-      // Recover it without touching an active, correctly mounted dialog.
-      if (isVisible && (!_modalState.isOpen || !hasPanel)) {
+      const isVisible = !layer.hidden &&
+        !layer.classList.contains('hidden') &&
+        layer.style.display !== 'none' &&
+        layer.getAttribute('aria-hidden') !== 'true';
+      const isHidden = layer.hidden ||
+        layer.classList.contains('hidden') ||
+        layer.style.display === 'none' ||
+        layer.getAttribute('aria-hidden') === 'true';
+      // A full-screen modal layer must be both visible and backed by a real panel.
+      // An inconsistent state is always closed, unlocking the app behind it.
+      if ((_modalState.isOpen && (isHidden || !hasPanel)) ||
+          (isVisible && (!_modalState.isOpen || !hasPanel))) {
         if (_modalState.isOpen) closeModal('stale-modal-layer-recovery');
         else {
           layer.classList.add('hidden');
+          layer.hidden = true;
+          layer.setAttribute('hidden', '');
+          layer.style.display = 'none';
+          layer.style.pointerEvents = 'none';
           layer.setAttribute('aria-hidden', 'true');
           layer.removeAttribute('aria-labelledby');
           layer.replaceChildren();
@@ -11975,12 +12058,21 @@
       if (!layer) return;
       _yufaModalLayerGuardStarted = true;
       const observer = new MutationObserver(() => {
-        const visible = !layer.classList.contains('hidden') && !layer.hidden;
-        if (visible && (!_modalState.isOpen || !layer.querySelector('#yufa-modal-panel'))) {
+        const visible = !layer.hidden &&
+          !layer.classList.contains('hidden') &&
+          layer.style.display !== 'none' &&
+          layer.getAttribute('aria-hidden') !== 'true';
+        const hasPanel = !!layer.querySelector('#yufa-modal-panel');
+        if ((_modalState.isOpen && (!visible || !hasPanel)) ||
+            (visible && (!_modalState.isOpen || !hasPanel))) {
           recoverStaleModalLayer();
         }
       });
-      observer.observe(layer, { attributes: true, attributeFilter: ['class'], childList: true });
+      observer.observe(layer, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+        childList: true
+      });
     }
 
     function enterYufaApp() {
