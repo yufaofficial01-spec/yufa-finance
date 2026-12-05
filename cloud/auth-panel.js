@@ -471,9 +471,16 @@
       }
       syncStatus.textContent = 'Menghubungkan data akun langsung ke cloud…';
       const remote = await cloud.fetchMyData(sessionOverride);
-      const local = localPayload();
+      let local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
-        throw Object.assign(new Error('Snapshot cloud belum diterapkan sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_REQUIRED' });
+        if (typeof options.replaceLocalDocument !== 'function' ||
+            !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-session-race' })) {
+          throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_REQUIRED' });
+        }
+        local = localPayload();
+        if (!samePayload(local, remote.document)) {
+          throw Object.assign(new Error('Verifikasi snapshot cloud terbaru gagal sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
+        }
       }
       autoSyncRevision = remote.exists ? remote.document.revision : 0;
       lastSyncedDocument = remote.exists ? remote.document : {
