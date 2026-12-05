@@ -1,8 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const h=fs.readFileSync(path.join(root,'YUFA_Finance.html'),'utf8');
-const i=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const h=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const start=h.indexOf("document.getElementById('stage13-export-verified')?.addEventListener('click',async()=>{");
 const end=h.indexOf("document.getElementById('stage13-export-csv')?.addEventListener('click'",start);
 assert.ok(start>=0&&end>start,'verified backup UI handler exists');
@@ -23,5 +22,5 @@ assert.doesNotMatch(handler,/\.setItem\s*\(|\.removeItem\s*\(|\.clear\s*\(/);
 assert.match(handler,/validateState\(parsedState\)\.isValid/);
 assert.match(handler,/parsedReports\.some/);
 assert.match(handler,/Data aplikasi tidak diubah/);
-assert.equal(h,i,'production entrypoints remain byte-identical');
+assert.equal(fs.existsSync(path.join(root,'YUFA_Finance.html')),false,'duplicate HTML entrypoint must not exist');
 console.log('stage1-verified-backup-ui-package: 13/13 assertions passed');
