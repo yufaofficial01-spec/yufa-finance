@@ -4184,6 +4184,10 @@
         showToast('Koneksi internet diperlukan. Data keuangan hanya dapat dilihat saat offline.', 'warning');
         return false;
       }
+      if (window.YUFA_CLOUD_CONNECTED !== true) {
+        showToast('Koneksi cloud belum terverifikasi. Data keuangan hanya dapat dilihat sampai cloud tersambung.', 'warning');
+        return false;
+      }
       if (window.YUFA_AUTH_SIGNED_IN !== true) {
         showToast('Masuk dan hubungkan akun sebelum mengubah data keuangan.', 'warning');
         return false;
@@ -11904,7 +11908,7 @@
     function updateYufaCloudOnlyNetworkGuard() {
       const online = typeof navigator === 'undefined' || navigator.onLine !== false;
       const signedIn = window.YUFA_AUTH_SIGNED_IN === true;
-      const locked = signedIn && !online;
+      const locked = signedIn && (!online || window.YUFA_CLOUD_CONNECTED !== true);
       const shell = document.getElementById('app-shell');
       if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'offline' : 'online';
       let banner = document.getElementById('yufa-cloud-only-offline-banner');
@@ -11914,7 +11918,9 @@
         banner.setAttribute('role', 'alert');
         banner.setAttribute('aria-live', 'assertive');
         banner.className = 'fixed top-0 inset-x-0 z-[10000] px-4 py-3 text-center text-xs font-semibold text-white bg-amber-700 shadow-lg';
-        banner.textContent = 'Koneksi internet diperlukan untuk mengakses dan memperbarui data. Mode hanya-baca aktif; input dan perubahan dikunci.';
+        banner.textContent = online
+          ? 'Koneksi cloud belum terverifikasi. Data hanya dapat dilihat; input dan perubahan dikunci.'
+          : 'Koneksi internet diperlukan untuk mengakses dan memperbarui data. Mode hanya-baca aktif; input dan perubahan dikunci.';
         document.body.appendChild(banner);
       } else if (!locked && banner) {
         banner.remove();
@@ -11951,6 +11957,7 @@
       _yufaCloudOnlyNetworkGuardStarted = true;
       window.addEventListener('offline', updateYufaCloudOnlyNetworkGuard);
       window.addEventListener('online', updateYufaCloudOnlyNetworkGuard);
+      window.addEventListener('yufa:cloud-connection-state', updateYufaCloudOnlyNetworkGuard);
       const shell = document.getElementById('app-shell');
       if (shell && typeof MutationObserver === 'function') {
         const observer = new MutationObserver(updateYufaCloudOnlyNetworkGuard);
@@ -11961,6 +11968,7 @@
 
     function handleYufaAuthSessionChange(signedIn) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      if (!signedIn) window.YUFA_CLOUD_CONNECTED = false;
       updateYufaCloudOnlyNetworkGuard();
       if (signedIn) {
         if (!_yufaCoreInitialized) initializeYufaCoreSafely();
@@ -11983,6 +11991,7 @@
       // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
+      window.YUFA_CLOUD_CONNECTED = false;
       window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
       // The local SDK can finish loading before initApp registers its listener.
