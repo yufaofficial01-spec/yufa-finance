@@ -25,6 +25,9 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(adapter, /client\.rpc\('yufa_admin_overview'\)/);
   assert.match(adapter, /ADMIN_ACCESS_DENIED/);
   assert.match(panel, /async mountAdminTools\(target\)/);
+  assert.match(panel, /const adminEmail = String\(adminSession\?\.user\?\.email/);
+  assert.match(panel, /String\(verifiedSession\?\.user\?\.email/);
+  assert.doesNotMatch(panel, /if \(!sessionActive \|\| recoveryPending \|\| typeof cloud\.getAdminOverview/);
   assert.match(panel, /cloud\.getAdminOverview\(\)/);
   assert.match(panel, /ownerCanMinimize/);
   assert.match(panel, /yusrulfalahh@gmail\.com/);
@@ -56,8 +59,12 @@ test('Admin presence is visible only through the owner-gated Admin Center respon
 test('Admin section is mounted from Settings without changing ordinary account navigation', () => {
   const html = read('index.html');
   assert.match(html, /id="yufa-admin-section"/);
+  assert.match(html, /id="yufa-admin-menu-section"/);
+  assert.match(html, /mountAdminTools\?\.\(document\.getElementById\('yufa-admin-menu-section'\)\)/);
   assert.match(html, /mountAdminTools\?\./);
   assert.match(html, /renderSettingsPage\(\)/);
+  assert.match(html, /function recoverStaleModalLayer\(\)/);
+  assert.match(html, /function setupYufaModalLayerGuard\(\)/);
   assert.match(html, /function recoverStaleModalLayer\(\)/);
   assert.match(html, /visible empty modal layer is an invisible full-screen click shield/);
   assert.match(html, /recoverStaleModalLayer\(\);/);
