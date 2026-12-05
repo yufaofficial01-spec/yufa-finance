@@ -411,11 +411,9 @@
     /* Animasi Halus untuk Konten, Modal, Bottom Sheet, Toast & Skeleton */
     @keyframes yufaFadeIn {
       from {
-        opacity: 0;
         transform: translateY(6px);
       }
       to {
-        opacity: 1;
         transform: translateY(0);
       }
     }
@@ -468,7 +466,9 @@
       }
     }
 
+    /* Keep content readable if iOS Safari restarts an entrance animation during rapid renders. */
     .animate-yufa-in {
+      opacity: 1 !important;
       animation: yufaFadeIn 0.2s ease-out forwards;
     }
 
