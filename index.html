@@ -736,7 +736,11 @@
       max-width: 100%;
     }
 
-    #app-root :where(input, select, textarea) {
+    #app-root :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]),
+      select,
+      textarea
+    ) {
       display: block;
       box-sizing: border-box;
       width: 100%;
@@ -747,7 +751,26 @@
       appearance: none;
     }
 
-    #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+    /* Keep native compact controls native; constrain their width without making them full-width. */
+    #app-root :where(input[type="checkbox"], input[type="radio"]) {
+      box-sizing: border-box;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
+      -webkit-appearance: auto;
+      appearance: auto;
+    }
+
+    /* File upload and range controls keep their native rendering (including .hidden). */
+    #app-root :where(input[type="file"], input[type="range"]) {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-inline-size: 0;
+    }
+
+    #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
       min-inline-size: 0;
       padding-inline: .75rem;
       text-align: left;
