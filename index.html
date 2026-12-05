@@ -11946,6 +11946,21 @@
       return false;
     }
 
+    let _yufaModalLayerGuardStarted = false;
+    function setupYufaModalLayerGuard() {
+      if (_yufaModalLayerGuardStarted || typeof MutationObserver !== 'function') return;
+      const layer = document.getElementById('modal-layer');
+      if (!layer) return;
+      _yufaModalLayerGuardStarted = true;
+      const observer = new MutationObserver(() => {
+        const visible = !layer.classList.contains('hidden') && !layer.hidden;
+        if (visible && (!_modalState.isOpen || !layer.querySelector('#yufa-modal-panel'))) {
+          recoverStaleModalLayer();
+        }
+      });
+      observer.observe(layer, { attributes: true, attributeFilter: ['class'], childList: true });
+    }
+
     function enterYufaApp() {
       recoverStaleModalLayer();
       const gate = document.getElementById('yufa-login-layer');
@@ -12134,6 +12149,7 @@
     }
 
     function initApp() {
+      setupYufaModalLayerGuard();
       setupYufaCloudOnlyNetworkGuard();
       // Wire auth callbacks before any storage/UI initialization can throw.
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
