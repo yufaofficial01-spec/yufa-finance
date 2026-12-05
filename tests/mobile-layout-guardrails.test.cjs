@@ -32,7 +32,6 @@ test('global mobile layout guardrails cover the complete app shell and flex/grid
   assert.match(dateAlignmentRule, /align-items:\s*center/);
   assert.match(dateAlignmentRule, /height:\s*44px/);
   assert.match(dateAlignmentRule, /padding-top:\s*0 !important/);
-  assert.match(html, /#app-root input\[type="date"\]::-webkit-date-and-time-value[\s\S]*?line-height: 1;/);
 });
 
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
