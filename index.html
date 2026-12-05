@@ -726,12 +726,12 @@
     }
 
     #app-root,
-    #app-root :where(main, section, article, form, fieldset, details, .grid, .flex) {
+    #app-root :where(main, section, article, form, fieldset, details, .grid, .inline-grid, .flex, .inline-flex) {
       min-width: 0;
       max-width: 100%;
     }
 
-    #app-root :where(.grid, .flex) > * {
+    #app-root :where(.grid, .inline-grid, .flex, .inline-flex) > * {
       min-width: 0;
       max-width: 100%;
     }
