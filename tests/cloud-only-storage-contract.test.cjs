@@ -35,6 +35,15 @@ test('financial state and report cache are in-memory views, not persistent devic
   assert.doesNotMatch(reports, /localStorage|\.getItem\s*\(|\.setItem\s*\(|indexedDB/);
 });
 
+test('sign-out clears the previous account snapshot from page memory', () => {
+  const start = html.indexOf('function leaveYufaAppForLogin()');
+  const end = html.indexOf('function initializeYufaCoreSafely()', start);
+  assert.ok(start >= 0 && end > start);
+  const leave = html.slice(start, end);
+  assert.match(leave, /appState = createDefaultState\(\)/);
+  assert.match(leave, /_stage13CloudReportsCache = \[\]/);
+});
+
 test('offline writes are rejected, not queued locally; cloud Realtime refresh is exposed', () => {
   assert.match(adapter, /async function queueOffline\(\)[\s\S]*?throw cloudError\('NETWORK_OFFLINE'/);
   assert.match(adapter, /async function replayQueuedWrites\(\)[\s\S]*?throw cloudError\('CLOUD_ONLY_MODE'/);
