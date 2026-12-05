@@ -7,10 +7,12 @@ const end=h.indexOf("document.getElementById('stage13-export-csv')?.addEventList
 assert.ok(start>=0&&end>start,'verified backup UI handler exists');
 const handler=h.slice(start,end);
 assert.match(h,/id="stage13-export-verified"/);
-assert.match(handler,/yufa_finance_onboarding_complete_v1/);
-assert.match(handler,/STORAGE_KEY/);
-assert.match(handler,/STAGE13_REPORTS_KEY/);
-assert.match(handler,/backend\.getItem\(key\)/);
+assert.match(handler,/YUFA_AUTH_SIGNED_IN/);
+assert.match(handler,/YUFA_CLOUD_CONNECTED/);
+assert.match(handler,/YUFA_CLOUD_SYNC_PENDING/);
+assert.match(handler,/YUFA_CLOUD_REVISION/);
+assert.match(handler,/_stage13ReadReports\(\)/);
+assert.doesNotMatch(handler,/localStorage|_getStorageBackend|backend\.getItem/);
 assert.match(handler,/crypto\.subtle\.digest\('SHA-256'|crypto\.subtle\.digest\(/);
 assert.match(handler,/roundTrip\.integrity\.digests\[name\]/);
 assert.match(handler,/stage13Download\('YUFA_Finance_Verified_Backup_.*\.html/);
