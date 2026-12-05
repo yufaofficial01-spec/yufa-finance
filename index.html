@@ -4940,50 +4940,14 @@
      * @param {Object|{state?:Object,asOf?:string}} [input]
      */
     function _getInvestmentQuoteForWallet(wallet, state) {
-      const quotes = _isPlainObject(state?.investmentQuotes) ? state.investmentQuotes : {};
       const metal = String(wallet?.investmentMetal || '');
       const grams = _engineAmount(wallet?.investmentGrams, 0);
       const purity = Math.max(1, Math.min(1000, _engineAmount(wallet?.investmentPurity, 999.9)));
-      if (!['gold','silver'].includes(metal) || grams <= 0) return null;
-      const provider = String(wallet?.investmentSource || (metal === 'gold' ? 'galeri24' : 'spot'));
-      const productId = String(wallet?.investmentBrand || (metal === 'gold' ? 'antam-pegadaian' : 'silver-spot'));
-      const isSpot = provider === 'spot' || productId === 'gold-generic' || productId === 'silver_spot' || productId === 'Perak spot';
-      const providerQuote = !isSpot && Array.isArray(quotes.products)
-        ? quotes.products.find(item => item && item.id === productId && (item.metal === metal || (!item.metal && metal === 'gold'))
-          && (item.provider === provider || (!item.provider && provider === 'galeri24' && metal === 'gold')))
-        : null;
-      const providerPrice = Number(providerQuote?.userSellPricePerGram ?? providerQuote?.buybackPricePerGram ?? 0);
-      const quoteDate = providerQuote?.sourceDateIso
-        ? providerQuote.sourceDateIso + 'T12:00:00+07:00'
-        : String(providerQuote?.updatedAt || '');
-      const quoteTimestamp = Date.parse(quoteDate);
-      const providerQuoteFresh = Number.isFinite(quoteTimestamp)
-        && quoteTimestamp <= Date.now() + 5 * 60 * 1000
-        && (Date.now() - quoteTimestamp) <= 48 * 60 * 60 * 1000;
-      const manualPrice = Number(wallet?.investmentManualPricePerGram || 0);
-      const spotQuote = metal === 'gold' ? quotes.gold : quotes.silver;
-      const quote = manualPrice > 0
-        ? { priceIdrPerGram: manualPrice, updatedAt: wallet.investmentManualPriceUpdatedAt || '', source: 'Input manual pengguna', basis: 'manual' }
-        : (isSpot
-          ? spotQuote
-          : (providerQuoteFresh && providerPrice > 0
-            ? { priceIdrPerGram: providerPrice, updatedAt: quoteDate, source: providerQuote.source || providerQuote.provider, basis: 'provider-sell' }
-            : null));
-      const rawPrice = Number(quote?.priceIdrPerGram || 0);
-      if (!(rawPrice > 0 && Number.isFinite(rawPrice))) return null;
-      const updatedAt = String(quote?.updatedAt || '');
+      const manualPrice = _engineAmount(wallet?.investmentManualPricePerGram, 0);
+      if (!['gold','silver'].includes(metal) || grams <= 0 || manualPrice <= 0) return null;
+      const updatedAt = String(wallet?.investmentManualPriceUpdatedAt || '');
       const timestamp = Date.parse(updatedAt);
-      const isStale = !Number.isFinite(timestamp)
-        || timestamp > Date.now() + 5 * 60 * 1000
-        || (Date.now() - timestamp) > 48 * 60 * 60 * 1000;
-      return {
-        metal, grams, purity, pricePerGram: rawPrice * purity / 999.9,
-        value: grams * rawPrice * purity / 999.9,
-        basis: quote?.basis || (isSpot ? 'spot-reference' : 'provider-sell'),
-        source: String(quote?.source || (isSpot ? 'Gold-API spot' : 'Sumber harga belum tersedia')),
-        brand: isSpot ? metal + ' spot' : productId,
-        quoteDate: updatedAt || null, isStale
-      };
+      return { metal, grams, purity, pricePerGram: manualPrice * purity / 999.9, value: grams * manualPrice * purity / 999.9, basis:'manual', source:'Input manual pengguna', brand:String(wallet?.investmentIdentity || wallet?.investmentBrand || ''), quoteDate:updatedAt || null, isStale:!Number.isFinite(timestamp) || timestamp > Date.now() + 5 * 60 * 1000 };
     }
 
     function calculateNetWorth(input = {}, options = {}) {
@@ -4997,52 +4961,29 @@
         if (!_isPlainObject(wallet) || wallet.id === undefined || wallet.id === null) continue;
         const isMetalInvestment = wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal);
         const quote = isMetalInvestment ? _getInvestmentQuoteForWallet(wallet, state) : null;
-        const fallbackCost = _engineAmount(wallet.investmentBuyPricePerGram, 0) * _engineAmount(wallet.investmentGrams, 0);
-        const base = isMetalInvestment
-          ? (quote ? quote.value : fallbackCost)
-          : _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
+        const grams = _engineAmount(wallet.investmentGrams, 0);
+        const purityFactor = Math.max(1, Math.min(1000, _engineAmount(wallet.investmentPurity, 999.9))) / 999.9;
+        const fallbackCost = _engineAmount(wallet.investmentBuyPricePerGram, 0) * grams * purityFactor;
+        const base = isMetalInvestment ? (quote ? quote.value : fallbackCost) : _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
         balances.set(String(wallet.id), base);
-        walletDetails.push({
-          id: wallet.id, name: String(wallet.name || 'Dompet'), type: String(wallet.type || 'cash'),
-          baseBalance: base, balance: base, isMetalInvestment,
-          investmentMetal: wallet.investmentMetal || null,
-          investmentGrams: _engineAmount(wallet.investmentGrams, 0),
-          marketPricePerGram: quote?.pricePerGram || null,
-          valuationBasis: quote?.basis || (fallbackCost > 0 ? 'purchase-cost-fallback' : null),
-          quoteDate: quote?.quoteDate || null, quoteStale: quote?.isStale ?? true,
-          unrealizedGainLoss: quote && fallbackCost > 0 ? quote.value - fallbackCost : null,
-          unrealizedGainLossPercent: quote && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null
-        });
+        walletDetails.push({ id:wallet.id, name:String(wallet.name || 'Dompet'), type:String(wallet.type || 'cash'), baseBalance:base, balance:base, isMetalInvestment, investmentMetal:wallet.investmentMetal || null, investmentGrams:grams, marketPricePerGram:quote?.pricePerGram || null, valuationBasis:quote?.basis || (fallbackCost > 0 ? 'purchase-cost-fallback' : null), quoteDate:quote?.quoteDate || null, quoteStale:quote?.isStale ?? true, unrealizedGainLoss:quote && fallbackCost > 0 ? quote.value - fallbackCost : null, unrealizedGainLossPercent:quote && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null });
       }
       const walletIndex = new Map(walletDetails.map(wallet => [String(wallet.id), wallet]));
-      const transactions = _engineTransactions(state, tx => {
-        const txDate = _engineDateString(tx.date);
-        return Boolean(txDate && (!asOf || txDate <= asOf));
-      });
+      const transactions = _engineTransactions(state, tx => { const txDate = _engineDateString(tx.date); return Boolean(txDate && (!asOf || txDate <= asOf)); });
       let includedTransactions = 0;
       for (const tx of transactions) {
-        const amount = _engineAmount(tx.amount, 0);
-        if (amount < 0) continue;
+        const amount = _engineAmount(tx.amount, 0); if (amount < 0) continue;
         const sourceId = tx.walletId === undefined || tx.walletId === null ? null : String(tx.walletId);
         const destinationId = tx.toWalletId === undefined || tx.toWalletId === null ? null : String(tx.toWalletId);
-        const sourceWallet = sourceId ? walletIndex.get(sourceId) : null;
-        const destinationWallet = destinationId ? walletIndex.get(destinationId) : null;
+        const sourceWallet = sourceId ? walletIndex.get(sourceId) : null; const destinationWallet = destinationId ? walletIndex.get(destinationId) : null;
         if (sourceWallet?.isMetalInvestment || destinationWallet?.isMetalInvestment) continue;
-        if (tx.type === 'income' && sourceId && balances.has(sourceId)) {
-          balances.set(sourceId, balances.get(sourceId) + amount); includedTransactions += 1;
-        } else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) {
-          balances.set(sourceId, balances.get(sourceId) - amount); includedTransactions += 1;
-        } else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) {
-          const adminFee = _engineAmount(tx.adminFee, 0);
-          balances.set(sourceId, balances.get(sourceId) - amount - adminFee);
-          balances.set(destinationId, balances.get(destinationId) + amount);
-          includedTransactions += 1;
-        }
+        if (tx.type === 'income' && sourceId && balances.has(sourceId)) { balances.set(sourceId, balances.get(sourceId) + amount); includedTransactions += 1; }
+        else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) { balances.set(sourceId, balances.get(sourceId) - amount); includedTransactions += 1; }
+        else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) { const adminFee = _engineAmount(tx.adminFee, 0); balances.set(sourceId, balances.get(sourceId) - amount - adminFee); balances.set(destinationId, balances.get(destinationId) + amount); includedTransactions += 1; }
       }
-      let totalAssets = 0;
-      for (const wallet of walletDetails) { wallet.balance = balances.get(String(wallet.id)); totalAssets += wallet.balance; }
+      let totalAssets = 0; for (const wallet of walletDetails) { wallet.balance = balances.get(String(wallet.id)); totalAssets += wallet.balance; }
       const safeTotal = Number.isFinite(totalAssets) ? totalAssets : 0;
-      return { asOf: asOf || null, totalAssets: safeTotal, netWorth: safeTotal, walletCount: walletDetails.length, transactionCount: includedTransactions, wallets: walletDetails };
+      return { asOf:asOf || null, totalAssets:safeTotal, netWorth:safeTotal, walletCount:walletDetails.length, transactionCount:includedTransactions, wallets:walletDetails };
     }
 
     function calculateMonthlySummary(input = {}, options = {}) {
