@@ -21,5 +21,5 @@ assert.ok(manifest.icons.some((x) => x.src === './icons/yufa-icon-512.png'));
 for (const p of ['brand/yufa-ascend-mark.svg','brand/yufa-ascend-horizontal.svg','brand/yufa-ascend-stacked.svg']) {
  const svg=read(p); assert.match(svg, /<svg/); assert.match(svg, /YUFA/);
 }
-assert.match(sw, /yufa-finance-shell-v54/);
+assert.match(sw, /yufa-finance-shell-v55/);
 console.log('brand-identity: all assertions passed');
