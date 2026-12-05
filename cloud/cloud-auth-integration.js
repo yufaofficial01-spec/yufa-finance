@@ -82,6 +82,10 @@
       return result;
     });
   }
+  function refresh() {
+    if (!mounted || typeof mounted.refresh !== 'function') return Promise.reject(new Error('Panel akun belum siap.'));
+    return Promise.resolve(mounted.refresh());
+  }
   function mountAccountTools(target) {
     return !!(mounted && typeof mounted.mountAccountTools === 'function' && mounted.mountAccountTools(target));
   }
@@ -89,5 +93,5 @@
     if (!mounted || typeof mounted.mountAdminTools !== 'function') return Promise.resolve(false);
     return Promise.resolve(mounted.mountAdminTools(target));
   }
-  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, mountAccountTools, mountAdminTools });
+  root.YufaCloudAccount = Object.freeze({ mount, destroy, signOut, refresh, mountAccountTools, mountAdminTools });
 })(typeof window !== 'undefined' ? window : globalThis);
