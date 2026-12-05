@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const root=path.resolve(__dirname,'..'),h=fs.readFileSync(path.join(root,'index.html'),'utf8'),mirror=fs.readFileSync(path.join(root,'YUFA_Finance.html'),'utf8'),sw=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
-assert.equal(h,mirror,'HTML entrypoints must remain identical');
+const root=path.resolve(__dirname,'..'),h=fs.readFileSync(path.join(root,'index.html'),'utf8'),sw=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+assert.equal(fs.existsSync(path.join(root,'YUFA_Finance.html')),false,'duplicate HTML entrypoint must not exist');
 assert.match(h,/function _stage13ReadableBackupHtml\(payload\)/);assert.match(h,/function _stage13ReadReports\(\)/);assert.match(h,/function _stage13WriteReports\(reports(?:, options = \{\})?\)/);
 assert.match(h,/Daftar Dompet/);assert.match(h,/Riwayat Semua Transaksi/);assert.match(h,/Anggaran/);assert.match(h,/Tagihan/);assert.match(h,/Impian/);
 assert.match(h,/id="yufa-finance-backup-payload"/);
