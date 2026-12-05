@@ -9,6 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const migration = read('supabase/migrations/20261205000400_yufa_specific_activity_and_budget_alerts.sql');
 const dispatcher = read('supabase/functions/agenda-push-dispatch/index.ts');
 const baseActivityMigration = read('supabase/migrations/20261204120000_yufa_cross_device_activity_push.sql');
+const html = read('index.html');
 const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
 
 test('cross-device notifications identify transaction type and category', () => {
@@ -38,6 +39,14 @@ test('budget warnings are emitted only when a threshold is crossed', () => {
   assert.match(migration, /Anggaran harian terlampaui/);
   assert.match(migration, /Pengeluaran hari ini mendekati batas anggaran harian/);
   assert.match(migration, /calculateDailySpendingStatus/);
+});
+
+test('local budget transitions notify the current device without duplicating cloud snapshots', () => {
+  assert.match(html, /function _yufaBudgetTransitionMessage\(previousState, nextState\)/);
+  assert.match(html, /calculateDailySpendingStatus\(\{\}, \{ state: previousState, date: today \}\)/);
+  assert.match(html, /getBudgetOverview\(nextState, month\)/);
+  assert.match(html, /if \(budgetMessage\) showToast\(budgetMessage, 'success'\)/);
+  assert.match(html, /!\/\^\(cloud-\|remote-\|sync-\)\/i\.test/);
 });
 
 test('activity delivery remains cross-device, idempotent and privacy-minimal', () => {
