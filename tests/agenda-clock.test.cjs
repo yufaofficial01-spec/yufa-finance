@@ -46,6 +46,6 @@ test("Cloudflare Worker uses a singleton Durable Object alarm for agenda dispatc
 
 test("Pages fallback bundle includes the Durable Object clock dependency", () => {
   const buildScript = fs.readFileSync(path.join(root, "scripts/build-pages.sh"), "utf8");
-  assert.match(buildScript, /cp agenda-clock\\.mjs dist\\/agenda-clock\\.mjs/);
-  assert.match(buildScript, /test -s dist\\/agenda-clock\\.mjs/);
+  assert.ok(buildScript.includes('cp agenda-clock.mjs dist/agenda-clock.mjs'));
+  assert.ok(buildScript.includes('test -s dist/agenda-clock.mjs'));
 });
