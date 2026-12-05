@@ -3343,6 +3343,14 @@
       return fresh;
     }
 
+    // The application uses a single in-memory state object as its state store.
+    // Cloud hydration and all UI modules read through this getter; keeping it
+    // in this scope prevents a missing global/store import from breaking login.
+    let appState = createDefaultState();
+    function getState() {
+      return appState;
+    }
+
     // --- 2.4 VALIDATION & NORMALIZATION ---
 
     /**
