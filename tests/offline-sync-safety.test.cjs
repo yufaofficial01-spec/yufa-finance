@@ -50,6 +50,8 @@ const saveEnd = appSource.indexOf('function setState(', saveStart);
 assert.ok(saveStart >= 0 && saveEnd > saveStart);
 assert.doesNotMatch(appSource.slice(saveStart, saveEnd), /localStorage|storage\.setItem/, 'financial state save is memory-only; cloud adapter persists it');
 assert.match(appSource, /function _yufaCanMutateCloudState/);
+assert.match(appSource, /window\.YUFA_CLOUD_CONNECTED !== true/);
+assert.match(appSource, /yufa:cloud-connection-state/);
 assert.match(appSource, /Koneksi internet diperlukan\. Data keuangan hanya dapat dilihat saat offline/);
 const reportsStart = appSource.indexOf('function _stage13WriteReports');
 const reportsEnd = appSource.indexOf('function _stage13DateOnly', reportsStart);
