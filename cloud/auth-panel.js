@@ -357,10 +357,17 @@
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
       return options.getLocalDocument();
     }
+    function publishCloudSyncMetadata() {
+      const view = doc && doc.defaultView;
+      if (!view) return;
+      view.YUFA_CLOUD_REVISION = Number.isInteger(autoSyncRevision) ? autoSyncRevision : null;
+      view.YUFA_CLOUD_SYNC_PENDING = !!(autoSyncPending || autoSyncBusy);
+    }
     function setCloudConnectionState(connected) {
       const view = doc && doc.defaultView;
       if (!view) return;
       view.YUFA_CLOUD_CONNECTED = connected === true;
+      publishCloudSyncMetadata();
       try { if (typeof view.Event === 'function') view.dispatchEvent(new view.Event('yufa:cloud-connection-state')); } catch (_) {}
     }
     function stopAutoSync(message) {
@@ -389,6 +396,7 @@
       remotePageShowHandler = null;
       onlineHandler = null;
       autoSyncRevision = null;
+      publishCloudSyncMetadata();
       lastObservedSignature = null;
       autoSyncPending = false;
       autoSyncRetryAttempt = 0;
@@ -434,6 +442,7 @@
           throw Object.assign(new Error('Verifikasi penerapan snapshot cloud gagal.'), { code: 'REMOTE_VERIFY_FAILED' });
         }
         autoSyncRevision = remoteRevision;
+        publishCloudSyncMetadata();
         lastSyncedDocument = remote.document;
         lastObservedSignature = syncFingerprint(applied);
         autoSyncPending = false;
@@ -513,6 +522,7 @@
         }
       }
       autoSyncRevision = remote.exists ? remote.document.revision : 0;
+      publishCloudSyncMetadata();
       lastSyncedDocument = remote.exists ? remote.document : {
         state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete,
         revision: 0, updatedAt: null
@@ -526,6 +536,7 @@
         if (signature === lastObservedSignature) return;
         lastObservedSignature = signature;
         autoSyncPending = true;
+        publishCloudSyncMetadata();
         if (autoSyncTimer) clearTimeout(autoSyncTimer);
         autoSyncTimer = setTimeout(runAutoSync, 100);
       });
@@ -592,6 +603,7 @@
           throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
         }
         autoSyncRevision = Number(result.revision);
+        publishCloudSyncMetadata();
         lastSyncedDocument = {
           state: local.state, reports: local.reports,
           onboardingComplete: local.onboardingComplete,
@@ -609,6 +621,7 @@
         }
         autoSyncPending = false;
         autoSyncRetryAttempt = 0;
+        publishCloudSyncMetadata();
         setCloudConnectionState(false);
         syncStatus.textContent = error && error.code === 'NETWORK_OFFLINE'
           ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
@@ -617,6 +630,7 @@
         return false;
       } finally {
         autoSyncBusy = false;
+        publishCloudSyncMetadata();
       }
     }
     function clearAlignmentRetry() {
