@@ -8741,19 +8741,9 @@
     // to throw ReferenceError after authentication.
     let _stage13CloudReportsCache = null;
     function _stage13ReadReports(){
-      if (Array.isArray(_stage13CloudReportsCache)) return _deepClone(_stage13CloudReportsCache);
-      // One-time legacy import only; after cloud hydration, the account snapshot replaces this cache.
-      try {
-        const raw=window.localStorage.getItem(STAGE13_REPORTS_KEY);
-        const parsed=raw ? JSON.parse(raw) : [];
-        if(!Array.isArray(parsed) || parsed.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string')) throw new Error('Arsip laporan lama tidak valid.');
-        _stage13CloudReportsCache = _deepClone(parsed);
-        return _deepClone(_stage13CloudReportsCache);
-      } catch(error) {
-        console.error('[YUFA Finance] Arsip laporan lama tidak dapat dibaca; cloud akan menjadi acuan:',error);
-        _stage13CloudReportsCache = [];
-        return [];
-      }
+      // Report archives are part of the cloud snapshot. Never read a device copy.
+      if (!Array.isArray(_stage13CloudReportsCache)) _stage13CloudReportsCache = [];
+      return _deepClone(_stage13CloudReportsCache);
     }
     function _stage13WriteReports(reports, options = {}){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
