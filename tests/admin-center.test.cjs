@@ -44,7 +44,8 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(panel, /Sesi admin belum lolos verifikasi server/);
   assert.match(panel, /if \(!ownerCanMinimize\) return hideAdminTarget\(\)/);
   assert.match(panel, /ADMIN_OVERVIEW_TIMEOUT/);
-  assert.match(panel, /const latestSession = await cloud\.currentSession\(\)/);
+  assert.match(panel, /const latestSession = await withAdminTimeout\(\(\) => cloud\.currentSession\(\)/);
+  assert.match(panel, /ADMIN_SESSION_TIMEOUT/);
   assert.match(panel, /dashboard tidak menampilkan kata sandi/);
   assert.match(integration, /mountAdminTools/);
   assert.doesNotMatch(panel, /password_hash|encrypted_password/);
