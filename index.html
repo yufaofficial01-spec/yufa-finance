@@ -8751,9 +8751,9 @@
         return [];
       }
     }
-    function _stage13WriteReports(reports){
+    function _stage13WriteReports(reports, options = {}){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!options.cloudRestore && typeof navigator !== 'undefined' && navigator.onLine === false) {
         showToast('Koneksi internet diperlukan untuk memperbarui data cloud.', 'warning');
         return false;
       }
@@ -8902,7 +8902,7 @@
           };
           const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
-          if (!_stage13WriteReports(document.reports)) return false;
+          if (!_stage13WriteReports(document.reports, { cloudRestore: true })) return false;
           return true;
         }
       };
