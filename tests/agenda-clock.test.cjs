@@ -42,3 +42,10 @@ test("Cloudflare Worker uses a singleton Durable Object alarm for agenda dispatc
     { tag: "v1", new_sqlite_classes: ["AgendaReminderClock"] }
   ]);
 });
+
+
+test("Pages fallback bundle includes the Durable Object clock dependency", () => {
+  const buildScript = fs.readFileSync(path.join(root, "scripts/build-pages.sh"), "utf8");
+  assert.match(buildScript, /cp agenda-clock\\.mjs dist\\/agenda-clock\\.mjs/);
+  assert.match(buildScript, /test -s dist\\/agenda-clock\\.mjs/);
+});
