@@ -74,3 +74,15 @@ test('manual workbench reload uses the cloud session, never the legacy device lo
   assert.match(handler, /window\.YufaCloudAccount\.refresh\(\)/);
   assert.doesNotMatch(handler, /loadState\s*\(/);
 });
+
+
+test('state subscriber registry is initialized before subscribe and notifySubscribers are used', () => {
+  const declaration = html.indexOf('const _stateSubscribers = new Set();');
+  const subscribe = html.indexOf('function subscribe(listener');
+  const notify = html.indexOf('function notifySubscribers(');
+  assert.ok(declaration >= 0, 'state subscriber Set must be declared');
+  assert.ok(subscribe > declaration, 'subscriber registry must exist before subscribe()');
+  assert.ok(notify > declaration, 'subscriber registry must exist before notifySubscribers()');
+  assert.equal((html.match(/const _stateSubscribers = new Set\(\);/g) || []).length, 1,
+    'exactly one state subscriber registry must be declared');
+});
