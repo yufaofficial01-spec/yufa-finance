@@ -5396,7 +5396,7 @@
       const grams = Number(String(input.investmentGrams ?? '0').replace(',', '.'));
       const purity = Number(String(input.investmentPurity ?? '999.9').replace(',', '.'));
       const buyPrice = Number(String(input.investmentBuyPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
-      const manualPrice = Number(String(input.investmentManualPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
+      const manualPrice = Number(String(input.investmentManualPricePerGram ?? existing?.investmentManualPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
       if (investmentMetal && (!Number.isFinite(grams) || grams < 0 || grams > 1000000)) return { isValid: false, error: 'Jumlah gram harus berupa angka 0–1.000.000.' };
       if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid: false, error: 'Kadar/kemurnian harus berada pada rentang 1–1000.' };
       if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid: false, error: 'Harga beli per gram tidak valid.' };
@@ -5416,7 +5416,7 @@
           investmentGrams: investmentMetal ? grams : null,
           investmentBuyPricePerGram: investmentMetal ? buyPrice : null,
           investmentManualPricePerGram: investmentMetal && manualPrice > 0 ? manualPrice : null,
-          investmentManualPriceUpdatedAt: investmentMetal && manualPrice > 0 ? new Date().toISOString() : null
+          investmentManualPriceUpdatedAt: investmentMetal && manualPrice > 0 ? (input.investmentManualPricePerGram !== undefined ? new Date().toISOString() : (existing?.investmentManualPriceUpdatedAt || null)) : null
         }, error: ''
       };
     }
