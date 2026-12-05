@@ -15,6 +15,7 @@ test('global mobile layout guardrails cover the complete app shell and pseudo-el
   assert.match(html, /#app-root :where\(input\[type="file"\], input\[type="range"\]\)[\s\S]*?max-width: 100%;[\s\S]*?min-width: 0;/);
   assert.match(html, /input\[type="date"\], input\[type="time"\], input\[type="datetime-local"\], input\[type="month"\]/);
   assert.match(html, /#app-root input::-webkit-date-and-time-value/);
+  assert.match(html, /#app-root input::-webkit-date-and-time-value[\\s\\S]*?max-width: 100%;/);
 });
 
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
