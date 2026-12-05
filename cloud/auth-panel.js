@@ -1181,23 +1181,26 @@
           if (!sessionActive || recoveryPending) return false;
           const adminSession = await cloud.currentSession();
           const ownerCanMinimize = String(adminSession?.user?.email || '').trim().toLowerCase() === 'yusrulfalahh@gmail.com';
-          const wrap = el('div', { className: 'space-y-3' });
-          const head = el('div', { className: 'flex items-start justify-between gap-3 flex-wrap' });
-          const titleWrap = el('div', {});
+          const wrap = el('div', { className: 'yufa-admin-layout' });
+          const head = el('div', { className: 'yufa-admin-header' });
+          const titleWrap = el('div', { className: 'yufa-admin-heading' });
           titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
           titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
           head.appendChild(titleWrap);
-          const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action' }, 'Perbarui');
+          const actions = el('div', { className: 'yufa-admin-actions' });
+          const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-refresh' }, 'Perbarui');
           refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
           let collapse = null;
           if (ownerCanMinimize) {
-            collapse = el('button', { type: 'button', className: 'yufa-dashboard-action', 'aria-label': 'Minimalkan YUFA Admin Center', 'aria-expanded': 'true' }, '⌃');
-            head.appendChild(collapse);
+            collapse = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-collapse', 'aria-label': 'Minimalkan YUFA Admin Center', 'aria-expanded': 'true' }, '⌃');
+            actions.appendChild(collapse);
           }
-          head.appendChild(refresh);
+          actions.appendChild(refresh);
+          head.appendChild(titleWrap);
+          head.appendChild(actions);
           wrap.appendChild(head);
 
-          const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2' });
+          const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 yufa-admin-stats' });
           [
             ['Total akun', overview.total_users],
             ['Email terverifikasi', overview.confirmed_users],
