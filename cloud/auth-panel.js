@@ -505,7 +505,11 @@
       await startRemoteSync(sessionOverride);
       if (!remote.exists) {
         autoSyncPending = true;
-        autoSyncTimer = setTimeout(runAutoSync, 0);
+        const seeded = await runAutoSync();
+        if (!seeded) {
+          stopAutoSync('Pembuatan baseline cloud belum berhasil. Aplikasi tetap terkunci.');
+          throw Object.assign(new Error('Baseline awal akun belum berhasil disimpan dan diverifikasi di cloud.'), { code: 'CLOUD_BOOTSTRAP_FAILED' });
+        }
       }
       syncStatus.textContent = 'Terhubung ke cloud. Semua perubahan dikirim langsung ke server; penyimpanan offline dinonaktifkan.';
     }
@@ -544,8 +548,7 @@
         });
         if (!result.ok || result.queued) {
           if (result.conflict) {
-            await reconcileAutoSyncRevisionConflict();
-            return;
+            return await reconcileAutoSyncRevisionConflict();
           }
           throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
         }
@@ -558,6 +561,7 @@
         lastObservedSignature = syncFingerprint(local);
         autoSyncRetryAttempt = 0;
         syncStatus.textContent = 'Perubahan berhasil disimpan dan dikonfirmasi oleh cloud. Revisi: ' + autoSyncRevision + '.';
+        return true;
       } catch (error) {
         if (lastSyncedDocument && typeof options.replaceLocalDocument === 'function') {
           options.replaceLocalDocument(lastSyncedDocument, { reason: 'cloud-rollback' });
@@ -569,6 +573,7 @@
           ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
           : 'Penyimpanan cloud gagal. Perubahan yang belum dikonfirmasi dibatalkan; coba lagi setelah koneksi pulih.';
         if (options.onError) options.onError(error);
+        return false;
       } finally {
         autoSyncBusy = false;
       }
@@ -748,8 +753,13 @@
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
                 cloudBaselineReady = true;
               } else {
-                // One-time bootstrap for an existing account with no cloud row:
-                // preserve its legacy snapshot by creating the first cloud baseline.
+                // Import legacy device data only when the cloud account has no
+                // row yet. If legacy storage is corrupt/unreadable, keep the
+                // app gated instead of seeding an empty snapshot over it.
+                if (_persistenceStatus.preserveExistingStorage &&
+                    _persistenceStatus.lastError !== 'STORAGE_UNAVAILABLE') {
+                  throw Object.assign(new Error('Data lama pada perangkat tidak dapat diverifikasi. Cloud masih kosong; baseline tidak dibuat agar data lama tidak tertimpa.'), { code: 'LEGACY_LOCAL_UNVERIFIED' });
+                }
                 await enableAutoSync(session);
                 syncStatus.textContent = 'Cloud akun masih kosong. Data awal akun sedang disimpan dan diverifikasi di cloud.';
                 cloudBaselineReady = true;
