@@ -73,6 +73,7 @@
     let mode = 'login';
     let busy = false;
     let sessionActive = false;
+    let activeSession = null;
     let recoveryPending = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
@@ -123,8 +124,13 @@
     const nav = el('div', { className: 'yufa-auth-nav' });
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
+    const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
+    const retryCloudButton = el('button', { type: 'button' }, 'Coba Lagi');
+    retryCloudButton.hidden = true;
     const logout = el('button', { type: 'button' }, 'Keluar');
     logout.hidden = true;
+    sessionActions.appendChild(retryCloudButton);
+    sessionActions.appendChild(logout);
     const syncArea = el('div', { className: 'yufa-cloud-sync-actions' });
     const syncStatus = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     syncArea.hidden = true;
@@ -137,7 +143,7 @@
     panel.appendChild(form);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
-    panel.appendChild(logout);
+    panel.appendChild(sessionActions);
 
     function say(message, isError) {
       status.textContent = message || '';
@@ -186,6 +192,7 @@
       submit.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
+      retryCloudButton.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
     }
     function render() {
@@ -303,6 +310,18 @@
       catch (error) { say('Belum berhasil keluar. Coba lagi.', true); if (options.onError) options.onError(error); }
       finally { setBusy(false); await refreshSession(); }
     });
+    retryCloudButton.addEventListener('click', async () => {
+      if (busy) return;
+      const retrySession = activeSession;
+      setBusy(true);
+      retryCloudButton.hidden = true;
+      syncStatus.textContent = 'Mencoba memuat ulang sesi dan data cloud…';
+      try {
+        await refreshSession(retrySession, !!retrySession);
+      } finally {
+        setBusy(false);
+      }
+    });
     function syncButton(label, action) {
       const b = el('button', { type: 'button' }, label);
       b.addEventListener('click', async () => {
@@ -338,10 +357,17 @@
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
       return options.getLocalDocument();
     }
+    function publishCloudSyncMetadata() {
+      const view = doc && doc.defaultView;
+      if (!view) return;
+      view.YUFA_CLOUD_REVISION = Number.isInteger(autoSyncRevision) ? autoSyncRevision : null;
+      view.YUFA_CLOUD_SYNC_PENDING = !!(autoSyncPending || autoSyncBusy);
+    }
     function setCloudConnectionState(connected) {
       const view = doc && doc.defaultView;
       if (!view) return;
       view.YUFA_CLOUD_CONNECTED = connected === true;
+      publishCloudSyncMetadata();
       try { if (typeof view.Event === 'function') view.dispatchEvent(new view.Event('yufa:cloud-connection-state')); } catch (_) {}
     }
     function stopAutoSync(message) {
@@ -370,6 +396,7 @@
       remotePageShowHandler = null;
       onlineHandler = null;
       autoSyncRevision = null;
+      publishCloudSyncMetadata();
       lastObservedSignature = null;
       autoSyncPending = false;
       autoSyncRetryAttempt = 0;
@@ -415,6 +442,7 @@
           throw Object.assign(new Error('Verifikasi penerapan snapshot cloud gagal.'), { code: 'REMOTE_VERIFY_FAILED' });
         }
         autoSyncRevision = remoteRevision;
+        publishCloudSyncMetadata();
         lastSyncedDocument = remote.document;
         lastObservedSignature = syncFingerprint(applied);
         autoSyncPending = false;
@@ -494,6 +522,7 @@
         }
       }
       autoSyncRevision = remote.exists ? remote.document.revision : 0;
+      publishCloudSyncMetadata();
       lastSyncedDocument = remote.exists ? remote.document : {
         state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete,
         revision: 0, updatedAt: null
@@ -507,6 +536,7 @@
         if (signature === lastObservedSignature) return;
         lastObservedSignature = signature;
         autoSyncPending = true;
+        publishCloudSyncMetadata();
         if (autoSyncTimer) clearTimeout(autoSyncTimer);
         autoSyncTimer = setTimeout(runAutoSync, 100);
       });
@@ -547,7 +577,7 @@
       lastObservedSignature = syncFingerprint(applied);
       autoSyncPending = false;
       autoSyncRetryAttempt = 0;
-      syncStatus.textContent = 'Cloud menjadi acuan utama. Data perangkat diperbarui ke revisi ' + autoSyncRevision + '.';
+      syncStatus.textContent = 'Cloud menjadi acuan utama. Snapshot sesi ini diperbarui ke revisi ' + autoSyncRevision + '.';
       return true;
     }
     async function runAutoSync() {
@@ -573,6 +603,7 @@
           throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
         }
         autoSyncRevision = Number(result.revision);
+        publishCloudSyncMetadata();
         lastSyncedDocument = {
           state: local.state, reports: local.reports,
           onboardingComplete: local.onboardingComplete,
@@ -590,6 +621,7 @@
         }
         autoSyncPending = false;
         autoSyncRetryAttempt = 0;
+        publishCloudSyncMetadata();
         setCloudConnectionState(false);
         syncStatus.textContent = error && error.code === 'NETWORK_OFFLINE'
           ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
@@ -598,6 +630,7 @@
         return false;
       } finally {
         autoSyncBusy = false;
+        publishCloudSyncMetadata();
       }
     }
     function clearAlignmentRetry() {
@@ -639,7 +672,7 @@
           await refreshSession();
           return;
         }
-        // A transient network failure must not erase local financial data or sign out another device.
+        // A transient network failure must not erase the current in-memory snapshot or sign out another device.
         if (options.onError) options.onError(error);
       } finally {
         deviceSessionCheckBusy = false;
@@ -688,6 +721,7 @@
         // Use it directly instead of calling getSession() during auth-event recovery;
         // this avoids waiting on the same auth initialization/lock after a successful sign-in.
         const session = hasSessionOverride ? sessionOverride : await cloud.currentSession();
+        activeSession = session || null;
         const signedIn = !!session;
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
@@ -696,13 +730,15 @@
         logout.hidden = !signedIn || recoveryActive;
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
+          activeSession = null;
+          retryCloudButton.hidden = true;
           stopDeviceSessionCheck();
           stopAutoSync('');
           clearAlignmentRetry();
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Data keuangan akan dimuat dari cloud sebelum aplikasi dibuka.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
           try {
@@ -723,6 +759,7 @@
               return;
             }
             syncStatus.textContent = 'Cloud-only dikunci: koneksi internet dan verifikasi sesi perangkat diperlukan sebelum data dapat dibuka.';
+            retryCloudButton.hidden = false;
           }
         }
         if (signedIn && !recoveryActive && deviceSessionReady) startDeviceSessionCheck();
@@ -793,6 +830,7 @@
             } catch (error) {
               const detail = error && error.message ? ' ' + String(error.message) : '';
               syncStatus.textContent = 'Data cloud belum berhasil dimuat. Aplikasi tetap terkunci agar data lokal tidak dipakai sebagai sumber utama.' + detail;
+              retryCloudButton.hidden = false;
               // If the saved session is restored while offline or behind a
               // captive/blocked network, retry baseline hydration on reconnect.
               // Do not overwrite a non-pristine local snapshot automatically.
@@ -810,10 +848,16 @@
         }
         if (signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&
             typeof options.onSessionChange === 'function') {
+          retryCloudButton.hidden = true;
           options.onSessionChange(true, session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
-      } catch (error) { setCloudConnectionState(false); say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
+      } catch (error) {
+        setCloudConnectionState(false);
+        say('Status sesi belum dapat diperiksa. Coba ulangi pemuatan cloud.', true);
+        retryCloudButton.hidden = false;
+        if (options.onError) options.onError(error);
+      }
     }
     container.replaceChildren(panel);
     render();
