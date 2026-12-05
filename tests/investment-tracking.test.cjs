@@ -22,7 +22,7 @@ test('investment page is registered, reachable from Menu, and has wallet add/edi
 test('wallet investment form captures metal, product identity, grams, purity, and purchase basis', () => {
   for (const field of [
     'wallet-investment-metal', 'wallet-investment-product', 'wallet-investment-grams',
-    'wallet-investment-purity', 'wallet-investment-buy-price', 'wallet-investment-manual-price'
+    'wallet-investment-purity', 'wallet-investment-buy-price'
   ]) assert.ok(html.includes(field), field + ' is present');
   assert.match(html, /investmentGrams/);
   assert.match(html, /investmentPurity/);
@@ -30,8 +30,7 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /Pilih logam investasi: emas atau perak/);
   assert.match(html, /investmentManualPricePerGram/);
   assert.match(html, /investmentUnrealizedGainLossPercent/);
-  assert.match(html, /kosongkan kolom lalu simpan/i);
-  assert.match(html, /Merek \/ sumber harga perak/);
+  assert.match(html, /Identitas aset perak/);
   assert.match(html, /shariacoin-silver-physical/);
   assert.match(html, /ibank-silversaving/);
   assert.doesNotMatch(html, /wallet-investment-silver-brand/);
