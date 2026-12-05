@@ -43,6 +43,7 @@ test('budget warnings are emitted only when a threshold is crossed', () => {
   assert.match(migration, /Anggaran harian terlampaui/);
   assert.match(migration, /Pengeluaran hari ini mendekati batas anggaran harian/);
   assert.match(migration, /calculateDailySpendingStatus/);
+  assert.match(migration, /excluded statuses/);
 });
 
 test('local budget transitions notify the current device without duplicating cloud snapshots', () => {
