@@ -5664,7 +5664,7 @@
         document.getElementById('wallet-investment-fields')?.classList.toggle('hidden', !active);
         const metal = metalInput?.value || '';
         document.getElementById('wallet-editor-balance-wrap')?.classList.toggle('hidden', active && Boolean(metal));
-        if (productLabel) productLabel.textContent = metal === 'silver' ? 'Merek / sumber harga perak' : 'Merek / sumber harga emas';
+        if (productLabel) productLabel.textContent = metal === 'silver' ? 'Identitas aset perak' : 'Identitas aset emas';
         renderInvestmentProductOptions();
       };
       typeInput?.addEventListener('change', syncInvestmentFields);
