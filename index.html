@@ -466,10 +466,7 @@
       }
     }
 
-    /* Keep app content fully readable on iOS Safari.
-       Opacity-based entrance animations can be restarted by rapid state/cloud
-       renders, leaving the entire page content translucent. Animate position
-       only; visibility must never depend on animation completion. */
+    /* Keep content readable if iOS Safari restarts an entrance animation during rapid renders. */
     .animate-yufa-in {
       opacity: 1 !important;
       animation: yufaFadeIn 0.2s ease-out forwards;
@@ -718,6 +715,177 @@
     .yufa-brand-mark{display:block;width:100%;height:100%;object-fit:contain}
     .yufa-brand-onboarding{width:132px;height:132px;margin-inline:auto;display:block;filter:drop-shadow(0 8px 18px rgba(30,144,255,.12))}
     @media(min-width:640px){.yufa-brand-lockup{width:240px}}
+  
+    /* GLOBAL MOBILE / iOS SAFARI LAYOUT GUARDRAILS
+       Visual-only: keep every app surface and form control inside its parent box. */
+    #app-root,
+    #app-root *,
+    #app-root *::before,
+    #app-root *::after {
+      box-sizing: border-box;
+    }
+
+    #app-root,
+    #app-root :where(main, section, article, form, fieldset, details, .grid, .inline-grid, .flex, .inline-flex) {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #app-root :where(.grid, .inline-grid, .flex, .inline-flex) > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #app-root :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]),
+      select,
+      textarea
+    ) {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-inline-size: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    /* Keep native compact controls native; constrain their width without making them full-width. */
+    #app-root :where(input[type="checkbox"], input[type="radio"]) {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+      -webkit-appearance: auto;
+      appearance: auto;
+    }
+
+    /* File upload and range controls keep their native rendering (including .hidden). */
+    #app-root :where(input[type="file"], input[type="range"]) {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-inline-size: 0;
+    }
+
+    #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
+      min-inline-size: 0;
+      padding-inline: .75rem;
+      text-align: left;
+    }
+
+    #app-root select {
+      padding-right: 2.5rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .8rem center;
+      background-size: 1rem;
+    }
+
+    #app-root :where(button, a) {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #app-root [data-yufa-menu-back] {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-self: flex-start;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      min-height: 44px;
+      max-width: 100%;
+      margin: 0 0 1rem;
+      padding: .65rem 1rem;
+      border: 1px solid var(--yufa-border);
+      border-radius: 1rem;
+      background: var(--yufa-surface);
+      color: var(--yufa-text-primary);
+      font-size: .875rem;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: normal;
+    }
+
+    #app-root [data-yufa-menu-back] svg {
+      display: none !important;
+    }
+
+    #app-root [data-yufa-menu-back]::before {
+      content: "←";
+      flex: 0 0 auto;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .yufa-admin-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .yufa-admin-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      min-width: 0;
+      padding-bottom: .25rem;
+    }
+
+    .yufa-admin-heading {
+      flex: 1 1 13rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .yufa-admin-actions {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .65rem;
+      min-width: 0;
+      margin-left: auto;
+    }
+
+    .yufa-admin-actions > button {
+      flex: 0 0 auto;
+      min-width: 44px;
+    }
+
+    .yufa-admin-stats {
+      width: 100%;
+      min-width: 0;
+      margin-top: .25rem;
+      row-gap: .75rem;
+    }
+
+    @media (max-width: 380px) {
+      .yufa-admin-header { gap: .75rem; }
+      .yufa-admin-heading { flex-basis: 100%; }
+      .yufa-admin-actions { margin-left: auto; }
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
+        font-size: 16px;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      #app-root input::-webkit-date-and-time-value {
+        min-width: 0;
+        max-width: 100%;
+        text-align: left;
+      }
+    }
+
   </style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
@@ -8803,7 +8971,7 @@
         const history=payments.map(p=>'<p class="flex justify-between border-t border-yufa-border py-1 text-[11px]"><span>'+escapeHTML(p.date)+' '+escapeHTML(p.note||'')+'</span><b>'+formatRupiah(p.amount)+'</b></p>').join('');
         return '<article class="yufa-dashboard-card p-3"><div class="flex justify-between gap-2"><div><b class="text-sm">'+escapeHTML(r.counterparty)+'</b><p class="text-[10px] text-yufa-secondary">'+(r.kind==='receivable'?'Piutang':'Utang')+' · '+escapeHTML(r.description||'')+'</p></div><span class="text-[10px]">'+_debtState(r)+'</span></div><div class="mt-2 grid grid-cols-2 gap-2"><p class="text-xs">Nominal awal<br><b>'+formatRupiah(r.amount)+'</b></p><p class="text-xs">Sisa<br><b>'+formatRupiah(remaining)+'</b></p></div><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo: '+escapeHTML(r.dueDate||'—')+' · Terbayar: '+formatRupiah(_debtPaid(r))+'</p>'+(r.notes?'<p class="mt-2 text-xs">'+escapeHTML(r.notes)+'</p>':'')+(history?'<details class="mt-2"><summary class="text-xs">Riwayat pembayaran ('+payments.length+')</summary>'+history+'</details>':'')+'<div class="mt-3 flex flex-wrap gap-2">'+(remaining>0?'<form data-debt-pay="'+escapeHTML(r.id)+'" class="flex flex-wrap gap-2"><input name="amount" type="number" min="1" max="'+remaining+'" step="1" required placeholder="Nominal bayar" class="yufa-field w-32 px-2"><input name="date" type="date" required value="'+getTodayDateString()+'" class="yufa-field px-2"><button class="yufa-btn-primary rounded-lg px-3 text-xs">Catat bayar</button><span role="alert" class="text-xs text-yufa-danger"></span></form>':'')+'<button data-debt-edit="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs">Edit</button><button data-debt-delete="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs text-yufa-danger">Hapus</button></div></article>';
       }).join('');
-      main.innerHTML='<div class="space-y-4 pb-4"><button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">← Kembali ke Menu</button><section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2><p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section><section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><b>'+formatRupiah(receivable)+'</b></div><div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><b>'+formatRupiah(payable)+'</b></div></section><form id="debt-form" class="yufa-dashboard-card space-y-2 p-3"><h3 class="font-bold">'+(editing?'Edit catatan':'Tambah catatan')+'</h3><label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3"><option value="receivable">Piutang — orang lain berutang kepada saya</option><option value="payable">Utang — saya berutang kepada orang lain</option></select></label><label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.counterparty||'')+'"></label><label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.description||'')+'"></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Nominal awal (Rp)<input id="debt-amount" type="number" min="1" step="1" required class="yufa-field mt-1 px-3" value="'+(editing?Number(editing.amount):'')+'"></label><label class="text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.dueDate||'')+'"></label></div><label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">'+escapeHTML(editing?.notes||'')+'</textarea></label><div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button><button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div><p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form><section class="space-y-3">'+(cards||'<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>')+'</section><p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>';
+      main.innerHTML='<div class="space-y-4 pb-4"><button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu</button><section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2><p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section><section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><b>'+formatRupiah(receivable)+'</b></div><div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><b>'+formatRupiah(payable)+'</b></div></section><form id="debt-form" class="yufa-dashboard-card space-y-2 p-3"><h3 class="font-bold">'+(editing?'Edit catatan':'Tambah catatan')+'</h3><label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3"><option value="receivable">Piutang — orang lain berutang kepada saya</option><option value="payable">Utang — saya berutang kepada orang lain</option></select></label><label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.counterparty||'')+'"></label><label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.description||'')+'"></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Nominal awal (Rp)<input id="debt-amount" type="number" min="1" step="1" required class="yufa-field mt-1 px-3" value="'+(editing?Number(editing.amount):'')+'"></label><label class="text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.dueDate||'')+'"></label></div><label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">'+escapeHTML(editing?.notes||'')+'</textarea></label><div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button><button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div><p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form><section class="space-y-3">'+(cards||'<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>')+'</section><p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>';
       if(editing) main.querySelector('#debt-kind').value=editing.kind;
       main.querySelector('[data-yufa-menu-back]')?.addEventListener('click',()=>navigateToPage('menu'));
       main.querySelector('#debt-cancel')?.addEventListener('click',()=>{_debtEditId=null;renderDebtPage();});
