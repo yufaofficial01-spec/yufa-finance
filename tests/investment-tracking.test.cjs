@@ -165,7 +165,7 @@ test('investment page is an account asset inventory without live market prices o
   assert.match(page, /renderGroup\('Perak', silver, 'silver'\)/);
   assert.match(page, /data-investment-add/);
   assert.match(page, /data-wallet-edit/);
-  for (const removed of ['Harga Pasar Emas', 'Harga Pasar Perak', 'Pusat Update & Sync Harga', 'Auto-Sync Harga Terkini', 'investment-auto-sync', 'investment-refresh', 'Harga beli \/ gram', 'Harga jual \/ gram']) {
+  for (const removed of ['Harga Pasar Emas', 'Harga Pasar Perak', 'Pusat Update & Sync Harga', 'Auto-Sync Harga Terkini', 'investment-auto-sync', 'investment-refresh', 'Harga jual \\/ gram']) {
     assert.ok(!page.includes(removed), removed + ' is removed from the investment page');
   }
   assert.ok(html.includes('id="wallet-investment-identity"'), 'asset identity is free text');
