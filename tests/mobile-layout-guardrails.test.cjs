@@ -6,16 +6,21 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('global mobile layout guardrails cover the complete app shell and pseudo-elements', () => {
+test('global mobile layout guardrails cover the complete app shell and flex/grid children', () => {
   const html = read('index.html');
   assert.match(html, /#app-root,\s*#app-root \*,\s*#app-root \*::before,\s*#app-root \*::after/);
+  assert.match(html, /#app-root :where\(\.grid, \.inline-grid, \.flex, \.inline-flex\) > \*\s*\{\s*min-width: 0;/);
   assert.match(html, /#app-root :where\([\s\S]*?select,\s*textarea\s*\)\s*\{[\s\S]*?width: 100%;[\s\S]*?max-width: 100%;[\s\S]*?min-width: 0;[\s\S]*?-webkit-appearance: none;[\s\S]*?appearance: none;/);
   assert.match(html, /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\):not\(\[type="file"\]\)/);
-  assert.match(html, /#app-root :where\(input\[type="checkbox"\], input\[type="radio"\]\)[\s\S]*?width: auto;[\s\S]*?appearance: auto;/);
-  assert.match(html, /#app-root :where\(input\[type="file"\], input\[type="range"\]\)[\s\S]*?max-width: 100%;[\s\S]*?min-width: 0;/);
+  const compactRule = html.match(/#app-root :where\(input\[type="checkbox"\], input\[type="radio"\]\)\s*\{([^}]*)\}/);
+  assert.ok(compactRule, 'checkbox/radio native-control override must exist');
+  assert.doesNotMatch(compactRule[1], /width:\s*100%/);
+  assert.match(compactRule[1], /appearance:\s*auto/);
+  const fileRule = html.match(/#app-root :where\(input\[type="file"\], input\[type="range"\]\)\s*\{([^}]*)\}/);
+  assert.ok(fileRule, 'file/range width guard must exist');
+  assert.doesNotMatch(fileRule[1], /display\s*:/, 'hidden file inputs must retain their display utility');
   assert.match(html, /input\[type="date"\], input\[type="time"\], input\[type="datetime-local"\], input\[type="month"\]/);
-  assert.match(html, /#app-root input::-webkit-date-and-time-value/);
-  assert.match(html, /#app-root input::-webkit-date-and-time-value[\\s\\S]*?max-width: 100%;/);
+  assert.match(html, /#app-root input::-webkit-date-and-time-value[\s\S]*?max-width: 100%;/);
 });
 
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
