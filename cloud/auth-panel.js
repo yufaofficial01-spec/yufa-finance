@@ -311,12 +311,13 @@
       finally { setBusy(false); await refreshSession(); }
     });
     retryCloudButton.addEventListener('click', async () => {
-      if (busy || !activeSession) return;
+      if (busy) return;
+      const retrySession = activeSession;
       setBusy(true);
       retryCloudButton.hidden = true;
-      syncStatus.textContent = 'Mencoba memuat ulang data cloud…';
+      syncStatus.textContent = 'Mencoba memuat ulang sesi dan data cloud…';
       try {
-        await refreshSession(activeSession, true);
+        await refreshSession(retrySession, !!retrySession);
       } finally {
         setBusy(false);
       }
@@ -744,6 +745,7 @@
               return;
             }
             syncStatus.textContent = 'Cloud-only dikunci: koneksi internet dan verifikasi sesi perangkat diperlukan sebelum data dapat dibuka.';
+            retryCloudButton.hidden = false;
           }
         }
         if (signedIn && !recoveryActive && deviceSessionReady) startDeviceSessionCheck();
@@ -836,7 +838,12 @@
           options.onSessionChange(true, session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
-      } catch (error) { setCloudConnectionState(false); say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
+      } catch (error) {
+        setCloudConnectionState(false);
+        say('Status sesi belum dapat diperiksa. Coba ulangi pemuatan cloud.', true);
+        retryCloudButton.hidden = false;
+        if (options.onError) options.onError(error);
+      }
     }
     container.replaceChildren(panel);
     render();
