@@ -83,6 +83,6 @@ test('state subscriber registry is initialized before subscribe and notifySubscr
   assert.ok(declaration >= 0, 'state subscriber Set must be declared');
   assert.ok(subscribe > declaration, 'subscriber registry must exist before subscribe()');
   assert.ok(notify > declaration, 'subscriber registry must exist before notifySubscribers()');
-  assert.equal((html.match(/const _stateSubscribers = new Set\\(\\);/g) || []).length, 1,
+  assert.equal((html.match(/const _stateSubscribers = new Set\(\);/g) || []).length, 1,
     'exactly one state subscriber registry must be declared');
 });
