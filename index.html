@@ -5775,7 +5775,10 @@
         const sourceDate = product?.sourceDate || (product?.sourceDateIso || '');
         const dateValue = product?.sourceDateIso ? Date.parse(product.sourceDateIso + 'T12:00:00+07:00') : (item.kind === 'reference' ? Date.parse(product?.updatedAt || '') : NaN);
         const dateMissing = item.kind !== 'reference' && !product?.sourceDateIso && !product?.sourceDate;
-        const stale = available && (!Number.isFinite(dateValue) || Date.now() - dateValue > 48 * 60 * 60 * 1000);
+        const fetchedAtValue = Date.parse(product?.updatedAt || '');
+        const fetchStale = !Number.isFinite(fetchedAtValue) || Date.now() - fetchedAtValue > 10 * 60 * 1000;
+        const sourceStale = item.kind !== 'reference' && (!Number.isFinite(dateValue) || Date.now() - dateValue > 48 * 60 * 60 * 1000);
+        const stale = available && (fetchStale || sourceStale);
         const verifiedAvailable = available && !stale && !dateMissing;
         const kindLabel = item.kind === 'digital' ? 'Digital' : item.kind === 'physical' ? 'Fisik' : 'Referensi';
         const status = !available ? 'Belum tersedia' : stale ? 'Periksa tanggal sumber' : dateMissing ? 'Tanggal sumber tidak dicantumkan' : 'Data tersedia';
