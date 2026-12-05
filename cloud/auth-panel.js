@@ -565,7 +565,7 @@
       lastObservedSignature = syncFingerprint(applied);
       autoSyncPending = false;
       autoSyncRetryAttempt = 0;
-      syncStatus.textContent = 'Cloud menjadi acuan utama. Data perangkat diperbarui ke revisi ' + autoSyncRevision + '.';
+      syncStatus.textContent = 'Cloud menjadi acuan utama. Snapshot sesi ini diperbarui ke revisi ' + autoSyncRevision + '.';
       return true;
     }
     async function runAutoSync() {
@@ -657,7 +657,7 @@
           await refreshSession();
           return;
         }
-        // A transient network failure must not erase local financial data or sign out another device.
+        // A transient network failure must not erase the current in-memory snapshot or sign out another device.
         if (options.onError) options.onError(error);
       } finally {
         deviceSessionCheckBusy = false;
@@ -723,7 +723,7 @@
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Sinkronisasi otomatis akan berjalan setelah data perangkat dan cloud cocok.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Data keuangan akan dimuat dari cloud sebelum aplikasi dibuka.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
           try {
