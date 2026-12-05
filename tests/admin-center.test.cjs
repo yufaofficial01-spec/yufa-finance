@@ -41,8 +41,6 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.ok(panel.includes('accordion.open = restoreExpanded'));
   assert.ok(panel.includes("className: 'yufa-chevron'"));
   assert.doesNotMatch(panel, /adminMinimized|collapseKey|yufa-admin-collapse/);
-  assert.match(panel, /const collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail\.com'/);
-  assert.match(panel, /aria-expanded/);
   assert.match(panel, /target\.hidden = false/);
   assert.match(panel, /Memuat YUFA Admin Center/);
   assert.match(panel, /Sesi admin belum lolos verifikasi server/);
@@ -73,7 +71,6 @@ test('Admin section is mounted from Settings without changing ordinary account n
   assert.match(html, /id="yufa-admin-section"/);
   assert.doesNotMatch(html, /yufa-admin-menu-section/);
   assert.ok(html.includes("mountAdminTools?.(document.getElementById('yufa-admin-section'))"));
-  assert.match(html, /mountAdminTools\?\.\(document\.getElementById\('yufa-admin-menu-section'\)\)/);
   assert.match(html, /mountAdminTools\?\./);
   assert.match(html, /renderSettingsPage\(\)/);
   assert.match(html, /function recoverStaleModalLayer\(\)/);
