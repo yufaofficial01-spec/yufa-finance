@@ -715,6 +715,165 @@
     .yufa-brand-mark{display:block;width:100%;height:100%;object-fit:contain}
     .yufa-brand-onboarding{width:132px;height:132px;margin-inline:auto;display:block;filter:drop-shadow(0 8px 18px rgba(30,144,255,.12))}
     @media(min-width:640px){.yufa-brand-lockup{width:240px}}
+  
+    /* GLOBAL MOBILE / iOS SAFARI LAYOUT GUARDRAILS
+       Visual-only: keep controls and layout children inside their parent boxes. */
+    #app-root,
+    #app-shell,
+    #app-main,
+    #app-main *,
+    [role="dialog"],
+    [role="dialog"] * {
+      box-sizing: border-box;
+    }
+
+    #app-main,
+    #app-main > *,
+    #app-main :where(section, article, form, fieldset, details, .grid, .flex),
+    [role="dialog"],
+    [role="dialog"] :where(form, fieldset, .grid, .flex) {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #app-main :where(.grid, .flex) > *,
+    [role="dialog"] :where(.grid, .flex) > * {
+      min-width: 0;
+    }
+
+    #app-main :where(input, select, textarea),
+    [role="dialog"] :where(input, select, textarea) {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    #app-main :where(input[type="date"], input[type="time"], input[type="datetime-local"]),
+    [role="dialog"] :where(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+      min-inline-size: 0;
+      padding-inline: .75rem;
+      text-align: left;
+    }
+
+    #app-main select,
+    [role="dialog"] select {
+      padding-right: 2.5rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .8rem center;
+      background-size: 1rem;
+    }
+
+    #app-main :where(button, a),
+    [role="dialog"] :where(button, a) {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #app-main [data-yufa-menu-back],
+    [data-yufa-menu-back] {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-self: flex-start;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      min-height: 44px;
+      max-width: 100%;
+      margin: 0 0 .75rem;
+      padding: .65rem 1rem;
+      border: 1px solid var(--yufa-border);
+      border-radius: 1rem;
+      background: var(--yufa-surface);
+      color: var(--yufa-text-primary);
+      font-size: .875rem;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: normal;
+    }
+
+    [data-yufa-menu-back] svg {
+      display: none !important;
+    }
+
+    [data-yufa-menu-back]::before {
+      content: "←";
+      flex: 0 0 auto;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .yufa-admin-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .yufa-admin-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      min-width: 0;
+      padding-bottom: .25rem;
+    }
+
+    .yufa-admin-heading {
+      flex: 1 1 13rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .yufa-admin-actions {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .65rem;
+      min-width: 0;
+      margin-left: auto;
+    }
+
+    .yufa-admin-actions > button {
+      flex: 0 0 auto;
+      min-width: 44px;
+    }
+
+    .yufa-admin-stats {
+      width: 100%;
+      min-width: 0;
+      margin-top: .25rem;
+      row-gap: .75rem;
+    }
+
+    @media (max-width: 380px) {
+      .yufa-admin-header { gap: .75rem; }
+      .yufa-admin-heading { flex-basis: 100%; }
+      .yufa-admin-actions { margin-left: auto; }
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      #app-main :where(input[type="date"], input[type="time"], input[type="datetime-local"]),
+      [role="dialog"] :where(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+        font-size: 16px;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      #app-main input::-webkit-date-and-time-value,
+      [role="dialog"] input::-webkit-date-and-time-value {
+        min-width: 0;
+        text-align: left;
+      }
+    }
+
   </style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
