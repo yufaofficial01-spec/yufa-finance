@@ -13,13 +13,13 @@ test('production release deploys the built Worker after Supabase migrations and 
   const assets = workflow.indexOf('Build production Worker assets');
   const deploy = workflow.indexOf('Deploy Cloudflare Worker and minute-boundary Durable Object');
   assert.ok(migration >= 0 && edge > migration && assets > edge && deploy > assets);
-  assert.match(workflow, /wrangler deploy --config wrangler\\.worker\\.jsonc --keep-vars/);
-  assert.match(workflow, /scripts\\/build-pages\\.sh/);
-  assert.match(workflow, /scripts\\/build-worker-assets\\.sh/);
-  assert.match(workflow, /publish-required-status/);
-  assert.match(workflow, /createCommitStatus/);
-  assert.match(workflow, /context: 'test'/);
-  assert.match(workflow, /context\\.payload\\.pull_request\\?\\.head\\?\\.sha \\|\\| context\\.sha/);
+  assert.ok(workflow.includes('wrangler deploy --config wrangler.worker.jsonc --keep-vars'));
+  assert.ok(workflow.includes('scripts/build-pages.sh'));
+  assert.ok(workflow.includes('scripts/build-worker-assets.sh'));
+  assert.ok(workflow.includes('publish-required-status'));
+  assert.ok(workflow.includes('createCommitStatus'));
+  assert.ok(workflow.includes("context: 'test'"));
+  assert.ok(workflow.includes('context.payload.pull_request?.head?.sha || context.sha'));
 });
 
 test('production Worker preserves dashboard variables and has the singleton clock binding', () => {
@@ -33,6 +33,6 @@ test('production Worker preserves dashboard variables and has the singleton cloc
   assert.deepEqual(config.migrations, [
     { tag: 'v1', new_sqlite_classes: ['AgendaReminderClock'] }
   ]);
-  assert.match(workflow, /AGENDA_REMINDER_CLOCK/);
-  assert.match(workflow, /durable_object_namespace/);
+  assert.ok(workflow.includes('AGENDA_REMINDER_CLOCK'));
+  assert.ok(workflow.includes('durable_object_namespace'));
 });
