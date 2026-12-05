@@ -35,6 +35,18 @@ test('financial state and report cache are in-memory views, not persistent devic
   assert.doesNotMatch(reports, /localStorage|\.getItem\s*\(|\.setItem\s*\(|indexedDB/);
 });
 
+test('verified backup exports only a confirmed cloud snapshot, never local finance storage', () => {
+  const start = html.indexOf("document.getElementById('stage13-export-verified')?.addEventListener('click',async()=>{");
+  const end = html.indexOf("document.getElementById('stage13-export-csv')?.addEventListener('click'", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /YUFA_CLOUD_CONNECTED/);
+  assert.match(handler, /YUFA_CLOUD_SYNC_PENDING/);
+  assert.match(handler, /YUFA_CLOUD_REVISION/);
+  assert.match(handler, /_stage13ReadReports\(\)/);
+  assert.doesNotMatch(handler, /_getStorageBackend|localStorage|backend\.getItem/);
+});
+
 test('sign-out clears the previous account snapshot from page memory', () => {
   const start = html.indexOf('function leaveYufaAppForLogin()');
   const end = html.indexOf('function initializeYufaCoreSafely()', start);
