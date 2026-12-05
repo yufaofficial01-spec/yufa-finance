@@ -57,6 +57,23 @@ jobs:
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
           if-no-files-found: error
 
+  browser-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated browser test dependency
+        run: npm install --no-save playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke across core pages
+        run: node scripts/browser-smoke.cjs
+
   publish-required-status:
     needs: test
     if: needs.test.result == 'success'
