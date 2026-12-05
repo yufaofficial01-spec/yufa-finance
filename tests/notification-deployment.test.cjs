@@ -13,8 +13,13 @@ test('production release deploys the built Worker after Supabase migrations and 
   const assets = workflow.indexOf('Build production Worker assets');
   const deploy = workflow.indexOf('Deploy Cloudflare Worker and minute-boundary Durable Object');
   assert.ok(migration >= 0 && edge > migration && assets > edge && deploy > assets);
-  assert.match(workflow, /wrangler deploy --config wrangler\.jsonc --keep-vars/);
-  assert.match(workflow, /scripts\/build-pages\.sh/);
+  assert.match(workflow, /wrangler deploy --config wrangler\\.worker\\.jsonc --keep-vars/);
+  assert.match(workflow, /scripts\\/build-pages\\.sh/);
+  assert.match(workflow, /scripts\\/build-worker-assets\\.sh/);
+  assert.match(workflow, /publish-required-status/);
+  assert.match(workflow, /createCommitStatus/);
+  assert.match(workflow, /context: 'test'/);
+  assert.match(workflow, /context\\.payload\\.pull_request\\?\\.head\\?\\.sha \\|\\| context\\.sha/);
 });
 
 test('production Worker preserves dashboard variables and has the singleton clock binding', () => {
