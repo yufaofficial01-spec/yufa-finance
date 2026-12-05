@@ -411,11 +411,9 @@
     /* Animasi Halus untuk Konten, Modal, Bottom Sheet, Toast & Skeleton */
     @keyframes yufaFadeIn {
       from {
-        opacity: 0;
         transform: translateY(6px);
       }
       to {
-        opacity: 1;
         transform: translateY(0);
       }
     }
@@ -468,7 +466,12 @@
       }
     }
 
+    /* Keep app content fully readable on iOS Safari.
+       Opacity-based entrance animations can be restarted by rapid state/cloud
+       renders, leaving the entire page content translucent. Animate position
+       only; visibility must never depend on animation completion. */
     .animate-yufa-in {
+      opacity: 1 !important;
       animation: yufaFadeIn 0.2s ease-out forwards;
     }
 
