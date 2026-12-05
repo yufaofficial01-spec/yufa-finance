@@ -1315,3 +1315,70 @@ begin
 end;
 $function$;
 revoke all on function private.yufa_enqueue_activity_push_event() from public, anon, authenticated;
+
+-- Keep pending cross-device activity events recoverable for the full queue
+-- retention window. Sent/expired endpoints are excluded before fan-out.
+create or replace function public.yufa_get_activity_push_candidates_v2()
+returns table (
+  event_id uuid,
+  user_id uuid,
+  revision bigint,
+  activity_label text,
+  subscription_id uuid,
+  device_id text,
+  endpoint text,
+  endpoint_hash text,
+  p256dh text,
+  auth_secret text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select
+    e.id,
+    e.user_id,
+    e.revision,
+    e.activity_label,
+    s.id,
+    s.device_id,
+    s.endpoint,
+    s.endpoint_hash,
+    s.p256dh,
+    s.auth_secret
+  from public.yufa_activity_push_events e
+  join public.yufa_push_subscriptions s
+    on s.user_id = e.user_id
+   and s.device_id <> e.source_device_id
+   and s.is_active = true
+   and s.created_at <= e.created_at
+  join public.yufa_account_devices d
+    on d.user_id = s.user_id
+   and d.device_id = s.device_id
+   and d.status = 'active'
+  join public.yufa_device_sessions ds
+    on ds.user_id = s.user_id
+   and ds.device_id = s.device_id
+   and ds.status = 'active'
+  join auth.sessions auth_session
+    on auth_session.id = ds.session_id
+   and auth_session.user_id = ds.user_id
+   and (auth_session.not_after is null or auth_session.not_after > pg_catalog.now())
+  join public.yufa_user_data account_data
+    on account_data.user_id = e.user_id
+  where e.created_at >= pg_catalog.now() - interval '7 days'
+    and s.endpoint_hash ~ '^[a-f0-9]{64}$'
+    and (account_data.state #> '{settings,notificationsEnabled}') is distinct from 'false'::jsonb
+    and not exists (
+      select 1
+      from public.yufa_activity_push_delivery_ledger delivered
+      where delivered.event_id = e.id
+        and delivered.endpoint_hash = s.endpoint_hash
+        and delivered.status in ('sent', 'expired')
+    )
+  order by e.created_at asc, e.revision asc;
+$function$;
+
+revoke all on function public.yufa_get_activity_push_candidates_v2() from public, anon, authenticated;
+grant execute on function public.yufa_get_activity_push_candidates_v2() to service_role;
