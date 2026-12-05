@@ -338,8 +338,15 @@
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
       return options.getLocalDocument();
     }
+    function setCloudConnectionState(connected) {
+      const view = doc && doc.defaultView;
+      if (!view) return;
+      view.YUFA_CLOUD_CONNECTED = connected === true;
+      try { if (typeof view.Event === 'function') view.dispatchEvent(new view.Event('yufa:cloud-connection-state')); } catch (_) {}
+    }
     function stopAutoSync(message) {
       autoSyncEnabled = false;
+      setCloudConnectionState(false);
       if (autoSyncTimer) clearTimeout(autoSyncTimer);
       if (remotePollTimer) clearTimeout(remotePollTimer);
       if (remotePullTimer) clearTimeout(remotePullTimer);
@@ -379,6 +386,7 @@
     async function pullRemoteSnapshot() {
       if (!autoSyncEnabled || !sessionActive || remotePullBusy) return false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setCloudConnectionState(false);
         syncStatus.textContent = 'Koneksi internet diperlukan untuk membaca data cloud. Mode hanya-baca aktif.';
         return false;
       }
@@ -392,7 +400,7 @@
         if (!autoSyncEnabled || !sessionActive) return false;
         if (!remote.exists || !remote.document) return false;
         const remoteRevision = Number(remote.document.revision) || 0;
-        if (remoteRevision <= Number(autoSyncRevision || 0)) return true;
+        if (remoteRevision <= Number(autoSyncRevision || 0)) { setCloudConnectionState(true); return true; }
         if (!samePayload(localPayload(), remote.document)) {
           if (autoSyncTimer) clearTimeout(autoSyncTimer);
           autoSyncTimer = null;
@@ -411,8 +419,10 @@
         lastObservedSignature = syncFingerprint(applied);
         autoSyncPending = false;
         syncStatus.textContent = 'Data cloud terbaru berhasil diterapkan. Revisi: ' + remoteRevision + '.';
+        setCloudConnectionState(true);
         return true;
       } catch (error) {
+        setCloudConnectionState(false);
         syncStatus.textContent = 'Data cloud belum dapat diperbarui. Fitur perubahan dikunci sampai koneksi cloud pulih.';
         if (options.onError) options.onError(error);
         return false;
@@ -465,6 +475,7 @@
       scheduleRemotePoll();
     }
     async function enableAutoSync(sessionOverride) {
+      setCloudConnectionState(false);
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw Object.assign(new Error('Koneksi internet diperlukan untuk mengaktifkan data cloud.'), { code: 'NETWORK_OFFLINE' });
@@ -505,11 +516,13 @@
         doc.defaultView.addEventListener('online', onlineHandler);
         if (offlineStatusHandler) doc.defaultView.removeEventListener('offline', offlineStatusHandler);
         offlineStatusHandler = () => {
+          setCloudConnectionState(false);
           syncStatus.textContent = 'Koneksi internet terputus. Data keuangan hanya dapat dilihat; semua perubahan dikunci.';
         };
         doc.defaultView.addEventListener('offline', offlineStatusHandler);
       }
       await startRemoteSync(sessionOverride);
+      if (remote.exists) setCloudConnectionState(true);
       if (!remote.exists) {
         autoSyncPending = true;
         const seeded = await runAutoSync();
@@ -568,6 +581,7 @@
         lastObservedSignature = syncFingerprint(local);
         autoSyncRetryAttempt = 0;
         syncStatus.textContent = 'Perubahan berhasil disimpan dan dikonfirmasi oleh cloud. Revisi: ' + autoSyncRevision + '.';
+        setCloudConnectionState(true);
         return true;
       } catch (error) {
         if (lastSyncedDocument && typeof options.replaceLocalDocument === 'function') {
@@ -576,6 +590,7 @@
         }
         autoSyncPending = false;
         autoSyncRetryAttempt = 0;
+        setCloudConnectionState(false);
         syncStatus.textContent = error && error.code === 'NETWORK_OFFLINE'
           ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
           : 'Penyimpanan cloud gagal. Perubahan yang belum dikonfirmasi dibatalkan; coba lagi setelah koneksi pulih.';
@@ -798,7 +813,7 @@
           options.onSessionChange(true, session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
-      } catch (error) { say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
+      } catch (error) { setCloudConnectionState(false); say('Status sesi belum dapat diperiksa.', true); if (options.onError) options.onError(error); }
     }
     container.replaceChildren(panel);
     render();
