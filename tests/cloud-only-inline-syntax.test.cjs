@@ -5,8 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const mirror = fs.readFileSync(path.join(root, 'YUFA_Finance.html'), 'utf8');
-assert.equal(html, mirror, 'production HTML entrypoints must remain identical');
+assert.equal(fs.existsSync(path.join(root, 'YUFA_Finance.html')), false, 'only index.html may be used as a production entrypoint');
 let cursor = 0;
 let checked = 0;
 while (true) {
