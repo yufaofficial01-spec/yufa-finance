@@ -3989,9 +3989,9 @@
     }
 
     /**
-     * Memuat state dengan prioritas membaca data lama terlebih dahulu.
-     * Tidak melakukan probe setItem() sebelum getItem(), karena kapasitas penuh
-     * tidak menghalangi pembacaan data yang sudah tersimpan.
+     * Legacy-only loader retained for isolated migration/QA tooling.
+     * Production boot and authenticated sessions never call this function:
+     * the active financial snapshot must come from Supabase cloud.
      */
     function loadState(options = {}) {
       const { silent = false, commitToAppState = true } = options;
@@ -4139,10 +4139,12 @@
     }
 
     /**
-     * Menyimpan state ke Local Storage pada STORAGE_KEY secara terpusat.
-     * - Memastikan serializability & validitas struktur sebelum menulis.
-     * - Hanya memperbarui meta.lastSavedAt apabila penulisan ke Local Storage benar-benar berhasil.
-     * - Tidak menampilkan toast sukses rutin pada autosave.
+     * Validates and publishes the active in-memory view for cloud synchronization.
+     * This function deliberately performs no persistent device write. The cloud
+     * sync coordinator is the only writer of financial state.
+     * - Validates serializability and schema before publishing.
+     * - Updates the in-memory timestamp only.
+     * - Never treats a device store as an authoritative save target.
      *
      * @param {Object} [stateToSave=appState]
      * @param {Object} [options]
@@ -11808,11 +11810,11 @@
     }
 
     /**
-     * Inisialisasi aplikasi pada Tahap 3:
-     * 1. Daftarkan event listener inti.
-     * 2. Muat state dari Local Storage (loadState()).
-     * 3. Terapkan tema yang bersumber dari appState.ui.theme menggunakan applyTheme().
-     * 4. Render Workbench, inisialisasi onboarding, & verifikasi runtime library.
+     * Initialize the cloud-only application shell:
+     * 1. Register core event listeners.
+     * 2. Create an empty in-memory view (never hydrate finance data from device storage).
+     * 3. Wait for authenticated cloud hydration before revealing the financial app.
+     * 4. Initialize optional runtime checks and post-login UI after cloud verification.
      */
     let _yufaAppInitializedAfterGate = false;
     let _yufaCoreInitialized = false;
