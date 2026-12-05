@@ -18,7 +18,7 @@ assert.ok(!auth.includes('signInWithGoogle') && !auth.includes('OAuth'), 'login 
 assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
 const menu = html.match(/function renderMenuPage\(\)[\s\S]*?function renderReportsPage/)?.[0] || '';
 const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);
-assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories', 'investments', 'calendar'], 'menu contains the requested features');
+assert.deepEqual(menuTargets, ['wallets', 'dreams', 'budget', 'bills', 'reports', 'categories', 'investments', 'debts', 'calendar'], 'menu contains the requested features');
 for (const route of ["navigateToPage('wallets')", "navigateToPage('dreams')", "navigateToPage('budget')", "navigateToPage('bills')", "navigateToPage('reports')", "navigateToPage('categories')"]) assert.ok(menu.includes(route), `menu routes correctly with ${route}`);
 assert.ok(menu.includes("navigateToPage('budget')"), 'Anggaran menu opens its own route');
 assert.ok(html.includes('function renderBudgetPage()'), 'Anggaran has a dedicated renderer');
