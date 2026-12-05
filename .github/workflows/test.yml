@@ -59,7 +59,9 @@ jobs:
 
   browser-smoke:
     needs: test
-    runs-on: ubuntu-latest
+    # Pin a supported runner image; ubuntu-latest currently resolves to 26.04,
+    # which Playwright 1.56.1 does not support for --with-deps installation.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
