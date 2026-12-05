@@ -14,8 +14,8 @@ const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_a
 
 test('activity migration contains complete, balanced SQL function bodies', () => {
   assert.equal((migration.match(/create or replace function /g) || []).length, 3);
-  assert.equal((migration.match(/as \\$function\\$/g) || []).length, 3);
-  assert.equal((migration.match(/\\$function\\$;/g) || []).length, 3);
+  assert.equal((migration.match(/as \$function\$/g) || []).length, 3);
+  assert.equal((migration.match(/\$function\$;/g) || []).length, 3);
 });
 
 test('cross-device notifications identify transaction type and category', () => {
