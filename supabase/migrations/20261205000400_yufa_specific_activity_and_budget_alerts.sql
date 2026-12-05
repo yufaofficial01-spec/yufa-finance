@@ -220,6 +220,10 @@ begin
           pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'name', '[[:cntrl:]]', '', 'g'), 40);
       end if;
     elsif new.state -> 'debts' is distinct from old.state -> 'debts' then
+      v_new_count := case when pg_catalog.jsonb_typeof(new.state -> 'debts') = 'array'
+        then pg_catalog.jsonb_array_length(new.state -> 'debts') else 0 end;
+      v_old_count := case when pg_catalog.jsonb_typeof(old.state -> 'debts') = 'array'
+        then pg_catalog.jsonb_array_length(old.state -> 'debts') else 0 end;
       select item.value into v_changed_record
       from pg_catalog.jsonb_array_elements(
         case when pg_catalog.jsonb_typeof(new.state -> 'debts') = 'array'
@@ -234,8 +238,10 @@ begin
           and previous.value is not distinct from item.value
       )
       limit 1;
-      v_activity_label := case v_changed_record ->> 'kind'
-        when 'receivable' then 'Data piutang diperbarui'
+      v_activity_label := case
+        when v_changed_record ->> 'kind' = 'receivable' and v_new_count > v_old_count then 'Piutang baru ditambahkan'
+        when v_changed_record ->> 'kind' = 'receivable' then 'Data piutang diperbarui'
+        when v_new_count > v_old_count then 'Utang baru ditambahkan'
         else 'Data utang diperbarui'
       end;
       if nullif(pg_catalog.btrim(v_changed_record ->> 'counterparty'), '') is not null then
@@ -243,8 +249,30 @@ begin
           pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'counterparty', '[[:cntrl:]]', '', 'g'), 40);
       end if;
     elsif new.state -> 'budgets' is distinct from old.state -> 'budgets' then
-      v_activity_label := 'Anggaran berhasil diperbarui';
+      select item.value into v_changed_record
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(new.state -> 'budgets') = 'array'
+          then new.state -> 'budgets' else '[]'::jsonb end
+      ) item(value)
+      where not exists (
+        select 1 from pg_catalog.jsonb_array_elements(
+          case when pg_catalog.jsonb_typeof(old.state -> 'budgets') = 'array'
+            then old.state -> 'budgets' else '[]'::jsonb end
+        ) previous(value)
+        where previous.value ->> 'id' = item.value ->> 'id'
+          and previous.value is not distinct from item.value
+      )
+      limit 1;
+      v_activity_label := 'Anggaran diperbarui';
+      if nullif(pg_catalog.btrim(v_changed_record ->> 'category'), '') is not null then
+        v_activity_label := v_activity_label || ' · ' ||
+          pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'category', '[[:cntrl:]]', '', 'g'), 40);
+      end if;
     elsif new.state -> 'bills' is distinct from old.state -> 'bills' then
+      v_new_count := case when pg_catalog.jsonb_typeof(new.state -> 'bills') = 'array'
+        then pg_catalog.jsonb_array_length(new.state -> 'bills') else 0 end;
+      v_old_count := case when pg_catalog.jsonb_typeof(old.state -> 'bills') = 'array'
+        then pg_catalog.jsonb_array_length(old.state -> 'bills') else 0 end;
       select item.value into v_changed_record
       from pg_catalog.jsonb_array_elements(
         case when pg_catalog.jsonb_typeof(new.state -> 'bills') = 'array'
@@ -259,7 +287,7 @@ begin
           and previous.value is not distinct from item.value
       )
       limit 1;
-      v_activity_label := 'Tagihan rutin diperbarui';
+      v_activity_label := case when v_new_count > v_old_count then 'Tagihan rutin baru ditambahkan' else 'Tagihan rutin diperbarui' end;
       if nullif(pg_catalog.btrim(v_changed_record ->> 'title'), '') is not null then
         v_activity_label := v_activity_label || ' · ' ||
           pg_catalog.left(pg_catalog.regexp_replace(v_changed_record ->> 'title', '[[:cntrl:]]', '', 'g'), 40);
