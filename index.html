@@ -5337,7 +5337,10 @@
       const grams = Number(String(input.investmentGrams ?? '0').replace(',', '.'));
       const purity = Number(String(input.investmentPurity ?? '999.9').replace(',', '.'));
       const buyPrice = Number(String(input.investmentBuyPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
-      const manualPrice = Number(String(input.investmentManualPricePerGram ?? existing?.investmentManualPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
+      const manualPriceInput = String(input.investmentManualPricePerGram ?? (existing?.investmentManualPricePerGram ?? '')).trim();
+      const manualPrice = manualPriceInput === '' ? 0 : Number(manualPriceInput.replace(/\s/g, '').replace(',', '.'));
+      const identity = String(input.investmentIdentity ?? input.investmentBrand ?? existing?.investmentIdentity ?? existing?.investmentBrand ?? '').trim();
+      if (investmentMetal && identity.length > 120) return { isValid: false, error: 'Identitas aset maksimal 120 karakter.' };
       if (investmentMetal && (!Number.isFinite(grams) || grams < 0 || grams > 1000000)) return { isValid: false, error: 'Jumlah gram harus berupa angka 0–1.000.000.' };
       if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid: false, error: 'Kadar/kemurnian harus berada pada rentang 1–1000.' };
       if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid: false, error: 'Harga beli per gram tidak valid.' };
@@ -5350,9 +5353,10 @@
         value: {
           name, type, balance: investmentMetal ? 0 : balanceCheck.value, color,
           investmentMetal: investmentMetal || null,
-          investmentSource: investmentMetal ? String(input.investmentSource || (investmentMetal === 'silver' ? 'spot' : '')) : null,
-          investmentBrand: investmentMetal ? String(input.investmentBrand || (investmentMetal === 'silver' ? 'Perak spot' : '')) : null,
-          investmentProduct: investmentMetal ? String(input.investmentProduct || (investmentMetal === 'gold' ? 'gold_bar' : 'silver_spot')) : null,
+          investmentSource: investmentMetal ? 'manual' : null,
+          investmentIdentity: investmentMetal ? identity : null,
+          investmentBrand: investmentMetal ? identity : null,
+          investmentProduct: investmentMetal ? 'manual' : null,
           investmentPurity: investmentMetal ? purity : null,
           investmentGrams: investmentMetal ? grams : null,
           investmentBuyPricePerGram: investmentMetal ? buyPrice : null,
@@ -5628,109 +5632,14 @@
       });
     }
 
-    function _getInvestmentProductCatalog() {
-      return [
-        { metal:'gold', provider:'galeri24', id:'antam-pegadaian', kind:'physical', value:'galeri24|antam-pegadaian|gold_bar', label:'Antam · Pegadaian' },
-        { metal:'gold', provider:'galeri24', id:'antam', kind:'physical', value:'galeri24|antam|gold_bar', label:'Antam · Non-Pegadaian' },
-        { metal:'gold', provider:'galeri24', id:'ubs-pegadaian', kind:'physical', value:'galeri24|ubs-pegadaian|gold_bar', label:'UBS · Pegadaian' },
-        { metal:'gold', provider:'galeri24', id:'galeri24', kind:'physical', value:'galeri24|galeri24|gold_bar', label:'Galeri24' },
-        { metal:'gold', provider:'galeri24', id:'antam-retro', kind:'physical', value:'galeri24|antam-retro|gold_bar', label:'Antam Mulia Retro' },
-        { metal:'gold', provider:'galeri24', id:'lotus-archi', kind:'physical', value:'galeri24|lotus-archi|gold_bar', label:'Lotus Archi' },
-        { metal:'gold', provider:'galeri24', id:'ubs-disney', kind:'physical', value:'galeri24|ubs-disney|gold_bar', label:'UBS Disney' },
-        { metal:'gold', provider:'galeri24', id:'ubs-elsa', kind:'physical', value:'galeri24|ubs-elsa|gold_bar', label:'UBS Elsa' },
-        { metal:'gold', provider:'galeri24', id:'ubs-anna', kind:'physical', value:'galeri24|ubs-anna|gold_bar', label:'UBS Anna' },
-        { metal:'gold', provider:'galeri24', id:'ubs-mickey', kind:'physical', value:'galeri24|ubs-mickey|gold_bar', label:'UBS Mickey Fullbody' },
-        { metal:'gold', provider:'galeri24', id:'lotus-archi-gift', kind:'physical', value:'galeri24|lotus-archi-gift|gold_bar', label:'Lotus Archi Gift' },
-        { metal:'gold', provider:'galeri24', id:'ubs-hello-kitty', kind:'physical', value:'galeri24|ubs-hello-kitty|gold_bar', label:'UBS Hello Kitty' },
-        { metal:'gold', provider:'galeri24', id:'baby-series-tumbuhan', kind:'physical', value:'galeri24|baby-series-tumbuhan|gold_bar', label:'Baby Series Tumbuhan' },
-        { metal:'gold', provider:'galeri24', id:'baby-series-investasi', kind:'physical', value:'galeri24|baby-series-investasi|gold_bar', label:'Baby Series Investasi' },
-        { metal:'gold', provider:'galeri24', id:'batik-series', kind:'physical', value:'galeri24|batik-series|gold_bar', label:'Batik Series' },
-        { metal:'gold', provider:'galeri24', id:'dinar-g24', kind:'physical', value:'galeri24|dinar-g24|dinar', label:'Dinar G24' },
-        { metal:'gold', provider:'galeri24', id:'baby-galeri24', kind:'physical', value:'galeri24|baby-galeri24|gold_bar', label:'Baby Galeri24' },
-        { metal:'gold', provider:'galeri24', id:'sentra-buyback', kind:'physical', value:'galeri24|sentra-buyback|gold_bar', label:'Sentra Buyback' },
-        { metal:'gold', provider:'indogold', id:'indogold-gold-digital', kind:'digital', value:'indogold|indogold-gold-digital|digital', label:'IndoGold · Emas Digital' },
-        { metal:'gold', provider:'treasury', id:'treasury-gold-digital', kind:'digital', value:'treasury|treasury-gold-digital|digital', label:'Treasury · Emas Digital' },
-        { metal:'gold', provider:'pegadaian', id:'pegadaian-tring-gold-digital', kind:'digital', value:'pegadaian|pegadaian-tring-gold-digital|digital', label:'Pegadaian · Tabungan Emas Tring!' },
-        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-digital', kind:'digital', value:'shariacoin|shariacoin-gold-digital|digital', label:'ShariaCoin · Emas Digital' },
-        { metal:'gold', provider:'ibank', id:'ibank-goldsaving', kind:'digital', value:'ibank|ibank-goldsaving|digital', label:'iBank · GoldSaving' },
-        { metal:'gold', provider:'antam', id:'antam-gold-physical', kind:'physical', value:'antam|antam-gold-physical|physical', label:'ANTAM Logam Mulia · Fisik' },
-        { metal:'gold', provider:'antam', id:'antam-gold-buyback', kind:'physical', value:'antam|antam-gold-buyback|physical', label:'ANTAM · Buyback' },
-        { metal:'gold', provider:'shariacoin', id:'shariacoin-gold-physical', kind:'physical', value:'shariacoin|shariacoin-gold-physical|physical', label:'ShariaCoin · Emas Fisik' },
-        { metal:'gold', provider:'spot', id:'gold-spot', kind:'reference', value:'spot|gold-spot|reference', label:'Emas Dunia · Spot 999,9' },
-        { metal:'silver', provider:'spot', id:'silver-spot', kind:'reference', value:'spot|silver-spot|reference', label:'Perak Dunia · Spot 999,9' },
-        { metal:'silver', provider:'shariacoin', id:'shariacoin-silver-physical', kind:'physical', value:'shariacoin|shariacoin-silver-physical|physical', label:'ShariaCoin · Perak Fisik' },
-        { metal:'silver', provider:'ibank', id:'ibank-silversaving', kind:'digital', value:'ibank|ibank-silversaving|digital', label:'iBank · SilverSaving' },
-        { metal:'silver', provider:'indogold', id:'perak-indogold', kind:'physical', value:'indogold|perak-indogold|physical', label:'IndoGold · Perak Fisik' },
-        { metal:'silver', provider:'indogold', id:'perak-indogold-batik', kind:'physical', value:'indogold|perak-indogold-batik|physical', label:'IndoGold · Perak Batik' },
-        { metal:'silver', provider:'indogold', id:'perak-kuda-api-indogold', kind:'physical', value:'indogold|perak-kuda-api-indogold|physical', label:'IndoGold · Perak Kuda Api' },
-        { metal:'silver', provider:'antam', id:'antam-silver-physical', kind:'physical', value:'antam|antam-silver-physical|physical', label:'ANTAM · Perak Fisik' },
-        { metal:'silver', provider:'harga-emas.org', id:'silver-market-reference', kind:'reference', value:'harga-emas.org|silver-market-reference|reference', label:'Harga-Emas.org · Referensi Perak' }
-      ];
+    function _investmentMoney(value) {
+      return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0);
     }
-
-    function _investmentMoney(value) { return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0); }
     function _formatInvestmentTimestamp(value) {
-      if (!value) return 'belum diperbarui';
+      if (!value) return '';
       const date = new Date(value);
       return Number.isFinite(date.getTime()) ? date.toLocaleString('id-ID', { dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Jakarta' }) + ' WIB' : String(value);
     }
-    let _investmentRefreshPromise = null;
-    let _investmentLastAttemptAt = 0;
-    let _investmentRefreshHooksInstalled = false;
-
-    function _ensureInvestmentRefreshHooks() {
-      if (_investmentRefreshHooksInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
-      _investmentRefreshHooksInstalled = true;
-      const refreshIfStale = (force = false) => {
-        if (document.visibilityState && document.visibilityState !== 'visible') return;
-        const quotes = getState().investmentQuotes || {};
-        const lastFetch = Date.parse(quotes.updatedAt || '');
-        const isOlderThanFiveMinutes = !Number.isFinite(lastFetch) || (Date.now() - lastFetch) > 5 * 60 * 1000;
-        if (force || isOlderThanFiveMinutes || !quotes.gold || !quotes.silver || !Array.isArray(quotes.products)) {
-          refreshInvestmentQuotes().then(result => {
-            if (result.ok) {
-              const page = getState().ui.activePage;
-              if (['dashboard','wallets','investments'].includes(page)) renderStage8Page(page, getState());
-            }
-          });
-        }
-      };
-      document.addEventListener('visibilitychange', () => refreshIfStale(false));
-      window.addEventListener('online', () => { _investmentLastAttemptAt = 0; refreshIfStale(true); });
-      window.setInterval(() => refreshIfStale(false), 5 * 60 * 1000);
-      refreshIfStale();
-    }
-
-    async function refreshInvestmentQuotes() {
-      if (_investmentRefreshPromise) return _investmentRefreshPromise;
-      if (Date.now() - _investmentLastAttemptAt < 60000) return { ok:false, skipped:true };
-      _investmentLastAttemptAt = Date.now();
-      _investmentRefreshPromise = (async () => {
-        try {
-          const response = await fetch('/market-data/spot', { cache:'no-store', headers:{ Accept:'application/json' } });
-          if (!response.ok) throw new Error('Layanan harga logam mulia belum tersedia.');
-          const data = await response.json();
-          const validQuote = quote => quote && Number(quote.priceIdrPerGram) > 0 && Number.isFinite(Number(quote.priceIdrPerGram)) && quote.updatedAt;
-          if (!validQuote(data.gold) || !validQuote(data.silver)) throw new Error('Respons harga emas/perak tidak lengkap.');
-          const saved = updateState({
-            investmentQuotes: {
-              ...getState().investmentQuotes,
-              gold: data.gold, silver: data.silver, usdIdr: data.usdIdr || null,
-              products: Array.isArray(data.products) && data.products.length ? data.products : (getState().investmentQuotes?.products || []),
-              sources: Array.isArray(data.sources) ? data.sources : (getState().investmentQuotes?.sources || []),
-              productSourceDate: data.productSourceDate || getState().investmentQuotes?.productSourceDate || null,
-              productCatalogUpdatedAt: data.productCatalogUpdatedAt || getState().investmentQuotes?.productCatalogUpdatedAt || null,
-              updatedAt: new Date().toISOString(), refreshedOn: getTodayDateString()
-            }
-          }, { reason:'investment-market-refresh' });
-          return saved ? { ok:true } : { ok:false, error:'Kuotasi gagal disimpan.' };
-        } catch (error) {
-          return { ok:false, error:String(error?.message || error) };
-        }
-      })().finally(() => { _investmentRefreshPromise = null; });
-      return _investmentRefreshPromise;
-    }
-
     function renderInvestmentsPage() {
       const main = document.getElementById('app-main');
       if (!main) return;
@@ -10208,7 +10117,6 @@
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
       updateStage8Nav(page);
-      if (['dashboard','wallets','investments'].includes(page)) _ensureInvestmentRefreshHooks();
       if (page === 'transactions') return renderTransactionsPage();
       if (page === 'menu') return renderMenuPage();
       if (page === 'calendar') { window.YufaCalendar?.render(document.getElementById('app-main')); }
