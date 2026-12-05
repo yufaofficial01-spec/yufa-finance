@@ -135,7 +135,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(html.includes('function initializeYufaCoreSafely()'));
   assert.ok(html.includes("try { setupEventListeners(); }"));
   assert.ok(html.includes("failures.push('event-listeners')"));
-  assert.ok(html.includes("const loaded = loadState();"));
+  assert.match(html, /appState = createDefaultState\\(\\);[\\s\\S]*?applyTheme\\(appState\\.ui/);\n  assert.doesNotMatch(html.slice(html.indexOf('function initializeYufaCoreSafely()'), html.indexOf('let _yufaCloudOnlyNetworkGuardStarted')), /loadState\\s*\\(/);
   assert.ok(html.includes("_yufaCoreInitialized = true;"));
   assert.ok(html.includes("window.YUFA_CORE_BOOT_WARNINGS = failures.slice()"));
   assert.ok(html.includes("if (!_yufaCoreInitialized) initializeYufaCoreSafely()"));
