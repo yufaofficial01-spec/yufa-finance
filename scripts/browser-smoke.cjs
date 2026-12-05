@@ -39,7 +39,7 @@ async function main() {
     const runtimeErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => typeof window.navigateToPage === 'function', { timeout: 20000 });
+    await page.waitForFunction(() => typeof window.navigateToPage === 'function', null, { timeout: 20000 });
 
     const pages = [
       ['dashboard', 'Ringkasan Keuangan'],
