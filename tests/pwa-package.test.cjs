@@ -22,7 +22,7 @@ assert.match(sw, /request\.destination/);
 assert.match(sw, /yufa-finance-shell-v52/);
 assert.match(sw, /calendar\.js/);
 assert.ok(fs.existsSync(path.join(root, 'calendar.js')));
-assert.match(sw, /storage\/cloud-outbox\.js/);
+assert.doesNotMatch(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
 assert.match(html, /window\.YUFA_NOTIFY_DEVICE/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance'/);
