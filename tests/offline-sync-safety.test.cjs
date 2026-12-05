@@ -53,8 +53,8 @@ assert.match(appSource, /function _yufaCanMutateCloudState/);
 assert.match(appSource, /window\.YUFA_CLOUD_CONNECTED !== true/);
 assert.match(appSource, /yufa:cloud-connection-state/);
 assert.match(appSource, /Koneksi internet diperlukan\. Data keuangan hanya dapat dilihat saat offline/);
-const reportsStart = appSource.indexOf('function _stage13WriteReports');
+const reportsStart = appSource.indexOf('function _stage13ReadReports');
 const reportsEnd = appSource.indexOf('function _stage13DateOnly', reportsStart);
-assert.doesNotMatch(appSource.slice(reportsStart, reportsEnd), /localStorage\.setItem/, 'report cache is no longer written to local storage');
+assert.doesNotMatch(appSource.slice(reportsStart, reportsEnd), /localStorage/, 'report cache never reads or writes local storage');
 
 console.log('offline-sync-safety: cloud-only hydration and offline mutation guard passed');
