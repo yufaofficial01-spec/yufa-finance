@@ -4239,6 +4239,12 @@
 
       const currentSnapshot = getState();
       notifySubscribers(prevState, currentSnapshot, { reason });
+      // Remote/cloud snapshots already generate cross-device push events. Avoid
+      // duplicating those on this device; local budget transitions get a clear alert.
+      if (!/^(cloud-|remote-|sync-)/i.test(String(reason || ''))) {
+        const budgetMessage = _yufaBudgetTransitionMessage(prevState, currentSnapshot);
+        if (budgetMessage) showToast(budgetMessage, 'success');
+      }
       return currentSnapshot;
     }
 
@@ -4254,6 +4260,42 @@
      * @param {string} [options.reason='updateState']
      * @returns {Object | null} State terbaru jika berhasil, atau null jika tidak valid
      */
+    function _yufaBudgetTransitionMessage(previousState, nextState) {
+      try {
+        const today = getTodayDateString();
+        const month = today.slice(0, 7);
+        const messages = [];
+        const previousDaily = calculateDailySpendingStatus({}, { state: previousState, date: today });
+        const nextDaily = calculateDailySpendingStatus({}, { state: nextState, date: today });
+        if (nextDaily.status === 'exceeded' && previousDaily.status !== 'exceeded') {
+          messages.push('Pengeluaran hari ini telah melebihi batas anggaran harian.');
+        } else if (nextDaily.status === 'warning' && previousDaily.status !== 'warning' && previousDaily.status !== 'exceeded') {
+          messages.push('Pengeluaran hari ini mendekati batas anggaran harian.');
+        }
+
+        const previousBudgets = getBudgetOverview(previousState, month);
+        const nextBudgets = getBudgetOverview(nextState, month);
+        for (const budget of nextBudgets) {
+          if (budget.status !== 'warning' && budget.status !== 'exceeded') continue;
+          const previous = previousBudgets.find(item =>
+            String(item.category || '') === String(budget.category || '') &&
+            String(item.month || '') === String(budget.month || '')
+          );
+          const previousStatus = previous?.status || 'healthy';
+          if (budget.status === 'exceeded' && previousStatus !== 'exceeded') {
+            messages.push('Anggaran ' + String(budget.category || 'kategori') + ' terlampaui.');
+          } else if (budget.status === 'warning' && previousStatus !== 'warning' && previousStatus !== 'exceeded') {
+            messages.push('Anggaran ' + String(budget.category || 'kategori') + ' mendekati batas.');
+          }
+          if (messages.length >= 3) break;
+        }
+        return messages.slice(0, 3).join(' ');
+      } catch (error) {
+        console.warn('[YUFA Finance] Budget transition notification skipped:', error);
+        return '';
+      }
+    }
+
     function updateState(updaterOrPartial, options = {}) {
       const {
         persist = true,
