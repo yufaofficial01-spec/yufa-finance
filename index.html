@@ -8882,6 +8882,11 @@
           reports: _stage13ReadReports(),
           onboardingComplete: getState()?.ui?.onboardingCompleted === true
         }),
+        getEmptyDocument: () => ({
+          state: createDefaultState({ timestamp: new Date().toISOString() }),
+          reports: [],
+          onboardingComplete: false
+        }),
         subscribeLocalChanges: (listener) => {
           const unsubscribeState = subscribe(listener);
           const reportsChanged = () => listener(getState(), getState(), { reason: 'reports-changed' });
