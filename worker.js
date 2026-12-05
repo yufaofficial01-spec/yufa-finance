@@ -159,6 +159,7 @@ const MARKET_SOURCE_URLS = {
   antamBuyback: "https://www.logammulia.com/id/sell/gold",
   shariaGold: "https://www.shariacoin.co.id/harga-emas",
   shariaSilver: "https://www.shariacoin.co.id/harga-perak",
+  pegadaianTring: "https://pegadaian.co.id/harga-emas",
   shariaPhysical: "https://www.shariacoin.co.id/harga-emas-fisik",
   ibank: "https://portal.ibank.co.id/ibank-v3/home.do",
   treasury: "https://www.treasury.id/",
@@ -178,7 +179,7 @@ function _extractPriceAfterLabel(lines, patterns) {
 
 function _sourceDateFromLines(lines) {
   for (const line of lines) {
-    const match = line.match(/(?:Last\s+Update|Last\s+updated|Terakhir\s+diperbarui|Diperbarui)\s*:?\s*(.+)/i);
+    const match = line.match(/(?:Last\s+Update|Last\s+updated|Terakhir\s+diperbarui|Diperbarui|Update)\s*:?\s*(.+)/i);
     if (match) return match[1].trim().slice(0, 80);
   }
   return null;
@@ -188,7 +189,11 @@ function parseLabeledMarketProduct(html, config, fetchedAt = new Date().toISOStr
   const lines = _htmlToPriceLines(html);
   const pageText = lines.join(' ');
   // Never assume an arbitrary currency value is a gram quote.
-  if (!/(?:\/\s*gram|per\s+gram|\/\s*gr\b|per\s+gr\b)/i.test(pageText)) return null;
+  // Accept an explicit per-gram quote, or the provider's published 0.01 g unit.
+  const perGramQuote = /(?:\/\s*gram|per\s+gram|\/\s*gr\b|per\s+gr\b)/i.test(pageText);
+  const per001GramQuote = /0[.,]01\s*(?:gr|gram|g)\b/i.test(pageText);
+  if (!perGramQuote && !(config.priceWeightGrams === 0.01 && per001GramQuote)) return null;
+  const quoteWeightGrams = perGramQuote ? 1 : 0.01;
   const buy = _extractPriceAfterLabel(lines, config.buyLabels);
   const sell = _extractPriceAfterLabel(lines, config.sellLabels);
   if (!buy && !sell) return null;
@@ -198,10 +203,10 @@ function parseLabeledMarketProduct(html, config, fetchedAt = new Date().toISOStr
     label: config.label, source: config.source, sourceUrl: config.url,
     sourceDate, sourceDateIso: _indonesianDateIso(sourceDate),
     updatedAt: fetchedAt,
-    userBuyPricePerGram: buy, userSellPricePerGram: sell,
+    userBuyPricePerGram: buy ? buy / quoteWeightGrams : null, userSellPricePerGram: sell ? sell / quoteWeightGrams : null,
     // Legacy aliases retained for existing wallet valuation records.
-    sellPricePerGram: buy, buybackPricePerGram: sell,
-    referencePricePerGram: null, unit: "IDR/gram"
+    sellPricePerGram: buy ? buy / quoteWeightGrams : null, buybackPricePerGram: sell ? sell / quoteWeightGrams : null,
+    referenceWeightGrams: quoteWeightGrams, referencePricePerGram: null, unit: "IDR/gram"
   };
 }
 
@@ -383,6 +388,7 @@ export default {
           ["indogoldDigital",{id:"indogold-gold-digital",provider:"indogold",metal:"gold",kind:"digital",label:"IndoGold · Emas Digital",source:"IndoGold",name:"IndoGold",buyLabels:[/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual/i]}],
           ["treasury",{id:"treasury-gold-digital",provider:"treasury",metal:"gold",kind:"digital",label:"Treasury · Emas Digital",source:"Treasury",name:"Treasury",buyLabels:[/Buy\s+Price/i],sellLabels:[/Sell\s+Price/i]}],
           ["shariaGold",{id:"shariacoin-gold-digital",provider:"shariacoin",metal:"gold",kind:"digital",label:"ShariaCoin · Emas Digital",source:"ShariaCoin",name:"ShariaCoin",buyLabels:[/Harga\s+Beli/i,/Beli\s+Emas/i],sellLabels:[/Harga\s+Jual/i,/Jual\s+Emas/i]}],
+          ["pegadaianTring",{id:"pegadaian-tring-gold-digital",provider:"pegadaian",metal:"gold",kind:"digital",label:"Pegadaian · Tabungan Emas Tring!",source:"Pegadaian · Tring!",name:"Pegadaian Tring! Tabungan Emas",buyLabels:[/Harga\s+Beli/i,/Beli\s+Emas/i],sellLabels:[/Harga\s+Jual/i,/Jual\s+Emas/i],priceWeightGrams:0.01}],
           ["shariaSilver",{id:"shariacoin-silver-digital",provider:"shariacoin",metal:"silver",kind:"digital",label:"ShariaCoin · Perak Digital",source:"ShariaCoin",name:"ShariaCoin Perak",buyLabels:[/Harga\s+Beli/i,/Beli\s+Perak/i],sellLabels:[/Harga\s+Jual/i,/Jual\s+Perak/i]}],
           ["ibank",{id:"ibank-goldsaving",provider:"ibank",metal:"gold",kind:"digital",label:"iBank · GoldSaving",source:"iBank BPRS Attaqwa",name:"iBank GoldSaving",buyLabels:[/Harga\s+Beli\s+Emas/i,/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual\s+Emas/i,/Harga\s+Jual/i]}],
           ["ibank",{id:"ibank-silversaving",provider:"ibank",metal:"silver",kind:"digital",label:"iBank · SilverSaving",source:"iBank BPRS Attaqwa",name:"iBank SilverSaving",buyLabels:[/Harga\s+Beli\s+Perak/i,/Harga\s+Beli/i],sellLabels:[/Harga\s+Jual\s+Perak/i,/Harga\s+Jual/i]}],
