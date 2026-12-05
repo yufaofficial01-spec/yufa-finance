@@ -375,6 +375,10 @@
     }
     async function pullRemoteSnapshot() {
       if (!autoSyncEnabled || !sessionActive || remotePullBusy) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        syncStatus.textContent = 'Koneksi internet diperlukan untuk membaca data cloud. Mode hanya-baca aktif.';
+        return false;
+      }
       if (autoSyncBusy || autoSyncPending) {
         scheduleRemotePull(900);
         return false;
@@ -386,34 +390,27 @@
         if (!remote.exists || !remote.document) return false;
         const remoteRevision = Number(remote.document.revision) || 0;
         if (remoteRevision <= Number(autoSyncRevision || 0)) return true;
-        const local = localPayload();
-        if (samePayload(local, remote.document)) {
-          autoSyncRevision = remoteRevision;
-          lastObservedSignature = syncFingerprint(local);
-          return true;
-        }
-        if (autoSyncPending || syncFingerprint(local) !== lastObservedSignature) {
-          if (lastSyncedDocument && typeof cloud.mergeDocuments === 'function') {
-            await mergeAndPublishRemote(local, remote.document);
-            return true;
+        if (!samePayload(localPayload(), remote.document)) {
+          if (autoSyncTimer) clearTimeout(autoSyncTimer);
+          autoSyncTimer = null;
+          autoSyncPending = false;
+          if (typeof options.replaceLocalDocument !== 'function' ||
+              !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-realtime' })) {
+            throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan ke tampilan perangkat.'), { code: 'REMOTE_APPLY_FAILED' });
           }
-          await alignDeviceToCloudAutomatically();
-          return false;
-        }
-        if (typeof options.replaceLocalDocument !== 'function' || !options.replaceLocalDocument(remote.document, { reason: 'cloud-realtime' })) {
-          throw Object.assign(new Error('Data cloud baru diterima, tetapi perangkat gagal menerapkannya.'), { code: 'REMOTE_APPLY_FAILED' });
         }
         const applied = localPayload();
         if (!samePayload(applied, remote.document)) {
-          throw Object.assign(new Error('Verifikasi penerapan data cloud ke perangkat tidak cocok.'), { code: 'REMOTE_VERIFY_FAILED' });
+          throw Object.assign(new Error('Verifikasi penerapan snapshot cloud gagal.'), { code: 'REMOTE_VERIFY_FAILED' });
         }
         autoSyncRevision = remoteRevision;
         lastSyncedDocument = remote.document;
         lastObservedSignature = syncFingerprint(applied);
-        syncStatus.textContent = 'Data terbaru dari perangkat lain berhasil diterapkan otomatis. Revisi cloud: ' + remoteRevision + '.';
+        autoSyncPending = false;
+        syncStatus.textContent = 'Data cloud terbaru berhasil diterapkan. Revisi: ' + remoteRevision + '.';
         return true;
       } catch (error) {
-        syncStatus.textContent = 'Pembaruan dari cloud tertunda. Data perangkat tetap dipertahankan; sistem akan mencoba kembali otomatis.';
+        syncStatus.textContent = 'Data cloud belum dapat diperbarui. Fitur perubahan dikunci sampai koneksi cloud pulih.';
         if (options.onError) options.onError(error);
         return false;
       } finally {
@@ -509,14 +506,20 @@
     }
     async function enableAutoSync(sessionOverride) {
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
-      syncStatus.textContent = 'Memeriksa kesesuaian data lokal dan cloud…';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw Object.assign(new Error('Koneksi internet diperlukan untuk mengaktifkan data cloud.'), { code: 'NETWORK_OFFLINE' });
+      }
+      syncStatus.textContent = 'Menghubungkan data akun langsung ke cloud…';
       const remote = await cloud.fetchMyData(sessionOverride);
       const local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
-        throw Object.assign(new Error('Local and cloud data differ'), { code: 'AUTO_SYNC_BASELINE_MISMATCH' });
+        throw Object.assign(new Error('Snapshot cloud belum diterapkan sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_REQUIRED' });
       }
       autoSyncRevision = remote.exists ? remote.document.revision : 0;
-      lastSyncedDocument = remote.exists ? remote.document : { state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete, revision: 0, updatedAt: null };
+      lastSyncedDocument = remote.exists ? remote.document : {
+        state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete,
+        revision: 0, updatedAt: null
+      };
       lastObservedSignature = syncFingerprint(local);
       autoSyncEnabled = true;
       unsubscribeLocal = options.subscribeLocalChanges((latest, previous, context) => {
@@ -524,108 +527,83 @@
         const current = localPayload();
         const signature = syncFingerprint(current);
         if (signature === lastObservedSignature) return;
-        autoSyncRetryAttempt = 0;
         lastObservedSignature = signature;
         autoSyncPending = true;
         if (autoSyncTimer) clearTimeout(autoSyncTimer);
-        autoSyncTimer = setTimeout(runAutoSync, 800);
+        autoSyncTimer = setTimeout(runAutoSync, 100);
       });
       if (onlineHandler && doc.defaultView) doc.defaultView.removeEventListener('online', onlineHandler);
-      onlineHandler = async () => {
-        try {
-          const replay = await cloud.replayQueuedWrites(localPayload());
-          if (replay && replay.conflict) { await alignDeviceToCloudAutomatically(); return; }
-          if (replay && replay.replayed && Number.isInteger(replay.revision)) {
-            autoSyncRevision = replay.revision;
-            if (replay.document) {
-              if (!samePayload(localPayload(), replay.document) && typeof options.replaceLocalDocument === 'function') {
-                if (!options.replaceLocalDocument(replay.document, { reason: 'cloud-merge' })) throw new Error('Hasil merge cloud gagal diterapkan ke perangkat.');
-              }
-              if (!samePayload(localPayload(), replay.document)) throw new Error('Verifikasi hasil merge lokal gagal.');
-              lastSyncedDocument = replay.document;
-              lastObservedSignature = syncFingerprint(localPayload());
-              autoSyncPending = false;
-            }
-          }
-          if (autoSyncEnabled) {
-            await pullRemoteSnapshot();
-            if (autoSyncEnabled && autoSyncPending) {
-            autoSyncRetryAttempt = 0;
-            if (autoSyncTimer) clearTimeout(autoSyncTimer);
-            runAutoSync();
-          }
-          } else if (replay && replay.replayed) syncStatus.textContent = 'Antrean offline berhasil dikirim. Revisi cloud: ' + replay.revision + '.';
-        } catch (_) { syncStatus.textContent = 'Koneksi pulih, tetapi antrean belum terkirim. Data lokal tetap dipertahankan.'; }
-      };
+      onlineHandler = () => scheduleRemotePull(0);
       if (doc.defaultView) doc.defaultView.addEventListener('online', onlineHandler);
       await startRemoteSync(sessionOverride);
       if (!remote.exists) {
-        // A confirmed empty cloud baseline must be seeded once immediately.
         autoSyncPending = true;
         autoSyncTimer = setTimeout(runAutoSync, 0);
       }
-      syncStatus.textContent = 'Auto Sync aktif. Hanya perubahan data yang bermakna akan dikirim saat aplikasi terbuka dan koneksi tersedia.';
+      syncStatus.textContent = 'Terhubung ke cloud. Semua perubahan dikirim langsung ke server; penyimpanan offline dinonaktifkan.';
     }
-    async function reconcileAutoSyncRevisionConflict(attemptedSnapshot) {
-      // A stale revision is not automatically a data conflict: another request
-      // (or a response-lost retry) may already have saved the attempted snapshot.
+    async function reconcileAutoSyncRevisionConflict() {
       const remote = await cloud.fetchMyData();
-      const currentLocal = localPayload();
-      if (remote.exists && (samePayload(attemptedSnapshot, remote.document) || samePayload(currentLocal, remote.document))) {
-        autoSyncRevision = Number(remote.document.revision);
-        lastSyncedDocument = remote.document;
-        lastObservedSignature = syncFingerprint(currentLocal);
-        if (!samePayload(currentLocal, remote.document)) autoSyncPending = true;
-        syncStatus.textContent = 'Revisi cloud berhasil diselaraskan. Auto Sync tetap aktif' + (autoSyncPending ? ' dan perubahan terbaru sedang antre.' : '.') + ' Revisi: ' + autoSyncRevision + '.';
-        return true;
+      if (!remote.exists || !remote.document) return false;
+      if (typeof options.replaceLocalDocument !== 'function' ||
+          !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-conflict' })) {
+        throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan setelah konflik revisi.'), { code: 'CLOUD_CONFLICT_APPLY_FAILED' });
       }
-      if (remote.exists && lastSyncedDocument) {
-        await mergeAndPublishRemote(currentLocal, remote.document);
-        return true;
-      }
-      return false;
+      const applied = localPayload();
+      if (!samePayload(applied, remote.document)) throw Object.assign(new Error('Verifikasi snapshot cloud setelah konflik gagal.'), { code: 'CLOUD_CONFLICT_VERIFY_FAILED' });
+      autoSyncRevision = Number(remote.document.revision) || 0;
+      lastSyncedDocument = remote.document;
+      lastObservedSignature = syncFingerprint(applied);
+      autoSyncPending = false;
+      autoSyncRetryAttempt = 0;
+      syncStatus.textContent = 'Cloud menjadi acuan utama. Data perangkat diperbarui ke revisi ' + autoSyncRevision + '.';
+      return true;
     }
     async function runAutoSync() {
       autoSyncTimer = null;
       if (!autoSyncEnabled || !autoSyncPending || autoSyncBusy) return;
       autoSyncBusy = true;
       autoSyncPending = false;
-      let attemptedSnapshot = null;
       try {
-        const local = localPayload();
-        attemptedSnapshot = local;
-        const result = await cloud.saveMyData({ state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete, expectedRevision: autoSyncRevision, baseDocument: lastSyncedDocument });
-        if (!result.ok) throw Object.assign(new Error('Auto Sync revision conflict'), { code: result.code || 'REVISION_CONFLICT' });
-        if (Number.isInteger(Number(result.revision))) autoSyncRevision = Number(result.revision);
-        if (!result.queued) lastSyncedDocument = { state: local.state, reports: local.reports, onboardingComplete: local.onboardingComplete, revision: autoSyncRevision, updatedAt: result.updatedAt || null };
-        autoSyncRetryAttempt = 0;
-        syncStatus.textContent = result.queued
-          ? 'Perubahan tersimpan dalam antrean offline di perangkat ini. Akan dikirim setelah koneksi pulih.'
-          : 'Auto Sync berhasil. Revisi cloud: ' + result.revision + '.';
-      } catch (error) {
-        if (error && (error.code === 'REVISION_CONFLICT' || error.code === 'AUTO_SYNC_BASELINE_MISMATCH')) {
-          let reconciled = false;
-          try { reconciled = await reconcileAutoSyncRevisionConflict(attemptedSnapshot); } catch (_) { /* Keep the original conflict state. */ }
-          if (!reconciled) await alignDeviceToCloudAutomatically();
-        } else {
-          // Transient errors must not silently turn the user's switch off.
-          autoSyncPending = true;
-          autoSyncRetryAttempt += 1;
-          const retryDelays = [1000, 2500, 5000, 10000];
-          const retryDelay = retryDelays[autoSyncRetryAttempt - 1];
-          if (retryDelay && autoSyncEnabled) {
-            syncStatus.textContent = 'Auto Sync mengalami gangguan sementara. Data tetap tersimpan di perangkat; percobaan ulang otomatis ke-' + autoSyncRetryAttempt + ' dijadwalkan.';
-            if (autoSyncTimer) clearTimeout(autoSyncTimer);
-            autoSyncTimer = setTimeout(runAutoSync, retryDelay);
-          } else {
-            syncStatus.textContent = 'Auto Sync tetap aktif, tetapi pengiriman masih tertunda setelah beberapa percobaan. Data lokal aman; sistem akan mencoba lagi saat koneksi pulih atau ada perubahan berikutnya.';
-          }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          throw Object.assign(new Error('Koneksi internet diperlukan. Perubahan offline tidak disimpan.'), { code: 'NETWORK_OFFLINE' });
         }
+        const local = localPayload();
+        const result = await cloud.saveMyData({
+          state: local.state, reports: local.reports,
+          onboardingComplete: local.onboardingComplete,
+          expectedRevision: autoSyncRevision,
+          baseDocument: lastSyncedDocument
+        });
+        if (!result.ok || result.queued) {
+          if (result.conflict) {
+            await reconcileAutoSyncRevisionConflict();
+            return;
+          }
+          throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
+        }
+        autoSyncRevision = Number(result.revision);
+        lastSyncedDocument = {
+          state: local.state, reports: local.reports,
+          onboardingComplete: local.onboardingComplete,
+          revision: autoSyncRevision, updatedAt: result.updatedAt || null
+        };
+        lastObservedSignature = syncFingerprint(local);
+        autoSyncRetryAttempt = 0;
+        syncStatus.textContent = 'Perubahan berhasil disimpan dan dikonfirmasi oleh cloud. Revisi: ' + autoSyncRevision + '.';
+      } catch (error) {
+        if (lastSyncedDocument && typeof options.replaceLocalDocument === 'function') {
+          options.replaceLocalDocument(lastSyncedDocument, { reason: 'cloud-rollback' });
+          lastObservedSignature = syncFingerprint(localPayload());
+        }
+        autoSyncPending = false;
+        autoSyncRetryAttempt = 0;
+        syncStatus.textContent = error && error.code === 'NETWORK_OFFLINE'
+          ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
+          : 'Penyimpanan cloud gagal. Perubahan yang belum dikonfirmasi dibatalkan; coba lagi setelah koneksi pulih.';
+        if (options.onError) options.onError(error);
       } finally {
         autoSyncBusy = false;
-        if (autoSyncPending && autoSyncEnabled && !autoSyncTimer && autoSyncRetryAttempt === 0) {
-          autoSyncTimer = setTimeout(runAutoSync, 300);
-        }
       }
     }
     function downloadAlignmentBackup(serialized) {
@@ -922,10 +900,12 @@
     function renderSyncActions() {
       syncArea.replaceChildren();
       syncArea.hidden = !sessionActive || recoveryPending;
-      const backupButton = syncButton('Backup data ke cloud', saveDeviceToCloud);
-      backupButton.setAttribute('aria-label', 'Backup data perangkat ini ke cloud akun');
-      const restoreButton = syncButton('Pulihkan data dari cloud', restoreCloudToDevice);
-      restoreButton.setAttribute('aria-label', 'Pulihkan data dari cloud ke perangkat ini');
+      syncStatus.hidden = false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        syncStatus.textContent = 'Koneksi internet diperlukan untuk mengakses dan memperbarui data keuangan. Mode hanya-baca aktif.';
+      } else {
+        syncStatus.textContent = 'Data akun dikelola langsung oleh cloud. Tidak ada pilihan backup/pulihkan manual.';
+      }
     }
 
     function stopDeviceSessionCheck() {
@@ -1065,43 +1045,30 @@
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
+              if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                throw Object.assign(new Error('Koneksi internet diperlukan untuk memuat data akun dari cloud.'), { code: 'NETWORK_OFFLINE' });
+              }
               const remoteBaseline = await cloud.fetchMyData(session);
               const localBaseline = localPayload();
-              const pendingBaseline = typeof cloud.pendingWriteStatus === 'function' ? await cloud.pendingWriteStatus(session) : null;
-              if (pendingBaseline) {
-                // A durable offline outbox is replayed before the app shell opens.
-                // The current local snapshot is supplied so edits made after the
-                // last queued write are included; the original common baseline is
-                // retained by the outbox for a safe three-way merge.
-                const replay = await cloud.replayQueuedWrites(localBaseline, session);
-                if (replay && replay.conflict) {
-                  cloudBaselineReady = await alignDeviceToCloudAutomatically();
-                } else if (replay && replay.replayed && replay.document) {
-                  if (!samePayload(localPayload(), replay.document) &&
-                      (!options.replaceLocalDocument || !options.replaceLocalDocument(replay.document, { reason: 'cloud-merge' }))) {
-                    throw Object.assign(new Error('Hasil antrean offline gagal diterapkan ke perangkat.'), { code: 'OUTBOX_LOCAL_APPLY_FAILED' });
+              if (remoteBaseline.exists) {
+                if (!samePayload(localBaseline, remoteBaseline.document)) {
+                  if (typeof options.replaceLocalDocument !== 'function' ||
+                      !options.replaceLocalDocument(remoteBaseline.document, { reason: 'cloud-authoritative-login' })) {
+                    throw Object.assign(new Error('Data cloud gagal diterapkan ke perangkat baru.'), { code: 'CLOUD_HYDRATION_APPLY_FAILED' });
                   }
-                  if (!samePayload(localPayload(), replay.document)) throw Object.assign(new Error('Verifikasi penerapan antrean offline gagal.'), { code: 'OUTBOX_LOCAL_VERIFY_FAILED' });
-                  await enableAutoSync(session);
-                  syncStatus.textContent = replay.merged
-                    ? 'Perubahan offline dan cloud berhasil digabung otomatis. Sinkronisasi dua arah aktif.'
-                    : 'Antrean offline berhasil dikirim dan diverifikasi. Sinkronisasi dua arah aktif.';
-                  cloudBaselineReady = true;
-                } else {
-                  syncStatus.textContent = 'Antrean offline masih menunggu koneksi atau verifikasi. Data lokal dan cloud tetap dipertahankan.';
                 }
-              } else if (remoteBaseline.exists && samePayload(localBaseline, remoteBaseline.document)) {
+                if (!samePayload(localPayload(), remoteBaseline.document)) {
+                  throw Object.assign(new Error('Verifikasi data cloud setelah login gagal.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
+                }
                 await enableAutoSync(session);
-                syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dan cloud sudah cocok.';
+                syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
                 cloudBaselineReady = true;
-              } else if (!remoteBaseline.exists) {
-                await enableAutoSync(session);
-                syncStatus.textContent = 'Sinkronisasi otomatis aktif. Data perangkat dikirim sebagai data awal akun karena cloud masih kosong.';
-                cloudBaselineReady = true;
-              } else if (isPristineLocalDocument(localBaseline)) {
-                cloudBaselineReady = await restoreCloudToFreshDevice(localBaseline, remoteBaseline, null, session);
               } else {
-                cloudBaselineReady = await alignDeviceToCloudAutomatically();
+                // One-time bootstrap for an existing account with no cloud row:
+                // preserve its legacy snapshot by creating the first cloud baseline.
+                await enableAutoSync(session);
+                syncStatus.textContent = 'Cloud akun masih kosong. Data awal akun sedang disimpan dan diverifikasi di cloud.';
+                cloudBaselineReady = true;
               }
             } catch (error) {
               const detail = error && error.message ? ' ' + String(error.message) : '';
