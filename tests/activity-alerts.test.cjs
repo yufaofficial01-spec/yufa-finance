@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+const migration = read('supabase/migrations/20261205000400_yufa_specific_activity_and_budget_alerts.sql');
+const dispatcher = read('supabase/functions/agenda-push-dispatch/index.ts');
+const baseActivityMigration = read('supabase/migrations/20261205000200_yufa_activity_push_summaries.sql');
+
+test('cross-device notifications identify transaction type and category', () => {
+  assert.match(migration, /Pemasukan baru berhasil dicatat/);
+  assert.match(migration, /Pengeluaran baru berhasil dicatat/);
+  assert.match(migration, /Transfer antar-dompet berhasil dicatat/);
+  assert.match(migration, /v_new_transaction ->> 'category'/);
+  assert.match(migration, /Pemasukan diperbarui/);
+  assert.match(migration, /Pengeluaran diperbarui/);
+});
+
+test('cross-device notifications identify bills and debt/receivable records', () => {
+  assert.match(migration, /new\.state -> 'debts' is distinct from old\.state -> 'debts'/);
+  assert.match(migration, /Data piutang diperbarui/);
+  assert.match(migration, /Data utang diperbarui/);
+  assert.match(migration, /counterparty/);
+  assert.match(migration, /Tagihan rutin diperbarui/);
+  assert.match(migration, /v_changed_record ->> 'title'/);
+});
+
+test('budget warnings are emitted only when a threshold is crossed', () => {
+  assert.match(migration, /v_new_spent >= v_limit and v_old_spent < v_limit/);
+  assert.match(migration, /v_new_spent >= v_limit \* 0\.8 and v_old_spent < v_limit \* 0\.8/);
+  assert.match(migration, /Anggaran .* terlampaui/);
+  assert.match(migration, /Anggaran .* mendekati batas/);
+  assert.match(migration, /v_budget_alert_label := private\.yufa_budget_transition_label/);
+});
+
+test('activity delivery remains cross-device, idempotent and privacy-minimal', () => {
+  assert.match(baseActivityMigration, /s\.device_id <> e\.source_device_id/);
+  assert.match(baseActivityMigration, /unique \(event_id, endpoint_hash\)/);
+  assert.match(dispatcher, /candidate\.activity_label/);
+  assert.match(dispatcher, /tag: "yufa-account-activity-/);
+  assert.doesNotMatch(migration, /v_new_transaction ->> 'amount'/);
+  assert.doesNotMatch(migration, /v_new_transaction ->> 'note'/);
+});
