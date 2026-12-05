@@ -21,7 +21,7 @@ test('investment page is registered, reachable from Menu, and has wallet add/edi
 
 test('wallet investment form captures metal, product identity, grams, purity, and purchase basis', () => {
   for (const field of [
-    'wallet-investment-metal', 'wallet-investment-product', 'wallet-investment-grams',
+    'wallet-investment-metal', 'wallet-investment-identity', 'wallet-investment-grams',
     'wallet-investment-purity', 'wallet-investment-buy-price'
   ]) assert.ok(html.includes(field), field + ' is present');
   assert.match(html, /investmentGrams/);
@@ -30,57 +30,40 @@ test('wallet investment form captures metal, product identity, grams, purity, an
   assert.match(html, /Pilih logam investasi: emas atau perak/);
   assert.match(html, /investmentManualPricePerGram/);
   assert.match(html, /investmentUnrealizedGainLossPercent/);
-  assert.match(html, /Identitas aset perak/);
-  assert.match(html, /shariacoin-silver-physical/);
-  assert.match(html, /ibank-silversaving/);
+  assert.ok(html.includes('Identitas aset (isi manual)'));
+  assert.match(html, /wallet-investment-manual-price/);
+  assert.match(html, /investmentIdentity/);
+  assert.match(html, /investmentManualPricePerGram/);
+  assert.doesNotMatch(html, /_getInvestmentProductCatalog/);
   assert.doesNotMatch(html, /wallet-investment-silver-brand/);
   assert.doesNotMatch(html, /investment-manual-form/);
 });
 
-test('metal wallet market value is grams multiplied by spot price adjusted for purity', () => {
+test('investment valuation never falls back to external quotes and uses purchase cost until manual price is entered', () => {
   const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
   const end = html.indexOf('    function calculateMonthlySummary(', start);
-  assert.ok(start >= 0 && end > start, 'investment quote and net worth functions exist');
   const source = html.slice(start, end);
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
-    Date: class extends Date {
-      static now() { return Date.parse('2026-12-01T10:00:00.000Z'); }
-    }
+    Date
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
-    wallets: [
-      { id: 'gold', name: 'Emas Spot', type: 'investment', investmentMetal: 'gold', investmentSource:'spot', investmentBrand:'gold-spot', investmentProduct:'reference', investmentGrams: 2, investmentPurity: 999.9, investmentBuyPricePerGram: 2000000 },
-      { id: 'silver', name: 'Perak Spot 925', type: 'investment', investmentMetal: 'silver', investmentSource:'spot', investmentBrand:'silver-spot', investmentProduct:'reference', investmentGrams: 10, investmentPurity: 925, investmentBuyPricePerGram: 40000 },
-      { id: 'cash', name: 'Tunai', type: 'cash', balance: 100000 }
-    ],
-    investmentQuotes: {
-      gold: { priceIdrPerGram: 2500000, updatedAt: '2026-12-01T10:00:00.000Z' },
-      silver: { priceIdrPerGram: 50000, updatedAt: '2026-12-01T10:00:00.000Z' }
-    },
-    transactions: [
-      { id: 'income', type: 'income', amount: 5000, walletId: 'cash', date: '2026-12-01' },
-      { id: 'expense', type: 'expense', amount: 2000, walletId: 'cash', date: '2026-12-01' }
-    ]
+    wallets: [{id:'gold',name:'Emas',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:2000000}],
+    investmentQuotes:{gold:{priceIdrPerGram:9999999,updatedAt:new Date().toISOString()},silver:{priceIdrPerGram:9999999,updatedAt:new Date().toISOString()}},
+    transactions:[]
   };
-  const result = context.calculateNetWorth({ state, asOf: '2026-12-01' });
-  const gold = result.wallets.find(wallet => wallet.id === 'gold');
-  const silver = result.wallets.find(wallet => wallet.id === 'silver');
-  const expectedSilver = 10 * 50000 * 925 / 999.9;
-  assert.equal(gold.balance, 5000000);
-  assert.ok(Math.abs(silver.balance - expectedSilver) < 0.001);
-  assert.equal(result.wallets.find(wallet => wallet.id === 'cash').balance, 103000);
-  assert.ok(Math.abs(result.netWorth - (5000000 + expectedSilver + 103000)) < 0.001);
-  assert.equal(gold.isMetalInvestment, true);
-  assert.equal(gold.unrealizedGainLoss, 1000000);
-  assert.ok(Math.abs(gold.unrealizedGainLossPercent - 25) < 0.0001);
+  const wallet = context.calculateNetWorth({state,asOf:'2026-12-01'}).wallets[0];
+  assert.equal(wallet.balance,4000000);
+  assert.equal(wallet.valuationBasis,'purchase-cost-fallback');
+  assert.equal(wallet.marketPricePerGram,null);
+  assert.equal(wallet.unrealizedGainLoss,null);
 });
 
 test('per-wallet manual current price overrides live quote and calculates gain percentage', () => {
@@ -142,7 +125,7 @@ test('health score has a numeric initial value without presenting it as measured
 });
 
 
-test('gold wallets use the selected brand current buyback quote while silver remains spot-valued', () => {
+test('manual current price calculates valuation and profit or loss with purity adjustment', () => {
   const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
   const end = html.indexOf('    function calculateMonthlySummary(', start);
   const source = html.slice(start, end);
@@ -151,36 +134,25 @@ test('gold wallets use the selected brand current buyback quote while silver rem
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
-    Date: class extends Date {
-      static now() { return Date.parse('2026-12-01T10:00:00.000Z'); }
-    }
+    Date
   };
   vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
-    wallets: [
-      { id:'gold', name:'Antam Pegadaian', type:'investment', investmentMetal:'gold', investmentBrand:'antam-pegadaian', investmentGrams:2, investmentPurity:999.9 },
-      { id:'silver', name:'Silver 925', type:'investment', investmentMetal:'silver', investmentBrand:'silver-925', investmentGrams:10, investmentPurity:925 }
-    ],
-    investmentQuotes: {
-      gold:{ priceIdrPerGram:2500000, updatedAt:'2026-12-01T00:00:00.000Z' },
-      silver:{ priceIdrPerGram:50000, updatedAt:'2026-12-01T10:00:00.000Z' },
-      products:[{ id:'antam-pegadaian', buybackPricePerGram:2200000, sellPricePerGram:2300000, source:'Galeri24 official price list', sourceDateIso:'2026-12-01', updatedAt:'2026-12-01T10:00:00.000Z' }]
-    },
+    wallets:[{id:'silver',name:'Perak 925',type:'investment',investmentMetal:'silver',investmentGrams:10,investmentPurity:925,investmentBuyPricePerGram:40000,investmentManualPricePerGram:50000,investmentManualPriceUpdatedAt:new Date().toISOString()}],
+    investmentQuotes:{gold:{priceIdrPerGram:1,sources:['external']},silver:{priceIdrPerGram:1,sources:['external']},products:[]},
     transactions:[]
   };
-  const result = context.calculateNetWorth({ state, asOf:'2026-12-01' });
-  assert.equal(result.wallets.find(wallet => wallet.id === 'gold').balance, 4400000);
-  assert.ok(Math.abs(result.wallets.find(wallet => wallet.id === 'silver').balance - (10 * 50000 * 925 / 999.9)) < 0.001);
-  state.investmentQuotes.products[0].sourceDateIso = '2026-08-10';
-  state.investmentQuotes.products[0].updatedAt = '2026-08-10T10:00:00.000Z';
-  const staleResult = context.calculateNetWorth({ state, asOf:'2026-12-01' });
-  const staleGold = staleResult.wallets.find(wallet => wallet.id === 'gold');
-  assert.equal(staleGold.balance, 0, 'stale brand quote must not silently substitute a different spot source');
-  assert.equal(staleGold.valuationBasis, null);
-  assert.equal(staleGold.quoteStale, true);
+  const wallet = context.calculateNetWorth({state,asOf:'2026-12-01'}).wallets[0];
+  const expectedValue = 10 * 50000 * 925 / 999.9;
+  const expectedCost = 10 * 40000 * 925 / 999.9;
+  assert.ok(Math.abs(wallet.balance - expectedValue) < 0.001);
+  assert.equal(wallet.valuationBasis,'manual');
+  assert.ok(Math.abs(wallet.unrealizedGainLoss - (expectedValue - expectedCost)) < 0.001);
+  assert.ok(Math.abs(wallet.unrealizedGainLossPercent - 25) < 0.001);
+  assert.equal(wallet.quoteStale,false);
 });
 
 test('investment page is an account asset inventory without live market prices or sync controls', () => {
@@ -188,17 +160,19 @@ test('investment page is an account asset inventory without live market prices o
   const end = html.indexOf('    async function confirmDeleteWallet(', start);
   assert.ok(start >= 0 && end > start, 'inventory-only investment renderer exists');
   const page = html.slice(start, end);
-  assert.match(page, /Daftar aset investasi yang tercatat pada akun ini/);
+  assert.match(page, /Catat aset dan perbarui harga beli maupun harga sekarang secara manual/);
   assert.match(page, /renderGroup\('Emas', gold, 'gold'\)/);
   assert.match(page, /renderGroup\('Perak', silver, 'silver'\)/);
   assert.match(page, /data-investment-add/);
   assert.match(page, /data-wallet-edit/);
-  for (const removed of ['Harga Pasar Emas', 'Harga Pasar Perak', 'Pusat Update & Sync Harga', 'Auto-Sync Harga Terkini', 'investment-auto-sync', 'investment-refresh', 'Harga beli \/ gram', 'Harga jual \/ gram']) {
+  for (const removed of ['Harga Pasar Emas', 'Harga Pasar Perak', 'Pusat Update & Sync Harga', 'Auto-Sync Harga Terkini', 'investment-auto-sync', 'investment-refresh', 'Harga jual \\/ gram']) {
     assert.ok(!page.includes(removed), removed + ' is removed from the investment page');
   }
-  assert.ok(!html.includes('id="wallet-investment-manual-price"'), 'manual market price input is removed from wallet editor');
-  assert.match(html, /Identitas aset emas/);
-  assert.match(html, /Identitas aset perak/);
+  assert.ok(html.includes('id="wallet-investment-identity"'), 'asset identity is free text');
+  assert.ok(html.includes('id="wallet-investment-manual-price"'), 'manual current price input is available');
+  assert.ok(!html.includes('id="wallet-investment-product"'), 'legacy catalog selector is removed');
+  assert.ok(!html.includes('_ensureInvestmentRefreshHooks'), 'automatic market refresh hooks are removed');
+  assert.ok(html.includes('Identitas aset (isi manual)'));
 });
 
 test('calendar is an eighth menu item with agenda CRUD and annual observances', () => {
