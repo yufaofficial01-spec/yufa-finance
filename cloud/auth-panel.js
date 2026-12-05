@@ -73,6 +73,7 @@
     let mode = 'login';
     let busy = false;
     let sessionActive = false;
+    let activeSession = null;
     let recoveryPending = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
@@ -123,8 +124,13 @@
     const nav = el('div', { className: 'yufa-auth-nav' });
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
+    const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
+    const retryCloudButton = el('button', { type: 'button' }, 'Coba Lagi');
+    retryCloudButton.hidden = true;
     const logout = el('button', { type: 'button' }, 'Keluar');
     logout.hidden = true;
+    sessionActions.appendChild(retryCloudButton);
+    sessionActions.appendChild(logout);
     const syncArea = el('div', { className: 'yufa-cloud-sync-actions' });
     const syncStatus = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     syncArea.hidden = true;
@@ -137,7 +143,7 @@
     panel.appendChild(form);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
-    panel.appendChild(logout);
+    panel.appendChild(sessionActions);
 
     function say(message, isError) {
       status.textContent = message || '';
@@ -186,6 +192,7 @@
       submit.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
+      retryCloudButton.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
     }
     function render() {
@@ -302,6 +309,17 @@
       try { await cloud.signOut(); say('Kamu sudah keluar dari akun.'); }
       catch (error) { say('Belum berhasil keluar. Coba lagi.', true); if (options.onError) options.onError(error); }
       finally { setBusy(false); await refreshSession(); }
+    });
+    retryCloudButton.addEventListener('click', async () => {
+      if (busy || !activeSession) return;
+      setBusy(true);
+      retryCloudButton.hidden = true;
+      syncStatus.textContent = 'Mencoba memuat ulang data cloud…';
+      try {
+        await refreshSession(activeSession, true);
+      } finally {
+        setBusy(false);
+      }
     });
     function syncButton(label, action) {
       const b = el('button', { type: 'button' }, label);
@@ -688,6 +706,7 @@
         // Use it directly instead of calling getSession() during auth-event recovery;
         // this avoids waiting on the same auth initialization/lock after a successful sign-in.
         const session = hasSessionOverride ? sessionOverride : await cloud.currentSession();
+        activeSession = session || null;
         const signedIn = !!session;
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
@@ -696,6 +715,8 @@
         logout.hidden = !signedIn || recoveryActive;
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
+          activeSession = null;
+          retryCloudButton.hidden = true;
           stopDeviceSessionCheck();
           stopAutoSync('');
           clearAlignmentRetry();
@@ -793,6 +814,7 @@
             } catch (error) {
               const detail = error && error.message ? ' ' + String(error.message) : '';
               syncStatus.textContent = 'Data cloud belum berhasil dimuat. Aplikasi tetap terkunci agar data lokal tidak dipakai sebagai sumber utama.' + detail;
+              retryCloudButton.hidden = false;
               // If the saved session is restored while offline or behind a
               // captive/blocked network, retry baseline hydration on reconnect.
               // Do not overwrite a non-pristine local snapshot automatically.
@@ -810,6 +832,7 @@
         }
         if (signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&
             typeof options.onSessionChange === 'function') {
+          retryCloudButton.hidden = true;
           options.onSessionChange(true, session || null);
         }
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
