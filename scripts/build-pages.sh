@@ -9,6 +9,7 @@ mkdir -p dist/vendor
 cp index.html calendar.js manifest.webmanifest service-worker.js _headers dist/
 cp -R brand cloud icons storage dist/
 cp worker.js dist/_worker.js
+cp agenda-clock.mjs dist/agenda-clock.mjs
 
 # Pages is a separate production origin from the primary Workers deployment.
 # The public VAPID key is stored in the browser config source; it is public by design.
@@ -54,6 +55,7 @@ printf '%s\n' "{\"commit\":\"$BUILD_COMMIT\"}" > dist/build-info.json
 test -s dist/index.html
 test -s dist/build-info.json
 test -s dist/_worker.js
+test -s dist/agenda-clock.mjs
 test -s dist/vendor/supabase.js
 test -s dist/vendor/chart.umd.js
 test -s dist/vendor/tailwind.js
