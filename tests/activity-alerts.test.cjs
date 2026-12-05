@@ -31,8 +31,8 @@ test('cross-device notifications identify bills and debt/receivable records', ()
 test('budget warnings are emitted only when a threshold is crossed', () => {
   assert.match(migration, /v_new_spent >= v_limit and v_old_spent < v_limit/);
   assert.match(migration, /v_new_spent >= v_limit \* 0\.8 and v_old_spent < v_limit \* 0\.8/);
-  assert.match(migration, /Anggaran .* terlampaui/);
-  assert.match(migration, /Anggaran .* mendekati batas/);
+  assert.match(migration, /\|\| ' terlampaui'/);
+  assert.match(migration, /\|\| ' mendekati batas'/);
   assert.match(migration, /v_budget_alert_label := private\.yufa_budget_transition_label/);
 });
 
