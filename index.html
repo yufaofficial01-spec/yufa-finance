@@ -9063,43 +9063,97 @@
         const button=document.getElementById('stage13-export-verified');
         const setStatus=(message)=>{if(status)status.textContent=message;};
         if(button)button.disabled=true;
-        setStatus('Memeriksa tiga kelompok penyimpanan dan integritas backup…');
+        setStatus('Memverifikasi snapshot cloud dan integritas backup…');
         try {
-          const backend=_getStorageBackend();
-          if(!backend||typeof backend.getItem!=='function')throw new Error('Penyimpanan lokal tidak dapat diakses. Tidak ada file yang dibuat.');
-          if(!window.crypto?.subtle||typeof TextEncoder==='undefined')throw new Error('Web Crypto SHA-256 tidak tersedia. Buka aplikasi melalui HTTPS atau konteks aman.');
-          const keys={state:STORAGE_KEY,reports:STAGE13_REPORTS_KEY,onboarding:'yufa_finance_onboarding_complete_v1'};
-          const raw={};
-          for(const [name,key] of Object.entries(keys))raw[name]=backend.getItem(key);
-          if(raw.state===null)throw new Error('Data utama tidak ditemukan. Backup dibatalkan.');
-          let parsedState;
-          try{parsedState=JSON.parse(raw.state);}catch(_){throw new Error('Data utama bukan JSON valid. Backup dibatalkan.');}
-          if(!_isPlainObject(parsedState)||!validateState(parsedState).isValid)throw new Error('Data utama gagal validasi skema. Backup dibatalkan.');
-          let parsedReports=[];
-          if(raw.reports!==null){try{parsedReports=JSON.parse(raw.reports);}catch(_){throw new Error('Arsip laporan bukan JSON valid. Backup dibatalkan.');}if(!Array.isArray(parsedReports)||parsedReports.some(r=>!_isPlainObject(r)||typeof r.id!=='string'))throw new Error('Struktur arsip laporan tidak valid. Backup dibatalkan.');}
-          const digest=async(value)=>{
-            if(value===null)return null;
-            const bytes=new TextEncoder().encode(value);
-            const hash=await window.crypto.subtle.digest('SHA-256',bytes);
-            return 'sha256-'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
-          };
-          const digests={};const lengths={};
-          for(const name of Object.keys(keys)){digests[name]=await digest(raw[name]);lengths[name]=raw[name]===null?0:raw[name].length;}
-          const payload={format:STAGE13_EXPORT_FORMAT,exportVersion:STAGE13_EXPORT_VERSION,exportedAt:new Date().toISOString(),createdAt:new Date().toISOString(),appVersion:APP_VERSION,schemaVersion:CURRENT_SCHEMA_VERSION,data:_deepClone(parsedState),reports:parsedReports,onboardingComplete:raw.onboarding!==null?raw.onboarding==='true':null,verified:true,integrity:{algorithm:'SHA-256',digests,lengths,counts:{wallets:parsedState.wallets.length,transactions:parsedState.transactions.length,budgets:parsedState.budgets.length,bills:parsedState.bills.length,dreams:parsedState.dreams.length,reports:parsedReports.length}}};
-          const serialized=JSON.stringify(payload,null,2);
-          const roundTrip=JSON.parse(serialized);
-          for(const name of Object.keys(keys)){
-            if(await digest(raw[name])!==roundTrip.integrity.digests[name])throw new Error('Verifikasi integritas gagal pada '+name+'. File tidak dibuat.');
-            if((raw[name]===null?0:raw[name].length)!==roundTrip.integrity.lengths[name])throw new Error('Verifikasi panjang data gagal pada '+name+'. File tidak dibuat.');
+          if (window.YUFA_AUTH_SIGNED_IN !== true || window.YUFA_CLOUD_CONNECTED !== true) {
+            throw new Error('Hubungkan akun dan pastikan cloud tersambung sebelum membuat backup terverifikasi.');
           }
-          const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-          const readable=_stage13ReadableBackupHtml(payload);const result=_stage13Download('YUFA_Finance_Verified_Backup_'+stamp+'.html',readable,'text/html;charset=utf-8');
-          if(!result.ok)throw new Error('Unduhan gagal: '+result.error);
-          setStatus('Backup terverifikasi berhasil dibuat. Simpan file di lokasi aman. Data aplikasi tidak diubah.');
-          showToast('Backup lengkap terverifikasi siap diunduh.','success');
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            throw new Error('Koneksi internet diperlukan untuk mengambil backup dari cloud.');
+          }
+          if (window.YUFA_CLOUD_SYNC_PENDING === true) {
+            throw new Error('Masih ada perubahan yang menunggu konfirmasi cloud. Tunggu sinkronisasi selesai lalu coba lagi.');
+          }
+          const revision = Number(window.YUFA_CLOUD_REVISION);
+          if (!Number.isInteger(revision) || revision < 0) {
+            throw new Error('Revisi cloud belum terverifikasi. Muat ulang data cloud lalu coba lagi.');
+          }
+          if (!window.crypto?.subtle || typeof TextEncoder === 'undefined') {
+            throw new Error('Web Crypto SHA-256 tidak tersedia. Buka aplikasi melalui HTTPS atau konteks aman.');
+          }
+          const parsedState = getState();
+          const parsedReports = _stage13ReadReports();
+          const onboardingComplete = parsedState?.ui?.onboardingCompleted === true;
+          if (!_isPlainObject(parsedState) || !validateState(parsedState).isValid) {
+            throw new Error('Snapshot cloud gagal validasi skema. Backup dibatalkan.');
+          }
+          if (!Array.isArray(parsedReports) || parsedReports.some(r => !_isPlainObject(r) || typeof r.id !== 'string')) {
+            throw new Error('Arsip laporan cloud tidak valid. Backup dibatalkan.');
+          }
+          const raw = {
+            state: JSON.stringify(parsedState),
+            reports: JSON.stringify(parsedReports),
+            onboarding: JSON.stringify(onboardingComplete)
+          };
+          const digest = async value => {
+            const bytes = new TextEncoder().encode(value);
+            const hash = await window.crypto.subtle.digest('SHA-256', bytes);
+            return {
+              digest: 'sha256-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join(''),
+              length: bytes.length
+            };
+          };
+          const integrity = {};
+          for (const name of Object.keys(raw)) integrity[name] = await digest(raw[name]);
+          const payload = {
+            format: STAGE13_EXPORT_FORMAT,
+            exportVersion: STAGE13_EXPORT_VERSION,
+            exportedAt: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
+            appVersion: APP_VERSION,
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+            data: _deepClone(parsedState),
+            reports: _deepClone(parsedReports),
+            onboardingComplete,
+            cloud: { provider: 'Supabase', revision, verifiedAt: new Date().toISOString() },
+            verified: true,
+            integrity: {
+              algorithm: 'SHA-256',
+              digests: Object.fromEntries(Object.entries(integrity).map(([name, value]) => [name, value.digest])),
+              lengths: Object.fromEntries(Object.entries(integrity).map(([name, value]) => [name, value.length])),
+              counts: {
+                wallets: parsedState.wallets.length,
+                transactions: parsedState.transactions.length,
+                budgets: parsedState.budgets.length,
+                bills: parsedState.bills.length,
+                dreams: parsedState.dreams.length,
+                reports: parsedReports.length
+              }
+            }
+          };
+          const serialized = JSON.stringify(payload, null, 2);
+          const roundTrip = JSON.parse(serialized);
+          for (const name of Object.keys(raw)) {
+            const verified = await digest(raw[name]);
+            if (verified.digest !== roundTrip.integrity.digests[name] ||
+                verified.length !== roundTrip.integrity.lengths[name]) {
+              throw new Error('Verifikasi integritas gagal pada ' + name + '. File tidak dibuat.');
+            }
+          }
+          if (window.YUFA_CLOUD_SYNC_PENDING === true ||
+              Number(window.YUFA_CLOUD_REVISION) !== revision ||
+              window.YUFA_CLOUD_CONNECTED !== true) {
+            throw new Error('Snapshot cloud berubah saat backup dibuat. Ulangi setelah sinkronisasi stabil.');
+          }
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          const readable = _stage13ReadableBackupHtml(payload);
+          const result = _stage13Download('YUFA_Finance_Verified_Backup_' + stamp + '.html', readable, 'text/html;charset=utf-8');
+          if (!result.ok) throw new Error('Unduhan gagal: ' + result.error);
+          setStatus('Backup cloud terverifikasi berhasil dibuat pada revisi ' + revision + '. Data aplikasi tidak diubah.');
+          showToast('Backup cloud terverifikasi siap diunduh.', 'success');
         } catch(error) {
-          setStatus('Backup terverifikasi dibatalkan: '+String(error?.message||error));
-          showToast('Backup terverifikasi gagal. Data aplikasi tidak diubah.','error');
+          setStatus('Backup terverifikasi dibatalkan: ' + String(error?.message || error));
+          showToast('Backup terverifikasi gagal. Data aplikasi tidak diubah.', 'error');
         } finally {if(button)button.disabled=false;}
       });
       document.getElementById('stage13-export-csv')?.addEventListener('click',()=>{
