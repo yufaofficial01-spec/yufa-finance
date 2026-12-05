@@ -56,7 +56,7 @@ test('known date/time overflow forms remain covered by the global guardrails', (
 
 test('Admin Center uses separated responsive header, action group and metrics spacing', () => {
   const panel = read('cloud/auth-panel.js');
-  assert.match(panel, /className: 'yufa-admin-layout'/);
+  assert.match(panel, /className: 'yufa-admin-layout pt-3'/);
   assert.match(panel, /className: 'yufa-admin-header flex items-center justify-between gap-3'/);
   assert.match(panel, /className: 'yufa-admin-heading'/);
   assert.match(panel, /className: 'yufa-admin-actions'/);
