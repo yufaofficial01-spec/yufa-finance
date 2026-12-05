@@ -12030,7 +12030,7 @@
         layer.classList.contains('hidden') ||
         layer.style.display === 'none' ||
         layer.getAttribute('aria-hidden') === 'true';
-      // A full-screen modal layer must be both visible and backed by a real panel.
+      // A visible empty modal layer is an invisible full-screen click shield. The layer must also be inert while hidden.
       // An inconsistent state is always closed, unlocking the app behind it.
       if ((_modalState.isOpen && (isHidden || !hasPanel)) ||
           (isVisible && (!_modalState.isOpen || !hasPanel))) {

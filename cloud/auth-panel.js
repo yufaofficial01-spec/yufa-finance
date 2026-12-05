@@ -1202,7 +1202,7 @@
         if (!ownerCanMinimize) return hideAdminTarget();
 
         target.hidden = false;
-        target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memverifikasi akun pemilik dan sesi perangkat…'));
+        target.appendChild(el('p', { className: 'text-xs text-yufa-secondary', role: 'status' }, 'Memuat YUFA Admin Center… Memverifikasi akun pemilik dan sesi perangkat.'));
         if (typeof cloud.getAdminOverview !== 'function') {
           target.replaceChildren();
           target.appendChild(el('p', { className: 'text-xs text-yufa-danger', role: 'status' }, 'Layanan Admin Center belum siap. Coba muat ulang halaman atau periksa koneksi.'));
@@ -1331,7 +1331,7 @@
           target.hidden = false;
           const errorCode = String(error && error.code || '');
           const message = errorCode === 'ADMIN_ACCESS_DENIED'
-            ? 'Akun pemilik terdeteksi, tetapi server belum mengesahkan sesi perangkat ini. Periksa kembali status akun dan perangkat.'
+            ? 'Sesi admin belum lolos verifikasi server. Periksa kembali status akun dan perangkat.'
             : errorCode === 'ADMIN_OVERVIEW_TIMEOUT'
               ? 'Admin Center melewati batas waktu respons. Periksa koneksi, lalu coba kembali.'
               : 'Admin Center belum dapat dimuat. Periksa koneksi, lalu coba kembali.';
