@@ -1942,7 +1942,7 @@
 
       // Default 'short' format follows the saved user preference.
       if(format==='short') {
-        const configuredFormat=getState()?.settings?.dateFormat || 'DD MMM YYYY';
+        const configuredFormat='DD MMM YYYY';
         return _stage13FormatDateParts(day,monthIndex,year,configuredFormat);
       }
       return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
@@ -3097,9 +3097,9 @@
         locale: 'id-ID',
         dateFormat: 'DD MMM YYYY',
         firstDayOfWeek: 1,
-        notificationsEnabled: true,
+        notificationsEnabled: false,
         soundEnabled: false,
-        hapticEnabled: true
+        hapticEnabled: false
       })
     });
 
@@ -3713,28 +3713,22 @@
         typeof rawSettings.locale === 'string' && rawSettings.locale.trim()
           ? rawSettings.locale.trim()
           : normUi.locale;
-      normSettings.dateFormat =
-        typeof rawSettings.dateFormat === 'string' && rawSettings.dateFormat.trim()
-          ? rawSettings.dateFormat.trim()
-          : defaults.settings.dateFormat;
-      normSettings.firstDayOfWeek =
-        Number.isInteger(rawSettings.firstDayOfWeek) &&
-        rawSettings.firstDayOfWeek >= 0 &&
-        rawSettings.firstDayOfWeek <= 6
-          ? rawSettings.firstDayOfWeek
-          : defaults.settings.firstDayOfWeek;
-      normSettings.notificationsEnabled =
-        typeof rawSettings.notificationsEnabled === 'boolean'
-          ? rawSettings.notificationsEnabled
-          : defaults.settings.notificationsEnabled;
-      normSettings.soundEnabled =
-        typeof rawSettings.soundEnabled === 'boolean'
-          ? rawSettings.soundEnabled
-          : defaults.settings.soundEnabled;
-      normSettings.hapticEnabled =
-        typeof rawSettings.hapticEnabled === 'boolean'
-          ? rawSettings.hapticEnabled
-          : defaults.settings.hapticEnabled;
+      // These are application-wide defaults, not per-account preferences.
+      // Device notification effects are derived only from this device's OS/browser permission.
+      const deviceNotificationsAllowed = (() => {
+        try {
+          return typeof window !== 'undefined' &&
+            'Notification' in window &&
+            window.Notification.permission === 'granted';
+        } catch (_) {
+          return false;
+        }
+      })();
+      normSettings.dateFormat = 'DD MMM YYYY';
+      normSettings.firstDayOfWeek = 1;
+      normSettings.notificationsEnabled = deviceNotificationsAllowed;
+      normSettings.soundEnabled = deviceNotificationsAllowed;
+      normSettings.hapticEnabled = deviceNotificationsAllowed;
       normalized.settings = normSettings;
 
       return normalized;
@@ -6815,7 +6809,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
                   <p class="text-xs text-yufa-secondary">Tanggal Lokal Aktif</p>
-                  <p class="mt-1 text-sm font-semibold text-yufa-primary">${escapeHTML(formatDateID(todayStr, 'full'))}</p>
+                  <p class="mt-1 text-sm font-semibold text-yufa-primary">${escapeHTML(formatDateID(todayStr))}</p>
                 </div>
                 <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
                   <p class="text-xs text-yufa-secondary">Tema Aktif (appState.ui.theme)</p>
@@ -8858,15 +8852,8 @@
           <section class="yufa-settings-section p-4">
             <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Notifikasi perangkat</strong><small class="block text-[11px] text-yufa-secondary mt-1">Izin notifikasi browser dan sistem operasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3">
             <p id="yufa-os-notification-status" class="mt-3 text-xs text-yufa-secondary" aria-live="polite">Memeriksa dukungan notifikasi…</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3"><button id="yufa-os-notification-enable" type="button" class="yufa-dashboard-action">Izinkan notifikasi</button><button id="yufa-os-notification-test" type="button" class="yufa-dashboard-action">Kirim notifikasi uji</button></div>
-            <p class="mt-2 text-[10px] text-yufa-secondary">Notifikasi aktivitas dikirim ke perangkat setelah izin diberikan saat PWA aktif. Pengiriman saat aplikasi benar-benar tertutup memerlukan layanan Web Push server.</p></div></details>
-          </section>
-          <section class="yufa-settings-section p-4">
-            <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Preferensi aplikasi</strong><small class="block text-[11px] text-yufa-secondary mt-1">Format tanggal, notifikasi, suara, dan getaran.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3">
-            <p class="text-[11px] text-yufa-secondary">Semua pilihan disimpan secara lokal.</p>
-            <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs text-yufa-secondary">Format tanggal<select id="stage13-date-format" class="yufa-field mt-1 px-3"><option value="DD MMM YYYY">28 Nov 2026</option><option value="YYYY-MM-DD">2026-11-28</option><option value="DD/MM/YYYY">28/11/2026</option></select></label><label class="text-xs text-yufa-secondary">Hari pertama minggu<select id="stage13-week-start" class="yufa-field mt-1 px-3"><option value="1">Senin</option><option value="0">Minggu</option><option value="6">Sabtu</option></select></label></div>
-            <div class="mt-3 divide-y divide-yufa-border"><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Notifikasi</strong><small class="block text-yufa-secondary">Notifikasi dalam aplikasi</small></span><input id="stage13-notifications" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Efek suara</strong><small class="block text-yufa-secondary">Audio berbeda untuk aksi</small></span><input id="stage13-sound" type="checkbox" class="accent-emerald-500 w-5 h-5"></label><label class="flex items-center justify-between py-2.5 gap-3 text-xs"><span><strong class="text-yufa-primary">Getaran</strong><small class="block text-yufa-secondary">Jika perangkat mendukung</small></span><input id="stage13-haptic" type="checkbox" class="accent-emerald-500 w-5 h-5"></label></div>
-            <button id="yufa-sound-preview" type="button" class="yufa-dashboard-action mt-3 w-full">▶ Pratinjau suara</button><p id="stage13-settings-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p></div></details>
+            <div class="mt-3"><button id="yufa-os-notification-enable" type="button" class="yufa-dashboard-action w-full">Izinkan notifikasi</button></div>
+            <p class="mt-2 text-[10px] text-yufa-secondary">Setelah izin perangkat diberikan, notifikasi agenda, notifikasi aktivitas, efek suara, dan getaran akan aktif otomatis.</p></div></details>
           </section>
           <section class="yufa-settings-section p-4"><details><summary class="flex items-center justify-between"><span><strong class="text-sm text-yufa-primary">Backup, Export & Restore</strong><small class="block text-[11px] text-yufa-secondary mt-1">Simpan atau pulihkan data finansial.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button id="stage13-export-json" class="yufa-dashboard-action" type="button">Backup lengkap (mudah dibaca)</button><button id="stage13-export-verified" class="yufa-dashboard-action" type="button">Backup lengkap terverifikasi (mudah dibaca)</button><button id="stage13-export-transfer-json" class="yufa-dashboard-action" type="button">Transfer data ke iPhone / perangkat lain (JSON)</button><button id="stage13-export-csv" class="yufa-dashboard-action" type="button">Export transaksi (CSV)</button></div><p class="mt-2 text-[10px] text-yufa-secondary">File backup menampilkan dompet, transaksi, anggaran, tagihan, dan impian dalam tabel yang mudah dibaca. Data pemulihan tersimpan di dalam file.</p><p class="mt-2 text-[10px] text-yufa-secondary"><strong>Transfer Android → iPhone:</strong> tekan tombol Transfer JSON di Android, kirim/simpan file ke iPhone (misalnya melalui iCloud Drive), lalu di iPhone pilih file tersebut melalui tombol impor di bawah. Restore akan mengganti data lokal iPhone setelah konfirmasi.</p><p id="stage13-export-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p><input id="stage13-import-file" type="file" accept=".html,.json,text/html,application/json" class="hidden"><button id="stage13-import-pick" class="yufa-dashboard-action mt-3 w-full" type="button">Pilih file backup HTML / JSON</button><div id="stage13-import-preview" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></div></div></details></section>
 
@@ -8878,49 +8865,58 @@
       // Cloud bridge: only meaningful local-document changes are synchronized.
       const osStatus = document.getElementById('yufa-os-notification-status');
       const osEnable = document.getElementById('yufa-os-notification-enable');
-      const osTest = document.getElementById('yufa-os-notification-test');
       const refreshOsNotificationStatus = () => {
-        if (!('Notification' in window)) { if(osStatus) osStatus.textContent='Browser ini tidak mendukung Web Notifications.'; if(osEnable) osEnable.disabled=true; if(osTest) osTest.disabled=true; return; }
+        if (!('Notification' in window)) {
+          if (osStatus) osStatus.textContent = 'Browser ini tidak mendukung Web Notifications. Pengaturan otomatis tetap nonaktif.';
+          if (osEnable) osEnable.disabled = true;
+          return;
+        }
         const permission = Notification.permission;
-        if(osStatus) osStatus.textContent = permission === 'granted' ? 'Izin notifikasi aktif. Tombol uji akan mengirim notifikasi melalui layanan perangkat.' : permission === 'denied' ? 'Izin ditolak. Ubah melalui pengaturan situs di browser.' : 'Izin belum diminta. Tekan Izinkan notifikasi untuk mengaktifkannya.';
-        if(osEnable) { osEnable.disabled = permission === 'granted' || permission === 'denied'; osEnable.textContent = permission === 'granted' ? 'Izin sudah aktif' : permission === 'denied' ? 'Izin ditolak di browser' : 'Izinkan notifikasi'; }
-        if(osTest) osTest.disabled = permission !== 'granted';
+        if (osStatus) {
+          osStatus.textContent = permission === 'granted'
+            ? 'Izin notifikasi aktif. Notifikasi agenda, notifikasi aplikasi, efek suara, dan getaran otomatis aktif.'
+            : permission === 'denied'
+              ? 'Izin notifikasi ditolak. Notifikasi agenda, efek suara, dan getaran otomatis nonaktif. Ubah izin melalui pengaturan situs/perangkat.'
+              : 'Izin belum diberikan. Tekan Izinkan notifikasi agar seluruh fitur notifikasi otomatis aktif.';
+        }
+        if (osEnable) {
+          osEnable.disabled = permission === 'granted' || permission === 'denied';
+          osEnable.textContent = permission === 'granted'
+            ? 'Izin sudah aktif'
+            : permission === 'denied'
+              ? 'Izin ditolak di perangkat'
+              : 'Izinkan notifikasi';
+        }
+      };
+      const syncDeviceNotificationPreferences = (permission) => {
+        const enabled = permission === 'granted';
+        const updated = updateState(prev => ({
+          ...prev,
+          settings: {
+            ...(prev.settings || {}),
+            dateFormat: 'DD MMM YYYY',
+            firstDayOfWeek: 1,
+            notificationsEnabled: enabled,
+            soundEnabled: enabled,
+            hapticEnabled: enabled
+          }
+        }), { persist: true, immediate: true, reason: 'device-notification-permission' });
+        if (enabled) window.dispatchEvent(new Event('yufa:notification-permission-granted'));
+        return updated;
       };
       osEnable?.addEventListener('click', async () => {
         if (!('Notification' in window)) return refreshOsNotificationStatus();
-        try { const permission=await Notification.requestPermission(); if(permission==='granted')showToast('Izin notifikasi perangkat berhasil diaktifkan.','success'); else showToast(permission==='denied'?'Izin notifikasi ditolak pada pengaturan browser.':'Permintaan izin notifikasi belum disetujui.','warning'); } catch (_) { showToast('Browser gagal meminta izin notifikasi.','error'); }
+        try {
+          const permission = await Notification.requestPermission();
+          syncDeviceNotificationPreferences(permission);
+          if (permission === 'granted') showToast('Izin notifikasi aktif. Notifikasi agenda, efek suara, dan getaran diaktifkan otomatis.', 'success');
+          else showToast(permission === 'denied' ? 'Izin notifikasi ditolak. Fitur otomatis tetap nonaktif.' : 'Permintaan izin notifikasi belum disetujui.', 'warning');
+        } catch (_) {
+          showToast('Browser gagal meminta izin notifikasi.', 'error');
+        }
         refreshOsNotificationStatus();
       });
-      osTest?.addEventListener('click', () => {
-        if (!('Notification' in window) || Notification.permission !== 'granted') return refreshOsNotificationStatus();
-        const options={body:'Notifikasi perangkat YUFA Finance berhasil diuji.',tag:'yufa-test-notification',icon:'./icons/yufa-icon-192.png',badge:'./icons/yufa-icon-192.png'};
-        const show=async()=>{try{if('serviceWorker' in navigator){const registration=await navigator.serviceWorker.ready;if(registration?.showNotification){await registration.showNotification('YUFA Finance',options);showToast('Notifikasi uji berhasil dikirim ke perangkat.','success');return;}}if(typeof Notification==='function'){new Notification('YUFA Finance',options);showToast('Notifikasi uji berhasil dikirim ke browser.','success');return;}throw new Error('API notifikasi tidak tersedia');}catch(error){showToast('Notifikasi tidak dapat ditampilkan: '+String(error?.message||error),'error');}};show();
-      });
       refreshOsNotificationStatus();
-      const settingsPrefs = state.settings || {};
-      const dateFormat = document.getElementById('stage13-date-format');
-      const weekStart = document.getElementById('stage13-week-start');
-      const notifications = document.getElementById('stage13-notifications');
-      const sound = document.getElementById('stage13-sound');
-      const haptic = document.getElementById('stage13-haptic');
-      if(dateFormat) dateFormat.value=settingsPrefs.dateFormat || 'DD MMM YYYY';
-      if(weekStart) weekStart.value=String(Number.isInteger(settingsPrefs.firstDayOfWeek)?settingsPrefs.firstDayOfWeek:1);
-      if(notifications) notifications.checked=settingsPrefs.notificationsEnabled!==false;
-      if(sound) sound.checked=settingsPrefs.soundEnabled===true;
-      if(haptic) haptic.checked=settingsPrefs.hapticEnabled!==false;
-      const persistPrefs=(event)=>{
-        const openSections=Array.from(document.querySelectorAll('#app-main .yufa-settings-section details')).map((d,i)=>d.open?i:-1).filter(i=>i>=0);
-        const values={dateFormat:dateFormat?.value||'DD MMM YYYY',firstDayOfWeek:Number(weekStart?.value||1),
-          notificationsEnabled:!!notifications?.checked,soundEnabled:!!sound?.checked,hapticEnabled:!!haptic?.checked};
-        const updated=updateState(prev=>({...prev,settings:{...(prev.settings||{}),...values}}),
-          {persist:true,immediate:true,reason:'stage13-settings'});
-        const status=document.getElementById('stage13-settings-status');
-        if(status)status.textContent=updated?'Preferensi tersimpan.':'Gagal menyimpan preferensi.';
-        if(updated){const details=Array.from(document.querySelectorAll('#app-main .yufa-settings-section details'));openSections.forEach(i=>{if(details[i])details[i].open=true;});}
-        if(updated && event?.target===sound && sound?.checked){const played=_yufaPlaySound('success',true);if(!played&&status)status.textContent='Preferensi tersimpan. Browser tidak mendukung audio Web Audio.';triggerHapticFeedback('success');}
-        if(updated && event?.target===haptic && haptic?.checked)triggerHapticFeedback('success');
-      };
-      [dateFormat,weekStart,notifications,sound,haptic].forEach(el=>el?.addEventListener('change',persistPrefs));
       document.getElementById('stage13-export-transfer-json')?.addEventListener('click',()=>{
         const built=_stage13BuildBackup(getState());
         const status=document.getElementById('stage13-export-status');
@@ -9066,7 +9062,6 @@
       });
       document.getElementById('stage13-run-tests')?.addEventListener('click',()=>renderStage13TestReport(runStage13AutomatedTests()));
       document.getElementById('stage14-run-tests')?.addEventListener('click',()=>renderStage14TestReport(runStage14AutomatedTests()));
-      document.getElementById('yufa-sound-preview')?.addEventListener('click',()=>_yufaPlaySound('success',true));
       window.YufaCloudAccount?.mountAccountTools?.(document.getElementById('yufa-settings-cloud-tools'));
       window.YufaCloudAccount?.mountAdminTools?.(document.getElementById('yufa-admin-section'));
       const accountStatus = document.getElementById('yufa-settings-account-status');
