@@ -14,7 +14,6 @@ const html = read('index.html');
 const pagesBuild = read('scripts/build-pages.sh');
 const pagesDeploy = read('.github/workflows/deploy-pages-fallback.yml');
 const pagesSmoke = read('.github/workflows/pages-production-smoke.yml');
-const duplicate = read('YUFA_Finance.html');
 const baselineMigration = read('supabase/migrations/20261203101055_agenda_web_push_persistence.sql');
 const migration = read('supabase/migrations/20261203120000_yufa_web_push_agenda_reminders.sql');
 const securityMigration = read('supabase/migrations/20261203130000_yufa_device_session_revocation.sql');
@@ -23,10 +22,10 @@ const activitySummaryMigration = read('supabase/migrations/20261205000200_yufa_a
 const edge = read('supabase/functions/agenda-push-dispatch/index.ts');
 const edgeConfig = read('supabase/functions/agenda-push-dispatch/deno.json');
 
-assert.equal(html, duplicate, 'published HTML entry copies must stay identical');
+assert.equal(fs.existsSync(path.join(root, 'YUFA_Finance.html')), false, 'duplicate HTML entrypoint must not exist');
 assert.match(sw, /addEventListener\('push'/);
 assert.match(sw, /showNotification\(String\(payload\.title/);
-assert.match(sw, /yufa-finance-shell-v52/);
+assert.match(sw, /yufa-finance-shell-v53/);
 assert.match(adapter, /async function getPushSubscriptionStatus/);
 assert.match(adapter, /\.select\('is_active'\)[\s\S]*?\.eq\('device_id', device\.device_id\)[\s\S]*?\.eq\('endpoint_hash', endpointHash\)/);
 assert.match(adapter, /cros\|chrome os/);
