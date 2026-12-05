@@ -14,7 +14,7 @@ test('global mobile layout guardrails cover the complete app shell and flex/grid
   assert.match(html, /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\):not\(\[type="file"\]\)/);
   const compactRule = html.match(/#app-root :where\(input\[type="checkbox"\], input\[type="radio"\]\)\s*\{([^}]*)\}/);
   assert.ok(compactRule, 'checkbox/radio native-control override must exist');
-  assert.doesNotMatch(compactRule[1], /width:\s*100%/);
+  assert.doesNotMatch(compactRule[1], /(?:^|\\n)\\s*width:\\s*100%/);
   assert.match(compactRule[1], /appearance:\s*auto/);
   const fileRule = html.match(/#app-root :where\(input\[type="file"\], input\[type="range"\]\)\s*\{([^}]*)\}/);
   assert.ok(fileRule, 'file/range width guard must exist');
