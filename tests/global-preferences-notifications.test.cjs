@@ -26,6 +26,8 @@ test('device permission automatically controls notification, sound, and vibratio
   assert.match(html, /normSettings\.hapticEnabled = deviceNotificationsAllowed/);
   assert.match(html, /syncDeviceNotificationPreferences/);
   assert.match(html, /new Event\('yufa:notification-permission-granted'\)/);
+  assert.match(html, /window\.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES = syncDeviceNotificationPreferences/);
+  assert.match(authPanel, /view\.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES\(permission\)/);
 });
 
 test('obsolete preference form and test notification control are removed', () => {
