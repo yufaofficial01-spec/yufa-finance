@@ -754,7 +754,6 @@
     /* Keep native compact controls native; constrain their width without making them full-width. */
     #app-root :where(input[type="checkbox"], input[type="radio"]) {
       box-sizing: border-box;
-      width: auto;
       max-width: 100%;
       min-width: 0;
       -webkit-appearance: auto;
@@ -875,13 +874,14 @@
     }
 
     @supports (-webkit-touch-callout: none) {
-      #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+      #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
         font-size: 16px;
         -webkit-appearance: none;
         appearance: none;
       }
       #app-root input::-webkit-date-and-time-value {
         min-width: 0;
+        max-width: 100%;
         text-align: left;
       }
     }
