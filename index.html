@@ -8907,6 +8907,7 @@
           const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
           if (!_stage13WriteReports(document.reports, { cloudRestore: true })) return false;
+          _yufaCloudSnapshotReady = true;
           return true;
         }
       };
@@ -11818,17 +11819,24 @@
      */
     let _yufaAppInitializedAfterGate = false;
     let _yufaCoreInitialized = false;
+    let _yufaCloudSnapshotReady = false;
     let _yufaPendingSignedIn = false;
     let _yufaAuthMountStarted = false;
 
     function enterYufaApp() {
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
-      // Reveal the authenticated shell immediately; optional post-login jobs
-      // must never replace a successfully rendered page with a blank screen.
-      if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; gate.setAttribute('aria-hidden', 'true'); }
-      if (shell) { shell.classList.remove('hidden'); shell.style.display = 'flex'; shell.setAttribute('aria-hidden', 'false'); }
+      // Cloud authorization, a verified cloud snapshot, and core readiness are
+      // all mandatory. Never reveal a financial screen from an empty/device state.
       if (!_yufaCoreInitialized) { _yufaPendingSignedIn = true; return false; }
+      if (window.YUFA_AUTH_SIGNED_IN !== true ||
+          window.YUFA_CLOUD_CONNECTED !== true ||
+          _yufaCloudSnapshotReady !== true) {
+        _yufaPendingSignedIn = false;
+        if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
+        if (shell) { shell.classList.add('hidden'); shell.style.display = 'none'; shell.setAttribute('aria-hidden', 'true'); }
+        return false;
+      }
 
       if (!_yufaAppInitializedAfterGate) {
         const main = document.getElementById('app-main');
@@ -11875,6 +11883,8 @@
       // financial snapshot in this page's memory.
       appState = createDefaultState();
       _stage13CloudReportsCache = [];
+      _yufaCloudSnapshotReady = false;
+      _yufaAppInitializedAfterGate = false;
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
       if (gate) { gate.classList.remove('hidden'); gate.style.display = ''; gate.setAttribute('aria-hidden', 'false'); }
