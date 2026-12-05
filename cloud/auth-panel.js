@@ -1149,6 +1149,20 @@
         pushSection.appendChild(pushButton);
         pushSection.appendChild(pushStatus);
         target.appendChild(pushSection);
+        const autoActivatePush = () => {
+          if (!pushAvailable || !vapidPublicKey || !view.Notification ||
+              view.Notification.permission !== 'granted' || pushButton.disabled) return false;
+          setPushTimer(() => {
+            if (pushButton.isConnected && !pushButton.disabled) pushButton.click();
+          }, 0);
+          return true;
+        };
+        // Existing device permission is sufficient: register this device for agenda Push automatically.
+        if (view.Notification && view.Notification.permission === 'granted') {
+          autoActivatePush();
+        } else if (typeof view.addEventListener === 'function') {
+          view.addEventListener('yufa:notification-permission-granted', autoActivatePush, { once: true });
+        }
         loadDeviceHistory();
         syncArea.hidden = !sessionActive || recoveryPending;
         syncStatus.hidden = !sessionActive || recoveryPending;
