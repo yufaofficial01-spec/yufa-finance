@@ -8894,8 +8894,13 @@
           return () => { unsubscribeState(); window.removeEventListener('yufa:reports-changed', reportsChanged); };
         },
         replaceLocalDocument: (document) => {
-          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports)) return false;
-          const restored = setState(document.state, { persist: true, immediate: true, force: true, reason: 'cloud-restore' });
+          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports) ||
+              typeof document.onboardingComplete !== 'boolean') return false;
+          const cloudState = {
+            ...document.state,
+            ui: { ...(document.state.ui || {}), onboardingCompleted: document.onboardingComplete }
+          };
+          const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
           if (!_stage13WriteReports(document.reports)) return false;
           return true;
