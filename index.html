@@ -8572,15 +8572,19 @@
     }
     function _stage13Restore(parsed) {
       if (!parsed?.ok || !_isPlainObject(parsed.state)) return { ok:false, errors:parsed?.errors || ['Import tidak valid.'] };
-      const validation = validateState(parsed.state);
+      const candidate = _deepClone(parsed.state);
+      if (typeof parsed.onboardingComplete === 'boolean') {
+        candidate.ui = { ...(candidate.ui || {}), onboardingCompleted: parsed.onboardingComplete };
+      }
+      const validation = validateState(candidate);
       if (!validation.isValid) return { ok:false, errors:validation.errors };
-      // Persist validated candidate first. If storage fails, the active state stays untouched.
-      const persisted = saveState(parsed.state,{force:true,silent:true,commitToAppState:false});
-      if (!persisted?.ok) return { ok:false, errors:['Restore gagal menyimpan backup ke LocalStorage: '+String(persisted?.error||persisted?.code||'unknown error')] };
-      const committed = setState(parsed.state,{persist:false,immediate:true,reason:'stage13-restore'});
-      if (!committed) return { ok:false, errors:['Restore ditolak oleh state manager setelah validasi.'] };
-      try { if(Array.isArray(parsed.reports)) _stage13WriteReports(parsed.reports); else localStorage.removeItem(STAGE13_REPORTS_KEY); } catch(e) {}
-      try { if(typeof parsed.onboardingComplete==='boolean') localStorage.setItem('yufa_finance_onboarding_complete_v1',parsed.onboardingComplete?'true':'false'); } catch(e) {}
+      // Imported backup is applied to memory, then the authenticated cloud sync
+      // pipeline writes it to the account's single authoritative cloud snapshot.
+      const committed = setState(candidate,{persist:false,immediate:true,reason:'stage13-restore'});
+      if (!committed) return { ok:false, errors:['Restore ditolak. Pastikan akun aktif dan koneksi internet tersedia.'] };
+      if (!_stage13WriteReports(Array.isArray(parsed.reports) ? parsed.reports : [])) {
+        return { ok:false, errors:['Arsip laporan belum dapat diterapkan. Periksa koneksi internet.'] };
+      }
       return { ok:true,state:committed };
     }
 
@@ -8757,7 +8761,7 @@
       window.dispatchEvent(new CustomEvent('yufa:reports-changed'));
       return true;
     }
-    function _stage13DateOnly(date)    function _stage13DateOnly(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+    function _stage13DateOnly(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
     function _stage13ShiftDays(date,n){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()+n);return d;}
     function _stage13PeriodDefs(now=new Date()){
       const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
