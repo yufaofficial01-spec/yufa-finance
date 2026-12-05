@@ -1,10 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "yufa-finance",
+  "account_id": "bb6e757d8d59eb9e54475a7243de9e2d",
+  "keep_vars": true,
   "main": "./worker.js",
   "compatibility_date": "2026-11-29",
   "workers_dev": false,
   "previews": {},
+  "durable_objects": {
+    "bindings": [
+      { "name": "AGENDA_REMINDER_CLOCK", "class_name": "AgendaReminderClock" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AgendaReminderClock"] }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

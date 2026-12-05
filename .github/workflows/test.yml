@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   test:
@@ -38,11 +39,13 @@ jobs:
       - name: Set up Wrangler for Worker validation
         run: npm install --global wrangler@4
       - name: Build Cloudflare Worker without deployment
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          cp index.html dist/index.html
-          wrangler deploy --dry-run --outdir /tmp/yufa-wrangler-dry-run --config wrangler.jsonc
+          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
+          wrangler deploy --dry-run --outdir /tmp/yufa-wrangler-dry-run --config wrangler.worker.jsonc
       - name: Package verified source
         run: |
           mkdir -p dist
@@ -53,6 +56,26 @@ jobs:
           name: YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
           if-no-files-found: error
+
+  publish-required-status:
+    needs: test
+    if: needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish the successful required commit status
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.payload.pull_request?.head?.sha || context.sha,
+              state: 'success',
+              context: 'test',
+              description: 'Application tests, Deno checks, and Wrangler dry-run passed.'
+            });
 
   deploy-production:
     needs: test
@@ -118,6 +141,30 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy agenda-push-dispatch --remote=hepnfyfyxjytwvwmwbqo --no-verify-jwt --yes
+      - name: Build production Worker assets
+        env:
+          YUFA_VAPID_PUBLIC_KEY: ${{ secrets.YUFA_VAPID_PUBLIC_KEY }}
+        run: |
+          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
+      - name: Set up Wrangler for production deployment
+        run: npm install --global wrangler@4
+      - name: Deploy Cloudflare Worker and minute-boundary Durable Object
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        run: wrangler deploy --config wrangler.worker.jsonc --keep-vars
+      - name: Verify the Durable Object binding is deployed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
+        shell: bash
+        run: |
+          set -euo pipefail
+          settings=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/yufa-finance/settings")
+          printf '%s' "$settings" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const bindings=x.result?.bindings||[];if(!x.success||!bindings.some(v=>v.name==="AGENDA_REMINDER_CLOCK"&&v.type==="durable_object_namespace")){console.error("Minute-boundary Durable Object binding is not active.");process.exit(1)}console.log("Minute-boundary Durable Object binding verified.")})'
       - name: Verify the internal notification Cron remains active
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
