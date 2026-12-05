@@ -53,7 +53,7 @@ test('investment valuation never falls back to external quotes and uses purchase
     getTodayDateString: () => '2026-12-01',
     Date
   };
-  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets: [{id:'gold',name:'Emas',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:2000000}],
     investmentQuotes:{gold:{priceIdrPerGram:9999999,updatedAt:new Date().toISOString()},silver:{priceIdrPerGram:9999999,updatedAt:new Date().toISOString()}},
@@ -139,7 +139,7 @@ test('manual current price calculates valuation and profit or loss with purity a
     getTodayDateString: () => '2026-12-01',
     Date
   };
-  vm.runInNewContext(source + '\\nthis.calculateNetWorth = calculateNetWorth;', context);
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
   const state = {
     wallets:[{id:'silver',name:'Perak 925',type:'investment',investmentMetal:'silver',investmentGrams:10,investmentPurity:925,investmentBuyPricePerGram:40000,investmentManualPricePerGram:50000,investmentManualPriceUpdatedAt:new Date().toISOString()}],
     investmentQuotes:{gold:{priceIdrPerGram:1,sources:['external']},silver:{priceIdrPerGram:1,sources:['external']},products:[]},
@@ -160,7 +160,7 @@ test('investment page is an account asset inventory without live market prices o
   const end = html.indexOf('    async function confirmDeleteWallet(', start);
   assert.ok(start >= 0 && end > start, 'inventory-only investment renderer exists');
   const page = html.slice(start, end);
-  assert.match(page, /Daftar aset investasi yang tercatat pada akun ini/);
+  assert.match(page, /Catat aset dan perbarui harga beli maupun harga sekarang secara manual/);
   assert.match(page, /renderGroup\('Emas', gold, 'gold'\)/);
   assert.match(page, /renderGroup\('Perak', silver, 'silver'\)/);
   assert.match(page, /data-investment-add/);
