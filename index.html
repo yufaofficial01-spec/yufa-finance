@@ -11884,12 +11884,15 @@
       catch (error) { failures.push('event-listeners'); console.error('[YUFA Finance] Event listener startup failed:', error); }
 
       try {
-        const loaded = loadState();
-        if (!loaded || !loaded.state) throw new Error('Local state hydration returned no usable state.');
-        applyTheme(loaded.state.ui && loaded.state.ui.theme);
+        // Financial data is cloud-authoritative. Start with an empty in-memory
+        // shell only; the authenticated cloud hydration gate replaces it before
+        // enterYufaApp() can reveal the financial UI. Never read device finance data here.
+        appState = createDefaultState();
+        _stage13CloudReportsCache = [];
+        applyTheme(appState.ui && appState.ui.theme);
       } catch (error) {
-        failures.push('local-state');
-        console.error('[YUFA Finance] Local state hydration failed; preserving existing storage:', error);
+        failures.push('memory-state');
+        console.error('[YUFA Finance] In-memory shell initialization failed:', error);
       }
 
       try { verifyFoundationRuntime(); }
