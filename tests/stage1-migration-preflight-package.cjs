@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'..');const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),moduleText=fs.readFileSync(path.join(root,'storage/migration-preflight.js'),'utf8');
 assert.match(html,/const STORAGE_KEY = 'yufa_finance_state_v1'/);
 assert.match(html,/const STAGE13_REPORTS_KEY='yufa_finance_reports_v1'/);
-assert.match(html,/yufa_finance_onboarding_complete_v1/);
+assert.doesNotMatch(html,/yufa_finance_onboarding_complete_v1/,'active entrypoint must not read device onboarding storage');
 assert.match(moduleText,/yufa_finance_state_v1/);assert.match(moduleText,/yufa_finance_reports_v1/);assert.match(moduleText,/yufa_finance_onboarding_complete_v1/);
 assert.match(moduleText,/storage\.getItem/);assert.doesNotMatch(moduleText,/storage\.(setItem|removeItem|clear)\s*\(/);
 assert.match(moduleText,/PREFLIGHT_READY_ONLY/);assert.match(moduleText,/TARGET_NOT_EMPTY/);
