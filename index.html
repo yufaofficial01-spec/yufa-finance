@@ -771,7 +771,12 @@
 
     #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
       min-inline-size: 0;
+      min-height: 44px;
+      padding-block: 0;
       padding-inline: .75rem;
+      font-family: inherit;
+      font-weight: 400;
+      line-height: inherit;
       text-align: left;
     }
 
@@ -875,14 +880,37 @@
 
     @supports (-webkit-touch-callout: none) {
       #app-root :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
-        font-size: 16px;
+        font-family: inherit !important;
+        font-size: inherit !important;
+        font-weight: 400 !important;
+        line-height: inherit !important;
+        letter-spacing: normal;
+        -webkit-text-size-adjust: 100%;
         -webkit-appearance: none;
         appearance: none;
       }
       #app-root input::-webkit-date-and-time-value {
+        display: inline-flex;
+        align-items: center;
         min-width: 0;
         max-width: 100%;
+        min-height: 1em;
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 400;
+        line-height: inherit;
         text-align: left;
+      }
+      #app-root input::-webkit-datetime-edit,
+      #app-root input::-webkit-datetime-edit-fields-wrapper {
+        display: inline-flex;
+        align-items: center;
+        min-width: 0;
+        padding: 0;
+        font: inherit;
+        font-weight: 400;
       }
     }
 
@@ -995,7 +1023,8 @@
     <div
       id="modal-layer"
       class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      style="background-color: var(--yufa-overlay);"
+      hidden
+      style="display: none; pointer-events: none; background-color: var(--yufa-overlay);"
       role="dialog"
       aria-modal="true"
       aria-hidden="true"
@@ -2955,6 +2984,10 @@
       layer.className = isSheet
         ? 'fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4'
         : 'fixed inset-0 z-40 flex items-center justify-center p-4';
+      layer.hidden = false;
+      layer.removeAttribute('hidden');
+      layer.style.display = 'flex';
+      layer.style.pointerEvents = 'auto';
 
       const panelRounding = isSheet
         ? 'rounded-t-2xl sm:rounded-2xl max-h-[90dvh]'
@@ -3060,9 +3093,13 @@
 
       if (layer) {
         layer.classList.add('hidden');
+        layer.hidden = true;
+        layer.setAttribute('hidden', '');
+        layer.style.display = 'none';
+        layer.style.pointerEvents = 'none';
         layer.setAttribute('aria-hidden', 'true');
         layer.removeAttribute('aria-labelledby');
-        layer.innerHTML = '';
+        layer.replaceChildren();
       }
 
       _unlockBackgroundForModal();
@@ -8054,7 +8091,7 @@
         const wallet=getState().wallets.find(w=>String(w.id)===String(d.walletId));
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2">
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
-          <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date||'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
+          <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
           <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}</p>
           ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
@@ -8135,7 +8172,7 @@
       const invalid=chosen.map((d,i)=>({d,i,errors:validateSmartPasteDraft(d)})).filter(x=>x.errors.length);
       if(invalid.length){const msg=invalid.map(x=>`${x.i+1}. ${x.d.note||'Tanpa deskripsi'}: ${x.errors.join(' ')}`).join('\n');const out=document.getElementById('stage12-save-result');if(out)out.textContent=msg;return showToast('Ada draft terpilih yang belum valid.','error');}
       const summary=getSmartPasteSummary(_smartPasteDrafts);
-      const recap=chosen.map((d,i)=>`${i+1}. ${d.date} — ${d.note} — ${formatRupiah(d.amount)}`).join('\n');
+      const recap=chosen.map((d,i)=>`${i+1}. ${formatDateID(d.date)} — ${d.note} — ${formatRupiah(d.amount)}`).join('\n');
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
@@ -8847,10 +8884,13 @@
     }
     function _stage13ReportHtml(report){
       const m=report.metrics||{};const money=n=>formatRupiah(Number(n||0));
+      const reportStartLabel=report.start?formatDateID(report.start):'—';
+      const reportEndLabel=report.end?formatDateID(report.end):'—';
+      const reportCreatedLabel=report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
       const categoryRows=(m.topCategories||[]).map(c=>`<tr><td>${escapeHTML(c.category)}</td><td class="right">${escapeHTML(money(c.amount))}</td></tr>`).join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori.</td></tr>';
       const suggestions=(report.suggestions||[]).map(x=>`<li>${escapeHTML(x)}</li>`).join('');
-      const transactionRows=(report.transactionSnapshot||[]).map(tx=>`<tr><td>${escapeHTML(tx.date||'')}</td><td>${escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')}</td><td>${escapeHTML(tx.category||'')}</td><td>${escapeHTML(tx.description||'')}</td><td>${escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)}</td><td class="right">${escapeHTML(money(tx.amount))}</td><td class="right">${tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—'}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
-      return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YUFA Finance — ${escapeHTML(report.label)} ${escapeHTML(report.start)}–${escapeHTML(report.end)}</title><style>body{font:15px system-ui,-apple-system,sans-serif;color:#15202b;margin:32px auto;max-width:1000px;padding:0 18px}header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}h1{margin:0;color:#15803d}h2{margin-top:26px;font-size:18px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.card{border:1px solid #d1d5db;border-radius:12px;padding:14px}.label{font-size:12px;color:#64748b}.value{font-size:21px;font-weight:800;margin-top:5px}.positive{color:#15803d}.negative{color:#b91c1c}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.right{text-align:right;white-space:nowrap}li{margin:8px 0}.muted{color:#64748b;font-size:12px}@media print{body{margin:0;max-width:none}.noprint{display:none}tr{break-inside:avoid}}</style></head><body><header><h1>YUFA FINANCE</h1><div>Financial Review · ${escapeHTML(report.label)}</div><p>${escapeHTML(report.start)} — ${escapeHTML(report.end)}</p></header><div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">${escapeHTML(money(m.income))}</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">${escapeHTML(money(m.expense))}</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value ${m.net>=0?'positive':'negative'}">${escapeHTML(money(m.net))}</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">${m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%')}</div></div></div><h2>Ringkasan</h2><p>${escapeHTML(report.assessment||'')}</p><p class="muted">${m.transactionCount||0} transaksi · ${m.incomeCount||0} pemasukan · ${m.expenseCount||0} pengeluaran</p><h2>Kategori Pengeluaran Terbesar</h2><table><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>Rincian Seluruh Aktivitas Keuangan</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th><th class="right">Biaya admin</th></tr></thead><tbody>${transactionRows}</tbody></table>${report.comparison?`<h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: ${escapeHTML(money(report.comparison.income))} · Pengeluaran: ${escapeHTML(money(report.comparison.expense))} · Surplus: ${escapeHTML(money(report.comparison.net))}</p>`:'<h2>Perbandingan</h2><p>Rentang tanggal manual tidak dibandingkan dengan periode lain.</p>'}<h2>Rekomendasi</h2><ul>${suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>'}</ul><p class="muted">Dibuat otomatis oleh YUFA Finance pada ${escapeHTML(report.createdAt||'')} · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p><button class="noprint" onclick="window.print()">Cetak / Simpan PDF</button></body></html>`;
+      const transactionRows=(report.transactionSnapshot||[]).map(tx=>`<tr><td>${escapeHTML(tx.date?formatDateID(tx.date):'')}</td><td>${escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')}</td><td>${escapeHTML(tx.category||'')}</td><td>${escapeHTML(tx.description||'')}</td><td>${escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)}</td><td class="right">${escapeHTML(money(tx.amount))}</td><td class="right">${tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—'}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
+      return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YUFA Finance — ${escapeHTML(report.label)} ${escapeHTML(reportStartLabel)}–${escapeHTML(reportEndLabel)}</title><style>body{font:15px system-ui,-apple-system,sans-serif;color:#15202b;margin:32px auto;max-width:1000px;padding:0 18px}header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}h1{margin:0;color:#15803d}h2{margin-top:26px;font-size:18px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.card{border:1px solid #d1d5db;border-radius:12px;padding:14px}.label{font-size:12px;color:#64748b}.value{font-size:21px;font-weight:800;margin-top:5px}.positive{color:#15803d}.negative{color:#b91c1c}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.right{text-align:right;white-space:nowrap}li{margin:8px 0}.muted{color:#64748b;font-size:12px}@media print{body{margin:0;max-width:none}.noprint{display:none}tr{break-inside:avoid}}</style></head><body><header><h1>YUFA FINANCE</h1><div>Financial Review · ${escapeHTML(report.label)}</div><p>${escapeHTML(reportStartLabel)} — ${escapeHTML(reportEndLabel)}</p></header><div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">${escapeHTML(money(m.income))}</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">${escapeHTML(money(m.expense))}</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value ${m.net>=0?'positive':'negative'}">${escapeHTML(money(m.net))}</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">${m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%')}</div></div></div><h2>Ringkasan</h2><p>${escapeHTML(report.assessment||'')}</p><p class="muted">${m.transactionCount||0} transaksi · ${m.incomeCount||0} pemasukan · ${m.expenseCount||0} pengeluaran</p><h2>Kategori Pengeluaran Terbesar</h2><table><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>Rincian Seluruh Aktivitas Keuangan</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th><th class="right">Biaya admin</th></tr></thead><tbody>${transactionRows}</tbody></table>${report.comparison?`<h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: ${escapeHTML(money(report.comparison.income))} · Pengeluaran: ${escapeHTML(money(report.comparison.expense))} · Surplus: ${escapeHTML(money(report.comparison.net))}</p>`:'<h2>Perbandingan</h2><p>Rentang tanggal manual tidak dibandingkan dengan periode lain.</p>'}<h2>Rekomendasi</h2><ul>${suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>'}</ul><p class="muted">Dibuat otomatis oleh YUFA Finance pada ${escapeHTML(reportCreatedLabel)} · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p><button class="noprint" onclick="window.print()">Cetak / Simpan PDF</button></body></html>`;
     }
     function _stage13ReportCsv(report){
       const cols=['id','date','type','amount','adminFee','category','walletName','toWalletName','description','status'];const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>cols.map(k=>tx[k]??''))];return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
@@ -8928,6 +8968,7 @@
           <section class="rounded-2xl p-4 bg-gradient-to-br from-yufa-emerald-soft to-yufa-elevated border border-yufa-emerald/20">
             <p class="text-xs text-yufa-secondary">Pusat fitur</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Semua Menu</h2><p class="mt-1 text-xs text-yufa-secondary">Pilih fitur yang ingin dibuka.</p>
           </section>
+          <section id="yufa-admin-menu-section" class="yufa-settings-section p-4" aria-label="Area khusus administrator" hidden></section>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <button type="button" class="yufa-menu-tile" data-yufa-menu="wallets"><span class="text-2xl">👛</span><strong class="text-sm text-yufa-primary">Dompet</strong><span class="text-[10px] text-yufa-secondary">Saldo & rekening</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="dreams"><span class="text-2xl">🌱</span><strong class="text-sm text-yufa-primary">Impian</strong><span class="text-[10px] text-yufa-secondary">Target keuangan</span></button>
@@ -8952,6 +8993,8 @@
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
       }));
+      // Only the verified owner receives this section; server RPC authorizes the data.
+      window.YufaCloudAccount?.mountAdminTools?.(document.getElementById('yufa-admin-menu-section'));
     }
 
 
@@ -9061,7 +9104,13 @@
       };
       const syncDeviceNotificationPreferences = (permission) => {
         const enabled = permission === 'granted';
-        const updated = updateState(prev => ({
+        const currentSettings = getState()?.settings || {};
+        const changed = currentSettings.dateFormat !== 'DD MMM YYYY' ||
+          currentSettings.firstDayOfWeek !== 1 ||
+          currentSettings.notificationsEnabled !== enabled ||
+          currentSettings.soundEnabled !== enabled ||
+          currentSettings.hapticEnabled !== enabled;
+        const updated = changed ? updateState(prev => ({
           ...prev,
           settings: {
             ...(prev.settings || {}),
@@ -9071,12 +9120,38 @@
             soundEnabled: enabled,
             hapticEnabled: enabled
           }
-        }), { persist: true, immediate: true, reason: 'device-notification-permission' });
+        }), { persist: true, immediate: true, reason: 'device-notification-permission' }) : true;
         if (enabled) window.dispatchEvent(new Event('yufa:notification-permission-granted'));
         return updated;
       };
       // Shared with the account panel so every permission-grant entry point updates the same device flags.
       window.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES = syncDeviceNotificationPreferences;
+      window.YUFA_REFRESH_DEVICE_NOTIFICATION_STATUS = refreshOsNotificationStatus;
+      if (!window.YUFA_DEVICE_NOTIFICATION_PERMISSION_WATCHER) {
+        const resyncDevicePermission = () => {
+          let permission = 'default';
+          try { if ('Notification' in window) permission = window.Notification.permission; } catch (_) {}
+          window.YUFA_SYNC_DEVICE_NOTIFICATION_PREFERENCES?.(permission);
+          window.YUFA_REFRESH_DEVICE_NOTIFICATION_STATUS?.();
+        };
+        window.addEventListener('focus', resyncDevicePermission, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) resyncDevicePermission();
+        });
+        try {
+          if (navigator.permissions?.query) {
+            navigator.permissions.query({ name: 'notifications' }).then(permissionStatus => {
+              const onPermissionChange = () => resyncDevicePermission();
+              if (typeof permissionStatus.addEventListener === 'function') {
+                permissionStatus.addEventListener('change', onPermissionChange);
+              } else {
+                permissionStatus.onchange = onPermissionChange;
+              }
+            }).catch(() => {});
+          }
+        } catch (_) {}
+        window.YUFA_DEVICE_NOTIFICATION_PERMISSION_WATCHER = true;
+      }
       osEnable?.addEventListener('click', async () => {
         if (!('Notification' in window)) return refreshOsNotificationStatus();
         try {
@@ -10412,6 +10487,7 @@
        ======================================================================= */
 
     let _coreHandlersInitialized = false;
+    let _yufaNavigationDelegationBound = false;
 
     /**
      * Memeriksa kesiapan library eksternal (Tailwind & Chart.js) saat shell dimuat.
@@ -10582,27 +10658,47 @@
 
     function setupEventListeners() {
       if (_coreHandlersInitialized) return;
+
+      // Attach primary navigation before optional setup. A stale modal recovery
+      // or other non-critical initializer must never disable the tab controls.
+      if (!_yufaNavigationDelegationBound) {
+        document.addEventListener('click', (event) => {
+          const navButton = event.target?.closest?.('#app-bottom-nav [data-nav-page]');
+          if (!navButton || navButton.disabled || navButton.getAttribute('aria-disabled') === 'true') return;
+          const destination = navButton.getAttribute('data-nav-page');
+          if (!destination) return;
+          event.preventDefault();
+          navigateToPage(destination);
+        }, true);
+        _yufaNavigationDelegationBound = true;
+      }
       _coreHandlersInitialized = true;
 
-      setupModalHandlers();
-      setupKeyboardHandlers();
-      setupPersistenceLifecycleHandlers();
-      _yufaClickFeedbackInit();
+      const initializeSafely = (label, initializer) => {
+        try { initializer(); }
+        catch (error) {
+          window.YUFA_BOOT_WARNINGS = Array.isArray(window.YUFA_BOOT_WARNINGS) ? window.YUFA_BOOT_WARNINGS : [];
+          window.YUFA_BOOT_WARNINGS.push({ label, message: String(error && error.message || error) });
+          console.warn('[YUFA Finance] Inisialisasi ' + label + ' gagal; navigasi utama tetap aktif.', error);
+        }
+      };
+      initializeSafely('modal', setupModalHandlers);
+      initializeSafely('keyboard', setupKeyboardHandlers);
+      initializeSafely('lifecycle', setupPersistenceLifecycleHandlers);
+      initializeSafely('feedback', _yufaClickFeedbackInit);
 
-      const themeToggleBtn = document.getElementById('shell-theme-toggle');
-      if (themeToggleBtn) {
+      initializeSafely('tombol tema', () => {
+        const themeToggleBtn = document.getElementById('shell-theme-toggle');
+        if (!themeToggleBtn) return;
         themeToggleBtn.addEventListener('click', () => {
           triggerHapticFeedback('light');
           const nextTheme = getState().ui.theme === 'dark' ? 'light' : 'dark';
           setAppTheme(nextTheme);
         });
-      }
-
-      document.querySelectorAll('[data-nav-page]').forEach((button) => {
-        button.addEventListener('click', () => navigateToPage(button.getAttribute('data-nav-page')));
       });
 
-      if (!_dashboardStateUnsubscribe) {
+      initializeSafely('sinkronisasi tampilan', () => {
+        if (_dashboardStateUnsubscribe) return;
         _dashboardStateUnsubscribe = subscribe((latestState, previousState, context = {}) => {
           // A theme-only change updates CSS variables and this one control in place.
           // Do not rebuild Settings: that would collapse its open accordion and reset scroll.
@@ -10616,7 +10712,7 @@
           }
           renderStage8Page(latestState.ui.activePage || 'dashboard', latestState);
         });
-      }
+      });
     }
 
 
@@ -11929,13 +12025,25 @@
       const layer = document.getElementById('modal-layer');
       if (!layer) return false;
       const hasPanel = !!layer.querySelector('#yufa-modal-panel');
-      const isVisible = !layer.classList.contains('hidden') && !layer.hidden;
-      // A visible empty modal layer is an invisible full-screen click shield.
-      // Recover it without touching an active, correctly mounted dialog.
-      if (isVisible && (!_modalState.isOpen || !hasPanel)) {
+      const isVisible = !layer.hidden &&
+        !layer.classList.contains('hidden') &&
+        layer.style.display !== 'none' &&
+        layer.getAttribute('aria-hidden') !== 'true';
+      const isHidden = layer.hidden ||
+        layer.classList.contains('hidden') ||
+        layer.style.display === 'none' ||
+        layer.getAttribute('aria-hidden') === 'true';
+      // A visible empty modal layer is an invisible full-screen click shield. The layer must also be inert while hidden.
+      // An inconsistent state is always closed, unlocking the app behind it.
+      if ((_modalState.isOpen && (isHidden || !hasPanel)) ||
+          (isVisible && (!_modalState.isOpen || !hasPanel))) {
         if (_modalState.isOpen) closeModal('stale-modal-layer-recovery');
         else {
           layer.classList.add('hidden');
+          layer.hidden = true;
+          layer.setAttribute('hidden', '');
+          layer.style.display = 'none';
+          layer.style.pointerEvents = 'none';
           layer.setAttribute('aria-hidden', 'true');
           layer.removeAttribute('aria-labelledby');
           layer.replaceChildren();
@@ -11953,12 +12061,21 @@
       if (!layer) return;
       _yufaModalLayerGuardStarted = true;
       const observer = new MutationObserver(() => {
-        const visible = !layer.classList.contains('hidden') && !layer.hidden;
-        if (visible && (!_modalState.isOpen || !layer.querySelector('#yufa-modal-panel'))) {
+        const visible = !layer.hidden &&
+          !layer.classList.contains('hidden') &&
+          layer.style.display !== 'none' &&
+          layer.getAttribute('aria-hidden') !== 'true';
+        const hasPanel = !!layer.querySelector('#yufa-modal-panel');
+        if ((_modalState.isOpen && (!visible || !hasPanel)) ||
+            (visible && (!_modalState.isOpen || !hasPanel))) {
           recoverStaleModalLayer();
         }
       });
-      observer.observe(layer, { attributes: true, attributeFilter: ['class'], childList: true });
+      observer.observe(layer, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+        childList: true
+      });
     }
 
     function enterYufaApp() {

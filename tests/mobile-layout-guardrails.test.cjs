@@ -21,6 +21,12 @@ test('global mobile layout guardrails cover the complete app shell and flex/grid
   assert.doesNotMatch(fileRule[1], /display\s*:/, 'hidden file inputs must retain their display utility');
   assert.match(html, /input\[type="date"\], input\[type="time"\], input\[type="datetime-local"\], input\[type="month"\]/);
   assert.match(html, /#app-root input::-webkit-date-and-time-value[\s\S]*?max-width: 100%;/);
+  const iosDateRule = html.match(/@supports \(-webkit-touch-callout: none\)\s*\{[\s\S]*?\n    \}/)?.[0] || '';
+  assert.match(iosDateRule, /font-family: inherit !important/);
+  assert.match(iosDateRule, /font-size: inherit !important/);
+  assert.match(iosDateRule, /font-weight: 400 !important/);
+  assert.match(iosDateRule, /display: inline-flex;[\s\S]*?align-items: center;/);
+  assert.doesNotMatch(iosDateRule, /font-size: 16px/);
 });
 
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
