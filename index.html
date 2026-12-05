@@ -11925,7 +11925,29 @@
     let _yufaPendingSignedIn = false;
     let _yufaAuthMountStarted = false;
 
+    function recoverStaleModalLayer() {
+      const layer = document.getElementById('modal-layer');
+      if (!layer) return false;
+      const hasPanel = !!layer.querySelector('#yufa-modal-panel');
+      const isVisible = !layer.classList.contains('hidden') && !layer.hidden;
+      // A visible empty modal layer is an invisible full-screen click shield.
+      // Recover it without touching an active, correctly mounted dialog.
+      if (isVisible && (!_modalState.isOpen || !hasPanel)) {
+        if (_modalState.isOpen) closeModal('stale-modal-layer-recovery');
+        else {
+          layer.classList.add('hidden');
+          layer.setAttribute('aria-hidden', 'true');
+          layer.removeAttribute('aria-labelledby');
+          layer.replaceChildren();
+          _unlockBackgroundForModal();
+        }
+        return true;
+      }
+      return false;
+    }
+
     function enterYufaApp() {
+      recoverStaleModalLayer();
       const gate = document.getElementById('yufa-login-layer');
       const shell = document.getElementById('app-shell');
       // Cloud authorization, a verified cloud snapshot, and core readiness are
