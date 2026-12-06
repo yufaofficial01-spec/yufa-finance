@@ -17,9 +17,10 @@
     return metal === 'gold' || metal === 'emas' ? 'gold' :
       metal === 'silver' || metal === 'perak' ? 'silver' : null;
   };
+  // Asset ownership is tracked independently from the cash wallet used to settle it.
   const transactionWalletId = tx => String(tx && (
-    tx.walletId || tx.wallet_id || tx.investmentWalletId ||
-    tx.fromWalletId || tx.toWalletId || ''
+    tx.investmentWalletId || tx.investment_wallet_id || tx.assetWalletId ||
+    tx.walletId || tx.wallet_id || tx.fromWalletId || tx.toWalletId || ''
   ));
   const isValidAssetTransaction = tx => {
     if (!tx || tx.deleted || tx.voided || tx.status === 'cancelled' || tx.status === 'void') return false;
@@ -116,20 +117,25 @@
       if (tx.deleted || tx.voided || tx.status === 'cancelled' || tx.status === 'void') return false;
       if (walletId) {
         const assetWallet = transactionWalletId(tx);
+        const cashWallet = String(tx.walletId || tx.wallet_id || '');
         const from = String(tx.fromWalletId || tx.from_wallet_id || '');
         const to = String(tx.toWalletId || tx.to_wallet_id || '');
-        if (assetWallet !== walletId && from !== walletId && to !== walletId) return false;
+        if (assetWallet !== walletId && cashWallet !== walletId && from !== walletId && to !== walletId) return false;
       }
       const rawType = String(tx.type || '').toLowerCase();
       const asset = tx.investmentAsset || tx.assetTransaction || tx.asset;
-      const normalizedType = asset
-        ? (['buy','purchase','income','pemasukan'].includes(String(asset.action || rawType).toLowerCase()) ? 'income' : 'expense')
-        : (rawType === 'transfer' ? 'transfer' :
+      const action = String(asset && asset.action || '').toLowerCase();
+      const normalizedType = ['buy','purchase'].includes(action) ? 'expense' :
+        ['sell','sale'].includes(action) ? 'income' :
+        (rawType === 'transfer' ? 'transfer' :
           (['income','pemasukan'].includes(rawType) ? 'income' :
           (['expense','pengeluaran'].includes(rawType) ? 'expense' : rawType)));
       if (type !== 'all' && normalizedType !== type) return false;
       if (query) {
+        const walletRows = Array.isArray(opts.wallets) ? opts.wallets : [];
+        const walletName = id => walletRows.find(wallet => String(wallet.id) === String(id))?.name || '';
         const haystack = [tx.note,tx.description,tx.category,tx.walletName,tx.fromWalletName,tx.toWalletName,
+          walletName(tx.walletId),walletName(tx.toWalletId),walletName(tx.investmentWalletId),
           asset && asset.metal,asset && asset.identity].filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
         if (!haystack.includes(query)) return false;
       }
