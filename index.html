@@ -1629,6 +1629,26 @@
         .replace(/'/g, '&#39;');
     }
 
+    /**
+     * Insert rendered application markup only after DOMPurify processing.
+     * If the local sanitizer is unavailable, fail closed to plain text.
+     * @param {Element|null} element
+     * @param {unknown} markup
+     * @returns {boolean}
+     */
+    function setSanitizedHTML(element, markup) {
+      if (!element) return false;
+      if (!window.DOMPurify || typeof window.DOMPurify.sanitize !== 'function') {
+        element.textContent = String(markup ?? '');
+        return false;
+      }
+      element.innerHTML = DOMPurify.sanitize(String(markup ?? ''), {
+        USE_PROFILES: { html: true, svg: true, svgFilters: true },
+        ALLOW_DATA_ATTR: true,
+        ALLOW_ARIA_ATTR: true
+      });
+      return true;
+    }
     let _idSequenceCounter = 0;
 
     /**
@@ -6200,7 +6220,7 @@
       actionEl?.addEventListener('change', () => {
         const kind = actionEl.value === 'buy' ? 'expense' : 'income';
         const nextCategory = getAvailableCategories(kind, state)[0]?.name || '';
-        categoryEl.innerHTML = categoryOptions(kind, nextCategory);
+        setSanitizedHTML(categoryEl, categoryOptions(kind, nextCategory));
         const label = form.querySelector('label:nth-of-type(2)');
         if (label) label.firstChild.textContent = 'Dompet ' + (actionEl.value === 'buy' ? 'sumber dana' : 'penerima hasil penjualan');
         updatePreview();
@@ -6273,11 +6293,11 @@
         </article>`;
       };
       const renderGroup = (title, items, metal) => `<section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-yufa-primary">${title}</h3><p class="mt-1 text-[10px] text-yufa-secondary">${items.length} aset tercatat</p></div><button type="button" data-investment-add="${metal}" class="min-h-[40px] rounded-xl yufa-btn-primary px-3 text-xs font-bold">+ Tambah</button></div><div class="mt-3 space-y-2">${items.length ? items.map(renderHolding).join('') : '<p class="text-xs text-yufa-secondary">Belum ada aset yang dicatat.</p>'}</div></section>`;
-      main.innerHTML = `<div class="space-y-4 animate-yufa-in pb-4"><button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary" aria-label="Kembali ke Menu">${renderIcon('arrowLeft','w-4 h-4')}<span>Kembali ke Menu</span></button>
+      setSanitizedHTML(main, `<div class="space-y-4 animate-yufa-in pb-4"><button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary" aria-label="Kembali ke Menu">${renderIcon('arrowLeft','w-4 h-4')}<span>Kembali ke Menu</span></button>
         <section><p class="text-xs text-yufa-secondary">Asset Tracking</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Investasi</h2><p class="mt-1 text-xs text-yufa-secondary">Catat aset dan perbarui harga beli maupun harga sekarang secara manual.</p></section>
         <section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Total aset</p><p class="mt-1 text-2xl font-extrabold text-yufa-primary">${holdings.length}</p></div><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Nilai saat ini</p><p class="mt-1 text-base font-extrabold text-yufa-primary">${_investmentMoney(totalManualValue)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${priced.length} dari ${holdings.length} aset memiliki harga manual</p></div></section>
         ${renderGroup('Emas', gold, 'gold')}${renderGroup('Perak', silver, 'silver')}
-        <p class="text-[10px] text-yufa-secondary">Harga sekarang tidak diperbarui otomatis. Perubahan nilai dihitung dari harga yang kamu masukkan sendiri dan dibandingkan dengan harga beli per gram, setelah penyesuaian kadar.</p></div>`;
+        <p class="text-[10px] text-yufa-secondary">Harga sekarang tidak diperbarui otomatis. Perubahan nilai dihitung dari harga yang kamu masukkan sendiri dan dibandingkan dengan harga beli per gram, setelah penyesuaian kadar.</p></div>`);
       main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-investment-trade]').forEach(button => button.addEventListener('click', () =>
@@ -6661,7 +6681,7 @@
         document.getElementById('wb7-admin-fee-wrap')?.classList.toggle('hidden', !transfer);
         document.getElementById('wb7-category-wrap')?.classList.toggle('hidden', transfer);
         const category = document.getElementById('wb7-category');
-        if (category && !transfer) category.innerHTML = categoryOptions(kind, getAvailableCategories(kind)[0]?.name);
+        if (category && !transfer) setSanitizedHTML(category, categoryOptions(kind, getAvailableCategories(kind)[0]?.name));
       };
       typeEl?.addEventListener('change', refreshFields);
       document.getElementById('wb7-transaction-form')?.addEventListener('submit', event => {
@@ -8967,7 +8987,7 @@
         (_smartFinanceBusy ? 'disabled' : '') + '>Kirim pertanyaan</button><button type="button" id="sfa-chat-clear" class="min-h-[44px] rounded-xl border border-yufa-border px-3 text-xs font-semibold">Bersihkan percakapan</button></div>' +
         '<p class="text-[10px] text-yufa-secondary">Privasi: server memverifikasi sesi akun dan mengambil ringkasan data milik akun tersebut. Hanya konteks relevan yang dikirim; transaksi tidak pernah disimpan oleh AI.</p>' +
         '</section>';
-      host.innerHTML=`<section class="yufa-dashboard-card p-4 space-y-3">
+      setSanitizedHTML(host, `<section class="yufa-dashboard-card p-4 space-y-3">
         <div><p class="text-sm font-bold">Smart Finance Assistant</p><p class="text-xs text-yufa-secondary mt-1">Asisten finansial YUFA dengan Smart Transaction Input dan percakapan Tanya YUFA AI.</p></div>
         <div><p class="text-xs font-bold text-yufa-primary">Smart Transaction Input</p><p class="text-[11px] text-yufa-secondary mt-1">Tulis transaksi dengan bahasa sehari-hari. Hasil parsing selalu menjadi draft untuk diperiksa dan dikonfirmasi.</p></div>
         <textarea id="stage12-smart-input" maxlength="${SMART_PASTE_LIMIT}" rows="6" class="yufa-field p-3 text-sm" placeholder="28 November 2026&#10;Makan siang 25.000&#10;Beli bensin 30rb&#10;Belanja bulanan Rp250.000&#10;Gaji freelance 1.500.000&#10;Bayar listrik Rp175.000">${escapeHTML(_smartPasteInput)}</textarea>
@@ -8976,7 +8996,7 @@
         <div id="stage12-results" class="space-y-2">${rows}</div>
         ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
         ${chatSection}
-      </section>`;
+      </section>`);
       host.querySelector('#stage12-smart-input')?.addEventListener('input',e=>{_smartPasteInput=e.target.value;});
       host.querySelector('#stage12-example')?.addEventListener('click',()=>{_smartPasteInput='28 November 2026\nMakan siang 25.000\nBeli bensin 30rb\nBelanja bulanan Rp250.000\nGaji freelance 1.500.000\nBayar listrik Rp175.000';renderSmartPastePanel();});
       host.querySelector('#stage12-clear')?.addEventListener('click',()=>{resetSmartPasteState();renderSmartPastePanel();});
@@ -9031,7 +9051,7 @@
       document.getElementById('sp-type')?.addEventListener('change',e=>{
         const kind=e.target.value;
         const category=document.getElementById('sp-category');
-        category.innerHTML=getAvailableCategories(kind).map(c=>'<option>'+escapeHTML(c.name)+'</option>').join('');
+        setSanitizedHTML(category, getAvailableCategories(kind).map(c=>'<option>'+escapeHTML(c.name)+'</option>').join(''));
         document.getElementById('sp-target-wrap')?.classList.toggle('hidden',kind!=='transfer');
         document.getElementById('sp-category-wrap')?.classList.toggle('hidden',kind==='transfer');
       });
@@ -10035,7 +10055,7 @@
       viewport.setAttribute('tabindex','0');
       const content=document.createElement('div');
       content.className='stage13-report-preview-content';
-      content.innerHTML=parsed.body.innerHTML;
+      setSanitizedHTML(content, parsed.body.innerHTML);
       viewport.appendChild(content);
       layer.appendChild(style);layer.appendChild(toolbar);layer.appendChild(viewport);
       document.body.appendChild(layer);
@@ -10072,7 +10092,7 @@
       csvButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const report=_stage13CustomRangeReport;const out=_stage13Download('YUFA_Rentang_'+report.start+'_'+report.end+'.csv',_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');});
       const generated=_stage13GenerateMissingReports();const reports=generated.reports;
       const labelType={weekly:'Mingguan',monthly:'Bulanan',yearly:'Tahunan'};
-      container.innerHTML=`<div class="space-y-2">${reports.length?reports.map(r=>`<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(formatRupiah(r.metrics.income))} · Pengeluaran ${escapeHTML(formatRupiah(r.metrics.expense))} · ${r.metrics.transactionCount} transaksi</p></div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`;
+      setSanitizedHTML(container, `<div class="space-y-2">${reports.length?reports.map(r=>`<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(formatRupiah(r.metrics.income))} · Pengeluaran ${escapeHTML(formatRupiah(r.metrics.expense))} · ${r.metrics.transactionCount} transaksi</p></div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`);
       container.querySelectorAll('.stage13-report-print').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;_stage13OpenReportPreview(report,btn);}));
       container.querySelectorAll('.stage13-report-csv').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;const out=_stage13Download(`YUFA_${report.type}_${report.start}_${report.end}.csv`,_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');}));
       const status=document.getElementById('stage13-report-status');if(status)status.textContent=!generated.storageOk?'Penyimpanan arsip laporan gagal (ruang penyimpanan penuh atau diblokir).':generated.added.length?`${generated.added.length} laporan periode selesai dibuat otomatis.`:generated.updated?'Data arsip laporan disegarkan dari seluruh transaksi terbaru.':'Laporan periode terkini sudah sesuai dengan data transaksi.';
@@ -10166,7 +10186,7 @@
         const history=payments.map(p=>'<p class="flex justify-between border-t border-yufa-border py-1 text-[11px]"><span>'+escapeHTML(p.date)+' '+escapeHTML(p.note||'')+'</span><b>'+formatRupiah(p.amount)+'</b></p>').join('');
         return '<article class="yufa-dashboard-card p-3"><div class="flex justify-between gap-2"><div><b class="text-sm">'+escapeHTML(r.counterparty)+'</b><p class="text-[10px] text-yufa-secondary">'+(r.kind==='receivable'?'Piutang':'Utang')+' · '+escapeHTML(r.description||'')+'</p></div><span class="text-[10px]">'+_debtState(r)+'</span></div><div class="mt-2 grid grid-cols-2 gap-2"><p class="text-xs">Nominal awal<br><b>'+formatRupiah(r.amount)+'</b></p><p class="text-xs">Sisa<br><b>'+formatRupiah(remaining)+'</b></p></div><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo: '+escapeHTML(r.dueDate||'—')+' · Terbayar: '+formatRupiah(_debtPaid(r))+'</p>'+(r.notes?'<p class="mt-2 text-xs">'+escapeHTML(r.notes)+'</p>':'')+(history?'<details class="mt-2"><summary class="text-xs">Riwayat pembayaran ('+payments.length+')</summary>'+history+'</details>':'')+'<div class="mt-3 flex flex-wrap gap-2">'+(remaining>0?'<form data-debt-pay="'+escapeHTML(r.id)+'" class="flex flex-wrap gap-2"><input name="amount" type="number" min="1" max="'+remaining+'" step="1" required placeholder="Nominal bayar" class="yufa-field w-32 px-2"><input name="date" type="date" required value="'+getTodayDateString()+'" class="yufa-field px-2"><button class="yufa-btn-primary rounded-lg px-3 text-xs">Catat bayar</button><span role="alert" class="text-xs text-yufa-danger"></span></form>':'')+'<button data-debt-edit="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs">Edit</button><button data-debt-delete="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs text-yufa-danger">Hapus</button></div></article>';
       }).join('');
-      main.innerHTML='<div class="space-y-4 pb-4"><button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu</button><section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2><p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section><section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><b>'+formatRupiah(receivable)+'</b></div><div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><b>'+formatRupiah(payable)+'</b></div></section><form id="debt-form" class="yufa-dashboard-card space-y-2 p-3"><h3 class="font-bold">'+(editing?'Edit catatan':'Tambah catatan')+'</h3><label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3"><option value="receivable">Piutang — orang lain berutang kepada saya</option><option value="payable">Utang — saya berutang kepada orang lain</option></select></label><label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.counterparty||'')+'"></label><label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.description||'')+'"></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Nominal awal (Rp)<input id="debt-amount" type="number" min="1" step="1" required class="yufa-field mt-1 px-3" value="'+(editing?Number(editing.amount):'')+'"></label><label class="text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.dueDate||'')+'"></label></div><label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">'+escapeHTML(editing?.notes||'')+'</textarea></label><div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button><button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div><p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form><section class="space-y-3">'+(cards||'<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>')+'</section><p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>';
+      setSanitizedHTML(main, '<div class="space-y-4 pb-4"><button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu</button><section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2><p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section><section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><b>'+formatRupiah(receivable)+'</b></div><div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><b>'+formatRupiah(payable)+'</b></div></section><form id="debt-form" class="yufa-dashboard-card space-y-2 p-3"><h3 class="font-bold">'+(editing?'Edit catatan':'Tambah catatan')+'</h3><label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3"><option value="receivable">Piutang — orang lain berutang kepada saya</option><option value="payable">Utang — saya berutang kepada orang lain</option></select></label><label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.counterparty||'')+'"></label><label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.description||'')+'"></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Nominal awal (Rp)<input id="debt-amount" type="number" min="1" step="1" required class="yufa-field mt-1 px-3" value="'+(editing?Number(editing.amount):'')+'"></label><label class="text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.dueDate||'')+'"></label></div><label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">'+escapeHTML(editing?.notes||'')+'</textarea></label><div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button><button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div><p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form><section class="space-y-3">'+(cards||'<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>')+'</section><p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>');
       if(editing) main.querySelector('#debt-kind').value=editing.kind;
       main.querySelector('[data-yufa-menu-back]')?.addEventListener('click',()=>navigateToPage('menu'));
       main.querySelector('#debt-cancel')?.addEventListener('click',()=>{_debtEditId=null;renderDebtPage();});
@@ -11268,7 +11288,7 @@
     function renderDreamsPage() {
       const main = document.getElementById('app-main');
       if (!main) return;
-      main.innerHTML = _stage9RenderDreamsTab(getState());
+      setSanitizedHTML(main, _stage9RenderDreamsTab(getState()));
       main.querySelector('#stage9-add-dream')?.addEventListener('click', () => openDreamEditor());
       main.querySelectorAll('[data-stage9-dream-edit]').forEach(button => button.addEventListener('click', () => openDreamEditor(button.getAttribute('data-stage9-dream-edit'))));
       main.querySelectorAll('[data-stage9-dream-progress]').forEach(button => button.addEventListener('click', () => openDreamContributionEditor(button.getAttribute('data-stage9-dream-progress'))));
@@ -12366,7 +12386,7 @@
       const main = document.getElementById('app-main');
       if (!main) return;
       const state = getState();
-      main.innerHTML = _stage10BillsPageHTML(state);
+      setSanitizedHTML(main, _stage10BillsPageHTML(state));
       main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
       main.querySelector('#stage10-add-bill')?.addEventListener('click', () => openBillEditor());
       main.querySelector('#stage10-bill-search')?.addEventListener('input', (event) => {
