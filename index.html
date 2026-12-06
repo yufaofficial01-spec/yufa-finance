@@ -6095,7 +6095,7 @@
       const previewEl = document.getElementById('yufa-investment-preview');
       const errorEl = document.getElementById('yufa-investment-error');
       let syncingAmounts = false;
-      const numberValue = element => Number(String(element?.value || '').replace(/\\s/g, '').replace(',', '.'));
+      const numberValue = element => Number(String(element?.value || '').replace(/\s/g, '').replace(',', '.'));
       const updatePreview = () => {
         if (!previewEl) return;
         if (actionEl.value !== 'sell') {
@@ -6209,7 +6209,7 @@
         const gainLabel = gain === null ? 'Isi harga beli dan harga sekarang untuk melihat perubahan' : (gain >= 0 ? 'Naik ' : 'Turun ') + _investmentMoney(Math.abs(gain)) + ' (' + Math.abs(gainPercent).toLocaleString('id-ID',{maximumFractionDigits:2}) + '%)';
         const updatedAt = _formatInvestmentTimestamp(wallet.investmentManualPriceUpdatedAt);
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
-          <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${grams.toLocaleString('id-ID')} gram · kadar ${purity.toLocaleString('id-ID')}‰</p></div><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="shrink-0 min-h-[36px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold text-yufa-primary">Edit</button></div>
+          <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${grams.toLocaleString('id-ID')} gram · kadar ${purity.toLocaleString('id-ID')}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
           <div class="mt-3 grid grid-cols-2 gap-2"><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga beli / gram</p><p class="mt-1 text-xs font-bold text-yufa-primary">${buyPrice > 0 ? _investmentMoney(buyPrice) : 'Belum diisi'}</p></div><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga sekarang / gram</p><p class="mt-1 text-xs font-bold text-yufa-primary">${currentPrice > 0 ? _investmentMoney(currentPrice) : 'Belum diisi'}</p></div></div>
           <div class="mt-2 rounded-lg border border-yufa-border p-2"><div class="flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Modal pembelian</span><strong class="text-yufa-primary">${buyPrice > 0 ? _investmentMoney(purchaseValue) : '—'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Nilai saat ini</span><strong class="text-yufa-primary">${currentValue !== null ? _investmentMoney(currentValue) : 'Belum dihitung'}</strong></div><p class="mt-2 text-xs font-bold ${gainClass}">${gainLabel}</p>${updatedAt ? `<p class="mt-1 text-[10px] text-yufa-secondary">Harga manual diperbarui: ${escapeHTML(updatedAt)}</p>` : ''}</div>
         </article>`;
@@ -6222,6 +6222,9 @@
         <p class="text-[10px] text-yufa-secondary">Harga sekarang tidak diperbarui otomatis. Perubahan nilai dihitung dari harga yang kamu masukkan sendiri dan dibandingkan dengan harga beli per gram, setelah penyesuaian kadar.</p></div>`;
       main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
+      main.querySelectorAll('[data-investment-trade]').forEach(button => button.addEventListener('click', () =>
+        openInvestmentTransactionEditor(button.getAttribute('data-investment-trade'), button.getAttribute('data-action'))
+      ));
       main.querySelectorAll('[data-wallet-edit]').forEach(button => button.addEventListener('click', () => openWalletEditor(button.getAttribute('data-wallet-edit'))));
     }
 
@@ -6303,8 +6306,8 @@
           return { ok:false, error:'Gram, harga per gram, dan total investasi harus berupa angka positif dalam batas aman.' };
         }
         const expectedTotal = grams * pricePerGram;
-        if (!Number.isFinite(expectedTotal) || Math.abs(expectedTotal-totalPrice) > Math.max(0.01, expectedTotal*1e-8) ||
-            Math.abs(amountCheck.value-totalPrice) > Math.max(0.01, totalPrice*1e-8)) {
+        if (!Number.isFinite(expectedTotal) || Math.abs(expectedTotal-totalPrice) > Math.max(0.5, expectedTotal*1e-8) ||
+            Math.abs(amountCheck.value-totalPrice) > Math.max(0.5, totalPrice*1e-8)) {
           return { ok:false, error:'Total transaksi harus sama dengan jumlah gram dikalikan harga per gram.' };
         }
         const ledgerApi = typeof window !== 'undefined' ? window.YufaInvestmentLedger : null;
@@ -6487,6 +6490,7 @@
       const state = getState();
       const tx = transactionId ? state.transactions.find(item => String(item.id) === String(transactionId)) : null;
       if (transactionId && !tx) return showToast('Transaksi tidak ditemukan.', 'error');
+      if (tx?.investmentAsset) return openInvestmentTransactionEditor(tx.investmentWalletId, tx.investmentAsset.action, transactionId);
       if (!state.wallets.length) return showToast('Tambahkan dompet terlebih dahulu.', 'warning');
       const type = tx?.type || 'expense';
       const walletOptions = state.wallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
