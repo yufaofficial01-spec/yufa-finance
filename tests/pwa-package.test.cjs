@@ -19,7 +19,7 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v57/);
+assert.match(sw, /yufa-finance-shell-v58/);
 assert.match(sw, /calendar\.js/);
 assert.match(sw, /investment-transaction-ledger\.js/);
 assert.ok(fs.existsSync(path.join(root, 'investment-transaction-ledger.js')));
@@ -69,6 +69,8 @@ assert.ok(fs.readFileSync(path.join(root, '.github/workflows/pages-production-sm
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
 const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
 const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
+assert.match(pagesBuild, /cp vendor\/purify\.min\.js dist\/vendor\/purify\.min\.js/);
+assert.match(pagesBuild, /test -s dist\/vendor\/purify\.min\.js/);
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');
 assert.match(pagesBuild, /cp worker\.js dist\/_worker\.js/);
 assert.match(pagesWorkflow, /push:/);

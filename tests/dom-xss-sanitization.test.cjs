@@ -8,6 +8,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const purifier = fs.readFileSync(path.join(root, 'vendor', 'purify.min.js'), 'utf8');
+const serviceWorker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+const pagesBuild = fs.readFileSync(path.join(root, 'scripts', 'build-pages.sh'), 'utf8');
 
 test('vendored DOMPurify is loaded locally before application rendering', () => {
   assert.match(html, /<script src="\.\/vendor\/purify\.min\.js"><\/script>/);
@@ -68,4 +70,13 @@ test('modal sanitizer preserves safe external form association attributes', () =
   const walletEditor = html.slice(html.indexOf('function openWalletEditor('), html.indexOf('function _investmentMoney('));
   assert.match(modal, /ADD_ATTR:\s*\['form'\]/);
   assert.match(walletEditor, /form="wallet-editor-form"/);
+});
+
+
+test('DOMPurify is included in the production Pages bundle and offline app shell', () => {
+  assert.match(html, /<script src="\\.\\/vendor\\/purify\\.min\\.js"><\\/script>/);
+  assert.match(serviceWorker, /yufa-finance-shell-v58/);
+  assert.match(serviceWorker, /'\\.\\/vendor\\/purify\\.min\\.js'/);
+  assert.match(pagesBuild, /cp vendor\\/purify\\.min\\.js dist\\/vendor\\/purify\\.min\\.js/);
+  assert.match(pagesBuild, /test -s dist\\/vendor\\/purify\\.min\\.js/);
 });
