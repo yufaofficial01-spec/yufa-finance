@@ -6351,6 +6351,34 @@
       return { ok: true, value: normalized };
     }
 
+    function _validateInvestmentLedgerMutation(previousState, nextState, walletIds, changedTransactionId = null) {
+      const ledgerApi = typeof window !== 'undefined' ? window.YufaInvestmentLedger : null;
+      const ids = [...new Set((walletIds || []).filter(Boolean).map(String))];
+      if (!ids.length) return { ok:true };
+      if (!ledgerApi?.calculate) return { ok:false, error:'Modul ledger investasi belum tersedia. Perubahan transaksi dibatalkan.' };
+      for (const walletId of ids) {
+        const wallet = (nextState.wallets || []).find(item => String(item.id) === walletId) ||
+          (previousState.wallets || []).find(item => String(item.id) === walletId);
+        if (!wallet || wallet.type !== 'investment') continue;
+        const beforeWallet = (previousState.wallets || []).find(item => String(item.id) === walletId) || wallet;
+        const before = ledgerApi.calculate(beforeWallet, _engineTransactions(previousState));
+        const after = ledgerApi.calculate(wallet, _engineTransactions(nextState));
+        const previousInvalidIds = new Set(before.audits.filter(row => !row.valid).map(row => String(row.transactionId)));
+        const introduced = after.audits.filter(row => !row.valid &&
+          (!previousInvalidIds.has(String(row.transactionId)) || String(row.transactionId) === String(changedTransactionId || '')));
+        if (introduced.length) {
+          const affected = introduced[0];
+          return {
+            ok:false,
+            error:affected.reason === 'insufficient-grams'
+              ? 'Perubahan ini membuat transaksi penjualan berikutnya melebihi kepemilikan aset. Periksa kembali urutan tanggal atau jumlah gram.'
+              : 'Perubahan transaksi investasi menghasilkan data gram atau harga yang tidak valid.'
+          };
+        }
+      }
+      return { ok:true };
+    }
+
     function _buildTransactionMutation(state, action, transactionId, input) {
       if (!_isPlainObject(state) || !Array.isArray(state.transactions) || !Array.isArray(state.wallets)) return { ok: false, error: 'State transaksi tidak tersedia.' };
       const rows = state.transactions.slice();
@@ -6364,12 +6392,19 @@
           ? { id: _stage9UniqueId(state, 'tx'), ...checked.value, status: 'completed', createdAt: now, updatedAt: now }
           : { ...existing, ...checked.value, updatedAt: now, status: existing.status || 'completed' };
         const nextRows = action === 'create' ? rows.concat([transaction]) : rows.map(tx => String(tx.id) === String(transactionId) ? transaction : tx);
-        return { ok: true, transaction, state: { ...state, transactions: nextRows } };
+        const nextState = { ...state, transactions:nextRows };
+        const ledgerCheck = _validateInvestmentLedgerMutation(state, nextState,
+          [existing?.investmentWalletId, transaction.investmentWalletId], transaction.id);
+        if (!ledgerCheck.ok) return ledgerCheck;
+        return { ok: true, transaction, state:nextState };
       }
       if (action === 'delete') {
         const existing = rows.find(tx => String(tx.id) === String(transactionId));
         if (!existing) return { ok: false, error: 'Transaksi tidak ditemukan.' };
-        return { ok: true, transaction: existing, state: { ...state, transactions: rows.filter(tx => String(tx.id) !== String(transactionId)) } };
+        const nextState = { ...state, transactions:rows.filter(tx => String(tx.id) !== String(transactionId)) };
+        const ledgerCheck = _validateInvestmentLedgerMutation(state, nextState, [existing.investmentWalletId]);
+        if (!ledgerCheck.ok) return ledgerCheck;
+        return { ok: true, transaction:existing, state:nextState };
       }
       return { ok: false, error: 'Aksi transaksi tidak dikenal.' };
     }
