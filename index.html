@@ -6115,13 +6115,57 @@
       if (!getAvailableCategories(type, state).some(c=>c.name===category)) return { ok: false, error: 'Kategori transaksi tidak valid untuk jenis yang dipilih.' };
       const note = String(input.note || '').trim();
       if (note.length > TRANSACTION_MANAGEMENT_CONFIG.maxNoteLength) return { ok: false, error: `Catatan maksimal ${TRANSACTION_MANAGEMENT_CONFIG.maxNoteLength} karakter.` };
+      const rows = (state.transactions || []).filter(tx => String(tx.id) !== String(excludeId || ''));
+      const existing = (state.transactions || []).find(tx => String(tx.id) === String(excludeId || '')) || null;
+      const rawAsset = input.investmentAsset ?? existing?.investmentAsset ?? null;
+      const investmentWalletId = String(input.investmentWalletId ?? existing?.investmentWalletId ?? '').trim();
+      let investmentAsset = null;
+      if (rawAsset) {
+        if (!['income','expense'].includes(type)) return { ok:false, error:'Transaksi investasi hanya mendukung pembelian atau penjualan.' };
+        const action = String(rawAsset.action || '').toLowerCase();
+        const metal = window.YufaInvestmentLedger?.normalizeMetal
+          ? window.YufaInvestmentLedger.normalizeMetal(rawAsset.metal)
+          : String(rawAsset.metal || '').toLowerCase();
+        if (!['buy','sell'].includes(action) || !['gold','silver'].includes(metal)) return { ok:false, error:'Jenis transaksi atau logam investasi tidak valid.' };
+        if ((action === 'buy' && type !== 'expense') || (action === 'sell' && type !== 'income')) return { ok:false, error:'Pembelian harus berupa pengeluaran dan penjualan harus berupa pemasukan.' };
+        const investmentWallet = (state.wallets || []).find(w => String(w.id) === investmentWalletId);
+        if (!investmentWallet || investmentWallet.type !== 'investment' || investmentWallet.investmentMetal !== metal) return { ok:false, error:'Dompet investasi tidak ditemukan atau jenis logamnya tidak cocok.' };
+        const grams = Number(String(rawAsset.grams ?? '').replace(',', '.'));
+        const pricePerGram = Number(String(rawAsset.pricePerGram ?? '').replace(/\\s/g,'').replace(',', '.'));
+        const totalPrice = Number(String(rawAsset.totalPrice ?? '').replace(/\\s/g,'').replace(',', '.'));
+        if (![grams,pricePerGram,totalPrice].every(Number.isFinite) || grams <= 0 || pricePerGram <= 0 || totalPrice <= 0 ||
+            grams > 1000000 || pricePerGram > 1000000000000 || totalPrice > MAX_SAFE_FINANCIAL_AMOUNT) {
+          return { ok:false, error:'Gram, harga per gram, dan total investasi harus berupa angka positif dalam batas aman.' };
+        }
+        const expectedTotal = grams * pricePerGram;
+        if (!Number.isFinite(expectedTotal) || Math.abs(expectedTotal-totalPrice) > Math.max(0.01, expectedTotal*1e-8) ||
+            Math.abs(amountCheck.value-totalPrice) > Math.max(0.01, totalPrice*1e-8)) {
+          return { ok:false, error:'Total transaksi harus sama dengan jumlah gram dikalikan harga per gram.' };
+        }
+        const ledgerApi = typeof window !== 'undefined' ? window.YufaInvestmentLedger : null;
+        if (!ledgerApi?.calculate) return { ok:false, error:'Modul ledger investasi belum tersedia. Muat ulang aplikasi.' };
+        const inventoryRows = _engineTransactions({ ...state, transactions:rows }, tx => {
+          const txDate = _engineDateString(tx.date);
+          return Boolean(txDate && txDate <= date);
+        });
+        const inventory = ledgerApi.calculate(investmentWallet, inventoryRows);
+        if (action === 'sell' && grams > inventory.grams + 1e-9) {
+          return { ok:false, error:`Kepemilikan tidak mencukupi. Tersedia ${inventory.grams.toLocaleString('id-ID')} gram.` };
+        }
+        investmentAsset = {
+          metal, action, grams, pricePerGram, totalPrice,
+          identity:String(rawAsset.identity || investmentWallet.investmentIdentity || investmentWallet.investmentBrand || '').slice(0,120)
+        };
+      } else if (investmentWalletId) {
+        return { ok:false, error:'Metadata transaksi investasi tidak lengkap.' };
+      }
       const normalized = {
         type, amount: amountCheck.value, category, walletId,
         ...(type === 'transfer' ? { toWalletId } : {}),
         adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
+        ...(investmentAsset ? { investmentWalletId, investmentAsset } : {}),
         date, note
       };
-      const rows = (state.transactions || []).filter(tx => String(tx.id) !== String(excludeId || ''));
       const candidate = { ...state, transactions: rows.concat([{ id: '__candidate__', ...normalized, status: 'completed' }]) };
       if (date <= getTodayDateString()) {
         const beforeBalances = calculateNetWorth({ state }).wallets;
