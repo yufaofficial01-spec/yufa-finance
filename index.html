@@ -8361,6 +8361,8 @@
     let _smartFinanceChatUserId = null;
     let _smartFinanceSessionCheck = false;
     let _smartFinanceSessionCheckFailed = false;
+    let _smartFinanceAuthListenerRegistered = false;
+    let _smartFinanceAuthUnsubscribe = null;
     let _smartFinanceBusy = false;
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
@@ -8726,6 +8728,22 @@
 
     function renderSmartPastePanel() {
       const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      const authAdapter = window.YufaSupabaseCloudAdapter;
+      if (!_smartFinanceAuthListenerRegistered && authAdapter && typeof authAdapter.onAuthStateChange === 'function') {
+        _smartFinanceAuthListenerRegistered = true;
+        _smartFinanceAuthUnsubscribe = authAdapter.onAuthStateChange(({session}) => {
+          const currentUserId = session?.user?.id || null;
+          if (_smartFinanceChatUserId !== currentUserId) {
+            _smartFinanceChat = [];
+            _smartFinanceChatUserId = currentUserId;
+            _smartFinanceError = '';
+            _smartPasteDrafts = [];
+            _smartPasteInput = '';
+            _smartPasteDraftUserId = null;
+            renderSmartPastePanel();
+          }
+        });
+      }
       if (!_smartFinanceBusy && !_smartFinanceParsing && !_smartFinanceSessionCheck &&
           window.YufaSupabaseCloudAdapter && typeof window.YufaSupabaseCloudAdapter.currentSession === 'function') {
         _smartFinanceSessionCheck = true;
