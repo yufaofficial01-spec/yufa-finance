@@ -129,7 +129,7 @@ test('cloud row recovery completes restore and verification before enabling auto
     'cloud fetch, local restore and payload verification must precede automatic cloud writes');
   assert.match(authSource, /CLOUD_BASELINE_DISAPPEARED/);
   assert.match(authSource, /CLOUD_BASELINE_MISSING_LOCAL_DATA/);
-  assert.match(authSource, /if (!isPristineLocalDocument(localBaseline))/);
+  assert.ok(authSource.includes('if (!isPristineLocalDocument(localBaseline))'));
 });
 
 test('retry reports explicit hydration phase and refreshes the token before restarting', () => {
@@ -153,33 +153,11 @@ test('four requested dashboard cards start collapsed and action buttons do not t
 
 test('bottom tab navigation soft-refreshes and resets document plus nested app scrollers', () => {
   assert.ok(html.includes('function scrollAllAppContainersToTop()'));
-  assert.ok(html.includes('window.scrollTo({ top: 0, left: 0, behavior: \'smooth\' })'));
+  assert.ok(html.includes("window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })"));
   assert.ok(html.includes('document.documentElement.scrollTop = 0'));
   assert.ok(html.includes('document.body.scrollTop = 0'));
   assert.ok(html.includes("appRoot.querySelectorAll('*').forEach"));
   assert.ok(html.includes('Re-rendering the active destination is a soft refresh'));
   assert.ok(html.includes('renderStage8Page(target, getState());\n        scrollAllAppContainersToTop();'));
   assert.ok(html.includes("updateState({ ui: { activePage: target } }, { reason: 'navigation' });\n      scrollAllAppContainersToTop();"));
-});
-
-
-test('four requested dashboard cards start collapsed and action buttons do not toggle them', () => {
-  for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
-    assert.match(html, new RegExp('data-dashboard-body="' + key + '"[^>]*is-collapsed|class="[^"]*is-collapsed[^"]*" data-dashboard-body="' + key + '"'));
-    assert.ok(html.includes('data-dashboard-collapse="' + key + '"'), key + ' has a collapse trigger');
-  }
-  assert.equal((html.match(/data-dashboard-collapse-card=/g) || []).length, 4);
-  assert.match(html, /button.addEventListener('click', (event) => {s*event.preventDefault();s*event.stopPropagation();/);
-  assert.match(html, /button.addEventListener('click', (event) => {s*event.stopPropagation();s*const target = button.getAttribute('data-dashboard-nav')/);
-  assert.match(html, /.yufa-dashboard-collapse-panel.is-collapseds*{s*grid-template-rows:s*0fr;/);
-});
-
-test('bottom tab navigation soft-refreshes and resets document plus nested app scrollers', () => {
-  assert.match(html, /function scrollAllAppContainersToTop()/);
-  assert.match(html, /window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })/);
-  assert.match(html, /document.documentElement.scrollTop = 0/);
-  assert.match(html, /document.body.scrollTop = 0/);
-  assert.match(html, /element.scrollHeight > element.clientHeight + 1/);
-  assert.match(html, /Re-rendering the active destination is a soft refresh/);
-  assert.match(html, /renderStage8Page(target, getState());s*scrollAllAppContainersToTop()/);
 });
