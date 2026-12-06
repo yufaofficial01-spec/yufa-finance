@@ -124,9 +124,10 @@ test('cloud row recovery completes restore and verification before enabling auto
   const fetch = authSource.indexOf("hydrationStage = 'cloud-fetch'");
   const restore = authSource.indexOf("reason: 'cloud-authoritative-login'");
   const verify = authSource.indexOf("hydrationStage = 'cloud-verification'");
-  const enable = authSource.indexOf('await enableAutoSync(session);', verify);
+  const enable = authSource.indexOf('await enableAutoSync(session, { requireExistingCloud: true });', verify);
   assert.ok(fetch >= 0 && restore > fetch && verify > restore && enable > verify,
     'cloud fetch, local restore and payload verification must precede automatic cloud writes');
+  assert.match(authSource, /CLOUD_BASELINE_DISAPPEARED/);
   assert.match(authSource, /CLOUD_BASELINE_MISSING_LOCAL_DATA/);
   assert.match(authSource, /if (!isPristineLocalDocument(localBaseline))/);
 });
