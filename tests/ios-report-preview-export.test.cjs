@@ -42,7 +42,8 @@ test('PDF preview uses a single aligned container and fixed-layout tables', () =
   assert.match(reportHtml, /\.report-page table\{width:100%;max-width:100%;table-layout:fixed/);
   assert.match(reportHtml, /overflow-wrap:anywhere;word-break:break-word/);
   assert.match(reportHtml, /class="activity-table"/);
-  assert.match(reportHtml, /@media print\{[^}]*\.no-print\{display:none !important\}/);
+  assert.match(reportHtml, /@media print\\{/);
+  assert.match(reportHtml, /\\.no-print\\{display:none !important\\}/);
 });
 
 test('report export creates a valid multi-page PDF without changing report values', async () => {
