@@ -996,6 +996,53 @@
       }
     }
 
+    /* Center only the Calendar agenda time control to match its adjacent date field. */
+    #app-root #calendar-agenda-form input[name="time"][type="time"] {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      height: 44px;
+      min-height: 44px;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 400;
+      line-height: 44px;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-date-and-time-value {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 400 !important;
+        line-height: 1;
+      }
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit,
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit-fields-wrapper,
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit-hour-field,
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit-minute-field,
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit-second-field,
+      #app-root #calendar-agenda-form input[name="time"][type="time"]::-webkit-datetime-edit-ampm-field {
+        display: inline-flex;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        font: inherit;
+        font-weight: 400 !important;
+        line-height: 1;
+      }
+    }
+
     /* Keep these icon hit areas square even inside flex/grid parents. */
     .yufa-square-icon-button {
       box-sizing: border-box;
