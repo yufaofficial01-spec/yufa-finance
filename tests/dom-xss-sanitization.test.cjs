@@ -27,6 +27,36 @@ test('all identified user-data rendering paths sanitize HTML before assigning in
   assert.equal((html.match(/DOMPurify\.sanitize\(/g) || []).length, 6);
 });
 
+test('user-controlled page renderers pass markup through the shared DOMPurify boundary', () => {
+  const sourceFor = (name, nextName) => {
+    const start = html.indexOf('function ' + name + '(');
+    assert.ok(start >= 0, 'renderer exists: ' + name);
+    const end = html.indexOf('function ' + nextName + '(', start + 1);
+    assert.ok(end > start, 'renderer boundary exists: ' + name);
+    return html.slice(start, end);
+  };
+
+  const sanitizer = sourceFor('setSanitizedHTML', 'generateId');
+  assert.match(sanitizer, /DOMPurify\\.sanitize\\(String\\(markup/);
+  assert.match(sanitizer, /element\\.innerHTML\\s*=\\s*DOMPurify\\.sanitize/);
+  assert.match(sanitizer, /element\\.textContent\\s*=\\s*String\\(markup/);
+
+  const renderers = [
+    ['renderInvestmentsPage', 'confirmDeleteWallet'],
+    ['renderSmartPastePanel', 'openSmartPasteEditor'],
+    ['renderDebtPage', 'renderReportsPage'],
+    ['renderDreamsPage', 'renderBudgetPage'],
+    ['renderBillsPage', 'openBillsPage']
+  ];
+  for (const [name, nextName] of renderers) {
+    assert.match(sourceFor(name, nextName), /setSanitizedHTML\\(/, name + ' sanitizes its rendered markup');
+  }
+
+  assert.match(html, /setSanitizedHTML\\(content, parsed\\.body\\.innerHTML\\)/);
+  assert.match(html, /setSanitizedHTML\\(container, `<div class=/);
+  assert.match(html, /setSanitizedHTML\\(categoryEl, categoryOptions/);
+});
+
 test('the sanitizer configuration preserves app HTML, SVG icons, data attributes and ARIA attributes', () => {
   assert.match(html, /USE_PROFILES:\s*\{\s*html:\s*true,\s*svg:\s*true,\s*svgFilters:\s*true\s*\}/);
   assert.match(html, /ALLOW_DATA_ATTR:\s*true/);
