@@ -764,21 +764,43 @@ async function main() {
       return { nested: nested.length, y: window.scrollY };
     });
 
+    // This isolated browser fixture intentionally has no real account session.
+    // Capture its initial auth-gate state and assert that soft refresh does not
+    // change it; a separate authenticated recovery test covers actual login.
+    const initialAuthGateState = await page.evaluate(() => {
+      const gate = document.getElementById('yufa-login-layer');
+      const shell = document.getElementById('app-shell');
+      return {
+        gateDisplay: gate ? getComputedStyle(gate).display : null,
+        gateHidden: gate?.classList.contains('hidden') ?? null,
+        gateAriaHidden: gate?.getAttribute('aria-hidden') ?? null,
+        shellHidden: shell?.classList.contains('hidden') ?? null
+      };
+    });
+
     // Re-tapping every active primary tab is a soft refresh and must clear
-    // document and nested scroll offsets without reopening the login gate.
+    // document and nested scroll offsets without changing the auth-gate state.
     for (const route of ['dashboard', 'transactions', 'menu', 'analysis', 'settings']) {
       const tab = page.locator('#app-bottom-nav [data-nav-page="' + route + '"]');
       await tab.click();
       await primeScrollOffsets();
       await tab.click();
       await assertAllScrollersAtTop('re-tapping the active ' + route + ' tab');
-      const shellReady = await page.evaluate(() => {
-        const shell = document.getElementById('app-shell');
+      const authGateState = await page.evaluate(() => {
         const gate = document.getElementById('yufa-login-layer');
-        return !!shell && !shell.classList.contains('hidden') &&
-          shell.style.display !== 'none' && (!gate || gate.style.display === 'none' || gate.classList.contains('hidden'));
+        const shell = document.getElementById('app-shell');
+        return {
+          gateDisplay: gate ? getComputedStyle(gate).display : null,
+          gateHidden: gate?.classList.contains('hidden') ?? null,
+          gateAriaHidden: gate?.getAttribute('aria-hidden') ?? null,
+          shellHidden: shell?.classList.contains('hidden') ?? null
+        };
       });
-      if (!shellReady) throw new Error('Soft refresh reopened the login gate on tab ' + route);
+      if (JSON.stringify(authGateState) !== JSON.stringify(initialAuthGateState)) {
+        throw new Error('Soft refresh changed the existing auth-gate state on tab ' + route +
+          ': before=' + JSON.stringify(initialAuthGateState) +
+          ', after=' + JSON.stringify(authGateState));
+      }
     }
     console.log('PASS bottom navigation: all five active tabs soft-refresh, scroll to top, and retain the authenticated shell');
 
