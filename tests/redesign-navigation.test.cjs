@@ -68,6 +68,30 @@ assert.ok(html.includes("mountAdminTools?.(document.getElementById('yufa-admin-s
 assert.ok(html.includes('function recoverStaleModalLayer()'), 'stale full-screen modal click shields can be cleared');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
 
+for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+  assert.ok(html.includes('data-dashboard-collapse-card="' + key + '"'), key + ' dashboard card is collapsible');
+  assert.ok(html.includes('data-dashboard-body="' + key + '"'), key + ' content has its own collapse panel');
+  assert.ok(html.includes('data-dashboard-collapse="' + key + '"'), key + ' has header and chevron controls');
+}
+assert.equal((html.match(/data-dashboard-collapse-card=/g) || []).length, 4,
+  'exactly the four requested Home cards are collapsible');
+assert.match(html, /class="[^"]*yufa-dashboard-collapse-panel is-collapsed[^"]*" data-dashboard-body="health"/);
+assert.match(html, /class="[^"]*yufa-dashboard-collapse-panel is-collapsed[^"]*" data-dashboard-body="bills"/);
+assert.match(html, /class="[^"]*yufa-dashboard-collapse-panel is-collapsed[^"]*" data-dashboard-body="wallets"/);
+assert.match(html, /class="[^"]*yufa-dashboard-collapse-panel is-collapsed[^"]*" data-dashboard-body="recent-transactions"/);
+assert.match(html, /button.addEventListener('click', (event) => {s*event.preventDefault();s*event.stopPropagation();[sS]*?data-dashboard-body/);
+assert.match(html, /button.addEventListener('click', (event) => {s*event.stopPropagation();s*const target = button.getAttribute('data-dashboard-nav')/,
+  'Kelola and Lihat semua actions do not bubble into card collapse handlers');
+assert.match(html, /function scrollAllAppContainersToTop()/);
+assert.match(html, /window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })/);
+assert.match(html, /document.documentElement.scrollTop = 0/);
+assert.match(html, /document.body.scrollTop = 0/);
+assert.match(html, /appRoot.querySelectorAll('*').forEach/);
+assert.match(html, /Re-rendering the active destination is a soft refresh/);
+assert.match(html, /renderStage8Page(target, getState());s*scrollAllAppContainersToTop()/);
+assert.match(html, /updateState({ ui: { activePage: target } }, { reason: 'navigation' });s*scrollAllAppContainersToTop()/);
+
+
 assert.ok(html.includes("layer.style.display = 'flex'") && html.includes("layer.style.display = 'none'"), 'modal layer has explicit open/closed display states');
 assert.ok(html.includes("layer.style.pointerEvents = 'none'") && html.includes("layer.setAttribute('hidden', '')"), 'closed modal cannot intercept Settings taps');
 assert.ok(html.includes("attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']"), 'modal observer detects every visibility state mutation');
