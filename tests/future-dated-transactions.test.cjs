@@ -20,19 +20,21 @@ function loadFunction(name) {
     _engineOptions: (input = {}, options = {}) => ({...(input || {}), ...(options || {})}),
     _engineState: input => input && input.state ? input.state : (input || {}),
     _engineMonthString: value => {
-      const match = String(value || '').match(/^(\\d{4}-\\d{2})(?:-\\d{2})?$/);
-      return match ? match[1] : null;
+      const date = String(value || '');
+      return date.length >= 7 && date[4] === '-' ? date.slice(0, 7) : null;
     },
     _engineDateString: value => {
       const date = String(value || '');
-      return /^\\d{4}-\\d{2}-\\d{2}$/.test(date) ? date : null;
+      return date.length === 10 && date[4] === '-' && date[7] === '-' ? date : null;
     },
     _engineTransactions: (state, predicate = () => true) =>
       (Array.isArray(state && state.transactions) ? state.transactions : []).filter(predicate),
     _engineAmount: (value, fallback = 0) =>
       typeof value === 'number' && Number.isFinite(value) ? value : fallback,
-    _stage9NormalizeMonth: value =>
-      /^\\d{4}-\\d{2}$/.test(String(value || '')) ? String(value) : null,
+    _stage9NormalizeMonth: value => {
+      const month = String(value || '');
+      return month.length === 7 && month[4] === '-' ? month : null;
+    },
     _isPlainObject: value => !!value && typeof value === 'object' && !Array.isArray(value),
     FINANCIAL_ENGINE_CONFIG: {warningUtilization:0.8},
     getCurrentMonthString: () => '2026-12',
