@@ -102,7 +102,7 @@ async function main() {
       const row = date?.parentElement?.parentElement;
       if (!date || !time || !row) return false;
       const style = getComputedStyle(row);
-      const columns = style.gridTemplateColumns.split(/\\s+/).filter(Boolean);
+      const columns = style.gridTemplateColumns.split(/\s+/).filter(Boolean);
       return style.display === 'grid' && columns.length === 2 &&
         Math.abs(date.getBoundingClientRect().top - time.getBoundingClientRect().top) <= 1;
     }, undefined, { timeout: 10000 });
