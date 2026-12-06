@@ -8360,6 +8360,7 @@
     let _smartFinanceChat = [];
     let _smartFinanceChatUserId = null;
     let _smartFinanceSessionCheck = false;
+    let _smartFinanceSessionCheckFailed = false;
     let _smartFinanceBusy = false;
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
@@ -8729,6 +8730,7 @@
           window.YufaSupabaseCloudAdapter && typeof window.YufaSupabaseCloudAdapter.currentSession === 'function') {
         _smartFinanceSessionCheck = true;
         window.YufaSupabaseCloudAdapter.currentSession().then(session => {
+          _smartFinanceSessionCheckFailed = false;
           const currentUserId = session?.user?.id || null;
           const chatChanged = _smartFinanceChatUserId !== currentUserId;
           const draftChanged = _smartPasteDrafts.length > 0 && _smartPasteDraftUserId !== currentUserId;
@@ -8748,7 +8750,7 @@
             shouldRender = true;
           }
           if (shouldRender) renderSmartPastePanel();
-        }).catch(() => {}).finally(() => { _smartFinanceSessionCheck = false; });
+        }).catch(() => { _smartFinanceSessionCheckFailed = true; }).finally(() => { _smartFinanceSessionCheck = false; });
       }
       const rows=_smartPasteDrafts.map((d,i)=>{
         const errors=validateSmartPasteDraft(d);
@@ -8869,20 +8871,13 @@
         _smartPasteDrafts[index]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
       });
     }
-    async function saveSmartPasteTransactions() {
-      let currentUserId = null;
-      try {
-        const adapter = window.YufaSupabaseCloudAdapter;
-        const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-        currentUserId = session?.user?.id || null;
-      } catch (_) {
-        showToast('Sesi akun belum dapat diverifikasi. Draft tidak disimpan.', 'error');
-        return;
-      }
-      if (_smartPasteDraftUserId !== currentUserId) {
+    function saveSmartPasteTransactions() {
+      if (_smartFinanceSessionCheck) return showToast('Sedang memverifikasi sesi akun. Coba simpan kembali sebentar lagi.', 'warning');
+      if (_smartFinanceSessionCheckFailed) return showToast('Sesi akun belum dapat diverifikasi. Draft tidak disimpan.', 'error');
+      if (_smartPasteDraftUserId !== _smartFinanceChatUserId) {
         _smartPasteDrafts = [];
         _smartPasteInput = '';
-        _smartPasteDraftUserId = currentUserId;
+        _smartPasteDraftUserId = _smartFinanceChatUserId;
         renderSmartPastePanel();
         showToast('Draft dibersihkan karena akun berubah. Analisis ulang transaksi pada akun aktif.', 'warning');
         return;
