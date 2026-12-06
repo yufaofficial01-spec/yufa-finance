@@ -657,6 +657,52 @@ async function main() {
     }
     console.log('PASS transfer E2E: create, edit without duplicates, fee treatment, and delete balance replay');
 
+    // Change a normal transaction from expense to income and move its wallet.
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('expense');
+    await page.locator('#wb7-amount').fill('25000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E type-wallet change');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let changedRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change'});
+    await changedRow.waitFor({state:'visible',timeout:10000});
+    let changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.275.000') || !changedBalances.bank.includes('1.000.000')) {
+      throw new Error('Initial expense must reduce only the selected source wallet: ' + JSON.stringify(changedBalances));
+    }
+
+    await changedRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-type').selectOption('income');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Bank'});
+    await page.locator('#wb7-amount').fill('30000');
+    await page.locator('#wb7-note').fill('E2E type-wallet change edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    changedRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change edited'});
+    await changedRow.waitFor({state:'visible',timeout:10000});
+    if (await page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change'}).count() !== 1) {
+      throw new Error('Changing transaction type and wallet must update the existing row without duplication.');
+    }
+    const changedRowText = normalizeVisibleText(await changedRow.innerText());
+    if (!changedRowText.includes('30.000') || !changedRowText.includes('E2E Bank') || !changedRowText.includes('Pemasukan')) {
+      throw new Error('Edited transaction must show its new amount, income type, and destination wallet: ' + JSON.stringify(changedRowText));
+    }
+    changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.300.000') || !changedBalances.bank.includes('1.030.000')) {
+      throw new Error('Editing type and wallet must reverse the old expense and apply the new income exactly once: ' + JSON.stringify(changedBalances));
+    }
+
+    await changedRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E type-wallet change'));
+    changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.300.000') || !changedBalances.bank.includes('1.000.000')) {
+      throw new Error('Deleting the edited income must restore the original balances of both wallets: ' + JSON.stringify(changedBalances));
+    }
+    console.log('PASS transaction E2E: change type, switch wallet, edit without duplicates, and delete replay');
+
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
     console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
