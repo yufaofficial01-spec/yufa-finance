@@ -103,3 +103,66 @@ test('AI endpoint fails closed when the per-user Durable Object rate limit is ex
     global.fetch = originalFetch;
   }
 });
+
+
+test('AI endpoint rejects an invalid Supabase access token before reading account data', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({message:'invalid token'},{status:401});
+    }
+    throw new Error('Account data must not be read for an invalid token');
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?'}),{
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    assert.equal(response.status,401);
+    assert.deepEqual(calls,['/auth/v1/user']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('AI transaction parsing returns a local reviewable draft and never persists a transaction', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    }
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{
+        state:{
+          wallets:[{id:'cash',name:'Tunai',type:'cash',balance:1000000}],
+          transactions:[]
+        },
+        revision:3
+      }]);
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({
+      mode:'parse-transaction',
+      text:'Beli bensin Rp30.000 hari ini'
+    }),{YUFA_AI_RATE_LIMITER:limiter()});
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'local');
+    assert.equal(payload.requiresConfirmation,true);
+    assert.equal(payload.draft.type,'expense');
+    assert.equal(payload.draft.amount,30000);
+    assert.equal(payload.draft.requiresReview,true);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
