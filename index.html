@@ -8354,6 +8354,9 @@
     const SMART_PASTE_LIMIT = 50000;
     let _smartPasteDrafts = [];
     let _smartPasteInput = '';
+    let _smartFinanceChat = [];
+    let _smartFinanceBusy = false;
+    let _smartFinanceError = '';
 
     function normalizeSmartPasteInput(value) {
       return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
@@ -8554,6 +8557,128 @@
         expense:selected.filter(d=>d.type==='expense').reduce((a,d)=>a+Number(d.amount||0),0) };
     }
     function resetSmartPasteState() { _smartPasteDrafts=[]; _smartPasteInput=''; }
+    function buildLocalSmartFinanceAnswer(question) {
+      const q = String(question || '').toLowerCase();
+      const state = getState();
+      const wallets = getWalletOverview(state);
+      const netWorth = calculateNetWorth({state});
+      const month = calculateMonthlySummary({state,month:getCurrentMonthString()});
+      const money = value => formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0);
+      if (/saldo|dompet|kekayaan|net worth|total aset/.test(q)) {
+        return 'Ringkasan saldo saat ini:\n' + wallets.map(wallet =>
+          '- ' + wallet.name + ': ' + money(wallet.currentBalance)
+        ).join('\n') + '\nTotal aset terhitung: ' + money(netWorth.netWorth);
+      }
+      if (/pemasukan|pengeluaran|arus kas|cashflow/.test(q)) {
+        return 'Ringkasan ' + month.month + ':\nPemasukan: ' + money(month.income) +
+          '\nPengeluaran: ' + money(month.expense) + '\nArus kas bersih: ' + money(month.netCashflow) +
+          '\nTransfer internal tidak dihitung sebagai pemasukan/pengeluaran, kecuali biaya admin.';
+      }
+      if (/investasi|emas|perak|portofolio|portfolio/.test(q)) {
+        const assets = wallets.filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
+        return assets.length ? 'Aset investasi:\n' + assets.map(wallet =>
+          '- ' + wallet.name + ': ' + Number(wallet.investmentGrams || 0).toLocaleString('id-ID') +
+          ' gram; nilai ' + money(wallet.currentBalance) +
+          '; P/L terealisasi ' + (wallet.investmentRealizedProfitLoss == null ? 'belum diketahui' : money(wallet.investmentRealizedProfitLoss))
+        ).join('\n') : 'Belum ada aset investasi emas atau perak yang tercatat.';
+      }
+      if (/transaksi|riwayat|histori|catatan/.test(q)) {
+        const rows = getTransactionOverview(state).slice(0,8);
+        return rows.length ? 'Transaksi terbaru:\n' + rows.map(tx =>
+          '- ' + tx.date + ' · ' + tx.type + ' · ' + money(tx.amount) + ' · ' + (tx.note || tx.category || 'Tanpa catatan')
+        ).join('\n') : 'Belum ada transaksi yang tercatat.';
+      }
+      if (/anggaran|budget/.test(q)) {
+        const budgets = Array.isArray(state.budgets) ? state.budgets : [];
+        return budgets.length ? 'Ada ' + budgets.length + ' anggaran tersimpan. Untuk analisis lokal lebih rinci, buka Menu → Anggaran.' :
+          'Belum ada anggaran yang tersimpan pada akun ini.';
+      }
+      return 'Analisis lokal YUFA dapat merangkum saldo, arus kas bulan berjalan, investasi, anggaran, dan histori transaksi. Untuk percakapan yang lebih mendalam, layanan AI eksternal perlu diaktifkan.';
+    }
+
+    async function submitSmartFinanceChat(rawMessage) {
+      const message = String(rawMessage || '').trim();
+      if (!message || _smartFinanceBusy) return;
+      if (message.length > 1800) return showToast('Pertanyaan maksimal 1.800 karakter.', 'warning');
+      _smartFinanceChat.push({role:'user',content:message});
+      _smartFinanceBusy = true;
+      _smartFinanceError = '';
+      renderSmartPastePanel();
+      try {
+        const adapter = window.YufaSupabaseCloudAdapter;
+        const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
+        if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        const history = _smartFinanceChat.slice(0,-1).slice(-8).map(item => ({role:item.role,content:item.content}));
+        const response = await fetch('/ai/assistant', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
+          body:JSON.stringify({mode:'assistant',question:message,messages:history})
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok || !result.answer) throw new Error(result.code || 'AI_UNAVAILABLE');
+        _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || ''});
+      } catch (_) {
+        _smartFinanceError = 'Layanan AI akun belum dapat dijangkau. Jawaban berikut dibuat secara lokal dari data perangkat.';
+        _smartFinanceChat.push({role:'assistant',content:buildLocalSmartFinanceAnswer(message),provider:'local'});
+      } finally {
+        _smartFinanceBusy = false;
+        renderSmartPastePanel();
+        const log = document.getElementById('sfa-chat-log');
+        if (log) log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    async function analyzeSmartFinanceTransaction() {
+      if (!_smartPasteInput.trim()) return showToast('Masukkan deskripsi transaksi terlebih dahulu.', 'warning');
+      if (_smartPasteInput.length > SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.', 'warning');
+      if (_smartPasteInput.includes('\n')) {
+        _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
+        renderSmartPastePanel();
+        if (!_smartPasteDrafts.length) showToast('Tidak ditemukan kandidat transaksi.', 'warning');
+        else showToast('Batch dianalisis secara lokal. Periksa setiap draft sebelum menyimpan.', 'success');
+        return;
+      }
+      try {
+        const adapter = window.YufaSupabaseCloudAdapter;
+        const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
+        if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        const response = await fetch('/ai/assistant', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
+          body:JSON.stringify({mode:'parse-transaction',text:_smartPasteInput})
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok || !result.draft) throw new Error(result.code || 'PARSE_FAILED');
+        const state = getState();
+        const draft = result.draft;
+        const type = ['income','expense','transfer'].includes(draft.type) ? draft.type : 'expense';
+        const categories = getAvailableCategories(type,state);
+        const category = categories.find(item => item.name === draft.category)?.name || categories[0]?.name || (type === 'transfer' ? 'Transfer Antar Dompet' : 'Lainnya');
+        const matchWallet = name => (state.wallets || []).find(wallet => name && String(wallet.name).toLocaleLowerCase('id-ID') === String(name).toLocaleLowerCase('id-ID'));
+        const wallet = matchWallet(draft.walletName);
+        const target = matchWallet(draft.toWalletName);
+        _smartPasteDrafts = detectSmartPasteDuplicates([{
+          id:_stage9UniqueId(state,'sfa-draft'),
+          date:draft.date,
+          note:String(draft.note || _smartPasteInput).slice(0,180),
+          amount:Number(draft.amount),
+          type,category,
+          walletId:wallet ? String(wallet.id) : '',
+          toWalletId:target ? String(target.id) : '',
+          selected:true,
+          warnings:['Hasil ' + (result.provider === 'openai' ? 'AI' : 'analisis lokal') + ' belum disimpan. Periksa tanggal, nominal, kategori, dan dompet.'],
+          duplicate:false
+        }]);
+        renderSmartPastePanel();
+        showToast('Draft berhasil dianalisis. Konfirmasi dan periksa sebelum menyimpan.', 'success');
+      } catch (_) {
+        _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
+        renderSmartPastePanel();
+        if (_smartPasteDrafts.length) showToast('AI tidak tersedia; draft dibuat dengan parser lokal. Periksa sebelum menyimpan.', 'warning');
+        else showToast('Teks belum dapat dipahami. Coba tulis nominal dan keterangan dengan lebih jelas.', 'warning');
+      }
+    }
+
     function renderSmartPastePanel() {
       const host=document.getElementById('stage12-smart-paste'); if(!host)return;
       const rows=_smartPasteDrafts.map((d,i)=>{
