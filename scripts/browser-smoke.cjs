@@ -729,13 +729,13 @@ async function main() {
 
     // Kelola / Lihat semua must navigate without toggling a neighboring accordion.
     await page.locator('#app-main [data-dashboard-nav="bills"]').click();
-    await page.waitForFunction(() => document.getElementById('app-main')?.innerText.includes('Tagihan'));
+    await page.waitForSelector('#stage10-add-bill', { timeout: 10000 });
     await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
     await page.locator('#app-main [data-dashboard-nav="wallets"]').click();
-    await page.waitForFunction(() => document.getElementById('app-main')?.innerText.includes('Dompet'));
+    await page.waitForSelector('#wb6-wallet-management', { timeout: 10000 });
     await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
     await page.locator('#app-main [data-dashboard-nav="transactions"]').click();
-    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Transaksi'));
+    await page.waitForSelector('#wb7-transaction-management', { timeout: 10000 });
     console.log('PASS dashboard actions: Kelola and Lihat semua open their destination pages');
 
     const assertAllScrollersAtTop = async label => {
