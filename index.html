@@ -8356,6 +8356,7 @@
     let _smartPasteInput = '';
     let _smartFinanceChat = [];
     let _smartFinanceBusy = false;
+    let _smartFinanceParsing = false;
     let _smartFinanceError = '';
 
     function normalizeSmartPasteInput(value) {
@@ -8630,6 +8631,7 @@
     }
 
     async function analyzeSmartFinanceTransaction() {
+      if (_smartFinanceParsing) return;
       if (!_smartPasteInput.trim()) return showToast('Masukkan deskripsi transaksi terlebih dahulu.', 'warning');
       if (_smartPasteInput.length > SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.', 'warning');
       if (_smartPasteInput.includes('\n')) {
@@ -8639,6 +8641,8 @@
         else showToast('Batch dianalisis secara lokal. Periksa setiap draft sebelum menyimpan.', 'success');
         return;
       }
+      _smartFinanceParsing = true;
+      renderSmartPastePanel();
       try {
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
@@ -8670,13 +8674,14 @@
           warnings:['Hasil ' + (result.provider === 'openai' ? 'AI' : 'analisis lokal') + ' belum disimpan. Periksa tanggal, nominal, kategori, dan dompet.'],
           duplicate:false
         }]);
-        renderSmartPastePanel();
         showToast('Draft berhasil dianalisis. Konfirmasi dan periksa sebelum menyimpan.', 'success');
       } catch (_) {
         _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
-        renderSmartPastePanel();
         if (_smartPasteDrafts.length) showToast('AI tidak tersedia; draft dibuat dengan parser lokal. Periksa sebelum menyimpan.', 'warning');
         else showToast('Teks belum dapat dipahami. Coba tulis nominal dan keterangan dengan lebih jelas.', 'warning');
+      } finally {
+        _smartFinanceParsing = false;
+        renderSmartPastePanel();
       }
     }
 
@@ -8727,7 +8732,7 @@
         <div><p class="text-xs font-bold text-yufa-primary">Smart Transaction Input</p><p class="text-[11px] text-yufa-secondary mt-1">Tulis transaksi dengan bahasa sehari-hari. Hasil parsing selalu menjadi draft untuk diperiksa dan dikonfirmasi.</p></div>
         <textarea id="stage12-smart-input" maxlength="${SMART_PASTE_LIMIT}" rows="6" class="yufa-field p-3 text-sm" placeholder="28 November 2026&#10;Makan siang 25.000&#10;Beli bensin 30rb&#10;Belanja bulanan Rp250.000&#10;Gaji freelance 1.500.000&#10;Bayar listrik Rp175.000">${escapeHTML(_smartPasteInput)}</textarea>
         <p class="text-[11px] text-yufa-secondary">Satu transaksi memakai AI eksternal bila secret tersedia; batch beberapa baris tetap menggunakan parser lokal. Teks tidak disimpan otomatis.</p>
-        <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold">Analisis Teks</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
+        <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold" ${_smartFinanceParsing?'disabled':''}>${_smartFinanceParsing?'Menganalisis…':'Analisis Teks'}</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
         <div id="stage12-results" class="space-y-2">${rows}</div>
         ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
         ${chatSection}
