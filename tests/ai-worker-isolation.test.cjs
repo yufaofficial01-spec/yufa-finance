@@ -214,3 +214,42 @@ test('AI provider falls back to a reviewable local draft when its response conta
     global.fetch = originalFetch;
   }
 });
+
+
+test('AI transaction parser rejects ambiguous type and incomplete transfers instead of defaulting to expense', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[
+        {id:'cash',name:'Tunai',type:'cash',balance:1000000},
+        {id:'bank',name:'Bank',type:'bank',balance:1000000}
+      ],transactions:[]}}]);
+    }
+    throw new Error('Unexpected request: ' + parsed.pathname);
+  };
+  try {
+    const ambiguous = await worker.fetch(request({mode:'parse-transaction',text:'Rp30.000 hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const ambiguousPayload = await ambiguous.json();
+    assert.equal(ambiguous.status,422);
+    assert.equal(ambiguousPayload.code,'AMBIGUOUS_TRANSACTION');
+
+    const incompleteTransfer = await worker.fetch(request({mode:'parse-transaction',text:'Transfer Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const transferPayload = await incompleteTransfer.json();
+    assert.equal(incompleteTransfer.status,422);
+    assert.equal(transferPayload.code,'AMBIGUOUS_TRANSACTION');
+
+    const clearExpense = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const expensePayload = await clearExpense.json();
+    assert.equal(clearExpense.status,200);
+    assert.equal(expensePayload.draft.type,'expense');
+    assert.equal(expensePayload.draft.walletName,'Tunai');
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

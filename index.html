@@ -8827,12 +8827,17 @@
         });
         const result = await response.json().catch(() => ({}));
         await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId);
-        if (!response.ok || !result.ok || !result.draft) throw new Error(result.code || 'PARSE_FAILED');
+        if (!response.ok || !result.ok || !result.draft) {
+          const error = new Error(result.code || 'PARSE_FAILED');
+          error.code = result.code || 'PARSE_FAILED';
+          throw error;
+        }
         const state = getState();
         const draft = result.draft;
         const type = ['income','expense','transfer'].includes(draft.type) ? draft.type : 'expense';
         const categories = getAvailableCategories(type,state);
-        const category = categories.find(item => item.name === draft.category)?.name || categories[0]?.name || (type === 'transfer' ? 'Transfer Antar Dompet' : 'Lainnya');
+        const category = categories.find(item => item.name === draft.category)?.name ||
+          categories.find(item => item.name === 'Lainnya')?.name || '';
         const matchWallet = name => (state.wallets || []).find(wallet => name && String(wallet.name).toLocaleLowerCase('id-ID') === String(name).toLocaleLowerCase('id-ID'));
         const wallet = matchWallet(draft.walletName);
         const target = matchWallet(draft.toWalletName);
@@ -8854,6 +8859,12 @@
           // Do not create fallback drafts from text belonging to a previous account.
           try { await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId); }
           catch (sessionError) { error = sessionError; }
+        }
+        if (error?.code === 'AMBIGUOUS_TRANSACTION') {
+          _smartPasteDraftUserId = authenticatedDraftUserId;
+          _smartPasteDrafts = [];
+          showToast('Input belum cukup jelas. Tentukan jenis transaksi dan dompet yang diperlukan, lalu coba lagi.', 'warning');
+          return;
         }
         if (error?.code === 'ACCOUNT_CHANGED_DURING_REQUEST') {
           _smartPasteDraftUserId = null;

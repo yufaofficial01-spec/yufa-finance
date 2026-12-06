@@ -171,3 +171,13 @@ test('Smart Finance Assistant revalidates account identity before local fallback
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') >= 0);
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') < parserCatch.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
 });
+
+
+test('Smart Finance Assistant does not convert an ambiguous server parse error into a local expense draft', () => {
+  const parserStart = html.indexOf('async function analyzeSmartFinanceTransaction(');
+  const panelStart = html.indexOf('function renderSmartPastePanel(', parserStart);
+  const parser = html.slice(parserStart, panelStart);
+  assert.match(parser, /error\.code = result\.code \|\| 'PARSE_FAILED'/);
+  assert.match(parser, /error\?\.code === 'AMBIGUOUS_TRANSACTION'/);
+  assert.ok(parser.indexOf("error?.code === 'AMBIGUOUS_TRANSACTION'") < parser.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
+});
