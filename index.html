@@ -8918,7 +8918,7 @@
       renderTransactionManagementPanel();renderWalletManagementPanel();renderSmartPastePanel();
       const out=document.getElementById('stage12-save-result');
       if(out)out.textContent=`Berhasil ${savedIds.size} transaksi.${failures.length?' Gagal: '+failures.join(' | '):''}`;
-      showToast(`${savedIds.size} transaksi disimpan · pemasukan ${formatRupiah(summary.income)} · pengeluaran ${formatRupiah(summary.expense)}${failures.length?`; ${failures.length} gagal`:''}.`,'success');
+      showToast(`${savedIds.size} transaksi disimpan · pemasukan ${formatRupiah(summary.income)} · pengeluaran ${formatRupiah(summary.expense)} · transfer ${summary.transfers}${failures.length?`; ${failures.length} gagal`:''}.`,'success');
     }
     // QA entry point: explicit invocation only; never runs on app startup.
     // Protect live app state, storage, and temporary Smart Paste drafts.
