@@ -168,6 +168,18 @@ async function main() {
       return String(now.getFullYear()).padStart(4, '0') + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     });
+    // Production state mutations intentionally require a verified signed-in cloud
+    // session. The isolated smoke browser has no real account, so provide the
+    // same connected-session flags used by the existing report smoke fixture.
+    await page.evaluate(() => {
+      for (const key of ['YUFA_CLOUD_CONNECTED', 'YUFA_AUTH_SIGNED_IN']) {
+        Object.defineProperty(window, key, {
+          configurable: true,
+          get: () => true,
+          set: () => {}
+        });
+      }
+    });
     await page.locator('#calendar-agenda-form input[name="title"]').fill('Calendar time input smoke');
     await page.locator('#calendar-agenda-form input[name="date"]').fill(selectedAgendaDate);
     await page.locator('#calendar-agenda-form input[name="time"]').fill(selectedAgendaTime);
