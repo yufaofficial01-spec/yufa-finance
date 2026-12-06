@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const adapter = require('../cloud/supabase-cloud-adapter.js');
 const panel = require('../cloud/auth-panel.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 const base = {
   state: {
@@ -36,6 +39,7 @@ const profileOnly = { ...clone(pristine), state: { ...clone(pristine.state), pro
 assert.equal(panel.isPristineLocalDocument(profileOnly), true, 'locally initialized profile and onboarding metadata must not block account cloud hydration');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), profile: { monthlyIncome: 1000000 } } }), false, 'a local financial income setting must prevent automatic cloud replacement');
 assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), customCategories: [{ id: 'local-category' }] } }), false, 'custom local categories must be preserved as meaningful local data');
+assert.equal(panel.isPristineLocalDocument({ ...clone(pristine), state: { ...clone(pristine.state), debts: [{ id: 'local-debt', amount: 500000 }] } }), false, 'local debt records must block an empty-cloud overwrite');
 assert.deepEqual(alignmentBackup.local, base, 'alignment backup preserves the complete local snapshot');
 assert.deepEqual(alignmentBackup.cloud, cloudSnapshot, 'alignment backup preserves the prior cloud snapshot');
 assert.deepEqual(alignmentBackup.pendingOffline, pendingSnapshot, 'alignment backup preserves a pending offline snapshot before clearing it');
@@ -46,6 +50,16 @@ navOnly.state.ui.sidebarCollapsed = true;
 navOnly.state.meta.updatedAt = '2026-11-29T00:00:00Z';
 navOnly.state.meta.lastOpenedAt = 'later';
 assert.equal(fp(base), fp(navOnly), 'navigation and metadata timestamps must not trigger a cloud write');
+
+const permissionSnapshot = clone(base);
+permissionSnapshot.state.meta.appVersion = '1.2.0';
+permissionSnapshot.state.settings = { notificationsEnabled: true, soundEnabled: true, hapticEnabled: true };
+const noPermissionSnapshot = clone(permissionSnapshot);
+noPermissionSnapshot.state.meta.appVersion = '2.0.0';
+noPermissionSnapshot.state.meta.schemaVersion = 7;
+noPermissionSnapshot.state.settings = { notificationsEnabled: false, soundEnabled: false, hapticEnabled: false };
+assert.equal(fp(permissionSnapshot), fp(noPermissionSnapshot),
+  'device-specific notification permissions and writer schema metadata must not trigger cloud drift');
 
 const financeChange = clone(base);
 financeChange.state.wallets[0].balance = 80;
@@ -66,6 +80,9 @@ assert.notEqual(fp(base), fp(onboardingChange), 'onboarding completion changes m
 const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'auth-panel.js'), 'utf8');
 assert.match(source, /if \(typeof navigator !== 'undefined' && navigator\.onLine === false\)/, 'cloud-only hydration and writes require an active network connection');
 assert.match(source, /options\.replaceLocalDocument\(remoteBaseline\.document, \{ reason: 'cloud-authoritative-login' \}\)/, 'every existing account snapshot replaces the device view during login');
+assert.match(source, /cloud\.refreshCurrentSession\(retrySession\.user\.id\)/, 'a cloud retry refreshes the persisted auth token before hydrating again');
+assert.match(source, /hydrationStage \+ ' \[' \+ code \+ '\]/, 'cloud failures identify their phase and technical code');
+assert.match(source, /if \(!isPristineLocalDocument\(localBaseline\)\)/, 'an absent cloud row cannot replace non-pristine local finance data');
 assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document/, 'Realtime updates apply the latest cloud snapshot to every device');
 assert.match(source, /setTimeout\(runAutoSync, 100\)/, 'local UI state changes are submitted to cloud with a short debounce');
 assert.match(source, /cloud\.saveMyData\(/, 'all finance writes use the Supabase cloud adapter');
@@ -74,7 +91,12 @@ assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud'/, 'manual cl
 assert.doesNotMatch(source, /alignDeviceToCloudAutomatically|mergeAndPublishRemote|replayQueuedWrites\(localBaseline/, 'legacy conflict resolution and offline replay are removed from login sync');
 assert.match(source, /Data cloud menjadi acuan utama|Cloud menjadi acuan utama/, 'cloud is explicitly authoritative during revision reconciliation');
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
+assert.match(adapterSource, /async function refreshCurrentSession\(expectedUserId\)/, 'adapter can explicitly refresh and verify the persisted user session');
+assert.match(adapterSource, /AUTH_SESSION_PERSISTENCE_FAILED/);
 assert.match(adapterSource, /NETWORK_OFFLINE/);
+assert.match(indexSource, /normalizeSyncDocument: normalizeCloudDocumentForSync/);
+assert.match(indexSource, /candidate\.meta\.schemaVersion = CURRENT_SCHEMA_VERSION/);
+assert.match(indexSource, /return normalizeState\(candidate\)/);
 assert.match(adapterSource, /CLOUD_ONLY_MODE/);
 assert.match(adapterSource, /async function pendingWriteStatus\(\) \{\s*return null;/, 'legacy offline outbox is never treated as pending work');
 assert.doesNotMatch(adapterSource, /return queueOffline\(/, 'cloud save failures never enqueue financial data locally');
