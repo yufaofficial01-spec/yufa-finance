@@ -156,3 +156,18 @@ test('in-flight AI chat and parsing responses are discarded if the authenticated
   assert.match(parser, /_smartPasteDrafts = \[\]/);
   assert.match(parser, /Draft lama dibuang demi menjaga privasi/);
 });
+
+
+test('Smart Finance Assistant revalidates account identity before local fallbacks after request failures', () => {
+  const chatStart = html.indexOf('async function submitSmartFinanceChat(');
+  const parserStart = html.indexOf('async function analyzeSmartFinanceTransaction(');
+  const panelStart = html.indexOf('function renderSmartPastePanel(', parserStart);
+  const chat = html.slice(chatStart, parserStart);
+  const parser = html.slice(parserStart, panelStart);
+  const chatCatch = chat.slice(chat.indexOf('} catch (error) {'));
+  const parserCatch = parser.slice(parser.indexOf('} catch (error) {'));
+  assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') >= 0);
+  assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') < chatCatch.indexOf('buildLocalSmartFinanceAnswer(message)'));
+  assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') >= 0);
+  assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') < parserCatch.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
+});
