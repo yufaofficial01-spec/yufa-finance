@@ -36,40 +36,40 @@ test('global mobile layout guardrails cover the complete app shell and flex/grid
 
 test('iOS month inputs use regular typography and centered native control alignment', () => {
   const html = read('index.html');
-  const monthRule = html.match(/#app-root input\\[type="month"\\]\\s*\\{([^}]*)\\}/)?.[1] || '';
+  const monthRule = html.match(/#app-root input\[type="month"\]\s*\{([^}]*)\}/)?.[1] || '';
   assert.ok(monthRule, 'month input alignment rule must exist');
-  assert.match(monthRule, /display:\\s*flex/);
-  assert.match(monthRule, /align-items:\\s*center/);
-  assert.match(monthRule, /height:\\s*44px/);
-  assert.match(monthRule, /padding-top:\\s*0 !important/);
-  assert.match(monthRule, /padding-bottom:\\s*0 !important/);
-  assert.match(monthRule, /font-family:\\s*inherit/);
-  assert.match(monthRule, /font-size:\\s*inherit/);
-  assert.match(monthRule, /font-weight:\\s*400/);
-  assert.match(monthRule, /line-height:\\s*44px/);
+  assert.match(monthRule, /display:\s*flex/);
+  assert.match(monthRule, /align-items:\s*center/);
+  assert.match(monthRule, /height:\s*44px/);
+  assert.match(monthRule, /padding-top:\s*0 !important/);
+  assert.match(monthRule, /padding-bottom:\s*0 !important/);
+  assert.match(monthRule, /font-family:\s*inherit/);
+  assert.match(monthRule, /font-size:\s*inherit/);
+  assert.match(monthRule, /font-weight:\s*400/);
+  assert.match(monthRule, /line-height:\s*44px/);
 
-  const monthValueRule = html.match(/#app-root input\\[type="month"\\]::-webkit-date-and-time-value\\s*\\{([^}]*)\\}/)?.[1] || '';
+  const monthValueRule = html.match(/#app-root input\[type="month"\]::-webkit-date-and-time-value\s*\{([^}]*)\}/)?.[1] || '';
   assert.ok(monthValueRule, 'iOS month value alignment rule must exist');
-  assert.match(monthValueRule, /display:\\s*inline-flex/);
-  assert.match(monthValueRule, /align-items:\\s*center/);
-  assert.match(monthValueRule, /height:\\s*100%/);
-  assert.match(monthValueRule, /font-family:\\s*inherit/);
-  assert.match(monthValueRule, /font-size:\\s*inherit/);
-  assert.match(monthValueRule, /font-weight:\\s*400 !important/);
-  assert.match(monthValueRule, /line-height:\\s*1/);
+  assert.match(monthValueRule, /display:\s*inline-flex/);
+  assert.match(monthValueRule, /align-items:\s*center/);
+  assert.match(monthValueRule, /height:\s*100%/);
+  assert.match(monthValueRule, /font-family:\s*inherit/);
+  assert.match(monthValueRule, /font-size:\s*inherit/);
+  assert.match(monthValueRule, /font-weight:\s*400 !important/);
+  assert.match(monthValueRule, /line-height:\s*1/);
 
-  const monthEditRule = html.match(/#app-root input\\[type="month"\\]::-webkit-datetime-edit,\\s*#app-root input\\[type="month"\\]::-webkit-datetime-edit-fields-wrapper,\\s*#app-root input\\[type="month"\\]::-webkit-datetime-edit-month-field,\\s*#app-root input\\[type="month"\\]::-webkit-datetime-edit-year-field\\s*\\{([^}]*)\\}/)?.[1] || '';
+  const monthEditRule = html.match(/#app-root input\[type="month"\]::-webkit-datetime-edit,\s*#app-root input\[type="month"\]::-webkit-datetime-edit-fields-wrapper,\s*#app-root input\[type="month"\]::-webkit-datetime-edit-month-field,\s*#app-root input\[type="month"\]::-webkit-datetime-edit-year-field\s*\{([^}]*)\}/)?.[1] || '';
   assert.ok(monthEditRule, 'month/year subfields must share regular centered typography');
-  assert.match(monthEditRule, /display:\\s*inline-flex/);
-  assert.match(monthEditRule, /align-items:\\s*center/);
-  assert.match(monthEditRule, /font:\\s*inherit/);
-  assert.match(monthEditRule, /font-weight:\\s*400 !important/);
+  assert.match(monthEditRule, /display:\s*inline-flex/);
+  assert.match(monthEditRule, /align-items:\s*center/);
+  assert.match(monthEditRule, /font:\s*inherit/);
+  assert.match(monthEditRule, /font-weight:\s*400 !important/);
 
-  const budgetPickerHandler = html.match(/main\\.querySelector\\('#stage9-budget-month-picker'\\)\\?\\.addEventListener\\('change', event => \\{([\\s\\S]*?)\\n\\s*\\}\\);/)?.[1] || '';
+  const budgetPickerHandler = html.match(/main\.querySelector\('#stage9-budget-month-picker'\)\?\.addEventListener\('change', event => \{([\s\S]*?)\n\s*\}\);/)?.[1] || '';
   assert.ok(budgetPickerHandler, 'budget month picker change handler must remain present');
-  assert.match(budgetPickerHandler, /_stage9NormalizeMonth\\(event\\.target\\.value\\)/);
+  assert.match(budgetPickerHandler, /_stage9NormalizeMonth\(event\.target\.value\)/);
   assert.match(budgetPickerHandler, /_stage9BudgetMonth = nextMonth/);
-  assert.match(budgetPickerHandler, /renderStage8Page\\('budget', getState\\(\\)\\)/);
+  assert.match(budgetPickerHandler, /renderStage8Page\('budget', getState\(\)\)/);
 });
 
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
