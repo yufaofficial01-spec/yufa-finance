@@ -96,6 +96,16 @@ async function main() {
       document.querySelector('#app-main [data-yufa-menu="calendar"]')?.click();
     });
     await page.waitForSelector('#calendar-agenda-form input[name="time"]', { timeout: 10000 });
+    await page.waitForFunction(() => {
+      const date = document.querySelector('#calendar-agenda-form input[name="date"]');
+      const time = document.querySelector('#calendar-agenda-form input[name="time"]');
+      const row = date?.parentElement?.parentElement;
+      if (!date || !time || !row) return false;
+      const style = getComputedStyle(row);
+      const columns = style.gridTemplateColumns.split(/\\s+/).filter(Boolean);
+      return style.display === 'grid' && columns.length === 2 &&
+        Math.abs(date.getBoundingClientRect().top - time.getBoundingClientRect().top) <= 1;
+    }, undefined, { timeout: 10000 });
     const agendaInput = await page.evaluate(() => {
       const date = document.querySelector('#calendar-agenda-form input[name="date"]');
       const time = document.querySelector('#calendar-agenda-form input[name="time"]');
