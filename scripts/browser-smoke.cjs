@@ -393,10 +393,11 @@ async function main() {
       const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
       return {today, yesterday};
     });
-    const saveInvestmentTrade = async ({ action, grams, price, note, total, date }) => {
+    const saveInvestmentTrade = async ({ action, grams, price, note, total, fee = 0, date }) => {
       await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
       await page.locator('#yufa-investment-grams').fill(String(grams));
       await page.locator('#yufa-investment-price').fill(String(price));
+      await page.locator('#yufa-investment-fee').fill(String(fee));
       if (date) await page.locator('#yufa-investment-date').fill(date);
       await page.waitForFunction(expected => {
         const input = document.getElementById('yufa-investment-total');
@@ -407,12 +408,12 @@ async function main() {
       await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
     };
 
-    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000, date:investmentDates.yesterday });
-    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000, date:investmentDates.today });
-    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000, date:investmentDates.today });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000, fee:50000, date:investmentDates.yesterday });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000, fee:100000, date:investmentDates.today });
+    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000, fee:25000, date:investmentDates.today });
 
     const investmentSummary = await page.locator('#app-main').innerText();
-    if (!investmentSummary.includes('2.500.000') || !investmentSummary.includes('125.000')) {
+    if (!investmentSummary.includes('1.987.500') || !investmentSummary.includes('62.500')) {
       throw new Error('Investment weighted-average or realized P/L is incorrect after two buys and a partial sale: ' + investmentSummary);
     }
     console.log('PASS investment E2E: two purchase lots, partial sale, weighted average cost, and realized P/L');
@@ -424,7 +425,7 @@ async function main() {
     const goldCard = page.locator('#wb6-wallet-management article').filter({ hasText:'E2E Emas' });
     const cashText = await cashCard.innerText();
     const goldText = await goldCard.innerText();
-    if (!cashText.includes('8.250.000') || !goldText.includes('1.875.000')) {
+    if (!cashText.includes('8.075.000') || !goldText.includes('1.987.500')) {
       throw new Error('Cash or investment wallet settlement is inconsistent: ' + JSON.stringify({ cashText, goldText }));
     }
     console.log('PASS investment E2E: cash decreases/increases once and portfolio cost basis is counted once');
@@ -511,14 +512,14 @@ async function main() {
     await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
     await page.locator('#app-main [data-yufa-menu="investments"]').click();
     const editedInvestmentSummary = await page.locator('#app-main').innerText();
-    if (!editedInvestmentSummary.includes('1.950.000') || !editedInvestmentSummary.includes('100.000')) {
+    if (!editedInvestmentSummary.includes('2.062.500') || !editedInvestmentSummary.includes('37.500')) {
       throw new Error('Investment edit/date replay must recalculate remaining cost basis and realized P/L: ' + editedInvestmentSummary);
     }
     await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
     await page.locator('#app-main [data-yufa-menu="wallets"]').click();
     const editedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
     const editedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
-    if (!editedCashBalance.includes('8.150.000') || !editedGoldBalance.includes('1.950.000')) {
+    if (!editedCashBalance.includes('7.975.000') || !editedGoldBalance.includes('2.062.500')) {
       throw new Error('Editing investment price/date must settle cash once and update portfolio value: ' + JSON.stringify({editedCashBalance,editedGoldBalance}));
     }
     await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
@@ -537,7 +538,7 @@ async function main() {
     await page.locator('#app-main [data-yufa-menu="wallets"]').click();
     const deletedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
     const deletedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
-    if (!deletedCashBalance.includes('8.400.000') || !deletedGoldBalance.includes('1.600.000')) {
+    if (!deletedCashBalance.includes('8.300.000') || !deletedGoldBalance.includes('1.700.000')) {
       throw new Error('Deleting investment sale and purchase must replay cash and remaining holdings exactly once: ' + JSON.stringify({deletedCashBalance,deletedGoldBalance}));
     }
     console.log('PASS investment CRUD E2E: edit purchase price/date, delete sale and purchase, replay grams, basis, P/L, and cash');

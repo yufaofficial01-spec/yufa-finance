@@ -17,7 +17,9 @@ A buy or sell is a normal validated financial transaction plus asset metadata:
 - `walletId`: cash/bank wallet used to pay for a purchase or receive sale proceeds.
 - `investmentWalletId`: gold/silver investment wallet whose grams are affected.
 - `type`: `expense` for buy, `income` for sell.
-- `investmentAsset`: `metal`, `action`, `grams`, `pricePerGram`, `totalPrice`, and optional identity.
+- `investmentAsset`: `metal`, `action`, `grams`, gross `pricePerGram`, gross `totalPrice`, optional `feeAmount`, and optional identity.
+- `feeAmount` is non-negative. A buy settles gross metal value + purchase fee and capitalizes the fee into cost basis. A sell settles gross sale value − selling fee and computes realized P/L from net proceeds.
+- `tx.amount` stores the actual cash settlement. Legacy records without `feeAmount` retain the previous zero-fee interpretation.
 
 The cash movement is processed once by the existing financial engine. The investment ledger changes grams and cost basis independently; it does not create a second cash movement. This preserves net-worth accounting.
 

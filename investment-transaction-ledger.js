@@ -76,22 +76,30 @@
       const statedPrice = finite(asset.pricePerGram);
       const price = statedPrice || (weight > EPSILON ? total / weight : 0);
       const calculatedTotal = weight * price;
+      const grossValue = total > 0 ? total : calculatedTotal;
+      const rawFee = asset.feeAmount === undefined || asset.feeAmount === null ? 0 : Number(asset.feeAmount);
+      const feeAmount = rawFee;
       const totalTolerance = Math.max(0.5, calculatedTotal * 1e-8);
+      const settlementValue = isBuy ? grossValue + feeAmount : grossValue - feeAmount;
       if (!(weight > 0) || !(price > 0) || !Number.isFinite(price) ||
-          !Number.isFinite(calculatedTotal) ||
+          !Number.isFinite(calculatedTotal) || !Number.isFinite(grossValue) ||
+          !Number.isFinite(feeAmount) || feeAmount < 0 || feeAmount > 999999999999999 ||
+          (isSell && feeAmount >= grossValue) ||
+          !Number.isFinite(settlementValue) || settlementValue <= 0 ||
           (total > 0 && statedPrice > 0 && Math.abs(calculatedTotal - total) > totalTolerance)) {
         audits.push({ transactionId:tx.id, valid:false, reason:'invalid-asset-values' });
         continue;
       }
-      // Cash settlement uses tx.amount / totalPrice. Use that same exact transaction
-      // value for cost basis and realized proceeds so sub-rupiah rounding cannot drift.
-      const transactionValue = total > 0 ? total : calculatedTotal;
+      // totalPrice is the gross metal value. The fee is capitalized on buys and
+      // deducted from net sale proceeds; settlementValue must reconcile to tx.amount.
+      const transactionValue = settlementValue;
       const effectivePrice = transactionValue / weight;
       if (isBuy) {
         grams += weight;
         if (costBasisKnown) costBasis += transactionValue;
         audits.push({ transactionId:tx.id, valid:true, action:'buy', gramsDelta:weight,
           pricePerGram:effectivePrice, statedPricePerGram:price, transactionValue,
+          grossTransactionValue:grossValue, feeAmount,
           realizedProfitLoss:0, realizedProfitLossPercent:null, costBasisKnown });
       } else {
         if (weight > grams + EPSILON) {
@@ -102,7 +110,9 @@
           grams = Math.max(0, grams - weight);
           realizedProfitLossKnown = false;
           audits.push({ transactionId:tx.id, valid:true, action:'sell', gramsDelta:-weight,
-            pricePerGram:price, averageCostPerGram:null, realizedProfitLoss:null,
+            pricePerGram:effectivePrice, statedPricePerGram:price, transactionValue,
+            grossTransactionValue:grossValue, feeAmount,
+            averageCostPerGram:null, realizedProfitLoss:null,
             realizedProfitLossPercent:null, costBasisKnown:false,
             note:'Modal awal tidak diketahui; realized P/L tidak dapat dihitung tanpa mengarang basis biaya.' });
           if (grams <= EPSILON) {
@@ -121,6 +131,7 @@
         if (grams <= EPSILON) { grams = 0; costBasis = 0; }
         audits.push({ transactionId:tx.id, valid:true, action:'sell', gramsDelta:-weight,
           pricePerGram:effectivePrice, statedPricePerGram:price, transactionValue,
+          grossTransactionValue:grossValue, feeAmount,
           averageCostPerGram:averageCost, realizedProfitLoss:pnl,
           realizedProfitLossPercent:Number.isFinite(pnlPercent) ? pnlPercent : null,
           costBasisKnown:true });
@@ -135,17 +146,26 @@
     };
   }
 
-  function previewSale(wallet, grams, salePricePerGram) {
+  function previewSale(wallet, grams, salePricePerGram, feeAmount = 0) {
     const available = Math.max(0, finite(wallet && wallet.investmentGrams));
     const weight = finite(grams), price = finite(salePricePerGram);
     const cost = finite(wallet && wallet.investmentBuyPricePerGram);
-    if (!(weight > 0) || !(price > 0)) return { valid:false, reason:'invalid-values' };
+    const fee = Number(feeAmount);
+    const grossProceeds = weight * price;
+    if (!(weight > 0) || !(price > 0) || !Number.isFinite(fee) || fee < 0 ||
+        !Number.isFinite(grossProceeds) || fee >= grossProceeds) {
+      return { valid:false, reason:'invalid-values' };
+    }
     if (weight > available + EPSILON) return { valid:false, reason:'insufficient-grams', availableGrams:available };
-    if (!(cost > 0)) return { valid:true, grams:weight, realizedProfitLoss:null,
+    const netProceeds = grossProceeds - fee;
+    if (!(cost > 0)) return { valid:true, grams:weight, grossProceeds:round(grossProceeds),
+      feeAmount:round(fee), netProceeds:round(netProceeds), realizedProfitLoss:null,
       realizedProfitLossPercent:null, note:'Modal awal belum diisi.' };
-    const pnl = (price-cost)*weight;
-    return { valid:true, grams:weight, realizedProfitLoss:round(pnl),
-      realizedProfitLossPercent:round((price/cost-1)*100) };
+    const pnl = netProceeds - cost * weight;
+    const netPricePerGram = netProceeds / weight;
+    return { valid:true, grams:weight, grossProceeds:round(grossProceeds),
+      feeAmount:round(fee), netProceeds:round(netProceeds), realizedProfitLoss:round(pnl),
+      realizedProfitLossPercent:round((netPricePerGram/cost-1)*100) };
   }
 
   function filterTransactions(transactions, options) {

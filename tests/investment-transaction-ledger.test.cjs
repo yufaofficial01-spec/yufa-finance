@@ -196,3 +196,36 @@ test('ledger marks materially inconsistent unit price and transaction total as i
   assert.equal(result.audits[0].valid,false);
   assert.equal(result.audits[0].reason,'invalid-asset-values');
 });
+
+test('capitalizes purchase fees and deducts sale fees from net proceeds and realized P/L', () => {
+  const wallet = {id:'gold-fees',type:'investment',investmentMetal:'gold',
+    investmentGrams:0,investmentBuyPricePerGram:0};
+  const result = ledger.calculate(wallet,[
+    {id:'buy-fee',date:'2026-12-01',walletId:'cash',investmentWalletId:wallet.id,
+      type:'expense',amount:1100,
+      investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:1000,totalPrice:1000,feeAmount:100}},
+    {id:'sell-fee',date:'2026-12-02',walletId:'cash',investmentWalletId:wallet.id,
+      type:'income',amount:650,
+      investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:1400,totalPrice:700,feeAmount:50}}
+  ]);
+  assert.equal(result.grams,0.5);
+  assert.equal(result.remainingCostBasis,550);
+  assert.equal(result.averageBuyPricePerGram,1100);
+  assert.equal(result.realizedProfitLoss,100);
+  assert.equal(result.audits[0].transactionValue,1100);
+  assert.equal(result.audits[0].grossTransactionValue,1000);
+  assert.equal(result.audits[0].feeAmount,100);
+  assert.equal(result.audits[1].transactionValue,650);
+  assert.equal(result.audits[1].grossTransactionValue,700);
+  assert.equal(result.audits[1].feeAmount,50);
+});
+
+test('sale preview deducts transaction fee before estimating realized profit or loss', () => {
+  const result = ledger.previewSale({investmentGrams:2,investmentBuyPricePerGram:100},1,150,10);
+  assert.equal(result.valid,true);
+  assert.equal(result.grossProceeds,150);
+  assert.equal(result.feeAmount,10);
+  assert.equal(result.netProceeds,140);
+  assert.equal(result.realizedProfitLoss,40);
+  assert.equal(ledger.previewSale({investmentGrams:2,investmentBuyPricePerGram:100},1,150,150).valid,false);
+});
