@@ -5200,7 +5200,7 @@
     const FINANCIAL_ENGINE_CONFIG = Object.freeze({
       warningUtilization: 0.80,
       maxScore: 100,
-      excludedTransactionStatuses: Object.freeze(['void', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending'])
+      excludedTransactionStatuses: Object.freeze(['void', 'voided', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending'])
     });
 
     function _engineState(input) {
