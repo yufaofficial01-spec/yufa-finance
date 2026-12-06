@@ -136,3 +136,23 @@ test('Smart Finance Assistant keeps unvalued legacy metal assets null and flags 
   assert.equal(result.investments[0].currentValue,null);
   assert.equal(result.investments[0].costBasisKnown,false);
 });
+
+test('in-flight AI chat and parsing responses are discarded if the authenticated account changes', () => {
+  const helperStart = html.indexOf('async function _assertSmartFinanceSessionUnchanged(');
+  const chatStart = html.indexOf('async function submitSmartFinanceChat(');
+  const parserStart = html.indexOf('async function analyzeSmartFinanceTransaction(');
+  const panelStart = html.indexOf('function renderSmartPastePanel(');
+  assert.ok(helperStart >= 0 && chatStart > helperStart && parserStart > chatStart && panelStart > parserStart);
+  const helper = html.slice(helperStart, chatStart);
+  const chat = html.slice(chatStart, parserStart);
+  const parser = html.slice(parserStart, panelStart);
+  assert.match(helper, /await adapter\.currentSession\(\)/);
+  assert.match(helper, /latestSession\.user\?\.id/);
+  assert.match(helper, /ACCOUNT_CHANGED_DURING_REQUEST/);
+  assert.match(chat, /await _assertSmartFinanceSessionUnchanged\(currentUserId\)/);
+  assert.match(chat, /_smartFinanceChat = \[\]/);
+  assert.match(chat, /_smartPasteDrafts = \[\]/);
+  assert.match(parser, /await _assertSmartFinanceSessionUnchanged\(authenticatedDraftUserId\)/);
+  assert.match(parser, /_smartPasteDrafts = \[\]/);
+  assert.match(parser, /Draft lama dibuang demi menjaga privasi/);
+});
