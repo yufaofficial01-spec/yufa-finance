@@ -5760,7 +5760,7 @@
         const rows = Array.isArray(state[key]) ? state[key] : [];
         for (const row of rows) {
           if (!_isPlainObject(row)) continue;
-          const refs = [row.walletId, row.toWalletId, row.fromWalletId, row.sourceWalletId, row.destinationWalletId];
+          const refs = [row.walletId, row.toWalletId, row.fromWalletId, row.sourceWalletId, row.destinationWalletId, row.investmentWalletId, row.assetWalletId];
           if (refs.some((ref) => ref !== undefined && ref !== null && String(ref) === id)) {
             blockers.push({ collection: key, id: row.id ?? null });
           }
@@ -5881,6 +5881,8 @@
       const blockers = _walletDeleteBlockers(fixture, 'cash-1');
       check('Dompet terhubung transaksi terlindungi', blockers.length === 3, 'Pemasukan, pengeluaran, dan transfer masuk historis terdeteksi.');
       check('Dompet yang digunakan tidak dapat dihapus', !_buildWalletMutation(fixture, 'delete', 'cash-1').ok, 'Penghapusan ditolak saat ada referensi.');
+      const assetFixture = { ...fixture, transactions: fixture.transactions.concat([{ id:'asset-link', type:'expense', walletId:'bank-1', investmentWalletId:'gold-1', investmentAsset:{ metal:'gold', action:'buy', grams:1, pricePerGram:1, totalPrice:1 } }]) };
+      check('Dompet investasi yang direferensikan ledger terlindungi', _walletDeleteBlockers(assetFixture, 'gold-1').some(row => row.id === 'asset-link'), 'Referensi investmentWalletId ikut mencegah penghapusan dompet aset.');
       const safeFixture = { ...fixture, transactions: fixture.transactions.filter(tx => tx.walletId !== 'bank-1' && tx.toWalletId !== 'bank-1') };
       const deleted = _buildWalletMutation(safeFixture, 'delete', 'bank-1');
       check('Dompet tanpa referensi dapat dihapus', deleted.ok && deleted.state.wallets.length === 1, 'Dompet terhapus hanya jika tidak ada data terkait.');
