@@ -8625,7 +8625,7 @@
           _smartPasteDraftUserId = null;
         }
         _smartFinanceChatUserId = currentUserId;
-        const history = _smartFinanceChat.slice(0,-1).slice(-8).map(item => ({role:item.role,content:item.content}));
+        const history = _smartFinanceChat.slice(0,-1).slice(-6).map(item => ({role:item.role,content:item.content}));
         const response = await fetch('/ai/assistant', {
           method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
