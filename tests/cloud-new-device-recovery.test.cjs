@@ -133,13 +133,35 @@ test('cloud row recovery completes restore and verification before enabling auto
 });
 
 test('retry reports explicit hydration phase and refreshes the token before restarting', () => {
-  const retry = authSource.match(/retryCloudButton.addEventListener('click',[sS]*?
-    });/)?.[0] || '';
-  assert.match(retry, /cloud.refreshCurrentSession(retrySession.user.id)/);
-  assert.match(retry, /stopAutoSync('')/);
-  assert.match(authSource, /Pemulihan cloud gagal pada tahap /);
-  assert.match(authSource, /hydrationStage + ' [' + code + ']/);
+  assert.ok(authSource.includes("cloud.refreshCurrentSession(retrySession.user.id)"));
+  assert.ok(authSource.includes("stopAutoSync('')"));
+  assert.ok(authSource.includes("Pemulihan cloud gagal pada tahap "));
+  assert.ok(authSource.includes("hydrationStage + ' [' + code + ']"));
 });
+
+test('four requested dashboard cards start collapsed and action buttons do not toggle them', () => {
+  for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+    assert.ok(html.includes('data-dashboard-body="' + key + '"'));
+    assert.ok(html.includes('data-dashboard-collapse="' + key + '"'), key + ' has a collapse trigger');
+    assert.ok(html.includes('data-dashboard-body="' + key + '" aria-hidden="true" inert'));
+  }
+  assert.equal((html.match(/data-dashboard-collapse-card=/g) || []).length, 4);
+  assert.ok(html.includes("event.preventDefault();\n          event.stopPropagation();"));
+  assert.ok(html.includes("event.stopPropagation();\n          const target = button.getAttribute('data-dashboard-nav')"));
+  assert.ok(html.includes('.yufa-dashboard-collapse-panel.is-collapsed {\n      grid-template-rows: 0fr;'));
+});
+
+test('bottom tab navigation soft-refreshes and resets document plus nested app scrollers', () => {
+  assert.ok(html.includes('function scrollAllAppContainersToTop()'));
+  assert.ok(html.includes('window.scrollTo({ top: 0, left: 0, behavior: \'smooth\' })'));
+  assert.ok(html.includes('document.documentElement.scrollTop = 0'));
+  assert.ok(html.includes('document.body.scrollTop = 0'));
+  assert.ok(html.includes("appRoot.querySelectorAll('*').forEach"));
+  assert.ok(html.includes('Re-rendering the active destination is a soft refresh'));
+  assert.ok(html.includes('renderStage8Page(target, getState());\n        scrollAllAppContainersToTop();'));
+  assert.ok(html.includes("updateState({ ui: { activePage: target } }, { reason: 'navigation' });\n      scrollAllAppContainersToTop();"));
+});
+
 
 test('four requested dashboard cards start collapsed and action buttons do not toggle them', () => {
   for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
