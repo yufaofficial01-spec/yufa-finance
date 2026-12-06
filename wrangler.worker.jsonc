@@ -9,11 +9,13 @@
   "previews": {},
   "durable_objects": {
     "bindings": [
-      { "name": "AGENDA_REMINDER_CLOCK", "class_name": "AgendaReminderClock" }
+      { "name": "AGENDA_REMINDER_CLOCK", "class_name": "AgendaReminderClock" },
+      { "name": "YUFA_AI_RATE_LIMITER", "class_name": "YufaAIRateLimiter" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["AgendaReminderClock"] }
+    { "tag": "v1", "new_sqlite_classes": ["AgendaReminderClock"] },
+    { "tag": "v2", "new_sqlite_classes": ["YufaAIRateLimiter"] }
   ],
   "assets": {
     "directory": "./dist-worker",
@@ -21,7 +23,8 @@
     "run_worker_first": [
       "/healthz",
       "/supabase/*",
-      "/market-data/*"
+      "/market-data/*",
+      "/ai/*"
     ]
   },
   "triggers": {
