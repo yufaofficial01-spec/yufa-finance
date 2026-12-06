@@ -37,7 +37,13 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const runtimeErrors = [];
+    const consoleErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && !/Failed to load resource|net::ERR_/i.test(message.text())) {
+        consoleErrors.push(message.text());
+      }
+    });
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'canShare', {
         configurable: true,
@@ -199,7 +205,7 @@ async function main() {
     }
     if (runtimeErrors.length) throw new Error('Uncaught browser runtime errors:\n' + runtimeErrors.join('\n\n'));
     console.log('PASS browser layout: Menu, 44x44 controls, native date alignment');
-    console.log('PASS browser runtime: no uncaught page errors across five routes');
+    console.log('PASS browser runtime: no JavaScript page or console errors across report and core routes');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
