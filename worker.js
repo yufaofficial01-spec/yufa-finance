@@ -552,6 +552,12 @@ function buildAiFinancialContext(state, question) {
 function localAiAssistantAnswer(question, context) {
   const q = String(question || "").toLowerCase();
   const money = value => "Rp" + Math.round(aiFinite(value,0)).toLocaleString("id-ID");
+  if (/keuangan|kondisi/.test(q)) {
+    return "Ringkasan kondisi keuangan per " + context.asOf + ":\nTotal aset terhitung: " + money(context.netWorth) +
+      "\nPemasukan bulan ini: " + money(context.currentMonth?.income) +
+      "\nPengeluaran bulan ini: " + money(context.currentMonth?.expense) +
+      (context.netWorthComplete === false ? "\nSebagian nilai aset belum diketahui." : "");
+  }
   if (/saldo|dompet|net worth|kekayaan|total aset/.test(q)) {
     return "Ringkasan saldo per " + context.asOf + ":\n" +
       context.wallets.map(wallet => "- " + wallet.name + ": " + (wallet.balance === null ? "nilai belum diketahui" : money(wallet.balance))).join("\n") +
