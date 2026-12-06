@@ -91,6 +91,104 @@ async function main() {
       console.log('PASS browser route:', route);
     }
 
+    await page.evaluate(() => {
+      document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
+      document.querySelector('#app-main [data-yufa-menu="calendar"]')?.click();
+    });
+    await page.waitForSelector('#calendar-agenda-form input[name="time"]', { timeout: 10000 });
+    // This smoke server serves the source tree, not the generated dist bundle,
+    // so the generated Tailwind CDN utility stylesheet is intentionally absent.
+    // Reproduce only the already-declared two-column grid utility in this test
+    // harness; production markup/layout remains unchanged.
+    await page.addStyleTag({
+      content: '#calendar-agenda-form .grid.grid-cols-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}'
+    });
+    await page.waitForFunction(() => {
+      const date = document.querySelector('#calendar-agenda-form input[name="date"]');
+      const time = document.querySelector('#calendar-agenda-form input[name="time"]');
+      const row = date?.parentElement?.parentElement;
+      if (!date || !time || !row) return false;
+      const style = getComputedStyle(row);
+      const columns = style.gridTemplateColumns.split(/\s+/).filter(Boolean);
+      return style.display === 'grid' && columns.length === 2 &&
+        Math.abs(date.getBoundingClientRect().top - time.getBoundingClientRect().top) <= 1;
+    }, undefined, { timeout: 10000 });
+    const agendaInput = await page.evaluate(() => {
+      const date = document.querySelector('#calendar-agenda-form input[name="date"]');
+      const time = document.querySelector('#calendar-agenda-form input[name="time"]');
+      const dateStyle = getComputedStyle(date);
+      const timeStyle = getComputedStyle(time);
+      const dateRect = date.getBoundingClientRect();
+      const timeRect = time.getBoundingClientRect();
+      const fieldRow = date.parentElement.parentElement;
+      const rowStyle = getComputedStyle(fieldRow);
+      const dateLabelRect = date.parentElement.getBoundingClientRect();
+      const timeLabelRect = time.parentElement.getBoundingClientRect();
+      const now = new Date();
+      const minuteOfDay = now.getHours() * 60 + now.getMinutes();
+      const displayed = time.value.split(':').map(Number);
+      const displayedMinute = displayed.length === 2 ? displayed[0] * 60 + displayed[1] : -1000;
+      const delta = Math.min(
+        Math.abs(displayedMinute - minuteOfDay),
+        Math.abs(displayedMinute - minuteOfDay + 1440),
+        Math.abs(displayedMinute - minuteOfDay - 1440)
+      );
+      return {
+        defaultIsCurrent: /^\d{2}:\d{2}$/.test(time.value) && delta <= 1,
+        timeHeight: timeRect.height,
+        dateHeight: dateRect.height,
+        timeTop: timeRect.top,
+        dateTop: dateRect.top,
+        rowDisplay: rowStyle.display,
+        gridTemplateColumns: rowStyle.gridTemplateColumns,
+        dateLabelTop: dateLabelRect.top,
+        timeLabelTop: timeLabelRect.top,
+        dateLabelWidth: dateLabelRect.width,
+        timeLabelWidth: timeLabelRect.width,
+        display: timeStyle.display,
+        alignItems: timeStyle.alignItems,
+        fontFamilyMatchesDate: timeStyle.fontFamily === dateStyle.fontFamily,
+        fontSizeMatchesDate: timeStyle.fontSize === dateStyle.fontSize,
+        fontWeight: timeStyle.fontWeight
+      };
+    });
+    if (!agendaInput.defaultIsCurrent || agendaInput.timeHeight !== 44 || agendaInput.dateHeight !== 44 ||
+        Math.abs(agendaInput.timeTop - agendaInput.dateTop) > 1 ||
+        agendaInput.display !== 'flex' || agendaInput.alignItems !== 'center' ||
+        !agendaInput.fontFamilyMatchesDate || !agendaInput.fontSizeMatchesDate || agendaInput.fontWeight !== '400') {
+      throw new Error('Calendar date/time field alignment or live default failed: ' + JSON.stringify(agendaInput));
+    }
+    const selectedAgendaTime = await page.evaluate(() => {
+      const now = new Date();
+      const total = (now.getHours() * 60 + now.getMinutes() + 7 * 60 + 13) % 1440;
+      return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    });
+    const selectedAgendaDate = await page.evaluate(() => {
+      const now = new Date();
+      return String(now.getFullYear()).padStart(4, '0') + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    });
+    // Production state mutations intentionally require a verified signed-in cloud
+    // session. The isolated smoke browser has no real account, so provide the
+    // same connected-session flags used by the existing report smoke fixture.
+    await page.evaluate(() => {
+      for (const key of ['YUFA_CLOUD_CONNECTED', 'YUFA_AUTH_SIGNED_IN']) {
+        Object.defineProperty(window, key, {
+          configurable: true,
+          get: () => true,
+          set: () => {}
+        });
+      }
+    });
+    await page.locator('#calendar-agenda-form input[name="title"]').fill('Calendar time input smoke');
+    await page.locator('#calendar-agenda-form input[name="date"]').fill(selectedAgendaDate);
+    await page.locator('#calendar-agenda-form input[name="time"]').fill(selectedAgendaTime);
+    await page.locator('#calendar-agenda-form button[type="submit"]').click();
+    await page.waitForFunction(({ title, time }) => {
+      const main = document.getElementById('app-main')?.innerText || '';
+      return main.includes(title) && main.includes(time);
+    }, { title: 'Calendar time input smoke', time: selectedAgendaTime }, { timeout: 10000 });
+    console.log('PASS calendar agenda: live local-time default, date/time alignment, manual time selection, and save');
 
     await page.evaluate(() => {
       // The smoke fixture is in-memory only; this lets report-period generation
