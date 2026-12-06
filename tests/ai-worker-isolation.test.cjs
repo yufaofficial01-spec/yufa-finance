@@ -98,7 +98,7 @@ test('AI endpoint fails closed when the per-user Durable Object rate limit is ex
     const payload = await response.json();
     assert.equal(response.status,429);
     assert.equal(payload.code,'RATE_LIMITED');
-    assert.equal(calls,2);
+    assert.equal(calls,1);
   } finally {
     global.fetch = originalFetch;
   }
