@@ -553,7 +553,7 @@
       scheduleRemotePull(0);
       scheduleRemotePoll();
     }
-    async function enableAutoSync(sessionOverride) {
+    async function enableAutoSync(sessionOverride, requirements = {}) {
       setCloudConnectionState(false);
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -561,6 +561,11 @@
       }
       syncStatus.textContent = 'Menghubungkan data akun langsung ke cloud…';
       const remote = await cloud.fetchMyData(sessionOverride);
+      if (requirements.requireExistingCloud === true && !remote.exists) {
+        throw Object.assign(new Error('Snapshot cloud hilang saat aktivasi sinkronisasi. Perangkat tetap terkunci dan tidak mengunggah data lokal.'), {
+          code: 'CLOUD_BASELINE_DISAPPEARED'
+        });
+      }
       let local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
         if (typeof options.replaceLocalDocument !== 'function' ||
@@ -871,7 +876,7 @@
                   throw Object.assign(new Error('Verifikasi data cloud setelah normalisasi dan pemulihan gagal.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
                 }
                 hydrationStage = 'sync-activation';
-                await enableAutoSync(session);
+                await enableAutoSync(session, { requireExistingCloud: true });
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
                 cloudBaselineReady = true;
               } else {
@@ -899,6 +904,9 @@
                 cloudBaselineReady = true;
               }
             } catch (error) {
+              // Fail closed even if a later activation step partially initialized
+              // listeners. No local edit is allowed to write until verification passes.
+              if (autoSyncEnabled) stopAutoSync('');
               const code = String(error && error.code || 'CLOUD_HYDRATION_FAILED');
               const detail = String(error && error.message || 'Kesalahan tidak diketahui.');
               intro.textContent = 'Login berhasil, tetapi pemulihan data cloud gagal. Aplikasi tetap terkunci sampai verifikasi selesai.';
