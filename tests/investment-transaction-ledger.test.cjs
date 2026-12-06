@@ -229,3 +229,17 @@ test('sale preview deducts transaction fee before estimating realized profit or 
   assert.equal(result.realizedProfitLoss,40);
   assert.equal(ledger.previewSale({investmentGrams:2,investmentBuyPricePerGram:100},1,150,150).valid,false);
 });
+
+
+test('rejects investment ledger rows whose cash settlement does not reconcile with gross value and fee', () => {
+  const wallet = {id:'gold-cash-mismatch',type:'investment',investmentMetal:'gold',
+    investmentGrams:0,investmentBuyPricePerGram:0};
+  const result = ledger.calculate(wallet,[{
+    id:'bad-buy',date:'2026-12-01',walletId:'cash',investmentWalletId:wallet.id,
+    type:'expense',amount:1050,
+    investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:1000,totalPrice:1000,feeAmount:100}
+  }]);
+  assert.equal(result.grams,0);
+  assert.equal(result.audits[0].valid,false);
+  assert.equal(result.audits[0].reason,'invalid-asset-values');
+});

@@ -81,18 +81,23 @@
       const feeAmount = rawFee;
       const totalTolerance = Math.max(0.5, calculatedTotal * 1e-8);
       const settlementValue = isBuy ? grossValue + feeAmount : grossValue - feeAmount;
+      const hasRecordedCashAmount = tx.amount !== undefined && tx.amount !== null && String(tx.amount).trim() !== '';
+      const recordedCashAmount = hasRecordedCashAmount ? Number(tx.amount) : settlementValue;
+      const cashTolerance = Math.max(0.5, Math.abs(settlementValue) * 1e-8);
       if (!(weight > 0) || !(price > 0) || !Number.isFinite(price) ||
           !Number.isFinite(calculatedTotal) || !Number.isFinite(grossValue) ||
           !Number.isFinite(feeAmount) || feeAmount < 0 || feeAmount > 999999999999999 ||
           (isSell && feeAmount >= grossValue) ||
           !Number.isFinite(settlementValue) || settlementValue <= 0 ||
+          !Number.isFinite(recordedCashAmount) || recordedCashAmount <= 0 ||
+          Math.abs(recordedCashAmount - settlementValue) > cashTolerance ||
           (total > 0 && statedPrice > 0 && Math.abs(calculatedTotal - total) > totalTolerance)) {
         audits.push({ transactionId:tx.id, valid:false, reason:'invalid-asset-values' });
         continue;
       }
       // totalPrice is the gross metal value. The fee is capitalized on buys and
-      // deducted from net sale proceeds; settlementValue must reconcile to tx.amount.
-      const transactionValue = settlementValue;
+      // deducted from net sale proceeds. The recorded cash movement must reconcile.
+      const transactionValue = recordedCashAmount;
       const effectivePrice = transactionValue / weight;
       if (isBuy) {
         grams += weight;
