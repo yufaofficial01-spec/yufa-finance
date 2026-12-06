@@ -179,3 +179,68 @@ test('cloud document normalization aligns legacy nested onboarding flag with aut
   assert.match(normalizer, /state: normalizedState/);
   assert.match(normalizer, /onboardingComplete: document\.onboardingComplete/);
 });
+
+test('a clean new-device session reads the complete cloud financial snapshot without writes', async () => {
+  const session = { access_token: 'device-access', user: { id: 'account-cloud-owner' } };
+  const snapshot = {
+    state: {
+      meta: { schemaVersion: 4, appVersion: '1.4.21' },
+      profile: { name: 'Cloud Owner', monthlyIncome: 12500000 },
+      wallets: [{ id: 'cash', balance: 2500000 }, { id: 'gold-wallet', type: 'investment', balance: 8750000 }],
+      transactions: [{ id: 'tx-cloud-1', amount: 350000, type: 'expense' }],
+      investments: [{ id: 'gold-lot-1', metal: 'gold', grams: 2.5, purchasePrice: 1400000 }],
+      budgets: [{ id: 'budget-1', limit: 1000000 }],
+      bills: [{ id: 'bill-1', amount: 250000 }],
+      dreams: [{ id: 'dream-1', target: 5000000 }],
+      debts: [{ id: 'debt-1', amount: 400000 }],
+      agenda: [{ id: 'agenda-1', title: 'Cloud agenda' }],
+      ui: { onboardingCompleted: false }
+    },
+    reports: [{ id: 'report-cloud-1' }],
+    onboarding_complete: true,
+    revision: 42,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-12-06T00:00:00.000Z'
+  };
+  let reads = 0;
+  let writes = 0;
+  const cloud = adapter.create({
+    auth: { getSession: async () => ({ data: { session }, error: null }) },
+    from: (table) => {
+      assert.equal(table, adapter.TABLE);
+      return {
+        select: (columns) => {
+          assert.ok(columns.includes('state'));
+          return {
+            maybeSingle: async () => {
+              reads += 1;
+              return { data: snapshot, error: null };
+            }
+          };
+        }
+      };
+    },
+    rpc: async () => { writes += 1; return { data: null, error: null }; }
+  });
+  const result = await cloud.fetchMyData(session);
+  assert.equal(result.exists, true);
+  assert.deepEqual(result.document.state, snapshot.state);
+  assert.deepEqual(result.document.reports, snapshot.reports);
+  assert.equal(result.document.onboardingComplete, true);
+  assert.equal(result.document.revision, 42);
+  assert.equal(reads, 1);
+  assert.equal(writes, 0, 'new-device hydration must be read-only before verification');
+});
+
+test('a missing cloud row is reported as absent and never seeded by the read path', async () => {
+  const session = { access_token: 'device-access', user: { id: 'account-cloud-owner' } };
+  let writes = 0;
+  const cloud = adapter.create({
+    auth: { getSession: async () => ({ data: { session }, error: null }) },
+    from: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    rpc: async () => { writes += 1; return { data: null, error: null }; }
+  });
+  const result = await cloud.fetchMyData(session);
+  assert.deepEqual(result, { exists: false, document: null });
+  assert.equal(writes, 0, 'a read miss must never initialize or overwrite cloud data');
+});
