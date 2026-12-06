@@ -7,6 +7,7 @@
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <title>YUFA Finance — Personal Finance Companion</title>
+  <script src="./vendor/purify.min.js"></script>
   <script src="./investment-transaction-ledger.js"></script>
   <meta
     name="description"
@@ -3151,7 +3152,7 @@
       layer.setAttribute('aria-hidden', 'false');
       layer.setAttribute('aria-labelledby', titleId);
 
-      layer.innerHTML = `
+      layer.innerHTML = DOMPurify.sanitize(`
         <div
           id="yufa-modal-panel"
           tabindex="-1"
@@ -3205,6 +3206,8 @@
           }
         </div>
       `;
+
+      `, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
 
       const initialPanel = document.getElementById('yufa-modal-panel');
       _focusInsideModal(initialPanel, false);
@@ -5937,7 +5940,7 @@
       const valuedWallets = wallets.filter(wallet => Number.isFinite(wallet.currentBalance));
       const total = valuedWallets.reduce((sum, wallet) => sum + wallet.currentBalance, 0);
       const unvaluedWalletCount = wallets.length - valuedWallets.length;
-      container.innerHTML = `
+      container.innerHTML = DOMPurify.sanitize(`
         <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
           <div class="flex items-center justify-between gap-3">
             <div><p class="text-[11px] text-yufa-secondary">Total aset terukur</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${formatRupiah(total)}</p></div>
@@ -5962,7 +5965,7 @@
             </div>
           </article>`;
         }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet tunai, rekening bank, e-wallet, tabungan, atau investasi untuk mulai mencatat aset.' })}
-      `;
+      `, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
       container.querySelectorAll('[data-wallet-edit]').forEach(button => button.addEventListener('click', () => openWalletEditor(button.getAttribute('data-wallet-edit'))));
       container.querySelectorAll('[data-wallet-delete]').forEach(button => button.addEventListener('click', () => confirmDeleteWallet(button.getAttribute('data-wallet-delete'))));
     }
@@ -6517,7 +6520,7 @@
       );
       const income = rows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const expense = rows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
-      container.innerHTML = `
+      container.innerHTML = DOMPurify.sanitize(`
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${formatRupiah(income)}</p></div>
           <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${formatRupiah(expense)}</p></div>
@@ -6561,7 +6564,7 @@
               <div class="mt-2 flex gap-2"><button type="button" data-tx-edit="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg border border-yufa-border text-[11px] font-semibold text-yufa-primary">${renderIcon('edit','w-3 h-3 inline mr-1')}Edit</button><button type="button" data-tx-delete="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg bg-yufa-danger-soft text-yufa-danger text-[11px] font-semibold">${renderIcon('trash','w-3 h-3 inline mr-1')}Hapus</button></div>
             </div></article>`;
         }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'transactions', title: 'Belum Ada Transaksi', description: 'Catat pemasukan, pengeluaran, atau transfer untuk mulai membangun riwayat keuangan.' })}
-      `;
+      `, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
       container.querySelector('#wb7-search')?.addEventListener('input', e => { _transactionFilters.query = e.target.value; renderTransactionManagementPanel(); const el=document.getElementById('wb7-search'); if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);} });
       container.querySelector('#wb7-filter-type')?.addEventListener('change', e => { _transactionFilters.type = e.target.value; renderTransactionManagementPanel(); });
       container.querySelector('#wb7-filter-wallet')?.addEventListener('change', e => { _transactionFilters.walletId = e.target.value; renderTransactionManagementPanel(); });
@@ -8387,7 +8390,7 @@
     function renderDashboardPage(state = getState()) {
       const main = document.getElementById('app-main');
       if (!main) return;
-      main.innerHTML = buildDashboardHTML(state);
+      main.innerHTML = DOMPurify.sanitize(buildDashboardHTML(state), { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
       main.querySelector('#dashboard-balance-toggle')?.addEventListener('click', () => {
         _dashboardBalanceVisible = !_dashboardBalanceVisible;
         renderDashboardPage(getState());
@@ -8487,7 +8490,7 @@
     function renderCustomCategoryManager() {
       const host=document.getElementById('stage12-category-manager'); if(!host)return;
       const state=getState(), all=['expense','income'].flatMap(t=>getAvailableCategories(t,state));
-      host.innerHTML=`<div class="space-y-3"><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="cc-name" class="yufa-field px-3" maxlength="48" placeholder="Nama kategori"><select id="cc-type" class="yufa-field px-3"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select><button id="cc-add" class="yufa-btn-primary rounded-xl px-3 font-bold">Tambah</button></div><div class="grid grid-cols-6 sm:grid-cols-12 gap-2" id="cc-icons">${CATEGORY_ICON_OPTIONS.map((ic,i)=>`<button type="button" data-cc-icon="${ic}" aria-pressed="${i===0}" class="rounded-lg border border-yufa-border p-2 text-xl ${i===0?'ring-2 ring-emerald-500':''}">${ic}</button>`).join('')}</div><p id="cc-msg" class="text-xs text-yufa-secondary"></p><div class="space-y-2">${['expense','income'].map(type=>`<div><p class="text-xs font-bold mb-2">${type==='expense'?'Pengeluaran':'Pemasukan'}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${all.filter(c=>c.type===type).map(c=>`<div class="flex items-center gap-2 rounded-xl border border-yufa-border p-2"><span class="text-lg">${renderCategoryIcon(c.icon)}</span><span class="min-w-0 flex-1 text-xs">${escapeHTML(c.name)}${c.builtin?'<small class="block text-yufa-secondary">Bawaan</small>':''}</span>${c.builtin?'':`<button data-cc-edit="${c.id}" class="yufa-dashboard-action">Edit</button><button data-cc-delete="${c.id}" class="yufa-dashboard-action">Hapus</button>`}</div>`).join('')}</div></div>`).join('')}</div></div>`;
+      host.innerHTML=DOMPurify.sanitize(`<div class="space-y-3"><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="cc-name" class="yufa-field px-3" maxlength="48" placeholder="Nama kategori"><select id="cc-type" class="yufa-field px-3"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select><button id="cc-add" class="yufa-btn-primary rounded-xl px-3 font-bold">Tambah</button></div><div class="grid grid-cols-6 sm:grid-cols-12 gap-2" id="cc-icons">${CATEGORY_ICON_OPTIONS.map((ic,i)=>`<button type="button" data-cc-icon="${ic}" aria-pressed="${i===0}" class="rounded-lg border border-yufa-border p-2 text-xl ${i===0?'ring-2 ring-emerald-500':''}">${ic}</button>`).join('')}</div><p id="cc-msg" class="text-xs text-yufa-secondary"></p><div class="space-y-2">${['expense','income'].map(type=>`<div><p class="text-xs font-bold mb-2">${type==='expense'?'Pengeluaran':'Pemasukan'}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${all.filter(c=>c.type===type).map(c=>`<div class="flex items-center gap-2 rounded-xl border border-yufa-border p-2"><span class="text-lg">${renderCategoryIcon(c.icon)}</span><span class="min-w-0 flex-1 text-xs">${escapeHTML(c.name)}${c.builtin?'<small class="block text-yufa-secondary">Bawaan</small>':''}</span>${c.builtin?'':`<button data-cc-edit="${c.id}" class="yufa-dashboard-action">Edit</button><button data-cc-delete="${c.id}" class="yufa-dashboard-action">Hapus</button>`}</div>`).join('')}</div></div>`).join('')}</div></div>`, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
       let selectedIcon='☕'; host.querySelectorAll('[data-cc-icon]').forEach(btn=>btn.addEventListener('click',()=>{selectedIcon=btn.dataset.ccIcon;host.querySelectorAll('[data-cc-icon]').forEach(b=>{b.setAttribute('aria-pressed',String(b===btn));b.classList.toggle('ring-2',b===btn);b.classList.toggle('ring-emerald-500',b===btn);});}));
       host.querySelector('#cc-add')?.addEventListener('click',()=>{const r=createCustomCategory(host.querySelector('#cc-name').value,host.querySelector('#cc-type').value,selectedIcon);host.querySelector('#cc-msg').textContent=r.ok?'Kategori ditambahkan.':r.error;renderCustomCategoryManager();});
       host.querySelectorAll('[data-cc-edit]').forEach(btn=>btn.addEventListener('click',()=>{const c=(getState().customCategories||[]).find(x=>String(x.id)===btn.dataset.ccEdit);if(!c)return;let selected=c.icon;openModal({title:'Edit Kategori',variant:'sheet',size:'md',contentHtml:`<form id="stage12-edit-category" class="space-y-3"><label class="block text-xs font-semibold">Nama kategori</label><input id="stage12-edit-name" maxlength="48" class="yufa-field px-3" value="${escapeHTML(c.name)}"><p class="text-xs text-yufa-secondary">Jenis: ${c.type==='expense'?'Pengeluaran':'Pemasukan'} (tidak dapat diubah)</p><div class="grid grid-cols-6 sm:grid-cols-12 gap-2">${CATEGORY_ICON_OPTIONS.map(ic=>`<button type="button" data-edit-icon="${ic}" aria-pressed="${ic===selected}" class="rounded-lg border border-yufa-border p-2 text-xl ${ic===selected?'ring-2 ring-emerald-500':''}">${ic}</button>`).join('')}</div><p id="stage12-edit-error" class="text-xs text-yufa-danger"></p></form>`,footerHtml:`<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border">Batal</button><button id="stage12-edit-save" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary">Simpan</button></div>`,onOpen:()=>{const modal=document.getElementById('modal-layer');modal.querySelectorAll('[data-edit-icon]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.editIcon;modal.querySelectorAll('[data-edit-icon]').forEach(x=>{x.setAttribute('aria-pressed',String(x===b));x.classList.toggle('ring-2',x===b);x.classList.toggle('ring-emerald-500',x===b)});}));modal.querySelector('#stage12-edit-save')?.addEventListener('click',()=>{const r=updateCustomCategory(c.id,{name:modal.querySelector('#stage12-edit-name').value,icon:selected});if(!r.ok){modal.querySelector('#stage12-edit-error').textContent=r.error;return;}closeModal();renderCustomCategoryManager();});}});}));
@@ -11178,7 +11181,7 @@
     function renderBudgetPage() {
       const main = document.getElementById('app-main');
       if (!main) return;
-      main.innerHTML = _stage9RenderBudgetTab(getState());
+      main.innerHTML = DOMPurify.sanitize(_stage9RenderBudgetTab(getState()), { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
       main.querySelector('#stage9-add-budget')?.addEventListener('click', () => openBudgetEditor());
       main.querySelector('#stage9-budget-month-picker')?.addEventListener('change', event => {
         const nextMonth = _stage9NormalizeMonth(event.target.value);
