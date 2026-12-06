@@ -72,3 +72,20 @@ test('tracks investment ownership separately from the cash settlement wallet', (
   assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'cash',type:'income'}).map(x=>x.id),['sell-gold']);
   assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'gold',type:'expense',query:'emas aa',wallets}).map(x=>x.id),['buy-gold']);
 });
+
+test('never invents a cost basis for legacy grams when the old basis is missing', () => {
+  const wallet = {id:'legacy-gold',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentBuyPricePerGram:0};
+  const transactions = [
+    {id:'new-buy',date:'2026-12-01',walletId:'cash',investmentWalletId:'legacy-gold',type:'expense',
+      investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:2500000,totalPrice:2500000}},
+    {id:'partial-sale',date:'2026-12-02',walletId:'cash',investmentWalletId:'legacy-gold',type:'income',
+      investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:2700000,totalPrice:1350000}}
+  ];
+  const result = ledger.calculate(wallet,transactions);
+  assert.equal(result.grams,2.5);
+  assert.equal(result.costBasisKnown,false);
+  assert.equal(result.averageBuyPricePerGram,null);
+  assert.equal(result.remainingCostBasis,null);
+  assert.equal(result.realizedProfitLoss,null);
+  assert.equal(result.audits[1].realizedProfitLoss,null);
+});
