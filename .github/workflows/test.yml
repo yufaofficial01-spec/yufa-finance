@@ -51,7 +51,7 @@ jobs:
           mkdir -p dist
           git archive --format=zip --prefix=YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01/ HEAD > dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
       - name: Upload release ZIP
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
