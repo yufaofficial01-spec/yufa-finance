@@ -89,3 +89,80 @@ test('never invents a cost basis for legacy grams when the old basis is missing'
   assert.equal(result.realizedProfitLoss,null);
   assert.equal(result.audits[1].realizedProfitLoss,null);
 });
+
+test('weighted-average replay handles full liquidation, repurchase, and out-of-order input', () => {
+  const wallet = {id:'gold-replay',type:'investment',investmentMetal:'gold',
+    investmentGrams:1,investmentBuyPricePerGram:100};
+  const transactions = [
+    {id:'rebuy',date:'2026-12-05',walletId:'cash',investmentWalletId:'gold-replay',
+      type:'expense',investmentAsset:{metal:'gold',action:'buy',grams:0.25,pricePerGram:180,totalPrice:45}},
+    {id:'liquidate-rest',date:'2026-12-04',walletId:'cash',investmentWalletId:'gold-replay',
+      type:'income',investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:160,totalPrice:80}},
+    {id:'partial-sale',date:'2026-12-03',walletId:'cash',investmentWalletId:'gold-replay',
+      type:'income',investmentAsset:{metal:'gold',action:'sell',grams:1.5,pricePerGram:300,totalPrice:450}},
+    {id:'second-buy',date:'2026-12-02',walletId:'cash',investmentWalletId:'gold-replay',
+      type:'expense',investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:200,totalPrice:200}}
+  ];
+  const result = ledger.calculate(wallet,transactions);
+  assert.deepEqual(result.audits.map(row=>row.transactionId),[
+    'second-buy','partial-sale','liquidate-rest','rebuy'
+  ]);
+  assert.equal(result.grams,0.25);
+  assert.equal(result.averageBuyPricePerGram,180);
+  assert.equal(result.remainingCostBasis,45);
+  assert.equal(result.realizedProfitLoss,230);
+
+  // Removing an earlier purchase replays the ledger and makes the later sale invalid.
+  const afterDelete = ledger.calculate(wallet,transactions.filter(row=>row.id!=='second-buy'));
+  const sale = afterDelete.audits.find(row=>row.transactionId==='partial-sale');
+  assert.equal(sale.valid,false);
+  assert.equal(sale.reason,'insufficient-grams');
+});
+
+test('ledger and wallet filters exclude every non-financial transaction status consistently', () => {
+  const wallet = {id:'silver-status',type:'investment',investmentMetal:'silver',
+    investmentGrams:0,investmentBuyPricePerGram:0};
+  const excluded = [
+    ['pending',{status:'pending'}],
+    ['cancelled',{status:'Cancelled'}],
+    ['canceled',{status:'CANCELED'}],
+    ['void',{status:'VOID'}],
+    ['voided',{status:'voided'}],
+    ['deleted-status',{status:'deleted'}],
+    ['rejected',{status:'rejected'}],
+    ['deleted-flag',{deleted:true}],
+    ['is-deleted-flag',{isDeleted:true}],
+    ['voided-flag',{voided:true}]
+  ];
+  const rows = [
+    {id:'active',date:'2026-12-01',walletId:'cash',investmentWalletId:wallet.id,
+      type:'expense',investmentAsset:{metal:'silver',action:'buy',grams:1,pricePerGram:100,totalPrice:100}},
+    ...excluded.map(([id,extra])=>({
+      id,date:'2026-12-02',walletId:'cash',investmentWalletId:wallet.id,
+      type:'expense',investmentAsset:{metal:'silver',action:'buy',grams:1,pricePerGram:100,totalPrice:100},
+      ...extra
+    }))
+  ];
+  const result = ledger.calculate(wallet,rows);
+  assert.equal(result.grams,1);
+  assert.deepEqual(result.audits.map(row=>row.transactionId),['active']);
+  assert.deepEqual(ledger.filterTransactions(rows,{walletId:wallet.id}).map(row=>row.id),['active']);
+});
+
+test('transfer destination wallet filter returns one transfer record and supports source/destination names', () => {
+  const transfer = {
+    id:'transfer-one',type:'transfer',amount:250000,
+    from_wallet_id:'source-wallet',destinationWalletId:'destination-wallet',
+    note:'Pindah tabungan'
+  };
+  const wallets = [
+    {id:'source-wallet',name:'Dompet Sumber'},
+    {id:'destination-wallet',name:'Dompet Tujuan'}
+  ];
+  assert.deepEqual(ledger.filterTransactions([transfer],{
+    walletId:'destination-wallet',type:'transfer'
+  }).map(row=>row.id),['transfer-one']);
+  assert.deepEqual(ledger.filterTransactions([transfer],{
+    walletId:'source-wallet',query:'dompet sumber',wallets
+  }).map(row=>row.id),['transfer-one']);
+});
