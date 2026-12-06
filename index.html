@@ -5367,7 +5367,7 @@
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.asOf || getTodayDateString()) || getTodayDateString();
-      const summary = { month, asOf, income: 0, expense: 0, netCashflow: 0, savingsRate: null, incomeCount: 0, expenseCount: 0, transferCount: 0, transactionCount: 0, expenseByCategory: Object.create(null), incomeByCategory: Object.create(null) };
+      const summary = { month, income: 0, expense: 0, netCashflow: 0, savingsRate: null, incomeCount: 0, expenseCount: 0, transferCount: 0, transactionCount: 0, expenseByCategory: Object.create(null), incomeByCategory: Object.create(null) };
       const rows = _engineTransactions(state, (tx) => {
         const txDate = _engineDateString(tx.date);
         return Boolean(txDate && txDate <= asOf && _engineMonthString(txDate) === month);
