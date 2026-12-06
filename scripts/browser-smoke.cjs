@@ -64,6 +64,33 @@ async function main() {
     });
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load', timeout: 60000 });
     await page.waitForSelector('#app-bottom-nav [data-nav-page="dashboard"]', { timeout: 20000 });
+    const sanitizerResult = await page.evaluate(() => {
+      if (!window.DOMPurify || typeof window.DOMPurify.sanitize !== 'function') {
+        return { available: false };
+      }
+      const dirty = '<p>safe text</p><img src=x onerror="window.__yufaXssProbe=1"><svg onload="window.__yufaXssProbe=2"></svg><script>window.__yufaXssProbe=3</script>';
+      const clean = window.DOMPurify.sanitize(dirty, {
+        USE_PROFILES: { html: true, svg: true, svgFilters: true },
+        ALLOW_DATA_ATTR: true,
+        ALLOW_ARIA_ATTR: true
+      });
+      const probe = document.createElement('div');
+      probe.innerHTML = clean;
+      return {
+        available: true,
+        safeText: probe.textContent.includes('safe text'),
+        scriptRemoved: !probe.querySelector('script'),
+        eventHandlersRemoved: !probe.querySelector('[onerror], [onload]'),
+        probeNotExecuted: !window.__yufaXssProbe
+      };
+    });
+    if (!sanitizerResult.available || !sanitizerResult.safeText ||
+        !sanitizerResult.scriptRemoved || !sanitizerResult.eventHandlersRemoved ||
+        !sanitizerResult.probeNotExecuted) {
+      throw new Error('DOMPurify security smoke failed: ' + JSON.stringify(sanitizerResult));
+    }
+    console.log('PASS DOMPurify: malicious HTML is sanitized before DOM insertion');
+
 
     const pages = [
       ['dashboard', 'Ringkasan Keuangan'],
