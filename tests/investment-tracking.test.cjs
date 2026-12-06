@@ -293,7 +293,7 @@ test('legacy metal holdings without purchase basis stay unvalued and outside num
 
 
 test('financial health composition excludes unvalued wallets and labels its known-value subtotal', () => {
-  const start = html.indexOf('    function calculateHealth(');
+  const start = html.indexOf('    function calculateHealthScore(');
   const end = html.indexOf('    function getFinancialHealthGuidance(', start);
   assert.ok(start >= 0 && end > start);
   const health = html.slice(start, end);
