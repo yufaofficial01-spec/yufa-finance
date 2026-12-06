@@ -22,8 +22,19 @@
     tx.investmentWalletId || tx.investment_wallet_id || tx.assetWalletId ||
     tx.walletId || tx.wallet_id || tx.fromWalletId || tx.toWalletId || ''
   ));
+  // Keep the ledger's eligibility rules aligned with the financial engine:
+  // pending, voided, cancelled, deleted, and rejected records never mutate holdings.
+  const EXCLUDED_TRANSACTION_STATUSES = new Set([
+    'pending', 'void', 'voided', 'cancelled', 'canceled', 'deleted', 'rejected'
+  ]);
+  const isExcludedTransaction = tx => {
+    if (!tx || typeof tx !== 'object' || Array.isArray(tx)) return true;
+    const status = String(tx.status || '').trim().toLowerCase();
+    return EXCLUDED_TRANSACTION_STATUSES.has(status) ||
+      tx.deleted === true || tx.voided === true || tx.isDeleted === true;
+  };
   const isValidAssetTransaction = tx => {
-    if (!tx || tx.deleted || tx.voided || tx.status === 'cancelled' || tx.status === 'void') return false;
+    if (isExcludedTransaction(tx)) return false;
     const asset = tx.investmentAsset || tx.assetTransaction || tx.asset;
     return !!(asset && normalizeMetal(asset.metal || tx.investmentMetal));
   };
@@ -133,12 +144,12 @@
     const type = String(opts.type || 'all').toLowerCase();
     const query = String(opts.query || '').trim().toLocaleLowerCase('id-ID');
     return (Array.isArray(transactions) ? transactions : []).filter(tx => {
-      if (tx.deleted || tx.voided || tx.status === 'cancelled' || tx.status === 'void') return false;
+      if (isExcludedTransaction(tx)) return false;
       if (walletId) {
         const assetWallet = transactionWalletId(tx);
         const cashWallet = String(tx.walletId || tx.wallet_id || '');
-        const from = String(tx.fromWalletId || tx.from_wallet_id || '');
-        const to = String(tx.toWalletId || tx.to_wallet_id || '');
+        const from = String(tx.fromWalletId || tx.from_wallet_id || tx.sourceWalletId || tx.source_wallet_id || '');
+        const to = String(tx.toWalletId || tx.to_wallet_id || tx.destinationWalletId || tx.destination_wallet_id || '');
         if (assetWallet !== walletId && cashWallet !== walletId && from !== walletId && to !== walletId) return false;
       }
       const rawType = String(tx.type || '').toLowerCase();
@@ -155,7 +166,10 @@
         const walletName = id => walletRows.find(wallet => String(wallet.id) === String(id))?.name || '';
         const haystack = [tx.note,tx.description,tx.category,tx.type,tx.date,tx.amount,
           tx.walletName,tx.fromWalletName,tx.toWalletName,
-          walletName(tx.walletId),walletName(tx.toWalletId),walletName(tx.investmentWalletId),
+          walletName(tx.walletId || tx.wallet_id),
+          walletName(tx.fromWalletId || tx.from_wallet_id || tx.sourceWalletId || tx.source_wallet_id),
+          walletName(tx.toWalletId || tx.to_wallet_id || tx.destinationWalletId || tx.destination_wallet_id),
+          walletName(tx.investmentWalletId || tx.investment_wallet_id || tx.assetWalletId),
           asset && asset.metal,asset && asset.identity].filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
         if (!haystack.includes(query)) return false;
       }
