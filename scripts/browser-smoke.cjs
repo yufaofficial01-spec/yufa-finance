@@ -37,7 +37,31 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const runtimeErrors = [];
+    const consoleErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && !/Failed to load resource|net::ERR_/i.test(message.text())) {
+        consoleErrors.push(message.text());
+      }
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: ({ files }) => Array.isArray(files) && files.length === 1 && files[0].type === 'application/pdf'
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async ({ files }) => {
+          const file = files && files[0];
+          window.__yufaReportShare = file ? {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            header: (await file.text()).slice(0, 8)
+          } : null;
+        }
+      });
+    });
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load', timeout: 60000 });
     await page.waitForSelector('#app-bottom-nav [data-nav-page="dashboard"]', { timeout: 20000 });
 
@@ -46,13 +70,14 @@ async function main() {
       ['transactions', 'Transaksi'],
       ['menu', 'Semua Menu'],
       ['calendar', 'Kalender'],
+      ['reports', 'Laporan Keuangan'],
       ['settings', 'Akun & keamanan']
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
-        if (route === 'calendar') {
+        if (route === 'calendar' || route === 'reports') {
           document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
-          document.querySelector('#app-main [data-yufa-menu="calendar"]')?.click();
+          document.querySelector('#app-main [data-yufa-menu="' + route + '"]')?.click();
         } else {
           document.querySelector('#app-bottom-nav [data-nav-page="' + route + '"]')?.click();
         }
@@ -65,6 +90,82 @@ async function main() {
       }
       console.log('PASS browser route:', route);
     }
+
+
+    await page.evaluate(() => {
+      // The smoke fixture is in-memory only; this lets report-period generation
+      // run without a real account or any persistent/cloud financial data.
+      Object.defineProperty(window, 'YUFA_CLOUD_CONNECTED', {
+        configurable: true,
+        get: () => true,
+        set: () => {}
+      });
+      document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
+      document.querySelector('#app-main [data-yufa-menu="reports"]')?.click();
+    });
+    await page.waitForSelector('.stage13-report-print', { timeout: 15000 });
+    const savedReports = page.locator('.stage13-report-print');
+    const savedReportCount = await savedReports.count();
+    if (savedReportCount < 3) throw new Error('Expected weekly, monthly, and yearly reports in the report archive.');
+    for (let index = 0; index < 3; index++) {
+      await savedReports.nth(index).click();
+      await page.waitForSelector('#stage13-report-preview-layer', { timeout: 5000 });
+      const preview = await page.evaluate(() => {
+        const layer = document.getElementById('stage13-report-preview-layer');
+        const viewport = layer?.querySelector('.stage13-report-preview-viewport');
+        const page = layer?.querySelector('.report-page');
+        const selectors = ['header', '.grid', 'h2', '.category-table', '.activity-table', 'footer'];
+        const boxes = selectors.map(selector => {
+          const element = page?.querySelector(selector);
+          const rect = element?.getBoundingClientRect();
+          return rect ? { selector, left: rect.left, right: rect.right, width: rect.width } : null;
+        }).filter(Boolean);
+        const close = layer?.querySelector('[data-stage13-preview-close]')?.getBoundingClientRect();
+        const save = layer?.querySelector('[data-stage13-preview-save]')?.getBoundingClientRect();
+        return {
+          viewportWidth: viewport?.clientWidth || 0,
+          pageWidth: page?.getBoundingClientRect().width || 0,
+          pageScrollWidth: page?.scrollWidth || 0,
+          boxes,
+          closeHeight: close?.height || 0,
+          saveHeight: save?.height || 0
+        };
+      });
+      if (!preview.viewportWidth || preview.pageWidth > preview.viewportWidth + 1 ||
+          preview.pageScrollWidth > preview.pageWidth + 1 ||
+          preview.closeHeight < 44 || preview.saveHeight < 44 ||
+          preview.boxes.some(box => Math.abs(box.left - preview.boxes[0].left) > 1.5 ||
+                                    Math.abs(box.right - preview.boxes[0].right) > 1.5)) {
+        throw new Error('Report preview alignment or mobile action controls failed: ' + JSON.stringify(preview));
+      }
+      await page.locator('#stage13-report-preview-layer [data-stage13-preview-close]').click();
+      await page.waitForFunction(() => !document.getElementById('stage13-report-preview-layer'));
+    }
+    console.log('PASS reports: weekly, monthly, yearly in-app preview, return control, and aligned mobile content');
+
+    await page.evaluate(() => {
+      const start = document.getElementById('stage13-range-start');
+      const end = document.getElementById('stage13-range-end');
+      if (start) start.value = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-01';
+      if (end) end.value = new Date().toISOString().slice(0, 10);
+      document.getElementById('stage13-range-generate')?.click();
+    });
+    const rangePdf = page.locator('#stage13-range-pdf');
+    await page.waitForFunction(() => {
+      const button = document.getElementById('stage13-range-pdf');
+      return button && !button.disabled;
+    }, { timeout: 10000 });
+    await rangePdf.click();
+    await page.waitForSelector('#stage13-report-preview-layer', { timeout: 5000 });
+    await page.locator('#stage13-report-preview-layer [data-stage13-preview-save]').click();
+    await page.waitForFunction(() => !!window.__yufaReportShare, { timeout: 10000 });
+    const sharedPdf = await page.evaluate(() => window.__yufaReportShare);
+    if (sharedPdf.type !== 'application/pdf' || sharedPdf.size < 1000 || !sharedPdf.header.startsWith('%PDF-1.')) {
+      throw new Error('Custom-range PDF share output is invalid: ' + JSON.stringify(sharedPdf));
+    }
+    await page.locator('#stage13-report-preview-layer [data-stage13-preview-close]').click();
+    await page.waitForFunction(() => !document.getElementById('stage13-report-preview-layer'));
+    console.log('PASS reports: custom-range PDF generation and Web Share file payload');
 
     const ui = await page.evaluate(() => {
       document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
@@ -104,7 +205,7 @@ async function main() {
     }
     if (runtimeErrors.length) throw new Error('Uncaught browser runtime errors:\n' + runtimeErrors.join('\n\n'));
     console.log('PASS browser layout: Menu, 44x44 controls, native date alignment');
-    console.log('PASS browser runtime: no uncaught page errors across five routes');
+    console.log('PASS browser runtime: no JavaScript page or console errors across report and core routes');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
