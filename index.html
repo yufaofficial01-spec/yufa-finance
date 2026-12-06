@@ -6130,9 +6130,10 @@
         if ((action === 'buy' && type !== 'expense') || (action === 'sell' && type !== 'income')) return { ok:false, error:'Pembelian harus berupa pengeluaran dan penjualan harus berupa pemasukan.' };
         const investmentWallet = (state.wallets || []).find(w => String(w.id) === investmentWalletId);
         if (!investmentWallet || investmentWallet.type !== 'investment' || investmentWallet.investmentMetal !== metal) return { ok:false, error:'Dompet investasi tidak ditemukan atau jenis logamnya tidak cocok.' };
+        if (source.type === 'investment') return { ok:false, error:'Pilih dompet uang tunai/bank untuk pembayaran atau penerimaan hasil investasi.' };
         const grams = Number(String(rawAsset.grams ?? '').replace(',', '.'));
-        const pricePerGram = Number(String(rawAsset.pricePerGram ?? '').replace(/\\s/g,'').replace(',', '.'));
-        const totalPrice = Number(String(rawAsset.totalPrice ?? '').replace(/\\s/g,'').replace(',', '.'));
+        const pricePerGram = Number(String(rawAsset.pricePerGram ?? '').replace(/\s/g,'').replace(',', '.'));
+        const totalPrice = Number(String(rawAsset.totalPrice ?? '').replace(/\s/g,'').replace(',', '.'));
         if (![grams,pricePerGram,totalPrice].every(Number.isFinite) || grams <= 0 || pricePerGram <= 0 || totalPrice <= 0 ||
             grams > 1000000 || pricePerGram > 1000000000000 || totalPrice > MAX_SAFE_FINANCIAL_AMOUNT) {
           return { ok:false, error:'Gram, harga per gram, dan total investasi harus berupa angka positif dalam batas aman.' };
