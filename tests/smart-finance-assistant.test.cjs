@@ -23,7 +23,8 @@ test('Smart Finance Assistant preserves Smart Paste and provides transaction inp
   assert.match(html, /_smartFinanceChatUserId/);
   assert.match(html, /chatChanged/);
   assert.match(html, /_smartPasteDraftUserId !== currentUserId/);
-  assert.match(html, /async function saveSmartPasteTransactions/);
+  assert.match(html, /_smartFinanceSessionCheckFailed/);
+  assert.match(html, /function saveSmartPasteTransactions/);
   assert.match(html, /analyzeSmartFinanceTransaction/);
   assert.match(html, /parseSmartPasteBatch\(_smartPasteInput\)/);
   assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
