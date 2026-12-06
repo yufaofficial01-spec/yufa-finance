@@ -8357,6 +8357,7 @@
     let _smartPasteDrafts = [];
     let _smartPasteInput = '';
     let _smartFinanceChat = [];
+    let _smartFinanceChatUserId = null;
     let _smartFinanceBusy = false;
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
@@ -8612,6 +8613,13 @@
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
         if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        const currentUserId = session.user?.id || null;
+        if (_smartFinanceChatUserId !== currentUserId) {
+          _smartFinanceChat = [{role:'user',content:message}];
+          _smartPasteDrafts = [];
+          _smartPasteInput = '';
+        }
+        _smartFinanceChatUserId = currentUserId;
         const history = _smartFinanceChat.slice(0,-1).slice(-8).map(item => ({role:item.role,content:item.content}));
         const response = await fetch('/ai/assistant', {
           method:'POST',
@@ -8622,6 +8630,12 @@
         if (!response.ok || !result.ok || !result.answer) throw new Error(result.code || 'AI_UNAVAILABLE');
         _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || ''});
       } catch (_) {
+        if (_smartFinanceChatUserId !== null) {
+          _smartFinanceChat = [{role:'user',content:message}];
+          _smartFinanceChatUserId = null;
+          _smartPasteDrafts = [];
+          _smartPasteInput = '';
+        }
         _smartFinanceError = 'Layanan AI akun belum dapat dijangkau. Jawaban berikut dibuat secara lokal dari data perangkat.';
         _smartFinanceChat.push({role:'assistant',content:buildLocalSmartFinanceAnswer(message),provider:'local'});
       } finally {
@@ -8747,7 +8761,7 @@
       host.querySelector('#sfa-chat-input')?.addEventListener('keydown',event=>{
         if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitSmartFinanceChat(event.currentTarget.value);}
       });
-      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
+      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceChatUserId=null;_smartFinanceError='';renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitSmartFinanceChat(button.getAttribute('data-sfa-quick'))));
       host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
       host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
