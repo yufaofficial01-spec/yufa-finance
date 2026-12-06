@@ -5721,6 +5721,16 @@
       if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid: false, error: 'Kadar/kemurnian harus berada pada rentang 1–1000.' };
       if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid: false, error: 'Harga beli per gram tidak valid.' };
       if (investmentMetal && (!Number.isFinite(manualPrice) || manualPrice < 0 || manualPrice > 1000000000000)) return { isValid: false, error: 'Harga manual per gram tidak valid.' };
+      const hasInvestmentActivity = Boolean(existing && (Array.isArray(state.transactions) ? state.transactions : [])
+        .some(tx => String(tx.investmentWalletId || '') === String(existing.id) && tx.investmentAsset));
+      if (hasInvestmentActivity && (
+        investmentMetal !== existing.investmentMetal ||
+        grams !== Number(existing.investmentGrams || 0) ||
+        purity !== Number(existing.investmentPurity || 999.9) ||
+        buyPrice !== Number(existing.investmentBuyPricePerGram || 0)
+      )) {
+        return { isValid:false, error:'Opening inventory dan modal awal tidak dapat diubah setelah ada transaksi investasi. Catat penyesuaian melalui transaksi investasi agar histori tetap konsisten.' };
+      }
       const duplicate = wallets.find(wallet => String(wallet.id) !== String(excludeId ?? '') &&
         typeof wallet.name === 'string' && wallet.name.trim().toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID'));
       if (duplicate) return { isValid: false, error: 'Nama dompet tersebut sudah digunakan.' };
