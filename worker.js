@@ -33,12 +33,29 @@ const USD_FX_ORIGIN = "https://open.er-api.com";
 const GALERI24_PRICE_URL = "https://galeri24.co.id/harga-emas/";
 
 function _decodeHtmlEntities(value) {
-  return String(value || "")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
+  // Decode the original entities in one pass. Decoding ampersands first can
+  // turn nested text such as &amp;quot; into a quote after a second replacement.
+  return String(value || "").replace(/&(nbsp|#160|amp|quot|#39|apos|#\d+);/gi, entity => {
+    const token = entity.slice(1, -1).toLowerCase();
+    switch (token) {
+      case "nbsp":
+      case "#160":
+        return " ";
+      case "amp":
+        return "&";
+      case "quot":
+        return '"';
+      case "#39":
+      case "apos":
+        return "'";
+      default: {
+        const code = Number(token.slice(1));
+        if (!Number.isSafeInteger(code) || code < 0 || code > 0x10ffff ||
+            (code >= 0xd800 && code <= 0xdfff)) return entity;
+        return String.fromCodePoint(code);
+      }
+    }
+  });
 }
 
 function _htmlToPriceLines(html) {
