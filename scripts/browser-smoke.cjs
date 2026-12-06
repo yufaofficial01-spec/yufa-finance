@@ -447,7 +447,7 @@ async function main() {
         !ordinaryTargetOptions.some(option => option.includes('E2E Cash'))) {
       throw new Error('Ordinary cash wallet must remain available as a transfer source and destination.');
     }
-    await page.locator('button[data-modal-close="true"]').click();
+    await page.getByRole('button', { name:'Batal' }).click();
     console.log('PASS transaction E2E: ordinary cash editor excludes metal investment wallets');
 
     await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Emas' });
