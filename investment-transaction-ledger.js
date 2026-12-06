@@ -49,7 +49,8 @@
     const rows = (Array.isArray(transactions) ? transactions : [])
       .filter(tx => isValidAssetTransaction(tx) && transactionWalletId(tx) === String(wallet.id))
       .slice()
-      .sort((a,b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')) ||
+      .sort((a,b) => String(a.date || '').localeCompare(String(b.date || '')) ||
+        String(a.createdAt || '').localeCompare(String(b.createdAt || '')) ||
         String(a.id || '').localeCompare(String(b.id || '')));
 
     for (const tx of rows) {
