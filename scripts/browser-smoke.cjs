@@ -465,6 +465,67 @@ async function main() {
     if (await transactionRows.count() !== 1) throw new Error('Yesterday date range should isolate the first E2E purchase.');
     console.log('PASS transaction E2E: inclusive date range combines with asset-wallet filters');
 
+    // Edit an investment purchase and move its effective date; ledger replay must
+    // recalculate the lot basis without duplicating its cash settlement.
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    await page.locator('#wb7-search').fill('E2E buy lot two');
+    const editedInvestmentRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E buy lot two'});
+    await editedInvestmentRow.locator('[data-tx-edit]').click();
+    await page.locator('#yufa-investment-price').fill('3200000');
+    await page.locator('#yufa-investment-date').fill(investmentDates.yesterday);
+    await page.waitForFunction(() => Number(document.getElementById('yufa-investment-total')?.value) === 1600000, { timeout: 5000 });
+    await page.locator('button[form="yufa-investment-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.yesterday);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.yesterday);
+    if (await transactionRows.count() !== 2) {
+      throw new Error('Moving the second purchase to yesterday must replay the ledger and show both dated purchase records.');
+    }
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.today);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.today);
+    if (await transactionRows.count() !== 1) {
+      throw new Error('After the purchase date edit, today must show only the partial sale.');
+    }
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    await page.locator('#wb7-filter-wallet').selectOption({label:'Semua dompet'});
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    const editedInvestmentSummary = await page.locator('#app-main').innerText();
+    if (!editedInvestmentSummary.includes('1.950.000') || !editedInvestmentSummary.includes('100.000')) {
+      throw new Error('Investment edit/date replay must recalculate remaining cost basis and realized P/L: ' + editedInvestmentSummary);
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    const editedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const editedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
+    if (!editedCashBalance.includes('8.150.000') || !editedGoldBalance.includes('1.950.000')) {
+      throw new Error('Editing investment price/date must settle cash once and update portfolio value: ' + JSON.stringify({editedCashBalance,editedGoldBalance}));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.locator('#wb7-filter-wallet').selectOption({label:'E2E Emas'});
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    const saleRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E sell partial'});
+    await saleRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E sell partial'));
+    const firstBuyRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E buy lot one'});
+    await firstBuyRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E buy lot one'));
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    const deletedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const deletedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
+    if (!deletedCashBalance.includes('8.400.000') || !deletedGoldBalance.includes('1.600.000')) {
+      throw new Error('Deleting investment sale and purchase must replay cash and remaining holdings exactly once: ' + JSON.stringify({deletedCashBalance,deletedGoldBalance}));
+    }
+    console.log('PASS investment CRUD E2E: edit purchase price/date, delete sale and purchase, replay grams, basis, P/L, and cash');
+
+
     // Exercise the ordinary transaction CRUD flow on the isolated local state.
     await page.locator('#wb7-reset-filters').click();
     await page.locator('#wb7-add-transaction').click();
