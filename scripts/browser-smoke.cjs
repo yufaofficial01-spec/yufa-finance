@@ -103,6 +103,10 @@ async function main() {
       const timeStyle = getComputedStyle(time);
       const dateRect = date.getBoundingClientRect();
       const timeRect = time.getBoundingClientRect();
+      const fieldRow = date.parentElement.parentElement;
+      const rowStyle = getComputedStyle(fieldRow);
+      const dateLabelRect = date.parentElement.getBoundingClientRect();
+      const timeLabelRect = time.parentElement.getBoundingClientRect();
       const now = new Date();
       const minuteOfDay = now.getHours() * 60 + now.getMinutes();
       const displayed = time.value.split(':').map(Number);
@@ -118,6 +122,12 @@ async function main() {
         dateHeight: dateRect.height,
         timeTop: timeRect.top,
         dateTop: dateRect.top,
+        rowDisplay: rowStyle.display,
+        gridTemplateColumns: rowStyle.gridTemplateColumns,
+        dateLabelTop: dateLabelRect.top,
+        timeLabelTop: timeLabelRect.top,
+        dateLabelWidth: dateLabelRect.width,
+        timeLabelWidth: timeLabelRect.width,
         display: timeStyle.display,
         alignItems: timeStyle.alignItems,
         fontFamilyMatchesDate: timeStyle.fontFamily === dateStyle.fontFamily,
