@@ -951,6 +951,51 @@
       }
     }
 
+    /* Match native month controls to the centered date-field baseline. */
+    #app-root input[type="month"] {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      height: 44px;
+      min-height: 44px;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 400;
+      line-height: 44px;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      #app-root input[type="month"]::-webkit-date-and-time-value {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        font-weight: 400 !important;
+        line-height: 1;
+      }
+      #app-root input[type="month"]::-webkit-datetime-edit,
+      #app-root input[type="month"]::-webkit-datetime-edit-fields-wrapper,
+      #app-root input[type="month"]::-webkit-datetime-edit-month-field,
+      #app-root input[type="month"]::-webkit-datetime-edit-year-field {
+        display: inline-flex;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        font: inherit;
+        font-weight: 400 !important;
+        line-height: 1;
+      }
+    }
+
     /* Keep these icon hit areas square even inside flex/grid parents. */
     .yufa-square-icon-button {
       box-sizing: border-box;
