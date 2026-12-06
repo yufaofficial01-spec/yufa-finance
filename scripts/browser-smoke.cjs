@@ -301,6 +301,108 @@ async function main() {
     if (ui.dateRule.height !== '44px' || ui.dateRule.alignItems !== 'center') {
       throw new Error('Native date input alignment rule mismatch: ' + JSON.stringify(ui.dateRule));
     }
+
+    // Isolated investment E2E: create local-only wallets, settle two buys and a
+    // partial sale through the actual UI, then verify the financial engine and
+    // combined source/asset-wallet filters. This Chromium context is ephemeral;
+    // no signed-in user, Supabase account, or production data is used.
+    await page.evaluate(() => {
+      for (const key of ['YUFA_CLOUD_CONNECTED', 'YUFA_AUTH_SIGNED_IN']) {
+        Object.defineProperty(window, key, {
+          configurable: true,
+          get: () => true,
+          set: () => {}
+        });
+      }
+      document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
+      document.querySelector('#app-main [data-yufa-menu="wallets"]')?.click();
+    });
+    await page.waitForSelector('#stage8-add-wallet', { timeout: 10000 });
+    await page.locator('#stage8-add-wallet').click();
+    await page.locator('#wallet-editor-name').fill('E2E Cash');
+    await page.locator('#wallet-editor-type').selectOption('cash');
+    await page.locator('#wallet-editor-balance').fill('10000000');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('E2E Cash'));
+
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    await page.waitForSelector('[data-investment-add="gold"]', { timeout: 10000 });
+    await page.locator('[data-investment-add="gold"]').click();
+    await page.locator('#wallet-editor-name').fill('E2E Emas');
+    await page.locator('#wallet-investment-identity').fill('E2E gold ledger');
+    await page.locator('#wallet-investment-metal').selectOption('gold');
+    await page.locator('#wallet-investment-grams').fill('0');
+    await page.locator('#wallet-investment-purity').fill('999.9');
+    await page.locator('#wallet-investment-buy-price').fill('0');
+    await page.locator('#wallet-investment-manual-price').fill('0');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
+
+    const saveInvestmentTrade = async ({ action, grams, price, note, total }) => {
+      await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
+      await page.locator('#yufa-investment-grams').fill(String(grams));
+      await page.locator('#yufa-investment-price').fill(String(price));
+      await page.waitForFunction(expected => {
+        const input = document.getElementById('yufa-investment-total');
+        return input && Number(input.value) === expected;
+      }, total, { timeout: 5000 });
+      await page.locator('#yufa-investment-note').fill(note);
+      await page.locator('button[form="yufa-investment-transaction-form"]').click();
+      await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
+    };
+
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000 });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000 });
+    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000 });
+
+    const investmentSummary = await page.locator('#app-main').innerText();
+    if (!investmentSummary.includes('2.500.000') || !investmentSummary.includes('125.000')) {
+      throw new Error('Investment weighted-average or realized P/L is incorrect after two buys and a partial sale: ' + investmentSummary);
+    }
+    console.log('PASS investment E2E: two purchase lots, partial sale, weighted average cost, and realized P/L');
+
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout: 10000 });
+    const cashCard = page.locator('#wb6-wallet-management article').filter({ hasText:'E2E Cash' });
+    const goldCard = page.locator('#wb6-wallet-management article').filter({ hasText:'E2E Emas' });
+    const cashText = await cashCard.innerText();
+    const goldText = await goldCard.innerText();
+    if (!cashText.includes('8.250.000') || !goldText.includes('1.875.000')) {
+      throw new Error('Cash or investment wallet settlement is inconsistent: ' + JSON.stringify({ cashText, goldText }));
+    }
+    console.log('PASS investment E2E: cash decreases/increases once and portfolio cost basis is counted once');
+
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+    const transactionRows = page.locator('#wb7-transaction-management [data-tx-edit]');
+    await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Emas' });
+    if (await transactionRows.count() !== 3) {
+      throw new Error('Investment-wallet filter should show exactly three investment transactions, once each.');
+    }
+    await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Cash' });
+    if (await transactionRows.count() !== 3) {
+      throw new Error('Cash source-wallet filter should show both investment purchases and the sale exactly once.');
+    }
+    await page.locator('#wb7-filter-type').selectOption('expense');
+    if (await transactionRows.count() !== 2) {
+      throw new Error('Combined cash-wallet and expense filter should show only the two purchase records.');
+    }
+    await page.locator('#wb7-search').fill('E2E sell partial');
+    if (await transactionRows.count() !== 0) {
+      throw new Error('Combined filters must not show the sale when expense type is selected.');
+    }
+    await page.locator('#wb7-filter-type').selectOption('income');
+    if (await transactionRows.count() !== 1) {
+      throw new Error('Combined cash-wallet, income and search filters should isolate the partial sale.');
+    }
+    console.log('PASS transaction E2E: asset/source wallet filters, type filter, and text search combine correctly');
+
     if (runtimeErrors.length) throw new Error('Uncaught browser runtime errors:\n' + runtimeErrors.join('\n\n'));
     console.log('PASS browser layout: Menu, 44x44 controls, native date alignment');
     console.log('PASS browser runtime: no JavaScript page or console errors across report and core routes');
