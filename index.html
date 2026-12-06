@@ -8736,14 +8736,12 @@
           const draftChanged = _smartPasteDrafts.length > 0 && _smartPasteDraftUserId !== currentUserId;
           let shouldRender = false;
           if (chatChanged) {
-            shouldRender = _smartFinanceChat.length > 0 || _smartPasteDrafts.length > 0;
+            shouldRender = _smartFinanceChat.length > 0;
             _smartFinanceChat = [];
             _smartFinanceError = '';
-            _smartPasteDrafts = [];
-            _smartPasteInput = '';
-            _smartPasteDraftUserId = null;
             _smartFinanceChatUserId = currentUserId;
-          } else if (draftChanged) {
+          }
+          if (draftChanged) {
             _smartPasteDrafts = [];
             _smartPasteInput = '';
             _smartPasteDraftUserId = currentUserId;
