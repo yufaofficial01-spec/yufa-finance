@@ -179,5 +179,8 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
   const parser = html.slice(parserStart, panelStart);
   assert.match(parser, /error\.code = result\.code \|\| 'PARSE_FAILED'/);
   assert.match(parser, /error\?\.code === 'AMBIGUOUS_TRANSACTION'/);
-  assert.ok(parser.indexOf("error?.code === 'AMBIGUOUS_TRANSACTION'") < parser.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
+  const catchStart = parser.indexOf('} catch (error) {');
+  const ambiguousGuard = parser.indexOf("error?.code === 'AMBIGUOUS_TRANSACTION'", catchStart);
+  const localFallback = parser.indexOf('parseSmartPasteBatch(_smartPasteInput)', catchStart);
+  assert.ok(catchStart >= 0 && ambiguousGuard > catchStart && localFallback > ambiguousGuard);
 });
