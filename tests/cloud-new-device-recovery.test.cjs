@@ -109,15 +109,15 @@ test('refresh refuses to switch accounts or proceed without a persisted session'
 });
 
 test('cloud hydration canonicalizes the remote schema before local commit and verification', () => {
-  assert.match(html, /function normalizeCloudStateForLocal(state)/);
-  assert.match(html, /candidate.meta.schemaVersion = CURRENT_SCHEMA_VERSION/);
-  assert.match(html, /return normalizeState(candidate)/);
-  assert.match(html, /normalizeSyncDocument:s*normalizeCloudDocumentForSync/);
-  assert.match(html, /normalizedCloudState = normalizeCloudStateForLocal(document.state)/);
-  assert.match(authSource, /syncFingerprint(a, normalizer) === syncFingerprint(b, normalizer)/);
-  assert.match(authSource, /delete state.settings.notificationsEnabled/);
-  assert.match(authSource, /delete state.settings.soundEnabled/);
-  assert.match(authSource, /delete state.settings.hapticEnabled/);
+  assert.ok(html.includes('function normalizeCloudStateForLocal(state)'));
+  assert.ok(html.includes('candidate.meta.schemaVersion = CURRENT_SCHEMA_VERSION'));
+  assert.ok(html.includes('return normalizeState(candidate)'));
+  assert.ok(html.includes('normalizeSyncDocument: normalizeCloudDocumentForSync'));
+  assert.ok(html.includes('normalizedCloudState = normalizeCloudStateForLocal(document.state)'));
+  assert.ok(authSource.includes('syncFingerprint(a, normalizer) === syncFingerprint(b, normalizer)'));
+  assert.ok(authSource.includes('delete state.settings.notificationsEnabled'));
+  assert.ok(authSource.includes('delete state.settings.soundEnabled'));
+  assert.ok(authSource.includes('delete state.settings.hapticEnabled'));
 });
 
 test('cloud row recovery completes restore and verification before enabling autosync', () => {
