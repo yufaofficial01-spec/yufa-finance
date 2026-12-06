@@ -524,10 +524,11 @@ function buildAiFinancialContext(state, question) {
     }));
   }
   if (wantsHistory) {
+    const historyLimit = /kebiasaan|pola keuangan|perilaku keuangan/.test(q) ? 30 : 12;
     context.recentTransactions = validTransactions.slice().sort((a,b) =>
       String(b.date || "").localeCompare(String(a.date || "")) ||
       String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-    ).slice(0,12).map(tx => ({
+    ).slice(0,historyLimit).map(tx => ({
       date:tx.date,type:tx.type,amount:aiFinite(tx.amount,0),
       category:String(tx.category || ""),
       note:String(tx.note || tx.description || "").slice(0,160),
@@ -573,9 +574,16 @@ function localAiAssistantAnswer(question, context) {
       "\nArus kas bersih: " + money(m.netCashflow) +
       "\nTransfer internal tidak dihitung sebagai pemasukan/pengeluaran, kecuali biaya admin.";
   }
+  if (/kebiasaan|pola keuangan|perilaku keuangan/.test(q)) {
+    const categories = Object.entries(context.expenseByCategory || {}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    return categories.length ? "Pola pengeluaran bulan ini berdasarkan kategori:\n" +
+      categories.map(([name,value])=>"- "+name+": "+money(value)).join("\n") +
+      "\nIni ringkasan deskriptif, bukan penilaian atau rekomendasi investasi." :
+      "Data kategori pengeluaran bulan ini belum cukup untuk mengidentifikasi pola.";
+  }
   if (/transaksi|riwayat|histori|catatan/.test(q)) {
     const rows = context.recentTransactions || [];
-    return rows.length ? "12 transaksi terakhir:\n" + rows.map(item =>
+    return rows.length ? "Transaksi terbaru (maksimal 12):\n" + rows.slice(0,12).map(item =>
       "- " + item.date + " · " + item.type + " · " + money(item.amount) + " · " + (item.note || item.category || "Tanpa catatan")
     ).join("\n") : "Belum ada transaksi yang dapat ditampilkan.";
   }
