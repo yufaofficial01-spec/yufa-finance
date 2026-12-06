@@ -5366,8 +5366,12 @@
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
-      const summary = { month, income: 0, expense: 0, netCashflow: 0, savingsRate: null, incomeCount: 0, expenseCount: 0, transferCount: 0, transactionCount: 0, expenseByCategory: Object.create(null), incomeByCategory: Object.create(null) };
-      const rows = _engineTransactions(state, (tx) => _engineMonthString(tx.date) === month);
+      const asOf = _engineDateString(opts.asOf || getTodayDateString()) || getTodayDateString();
+      const summary = { month, asOf, income: 0, expense: 0, netCashflow: 0, savingsRate: null, incomeCount: 0, expenseCount: 0, transferCount: 0, transactionCount: 0, expenseByCategory: Object.create(null), incomeByCategory: Object.create(null) };
+      const rows = _engineTransactions(state, (tx) => {
+        const txDate = _engineDateString(tx.date);
+        return Boolean(txDate && txDate <= asOf && _engineMonthString(txDate) === month);
+      });
       for (const tx of rows) {
         const amount = _engineAmount(tx.amount, 0);
         if (amount < 0) continue;
@@ -9560,8 +9564,13 @@
       ];
     }
     function _stage13PeriodMetrics(state,start,end){
-      // Reports must use the same eligibility gate as balances and monthly summaries.
-      const rows=_engineTransactions(state).filter(tx=>tx.date>=start&&tx.date<=end);
+      // Reports must not include scheduled transactions beyond the current Jakarta date.
+      const asOf=_engineDateString(getTodayDateString())||getTodayDateString();
+      const effectiveEnd=end<asOf?end:asOf;
+      const rows=effectiveEnd<start?[]:_engineTransactions(state).filter(tx=>{
+        const txDate=_engineDateString(tx.date);
+        return Boolean(txDate&&txDate>=start&&txDate<=effectiveEnd);
+      });
       const income=rows.filter(tx=>tx.type==='income').reduce((a,t)=>a+Number(t.amount||0),0);
       const ordinaryExpenses=rows.filter(tx=>tx.type==='expense');
       const transferFees=rows.filter(tx=>tx.type==='transfer'&&Number(tx.adminFee||0)>0);
@@ -10649,6 +10658,7 @@
     function getBudgetOverview(state = getState(), month = getCurrentMonthString()) {
       const source = _isPlainObject(state) ? state : createDefaultState();
       const targetMonth = _stage9NormalizeMonth(month) || getCurrentMonthString();
+      const asOf = _engineDateString(getTodayDateString()) || getTodayDateString();
       const budgets = Array.isArray(source.budgets) ? source.budgets : [];
       const transactions = _engineTransactions(source);
 
@@ -10656,9 +10666,10 @@
         const category = String(budget.category || '');
         const limit = Math.max(0, Number(budget.limit) || 0);
         const validTransactions = transactions.filter(tx => {
-          if (tx.type !== 'expense') return false;
+          const txDate = _engineDateString(tx.date);
+          if (!txDate || txDate > asOf || tx.type !== 'expense') return false;
           if (String(tx.category || '') !== category) return false;
-          return _engineMonthString(tx.date) === String(budget.month || budget.period || '');
+          return _engineMonthString(txDate) === String(budget.month || budget.period || '');
         });
         const spent = validTransactions.reduce((sum, tx) => sum + Math.max(0, _engineAmount(tx.amount, 0)), 0);
         const remaining = limit - spent;
@@ -12436,13 +12447,16 @@
 
     function _chartsValidRows(state, range, type) {
       const source = _isPlainObject(state) ? state : getState();
+      const asOf = _engineDateString(getTodayDateString()) || getTodayDateString();
       const keys = new Set(range.months);
-      return _engineTransactions(source, tx =>
-        tx.type === type &&
-        keys.has(_engineMonthString(tx.date)) &&
-        _engineDateString(tx.date) !== null &&
-        _engineAmount(tx.amount, -1) >= 0
-      );
+      return _engineTransactions(source, tx => {
+        const txDate = _engineDateString(tx.date);
+        return Boolean(txDate && txDate <= asOf &&
+          tx.type === type &&
+          keys.has(_engineMonthString(txDate)) &&
+          _engineAmount(tx.amount, -1) >= 0
+        );
+      });
     }
 
     function getMonthlyIncomeExpenseData(state = getState(), range = getChartDateRange()) {
