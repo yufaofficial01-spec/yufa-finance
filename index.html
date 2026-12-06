@@ -8672,6 +8672,23 @@
       return 'Analisis lokal YUFA dapat merangkum saldo, arus kas bulan berjalan, investasi, anggaran, dan histori transaksi. Untuk percakapan yang lebih mendalam, layanan AI eksternal perlu diaktifkan.';
     }
 
+    async function _assertSmartFinanceSessionUnchanged(expectedUserId) {
+      const adapter = window.YufaSupabaseCloudAdapter;
+      let latestSession = null;
+      try {
+        latestSession = adapter && typeof adapter.currentSession === 'function'
+          ? await adapter.currentSession()
+          : null;
+      } catch (_) {}
+      if (!latestSession?.access_token || !expectedUserId ||
+          String(latestSession.user?.id || '') !== String(expectedUserId)) {
+        const error = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        error.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw error;
+      }
+      return latestSession;
+    }
+
     async function submitSmartFinanceChat(rawMessage) {
       const message = String(rawMessage || '').trim();
       if (!message || _smartFinanceBusy) return;
@@ -8701,9 +8718,19 @@
           body:JSON.stringify({mode:'assistant',question:message,messages:history})
         });
         const result = await response.json().catch(() => ({}));
+        await _assertSmartFinanceSessionUnchanged(currentUserId);
         if (!response.ok || !result.ok || !result.answer) throw new Error(result.code || 'AI_UNAVAILABLE');
         _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || ''});
-      } catch (_) {
+      } catch (error) {
+        if (error?.code === 'ACCOUNT_CHANGED_DURING_REQUEST') {
+          _smartFinanceChat = [];
+          _smartFinanceChatUserId = null;
+          _smartPasteDrafts = [];
+          _smartPasteInput = '';
+          _smartPasteDraftUserId = null;
+          _smartFinanceError = 'Sesi akun berubah saat permintaan berlangsung. Hasil lama dibuang demi menjaga privasi.';
+          return;
+        }
         if (!hasAuthenticatedSession && _smartFinanceChatUserId !== null) {
           _smartFinanceChat = [{role:'user',content:message}];
           _smartFinanceChatUserId = null;
@@ -8751,6 +8778,7 @@
           body:JSON.stringify({mode:'parse-transaction',text:_smartPasteInput})
         });
         const result = await response.json().catch(() => ({}));
+        await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId);
         if (!response.ok || !result.ok || !result.draft) throw new Error(result.code || 'PARSE_FAILED');
         const state = getState();
         const draft = result.draft;
@@ -8773,7 +8801,14 @@
           duplicate:false
         }]);
         showToast('Draft berhasil dianalisis. Konfirmasi dan periksa sebelum menyimpan.', 'success');
-      } catch (_) {
+      } catch (error) {
+        if (error?.code === 'ACCOUNT_CHANGED_DURING_REQUEST') {
+          _smartPasteDraftUserId = null;
+          _smartPasteDrafts = [];
+          _smartPasteInput = '';
+          showToast('Sesi akun berubah saat analisis berlangsung. Draft lama dibuang demi menjaga privasi.', 'warning');
+          return;
+        }
         _smartPasteDraftUserId = authenticatedDraftUserId;
         _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
         if (_smartPasteDrafts.length) showToast('AI tidak tersedia; draft dibuat dengan parser lokal. Periksa sebelum menyimpan.', 'warning');
