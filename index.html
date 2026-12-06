@@ -5312,19 +5312,40 @@
       const wallets = Array.isArray(state.wallets) ? state.wallets : [];
       const balances = new Map();
       const walletDetails = [];
+      const transactions = _engineTransactions(state, tx => {
+        const txDate = _engineDateString(tx.date);
+        return Boolean(txDate && (!asOf || txDate <= asOf));
+      });
+      const investmentLedger = typeof window !== 'undefined' ? window.YufaInvestmentLedger : null;
       for (const wallet of wallets) {
         if (!_isPlainObject(wallet) || wallet.id === undefined || wallet.id === null) continue;
         const isMetalInvestment = wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal);
-        const quote = isMetalInvestment ? _getInvestmentQuoteForWallet(wallet, state) : null;
-        const grams = _engineAmount(wallet.investmentGrams, 0);
+        const ledger = isMetalInvestment && investmentLedger?.calculate
+          ? investmentLedger.calculate(wallet, transactions)
+          : null;
+        const grams = ledger ? ledger.grams : _engineAmount(wallet.investmentGrams, 0);
+        const averageBuyPrice = ledger ? ledger.averageBuyPricePerGram : _engineAmount(wallet.investmentBuyPricePerGram, 0);
+        const valuationWallet = ledger ? { ...wallet, investmentGrams:grams, investmentBuyPricePerGram:averageBuyPrice } : wallet;
+        const quote = isMetalInvestment ? _getInvestmentQuoteForWallet(valuationWallet, state) : null;
         const purityFactor = Math.max(1, Math.min(1000, _engineAmount(wallet.investmentPurity, 999.9))) / 999.9;
-        const fallbackCost = _engineAmount(wallet.investmentBuyPricePerGram, 0) * grams * purityFactor;
+        const fallbackCost = averageBuyPrice * grams * purityFactor;
         const base = isMetalInvestment ? (quote ? quote.value : fallbackCost) : _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
         balances.set(String(wallet.id), base);
-        walletDetails.push({ id:wallet.id, name:String(wallet.name || 'Dompet'), type:String(wallet.type || 'cash'), baseBalance:base, balance:base, isMetalInvestment, investmentMetal:wallet.investmentMetal || null, investmentGrams:grams, marketPricePerGram:quote?.pricePerGram || null, valuationBasis:quote?.basis || (fallbackCost > 0 ? 'purchase-cost-fallback' : null), quoteDate:quote?.quoteDate || null, quoteStale:quote?.isStale ?? true, unrealizedGainLoss:quote && fallbackCost > 0 ? quote.value - fallbackCost : null, unrealizedGainLossPercent:quote && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null });
+        walletDetails.push({
+          id:wallet.id, name:String(wallet.name || 'Dompet'), type:String(wallet.type || 'cash'),
+          baseBalance:base, balance:base, isMetalInvestment, investmentMetal:wallet.investmentMetal || null,
+          investmentGrams:grams, investmentAverageBuyPricePerGram:averageBuyPrice,
+          investmentRemainingCostBasis:ledger ? ledger.remainingCostBasis : fallbackCost,
+          investmentRealizedProfitLoss:ledger ? ledger.realizedProfitLoss : 0,
+          investmentLedgerAudits:ledger ? ledger.audits : [],
+          marketPricePerGram:quote?.pricePerGram || null,
+          valuationBasis:quote?.basis || (fallbackCost > 0 ? 'purchase-cost-fallback' : null),
+          quoteDate:quote?.quoteDate || null, quoteStale:quote?.isStale ?? true,
+          unrealizedGainLoss:quote && fallbackCost > 0 ? quote.value - fallbackCost : null,
+          unrealizedGainLossPercent:quote && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null
+        });
       }
       const walletIndex = new Map(walletDetails.map(wallet => [String(wallet.id), wallet]));
-      const transactions = _engineTransactions(state, tx => { const txDate = _engineDateString(tx.date); return Boolean(txDate && (!asOf || txDate <= asOf)); });
       let includedTransactions = 0;
       for (const tx of transactions) {
         const amount = _engineAmount(tx.amount, 0); if (amount < 0) continue;
@@ -5782,6 +5803,10 @@
             ...wallet,
             initialBalance,
             currentBalance: actual ? actual.balance : initialBalance,
+            investmentGrams: actual?.investmentGrams ?? wallet.investmentGrams,
+            investmentBuyPricePerGram: actual?.investmentAverageBuyPricePerGram ?? wallet.investmentBuyPricePerGram,
+            investmentRemainingCostBasis: actual?.investmentRemainingCostBasis ?? null,
+            investmentRealizedProfitLoss: actual?.investmentRealizedProfitLoss ?? 0,
             investmentMarketPricePerGram: actual?.marketPricePerGram ?? null,
             investmentManualPricePerGram: wallet.investmentManualPricePerGram ?? null,
             investmentValuationBasis: actual?.valuationBasis ?? null,
@@ -5790,7 +5815,9 @@
             investmentUnrealizedGainLoss: actual?.unrealizedGainLoss ?? null,
             investmentUnrealizedGainLossPercent: actual?.unrealizedGainLossPercent ?? null,
             transactionCount: _engineTransactions(source, (tx) =>
-              String(tx.walletId ?? '') === String(wallet.id) || String(tx.toWalletId ?? '') === String(wallet.id)
+              String(tx.walletId ?? '') === String(wallet.id) ||
+              String(tx.toWalletId ?? '') === String(wallet.id) ||
+              String(tx.investmentWalletId ?? '') === String(wallet.id)
             ).length
           };
         });
