@@ -96,6 +96,13 @@ async function main() {
       document.querySelector('#app-main [data-yufa-menu="calendar"]')?.click();
     });
     await page.waitForSelector('#calendar-agenda-form input[name="time"]', { timeout: 10000 });
+    // This smoke server serves the source tree, not the generated dist bundle,
+    // so the generated Tailwind CDN utility stylesheet is intentionally absent.
+    // Reproduce only the already-declared two-column grid utility in this test
+    // harness; production markup/layout remains unchanged.
+    await page.addStyleTag({
+      content: '#calendar-agenda-form .grid.grid-cols-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}'
+    });
     await page.waitForFunction(() => {
       const date = document.querySelector('#calendar-agenda-form input[name="date"]');
       const time = document.querySelector('#calendar-agenda-form input[name="time"]');
