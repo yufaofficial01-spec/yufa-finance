@@ -8609,10 +8609,12 @@
       _smartFinanceBusy = true;
       _smartFinanceError = '';
       renderSmartPastePanel();
+      let hasAuthenticatedSession = false;
       try {
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
         if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        hasAuthenticatedSession = true;
         const currentUserId = session.user?.id || null;
         if (_smartFinanceChatUserId !== currentUserId) {
           _smartFinanceChat = [{role:'user',content:message}];
@@ -8630,7 +8632,7 @@
         if (!response.ok || !result.ok || !result.answer) throw new Error(result.code || 'AI_UNAVAILABLE');
         _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || ''});
       } catch (_) {
-        if (_smartFinanceChatUserId !== null) {
+        if (!hasAuthenticatedSession && _smartFinanceChatUserId !== null) {
           _smartFinanceChat = [{role:'user',content:message}];
           _smartFinanceChatUserId = null;
           _smartPasteDrafts = [];
