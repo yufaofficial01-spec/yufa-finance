@@ -96,4 +96,11 @@ test('local transaction parsing returns a reviewable draft without persisting an
   assert.equal(draft.date,today);
   assert.equal(draft.requiresReview,true);
   assert.equal(draft.walletName,null);
+  const numericDate = today.slice(8,10) + '/' + today.slice(5,7) + '/' + today.slice(0,4);
+  const datedDraft = context.parseLocalTransaction('Beli bensin ' + numericDate + ' Rp30.000',today,[]);
+  assert.equal(datedDraft.date,today);
+  const transferDraft = context.parseLocalTransaction('Transfer Rp100.000 dari Tunai ke Bank',today,[{name:'Tunai'},{name:'Bank'}]);
+  assert.equal(transferDraft.type,'transfer');
+  assert.equal(transferDraft.walletName,'Tunai');
+  assert.equal(transferDraft.toWalletName,'Bank');
 });
