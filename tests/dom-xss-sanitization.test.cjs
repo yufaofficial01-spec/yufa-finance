@@ -24,7 +24,7 @@ test('all identified user-data rendering paths sanitize HTML before assigning in
     /main\.innerHTML\s*=\s*DOMPurify\.sanitize\(_stage9RenderBudgetTab\(/
   ];
   for (const sink of requiredSinks) assert.match(html, sink);
-  assert.equal((html.match(/DOMPurify\.sanitize\(/g) || []).length, 6);
+  assert.equal((html.match(/DOMPurify\.sanitize\(/g) || []).length, 7);
 });
 
 test('user-controlled page renderers pass markup through the shared DOMPurify boundary', () => {
@@ -37,9 +37,9 @@ test('user-controlled page renderers pass markup through the shared DOMPurify bo
   };
 
   const sanitizer = sourceFor('setSanitizedHTML', 'generateId');
-  assert.match(sanitizer, /DOMPurify\\.sanitize\\(String\\(markup/);
-  assert.match(sanitizer, /element\\.innerHTML\\s*=\\s*DOMPurify\\.sanitize/);
-  assert.match(sanitizer, /element\\.textContent\\s*=\\s*String\\(markup/);
+  assert.match(sanitizer, /DOMPurify\.sanitize\(String\(markup/);
+  assert.match(sanitizer, /element\.innerHTML\s*=\s*DOMPurify\.sanitize/);
+  assert.match(sanitizer, /element\.textContent\s*=\s*String\(markup/);
 
   const renderers = [
     ['renderInvestmentsPage', 'confirmDeleteWallet'],
@@ -49,12 +49,12 @@ test('user-controlled page renderers pass markup through the shared DOMPurify bo
     ['renderBillsPage', 'openBillsPage']
   ];
   for (const [name, nextName] of renderers) {
-    assert.match(sourceFor(name, nextName), /setSanitizedHTML\\(/, name + ' sanitizes its rendered markup');
+    assert.match(sourceFor(name, nextName), /setSanitizedHTML\(/, name + ' sanitizes its rendered markup');
   }
 
-  assert.match(html, /setSanitizedHTML\\(content, parsed\\.body\\.innerHTML\\)/);
-  assert.match(html, /setSanitizedHTML\\(container, `<div class=/);
-  assert.match(html, /setSanitizedHTML\\(categoryEl, categoryOptions/);
+  assert.match(html, /setSanitizedHTML\(content, parsed\.body\.innerHTML\)/);
+  assert.match(html, /setSanitizedHTML\(container, `<div class=/);
+  assert.match(html, /setSanitizedHTML\(categoryEl, categoryOptions/);
 });
 
 test('the sanitizer configuration preserves app HTML, SVG icons, data attributes and ARIA attributes', () => {
