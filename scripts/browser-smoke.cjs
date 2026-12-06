@@ -387,11 +387,15 @@ async function main() {
     await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
 
     const investmentDates = await page.evaluate(() => {
-      const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'})
-        .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
-      const today = parts.year + '-' + parts.month + '-' + parts.day;
-      const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
-      return {today, yesterday};
+      // The app's getTodayDateString() uses the browser's local calendar date.
+      // Match that exact clock for E2E trades; forcing Asia/Jakarta while the
+      // CI browser runs in UTC can make today's transactions look future-dated.
+      const pad = value => String(value).padStart(2, '0');
+      const now = new Date();
+      const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+      const previous = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const yesterday = previous.getFullYear() + '-' + pad(previous.getMonth() + 1) + '-' + pad(previous.getDate());
+      return { today, yesterday };
     });
     const saveInvestmentTrade = async ({ action, grams, price, note, total, fee = 0, date }) => {
       await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
