@@ -503,8 +503,8 @@ function buildAiFinancialContext(state, question) {
   const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir|kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
-  const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset/.test(q);
-  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset|keuangan|kondisi/.test(q);
+  const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset investasi/.test(q);
+  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset|keuangan|kondisi/.test(q) && !wantsHabits;
   const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan|keuangan|kondisi|kebiasaan|pola/.test(q);
   const context = {asOf:today};
   if (wantsBalances) {
