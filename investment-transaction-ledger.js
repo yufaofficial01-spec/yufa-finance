@@ -73,17 +73,26 @@
       if (!isBuy && !isSell) continue;
       const weight = finite(asset.grams);
       const total = finite(asset.totalPrice);
-      const price = finite(asset.pricePerGram) || (weight > EPSILON ? total / weight : 0);
-      if (!(weight > 0) || !(price > 0) || !Number.isFinite(price)) {
+      const statedPrice = finite(asset.pricePerGram);
+      const price = statedPrice || (weight > EPSILON ? total / weight : 0);
+      const calculatedTotal = weight * price;
+      const totalTolerance = Math.max(0.5, calculatedTotal * 1e-8);
+      if (!(weight > 0) || !(price > 0) || !Number.isFinite(price) ||
+          !Number.isFinite(calculatedTotal) ||
+          (total > 0 && statedPrice > 0 && Math.abs(calculatedTotal - total) > totalTolerance)) {
         audits.push({ transactionId:tx.id, valid:false, reason:'invalid-asset-values' });
         continue;
       }
+      // Cash settlement uses tx.amount / totalPrice. Use that same exact transaction
+      // value for cost basis and realized proceeds so sub-rupiah rounding cannot drift.
+      const transactionValue = total > 0 ? total : calculatedTotal;
+      const effectivePrice = transactionValue / weight;
       if (isBuy) {
         grams += weight;
-        if (costBasisKnown) costBasis += weight * price;
+        if (costBasisKnown) costBasis += transactionValue;
         audits.push({ transactionId:tx.id, valid:true, action:'buy', gramsDelta:weight,
-          pricePerGram:price, realizedProfitLoss:0, realizedProfitLossPercent:null,
-          costBasisKnown });
+          pricePerGram:effectivePrice, statedPricePerGram:price, transactionValue,
+          realizedProfitLoss:0, realizedProfitLossPercent:null, costBasisKnown });
       } else {
         if (weight > grams + EPSILON) {
           audits.push({ transactionId:tx.id, valid:false, reason:'insufficient-grams', availableGrams:grams });
@@ -104,14 +113,15 @@
           continue;
         }
         const averageCost = grams > EPSILON ? costBasis / grams : 0;
-        const pnl = (price - averageCost) * weight;
-        const pnlPercent = averageCost > EPSILON ? (price / averageCost - 1) * 100 : null;
+        const pnl = transactionValue - averageCost * weight;
+        const pnlPercent = averageCost > EPSILON ? (effectivePrice / averageCost - 1) * 100 : null;
         grams = Math.max(0, grams - weight);
         costBasis = Math.max(0, costBasis - averageCost * weight);
         realizedProfitLoss += pnl;
         if (grams <= EPSILON) { grams = 0; costBasis = 0; }
         audits.push({ transactionId:tx.id, valid:true, action:'sell', gramsDelta:-weight,
-          pricePerGram:price, averageCostPerGram:averageCost, realizedProfitLoss:pnl,
+          pricePerGram:effectivePrice, statedPricePerGram:price, transactionValue,
+          averageCostPerGram:averageCost, realizedProfitLoss:pnl,
           realizedProfitLossPercent:Number.isFinite(pnlPercent) ? pnlPercent : null,
           costBasisKnown:true });
       }
