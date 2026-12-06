@@ -589,6 +589,74 @@ async function main() {
     await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E generic CRUD edited'));
     console.log('PASS transaction CRUD E2E: create, edit, delete, and confirmation flow');
 
+    // Add a second ordinary cash wallet and verify transfer create/edit/delete end to end.
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#stage8-add-wallet', { timeout: 10000 });
+    await page.locator('#stage8-add-wallet').click();
+    await page.locator('#wallet-editor-name').fill('E2E Bank');
+    await page.locator('#wallet-editor-type').selectOption('bank');
+    await page.locator('#wallet-editor-balance').fill('1000000');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+
+    const readTransferWalletBalances = async () => {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+      await page.waitForSelector('#wb6-wallet-management article', { timeout: 10000 });
+      const cash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+      const bank = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Bank'}).innerText();
+      await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+      await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+      return {cash,bank};
+    };
+
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    await page.locator('#wb7-amount').fill('100000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-target').selectOption({label:'E2E Bank'});
+    await page.locator('#wb7-admin-fee').fill('2500');
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E transfer lifecycle');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let transferRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle'});
+    await transferRow.waitFor({state:'visible',timeout:10000});
+    if (await transferRow.count() !== 1) throw new Error('Creating one transfer must produce exactly one history row.');
+    let transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.197.500') || !transferBalances.bank.includes('1.100.000')) {
+      throw new Error('Transfer must reduce the source by amount + fee and credit the destination by amount only: ' + JSON.stringify(transferBalances));
+    }
+
+    await transferRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-amount').fill('150000');
+    await page.locator('#wb7-admin-fee').fill('5000');
+    await page.locator('#wb7-note').fill('E2E transfer lifecycle edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    transferRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle edited'});
+    await transferRow.waitFor({state:'visible',timeout:10000});
+    if (await transferRow.count() !== 1 ||
+        await page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle'}).count() !== 1) {
+      throw new Error('Editing a transfer must update one existing record without creating a duplicate.');
+    }
+    transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.145.000') || !transferBalances.bank.includes('1.150.000')) {
+      throw new Error('Edited transfer must replay source and destination balances exactly once: ' + JSON.stringify(transferBalances));
+    }
+
+    await transferRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E transfer lifecycle'));
+    transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.300.000') || !transferBalances.bank.includes('1.000.000')) {
+      throw new Error('Deleting a transfer must restore both wallet balances and remove its remaining cash effect: ' + JSON.stringify(transferBalances));
+    }
+    console.log('PASS transfer E2E: create, edit without duplicates, fee treatment, and delete balance replay');
+
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
     console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
