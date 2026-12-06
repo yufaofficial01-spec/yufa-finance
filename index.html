@@ -8538,7 +8538,7 @@
       return errors;
     }
     function detectSmartPasteDuplicates(drafts) {
-      const key=d=>[d.date,Number(d.amount),String(d.note||'').toLowerCase().replace(/\s+/g,' ').trim(),d.type,d.walletId].join('|');
+      const key=d=>[d.date,Number(d.amount),String(d.note||'').toLowerCase().replace(/\s+/g,' ').trim(),d.type,d.walletId,d.toWalletId||''].join('|');
       const seen=new Set();
       return drafts.map(d=>{const k=key(d), duplicate=seen.has(k);seen.add(k);return {...d,duplicate};});
     }
