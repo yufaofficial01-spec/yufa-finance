@@ -113,7 +113,7 @@ async function main() {
         Math.abs(displayedMinute - minuteOfDay - 1440)
       );
       return {
-        defaultIsCurrent: /^\\d{2}:\\d{2}$/.test(time.value) && delta <= 1,
+        defaultIsCurrent: /^\d{2}:\d{2}$/.test(time.value) && delta <= 1,
         timeHeight: timeRect.height,
         dateHeight: dateRect.height,
         timeTop: timeRect.top,
