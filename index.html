@@ -8668,11 +8668,13 @@
       }
       _smartFinanceParsing = true;
       renderSmartPastePanel();
+      let authenticatedDraftUserId = null;
       try {
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
         if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
-        _smartPasteDraftUserId = session.user?.id || null;
+        authenticatedDraftUserId = session.user?.id || null;
+        _smartPasteDraftUserId = authenticatedDraftUserId;
         const response = await fetch('/ai/assistant', {
           method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
@@ -8702,7 +8704,7 @@
         }]);
         showToast('Draft berhasil dianalisis. Konfirmasi dan periksa sebelum menyimpan.', 'success');
       } catch (_) {
-        _smartPasteDraftUserId = null;
+        _smartPasteDraftUserId = authenticatedDraftUserId;
         _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
         if (_smartPasteDrafts.length) showToast('AI tidak tersedia; draft dibuat dengan parser lokal. Periksa sebelum menyimpan.', 'warning');
         else showToast('Teks belum dapat dipahami. Coba tulis nominal dan keterangan dengan lebih jelas.', 'warning');
