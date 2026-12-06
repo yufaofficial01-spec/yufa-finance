@@ -89,7 +89,11 @@ async function main() {
     await page.evaluate(() => {
       // The smoke fixture is in-memory only; this lets report-period generation
       // run without a real account or any persistent/cloud financial data.
-      window.YUFA_CLOUD_CONNECTED = true;
+      Object.defineProperty(window, 'YUFA_CLOUD_CONNECTED', {
+        configurable: true,
+        get: () => true,
+        set: () => {}
+      });
       document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
       document.querySelector('#app-main [data-yufa-menu="reports"]')?.click();
     });
