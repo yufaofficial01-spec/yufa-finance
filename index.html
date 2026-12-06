@@ -8736,6 +8736,7 @@
           if (_smartFinanceChatUserId !== currentUserId) {
             _smartFinanceChat = [];
             _smartFinanceChatUserId = currentUserId;
+            _smartFinanceSessionCheckFailed = false;
             _smartFinanceError = '';
             _smartPasteDrafts = [];
             _smartPasteInput = '';
@@ -8773,10 +8774,11 @@
         const status=errors.length?'Tidak valid':d.warnings.length||d.duplicate?'Perlu diperiksa':'Valid';
         const cls=errors.length?'text-yufa-danger bg-yufa-danger-soft':status==='Valid'?'text-yufa-emerald bg-yufa-emerald-soft':'text-yufa-warning bg-yufa-warning-soft';
         const wallet=getState().wallets.find(w=>String(w.id)===String(d.walletId));
+        const targetWallet=getState().wallets.find(w=>String(w.id)===String(d.toWalletId));
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2">
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
           <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
-          <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}</p>
+          <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}${d.type==='transfer'?' → '+escapeHTML(targetWallet?.name||'Tujuan belum dipilih'):''}</p>
           ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
       }).join('');
