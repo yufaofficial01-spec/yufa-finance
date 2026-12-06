@@ -71,7 +71,7 @@ async function main() {
       const result = await page.evaluate(({ route, expected }) => {
         if (route === 'calendar' || route === 'reports') {
           document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
-          document.querySelector('#app-main [data-yufa-menu=" + route + "]')?.click();
+          document.querySelector('#app-main [data-yufa-menu="' + route + '"]')?.click();
         } else {
           document.querySelector('#app-bottom-nav [data-nav-page="' + route + '"]')?.click();
         }
