@@ -36,10 +36,12 @@ test("Cloudflare Worker uses a singleton Durable Object alarm for agenda dispatc
   assert.match(worker, /this\.ctx\.storage\.setAlarm\(nextMinuteBoundary\(Date\.now\(\)\)\)/);
   assert.match(worker, /env\.AGENDA_REMINDER_CLOCK\.idFromName\("global-agenda-reminder-clock"\)/);
   assert.deepEqual(config.durable_objects.bindings, [
-    { name: "AGENDA_REMINDER_CLOCK", class_name: "AgendaReminderClock" }
+    { name: "AGENDA_REMINDER_CLOCK", class_name: "AgendaReminderClock" },
+    { name: "YUFA_AI_RATE_LIMITER", class_name: "YufaAIRateLimiter" }
   ]);
   assert.deepEqual(config.migrations, [
-    { tag: "v1", new_sqlite_classes: ["AgendaReminderClock"] }
+    { tag: "v1", new_sqlite_classes: ["AgendaReminderClock"] },
+    { tag: "v2", new_sqlite_classes: ["YufaAIRateLimiter"] }
   ]);
 });
 

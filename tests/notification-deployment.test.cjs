@@ -31,10 +31,12 @@ test('production Worker preserves dashboard variables and has the singleton cloc
   assert.equal(config.keep_vars, true);
   assert.equal(config.assets.directory, './dist-worker');
   assert.deepEqual(config.durable_objects.bindings, [
-    { name: 'AGENDA_REMINDER_CLOCK', class_name: 'AgendaReminderClock' }
+    { name: 'AGENDA_REMINDER_CLOCK', class_name: 'AgendaReminderClock' },
+    { name: 'YUFA_AI_RATE_LIMITER', class_name: 'YufaAIRateLimiter' }
   ]);
   assert.deepEqual(config.migrations, [
-    { tag: 'v1', new_sqlite_classes: ['AgendaReminderClock'] }
+    { tag: 'v1', new_sqlite_classes: ['AgendaReminderClock'] },
+    { tag: 'v2', new_sqlite_classes: ['YufaAIRateLimiter'] }
   ]);
   assert.ok(workflow.includes('AGENDA_REMINDER_CLOCK'));
   assert.ok(workflow.includes('durable_object_namespace'));

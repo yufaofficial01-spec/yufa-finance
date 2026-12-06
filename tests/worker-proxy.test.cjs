@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
 const testSource = source
@@ -13,8 +14,42 @@ const testSource = source
   .replace('import { DurableObject } from "cloudflare:workers";',
     'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
   .replace('import { nextMinuteBoundary } from "./agenda-clock.mjs";',
-    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;');
+    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;')
+  .replace('import "./investment-transaction-ledger.js";', '');
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
+
+function isTrustedFxOrigin(value) {
+  try {
+    return new URL(value).origin === 'https://open.er-api.com';
+  } catch (_) {
+    return false;
+  }
+}
+
+test('FX fixture recognizes only the exact HTTPS provider origin', () => {
+  assert.equal(isTrustedFxOrigin('https://open.er-api.com/v6/latest/USD'), true);
+  assert.equal(isTrustedFxOrigin('https://open.er-api.com.evil.example/v6/latest/USD'), false);
+  assert.equal(isTrustedFxOrigin('https://evil.example/open.er-api.com/v6/latest/USD'), false);
+  assert.equal(isTrustedFxOrigin('http://open.er-api.com/v6/latest/USD'), false);
+});
+
+test('Worker HTML entity decoding is single-pass and rejects invalid numeric code points', () => {
+  const start = source.indexOf('function _decodeHtmlEntities(value) {');
+  const end = source.indexOf('\n}', start);
+  assert.ok(start >= 0 && end > start, 'HTML entity decoder exists');
+  const decoderSource = source.slice(start, end + 2);
+  const decodeHtmlEntities = vm.runInNewContext(decoderSource + '\n_decodeHtmlEntities', {});
+  assert.equal(decodeHtmlEntities('&amp;quot;'), '&quot;');
+  assert.equal(decodeHtmlEntities('&#38;amp;'), '&amp;');
+  assert.equal(decodeHtmlEntities('&amp;#46;'), '&#46;');
+  assert.equal(decodeHtmlEntities('&nbsp;&#160;'), '  ');
+  assert.equal(decodeHtmlEntities('&quot;ok&#39;s&amp;'), '"ok\'s&');
+  assert.equal(decodeHtmlEntities('&#46;'), '.');
+  assert.equal(decodeHtmlEntities('&#1114112;'), '&#1114112;');
+  assert.equal(decodeHtmlEntities('&#55296;'), '&#55296;');
+});
+
+
 
 test('same-origin Supabase proxy forwards allowed API paths to the fixed project origin', async () => {
   const { default: worker } = await import(moduleUrl);
@@ -196,7 +231,7 @@ test('Galeri24 official product tables are parsed into daily brand-specific per-
     const value = String(url);
     if (value.endsWith('/price/XAU')) return new Response(JSON.stringify({ price: 4000, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
     if (value.endsWith('/price/XAG')) return new Response(JSON.stringify({ price: 50, updatedAt: '2026-12-01T10:00:00Z' }), { status: 200 });
-    if (value.includes('open.er-api.com')) return new Response(JSON.stringify({ rates: { IDR: 16000 }, time_last_update_utc: 'Tue, 01 Dec 2026 00:00:01 +0000' }), { status: 200 });
+    if (isTrustedFxOrigin(value)) return new Response(JSON.stringify({ rates: { IDR: 16000 }, time_last_update_utc: 'Tue, 01 Dec 2026 00:00:01 +0000' }), { status: 200 });
     if (value === 'https://galeri24.co.id/harga-emas/') return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
     throw new Error('Unexpected upstream: ' + value);
   };
@@ -231,7 +266,7 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
     const value = String(url);
     if (value.endsWith('/price/XAU')) return new Response(JSON.stringify({ price:4000, updatedAt:'2026-12-01T10:00:00Z' }), {status:200});
     if (value.endsWith('/price/XAG')) return new Response(JSON.stringify({ price:50, updatedAt:'2026-12-01T10:00:00Z' }), {status:200});
-    if (value.includes('open.er-api.com')) return new Response(JSON.stringify({ rates:{IDR:16000}, time_last_update_utc:'Tue, 01 Dec 2026 00:00:01 +0000' }), {status:200});
+    if (isTrustedFxOrigin(value)) return new Response(JSON.stringify({ rates:{IDR:16000}, time_last_update_utc:'Tue, 01 Dec 2026 00:00:01 +0000' }), {status:200});
     if (value === 'https://www.indogold.id/') return new Response(indogoldDigital, {status:200});
     if (value === 'https://www.treasury.id/') return new Response(treasury, {status:200});
     if (value === 'https://www.shariacoin.co.id/harga-perak') return new Response(shariaSilver, {status:200});

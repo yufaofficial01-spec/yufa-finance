@@ -48,7 +48,7 @@ test('investment valuation never falls back to external quotes and uses purchase
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -75,7 +75,7 @@ test('per-wallet manual current price overrides live quote and calculates gain p
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -134,7 +134,7 @@ test('manual current price calculates valuation and profit or loss with purity a
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -187,4 +187,129 @@ test('calendar is an eighth menu item with agenda CRUD and annual observances', 
   assert.match(calendar, /Hari Santri Nasional/);
   assert.match(calendar, /Hari Besar/);
   assert.doesNotMatch(calendar, /Tab Puasa|data-calendar-tab="fasting"/);
+});
+
+test('net worth uses ledger grams while cash settlement remains in the cash wallet', () => {
+  const ledger = require('../investment-transaction-ledger.js');
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    window:{YufaInvestmentLedger:ledger},
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
+    _engineState:state=>state,
+    _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
+    _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state.transactions)?state.transactions:[]).filter(predicate),
+    getTodayDateString:()=> '2026-12-06',
+    Date
+  };
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets:[
+      {id:'cash',name:'Tunai',type:'cash',balance:10000000},
+      {id:'gold',name:'Emas Aa',type:'investment',investmentMetal:'gold',investmentGrams:2,
+        investmentPurity:999.9,investmentBuyPricePerGram:2000000,
+        investmentManualPricePerGram:3000000,investmentManualPriceUpdatedAt:new Date().toISOString()}
+    ],
+    transactions:[
+      {id:'buy',date:'2026-12-01',createdAt:'2026-12-01T09:00:00Z',type:'expense',amount:2500000,walletId:'cash',
+        investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:2500000,totalPrice:2500000}},
+      {id:'sell',date:'2026-12-02',createdAt:'2026-12-02T09:00:00Z',type:'income',amount:1350000,walletId:'cash',
+        investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:2700000,totalPrice:1350000}}
+    ]
+  };
+  const result = context.calculateNetWorth({state,asOf:'2026-12-06'});
+  const cash = result.wallets.find(wallet=>wallet.id==='cash');
+  const gold = result.wallets.find(wallet=>wallet.id==='gold');
+  assert.equal(cash.balance,8850000);
+  assert.equal(gold.investmentGrams,2.5);
+  assert.equal(gold.balance,7500000);
+  assert.ok(Math.abs(gold.investmentAverageBuyPricePerGram-2166666.66666667)<0.000001);
+  assert.ok(Math.abs(gold.investmentRealizedProfitLoss-266666.66666667)<0.000001);
+  assert.equal(result.netWorth,16350000);
+});
+
+test('investment purchase and sale use the existing transaction CRUD pipeline', () => {
+  assert.match(html, /function openInvestmentTransactionEditor\(/);
+  assert.match(html, /data-investment-trade/);
+  assert.match(html, /data-action="buy"/);
+  assert.match(html, /data-action="sell"/);
+  assert.match(html, /investmentWalletId/);
+  assert.match(html, /investmentAsset:\s*\{/);
+  assert.match(html, /createTransaction\(payload\)/);
+  assert.match(html, /updateTransaction\(transactionId, payload\)/);
+  assert.match(html, /if \(tx\?\.investmentAsset\) return openInvestmentTransactionEditor/);
+  assert.match(html, /_validateInvestmentLedgerMutation/);
+  assert.match(html, /investmentAverageBuyPricePerGram/);
+  assert.match(html, /investmentRealizedProfitLoss/);
+  assert.match(html, /investment-transaction-ledger\.js/);
+});
+
+
+test('legacy metal holdings without purchase basis stay unvalued and outside numeric net worth', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    window:{YufaInvestmentLedger:require('../investment-transaction-ledger.js')},
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
+    _engineState:state=>state,
+    _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
+    _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state.transactions)?state.transactions:[]).filter(predicate),
+    getTodayDateString:()=> '2026-12-06',
+    Date
+  };
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {wallets:[
+    {id:'cash',name:'Tunai',type:'cash',balance:1000},
+    {id:'legacy-gold',name:'Emas lama',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:0}
+  ],transactions:[]};
+  const unknown = context.calculateNetWorth({state,asOf:'2026-12-06'});
+  const gold = unknown.wallets.find(wallet=>wallet.id==='legacy-gold');
+  assert.equal(gold.investmentGrams,2);
+  assert.equal(gold.investmentRemainingCostBasis,null);
+  assert.equal(gold.balance,null);
+  assert.equal(gold.valuationKnown,false);
+  assert.equal(unknown.valuationComplete,false);
+  assert.equal(unknown.unvaluedWalletCount,1);
+  assert.equal(unknown.totalAssets,null);
+  assert.equal(unknown.netWorth,null);
+  assert.equal(unknown.knownAssetTotal,1000);
+  const pricedState = {...state,wallets:state.wallets.map(wallet=>wallet.id==='legacy-gold'
+    ? {...wallet,investmentManualPricePerGram:3000000,investmentManualPriceUpdatedAt:'2026-12-06T00:00:00.000Z'} : wallet)};
+  const priced = context.calculateNetWorth({state:pricedState,asOf:'2026-12-06'});
+  const pricedGold = priced.wallets.find(wallet=>wallet.id==='legacy-gold');
+  assert.equal(pricedGold.balance,6000000);
+  assert.equal(pricedGold.valuationKnown,true);
+  assert.equal(pricedGold.investmentRemainingCostBasis,null);
+  assert.equal(pricedGold.unrealizedGainLoss,null);
+  assert.equal(priced.valuationComplete,true);
+  assert.equal(priced.netWorth,6001000);
+});
+
+
+test('financial health composition excludes unvalued wallets and labels its known-value subtotal', () => {
+  const start = html.indexOf('    function calculateHealthScore(');
+  const end = html.indexOf('    function getFinancialHealthGuidance(', start);
+  assert.ok(start >= 0 && end > start);
+  const health = html.slice(start, end);
+  assert.match(health, /if \(!Number\.isFinite\(wallet\.balance\)\)/);
+  assert.match(health, /unvaluedWalletCount \+= 1/);
+  assert.match(health, /valuationComplete:assetValuationComplete/);
+  assert.match(html, /dompet dengan valuasi tersedia/);
+  assert.match(html, /tidak dimasukkan ke subtotal komposisi/);
+});
+
+
+test('saving an investment trade refreshes the inventory only when the inventory page is active', () => {
+  const start = html.indexOf('    function openInvestmentTransactionEditor(');
+  const end = html.indexOf('    function renderInvestmentsPage(', start);
+  assert.ok(start >= 0 && end > start);
+  const editor = html.slice(start, end);
+  assert.match(editor, /if \(getState\(\)\?\.ui\?\.activePage === 'investments'\) renderInvestmentsPage\(\);/);
+  assert.doesNotMatch(editor, /\n\s*renderInvestmentsPage\(\);/);
 });

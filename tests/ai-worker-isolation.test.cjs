@@ -1,0 +1,255 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const ledger = require('../investment-transaction-ledger.js');
+
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
+const testSource = source
+  .replace('import { buildPushPayload } from "@block65/webcrypto-web-push";','const buildPushPayload = async () => ({ method:"POST" });')
+  .replace('import { getDueAgendaReminders } from "./agenda-reminders.mjs";','const getDueAgendaReminders = () => [];')
+  .replace('import { DurableObject } from "cloudflare:workers";','class DurableObject { constructor(ctx,env){ this.ctx=ctx; this.env=env; } }')
+  .replace('import { nextMinuteBoundary } from "./agenda-clock.mjs";','const nextMinuteBoundary = nowMs => (Math.floor(nowMs/60000)+1)*60000;')
+  .replace('import "./investment-transaction-ledger.js";','');
+const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
+globalThis.YufaInvestmentLedger = ledger;
+
+async function loadWorker() {
+  const module = await import(moduleUrl);
+  return module.default;
+}
+function limiter(allowed = true) {
+  return {
+    idFromName:name=>name,
+    get:id=>({fetch:async()=>new Response(JSON.stringify({allowed,retryAfter:60}),{status:200,headers:{'content-type':'application/json'}})})
+  };
+}
+function request(body, authorization = 'Bearer abcdefghijklmnopqrstuvwxyz1234567890') {
+  return new Request('https://app.example/ai/assistant',{
+    method:'POST',
+    headers:{'content-type':'application/json','origin':'https://app.example',...(authorization?{authorization}:{})},
+    body:JSON.stringify(body)
+  });
+}
+
+test('AI endpoint derives account identity from verified Supabase session, not frontend userId', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const verifiedUserId = '11111111-2222-4333-8444-555555555555';
+  const seen = [];
+  global.fetch = async (url,init={}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    seen.push({url:parsed.toString(),headers:init.headers || {}});
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({id:verifiedUserId});
+    }
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash-a',name:'Tunai A',type:'cash',balance:1000000}],transactions:[]},revision:7}]);
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?',userId:'99999999-9999-4999-8999-999999999999'}),{
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'local');
+    assert.match(payload.answer,/Tunai A/);
+    const dataRequest = seen.find(item=>new URL(item.url).pathname === '/rest/v1/yufa_user_data');
+    assert.ok(dataRequest);
+    assert.equal(new URL(dataRequest.url).searchParams.get('user_id'),'eq.' + verifiedUserId);
+    assert.notEqual(new URL(dataRequest.url).searchParams.get('user_id'),'eq.99999999-9999-4999-8999-999999999999');
+    assert.ok(seen.every(item=>item.headers.Authorization === 'Bearer abcdefghijklmnopqrstuvwxyz1234567890'));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('AI endpoint rejects missing authentication before reading account data', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => { calls += 1; throw new Error('Must not fetch'); };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Saldo?'},''),{YUFA_AI_RATE_LIMITER:limiter()});
+    assert.equal(response.status,401);
+    assert.equal(calls,0);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('AI endpoint fails closed when the per-user Durable Object rate limit is exceeded', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async url => {
+    calls += 1;
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]}}]);
+    throw new Error('Unexpected outbound request');
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Saldo?'}),{YUFA_AI_RATE_LIMITER:limiter(false)});
+    const payload = await response.json();
+    assert.equal(response.status,429);
+    assert.equal(payload.code,'RATE_LIMITED');
+    assert.equal(calls,1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('AI endpoint rejects an invalid Supabase access token before reading account data', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({message:'invalid token'},{status:401});
+    }
+    throw new Error('Account data must not be read for an invalid token');
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?'}),{
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    assert.equal(response.status,401);
+    assert.deepEqual(calls,['/auth/v1/user']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('AI transaction parsing returns a local reviewable draft and never persists a transaction', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    }
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{
+        state:{
+          wallets:[{id:'cash',name:'Tunai',type:'cash',balance:1000000}],
+          transactions:[]
+        },
+        revision:3
+      }]);
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({
+      mode:'parse-transaction',
+      text:'Beli bensin Rp30.000 hari ini'
+    }),{YUFA_AI_RATE_LIMITER:limiter()});
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'local');
+    assert.equal(payload.requiresConfirmation,true);
+    assert.equal(payload.draft.type,'expense');
+    assert.equal(payload.draft.amount,30000);
+    assert.equal(payload.draft.requiresReview,true);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('AI date validation rejects impossible calendar dates instead of accepting ISO-shaped strings', () => {
+  const context = {};
+  const start = source.indexOf('function jakartaDateString');
+  const end = source.indexOf('async function readAuthenticatedFinancialState', start);
+  vm.runInNewContext(source.slice(start, end), context);
+  assert.equal(context.aiValidDateString('2026-02-28'), true);
+  assert.equal(context.aiValidDateString('2024-02-29'), true);
+  assert.equal(context.aiValidDateString('2026-02-29'), false);
+  assert.equal(context.aiValidDateString('2026-02-31'), false);
+  assert.equal(context.aiValidDateString('28-02-2026'), false);
+});
+
+test('AI provider falls back to a reviewable local draft when its response contains an impossible date', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:1000000}],transactions:[]}}]);
+    }
+    if (parsed.hostname === 'api.openai.com') {
+      return Response.json({choices:[{message:{content:JSON.stringify({
+        type:'expense',amount:30000,date:'2026-02-31',category:'Transportasi',note:'Beli bensin',walletName:'Tunai'
+      })}}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 hari ini'}),{
+      YUFA_AI_RATE_LIMITER:limiter(),YUFA_AI_API_KEY:'test-only-provider-key'
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'local');
+    assert.equal(payload.requiresConfirmation,true);
+    assert.equal(payload.draft.requiresReview,true);
+    assert.match(payload.notice,/validasi|gagal/i);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1/chat/completions']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('AI transaction parser rejects ambiguous type and incomplete transfers instead of defaulting to expense', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[
+        {id:'cash',name:'Tunai',type:'cash',balance:1000000},
+        {id:'bank',name:'Bank',type:'bank',balance:1000000}
+      ],transactions:[]}}]);
+    }
+    throw new Error('Unexpected request: ' + parsed.pathname);
+  };
+  try {
+    const ambiguous = await worker.fetch(request({mode:'parse-transaction',text:'Rp30.000 hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const ambiguousPayload = await ambiguous.json();
+    assert.equal(ambiguous.status,422);
+    assert.equal(ambiguousPayload.code,'AMBIGUOUS_TRANSACTION');
+
+    const incompleteTransfer = await worker.fetch(request({mode:'parse-transaction',text:'Transfer Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const transferPayload = await incompleteTransfer.json();
+    assert.equal(incompleteTransfer.status,422);
+    assert.equal(transferPayload.code,'AMBIGUOUS_TRANSACTION');
+
+    const clearExpense = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const expensePayload = await clearExpense.json();
+    assert.equal(clearExpense.status,200);
+    assert.equal(expensePayload.draft.type,'expense');
+    assert.equal(expensePayload.draft.walletName,'Tunai');
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

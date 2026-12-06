@@ -6,8 +6,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 rm -rf dist
 mkdir -p dist/vendor
-cp index.html calendar.js manifest.webmanifest service-worker.js _headers dist/
+cp index.html calendar.js investment-transaction-ledger.js manifest.webmanifest service-worker.js _headers dist/
 cp -R brand cloud icons storage dist/
+cp vendor/purify.min.js dist/vendor/purify.min.js
 cp worker.js dist/_worker.js
 cp agenda-clock.mjs dist/agenda-clock.mjs
 
@@ -57,6 +58,7 @@ test -s dist/build-info.json
 test -s dist/_worker.js
 test -s dist/agenda-clock.mjs
 test -s dist/vendor/supabase.js
+test -s dist/vendor/purify.min.js
 test -s dist/vendor/chart.umd.js
 test -s dist/vendor/tailwind.js
 test -s dist/cloud/supabase-config.js

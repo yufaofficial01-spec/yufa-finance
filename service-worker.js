@@ -1,13 +1,15 @@
-const CACHE_NAME = 'yufa-finance-shell-v56';
+const CACHE_NAME = 'yufa-finance-shell-v58';
 const APP_SHELL = [
   './',
   './index.html',
   './calendar.js',
+  './investment-transaction-ledger.js',
   './manifest.webmanifest',
   './icons/yufa-icon-192.png',
   './icons/yufa-icon-512.png',
   './cloud/auth-panel.css',
   './cloud/supabase-config.js',
+  './vendor/purify.min.js',
   './vendor/supabase.js',
   './vendor/tailwind.js',
   './vendor/chart.umd.js',

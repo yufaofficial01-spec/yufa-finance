@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { normalizeVisibleText } = require('./browser-smoke-helpers.cjs');
 
 const root = path.resolve(__dirname, '..');
 const mime = {
@@ -64,6 +65,33 @@ async function main() {
     });
     await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'load', timeout: 60000 });
     await page.waitForSelector('#app-bottom-nav [data-nav-page="dashboard"]', { timeout: 20000 });
+    const sanitizerResult = await page.evaluate(() => {
+      if (!window.DOMPurify || typeof window.DOMPurify.sanitize !== 'function') {
+        return { available: false };
+      }
+      const dirty = '<p>safe text</p><img src=x onerror="window.__yufaXssProbe=1"><svg onload="window.__yufaXssProbe=2"></svg><script>window.__yufaXssProbe=3</script>';
+      const clean = window.DOMPurify.sanitize(dirty, {
+        USE_PROFILES: { html: true, svg: true, svgFilters: true },
+        ALLOW_DATA_ATTR: true,
+        ALLOW_ARIA_ATTR: true
+      });
+      const probe = document.createElement('div');
+      probe.innerHTML = clean;
+      return {
+        available: true,
+        safeText: probe.textContent.includes('safe text'),
+        scriptRemoved: !probe.querySelector('script'),
+        eventHandlersRemoved: !probe.querySelector('[onerror], [onload]'),
+        probeNotExecuted: !window.__yufaXssProbe
+      };
+    });
+    if (!sanitizerResult.available || !sanitizerResult.safeText ||
+        !sanitizerResult.scriptRemoved || !sanitizerResult.eventHandlersRemoved ||
+        !sanitizerResult.probeNotExecuted) {
+      throw new Error('DOMPurify security smoke failed: ' + JSON.stringify(sanitizerResult));
+    }
+    console.log('PASS DOMPurify: malicious HTML is sanitized before DOM insertion');
+
 
     const pages = [
       ['dashboard', 'Ringkasan Keuangan'],
@@ -301,7 +329,386 @@ async function main() {
     if (ui.dateRule.height !== '44px' || ui.dateRule.alignItems !== 'center') {
       throw new Error('Native date input alignment rule mismatch: ' + JSON.stringify(ui.dateRule));
     }
+
+    const blockedBackendRequests = [];
+    for (const pattern of ['**/supabase/**', '**/ai/assistant']) {
+      await page.route(pattern, async route => {
+        blockedBackendRequests.push({url:route.request().url(),method:route.request().method()});
+        await route.abort('blockedbyclient');
+      });
+    }
+    const authStorageKeys = await page.evaluate(() =>
+      Object.keys(localStorage).filter(key => /supabase|auth.?token|^sb-/i.test(key))
+    );
+    if (authStorageKeys.length) throw new Error('Isolated E2E context contains Supabase auth storage keys: ' + authStorageKeys.join(', '));
+
+    // This Chromium run uses an ephemeral localhost origin and cannot reach an account or production API.
+    await page.evaluate(() => {
+      for (const key of ['YUFA_CLOUD_CONNECTED', 'YUFA_AUTH_SIGNED_IN']) {
+        Object.defineProperty(window, key, {
+          configurable: true,
+          get: () => true,
+          set: () => {}
+        });
+      }
+      document.querySelector('#app-bottom-nav [data-nav-page="menu"]')?.click();
+      document.querySelector('#app-main [data-yufa-menu="wallets"]')?.click();
+    });
+    await page.waitForSelector('#stage8-add-wallet', { timeout: 10000 });
+    await page.locator('#stage8-add-wallet').click();
+    await page.locator('#wallet-editor-name').fill('E2E Cash');
+    await page.locator('#wallet-editor-type').selectOption('cash');
+    await page.locator('#wallet-editor-balance').fill('10000000');
+    const walletFormAssociation = await page.evaluate(() => {
+      const form = document.getElementById('wallet-editor-form');
+      const button = document.getElementById('wallet-editor-save');
+      return Boolean(form && button && button.form === form && button.getAttribute('form') === 'wallet-editor-form');
+    });
+    if (!walletFormAssociation) throw new Error('Sanitized modal did not preserve the wallet submit button form association.');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('E2E Cash'));
+
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    await page.waitForSelector('[data-investment-add="gold"]', { timeout: 10000 });
+    await page.locator('[data-investment-add="gold"]').click();
+    await page.locator('#wallet-editor-name').fill('E2E Emas');
+    await page.locator('#wallet-investment-identity').fill('E2E gold ledger');
+    await page.locator('#wallet-investment-metal').selectOption('gold');
+    await page.locator('#wallet-investment-grams').fill('0');
+    await page.locator('#wallet-investment-purity').fill('999.9');
+    await page.locator('#wallet-investment-buy-price').fill('0');
+    await page.locator('#wallet-investment-manual-price').fill('0');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
+
+    const investmentDates = await page.evaluate(() => {
+      const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'})
+        .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+      const today = parts.year + '-' + parts.month + '-' + parts.day;
+      const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
+      return {today, yesterday};
+    });
+    const saveInvestmentTrade = async ({ action, grams, price, note, total, fee = 0, date }) => {
+      await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
+      await page.locator('#yufa-investment-grams').fill(String(grams));
+      await page.locator('#yufa-investment-price').fill(String(price));
+      await page.locator('#yufa-investment-fee').fill(String(fee));
+      if (date) await page.locator('#yufa-investment-date').fill(date);
+      await page.waitForFunction(expected => {
+        const input = document.getElementById('yufa-investment-total');
+        return input && Number(input.value) === expected;
+      }, total, { timeout: 5000 });
+      await page.locator('#yufa-investment-note').fill(note);
+      await page.locator('button[form="yufa-investment-transaction-form"]').click();
+      await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
+    };
+
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000, fee:50000, date:investmentDates.yesterday });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000, fee:100000, date:investmentDates.today });
+    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000, fee:25000, date:investmentDates.today });
+
+    const investmentSummary = await page.locator('#app-main').innerText();
+    if (!investmentSummary.includes('1.987.500') || !investmentSummary.includes('62.500')) {
+      throw new Error('Investment weighted-average or realized P/L is incorrect after two buys and a partial sale: ' + investmentSummary);
+    }
+    console.log('PASS investment E2E: two purchase lots, partial sale, weighted average cost, and realized P/L');
+
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout: 10000 });
+    const cashCard = page.locator('#wb6-wallet-management article').filter({ hasText:'E2E Cash' });
+    const goldCard = page.locator('#wb6-wallet-management article').filter({ hasText:'E2E Emas' });
+    const cashText = await cashCard.innerText();
+    const goldText = await goldCard.innerText();
+    if (!cashText.includes('8.075.000') || !goldText.includes('1.987.500')) {
+      throw new Error('Cash or investment wallet settlement is inconsistent: ' + JSON.stringify({ cashText, goldText }));
+    }
+    console.log('PASS investment E2E: cash decreases/increases once and portfolio cost basis is counted once');
+
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+    const transactionRows = page.locator('#wb7-transaction-management [data-tx-edit]');
+
+    // Ordinary cash transaction editor must not offer metal investment wallets.
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    const ordinarySourceOptions = await page.locator('#wb7-wallet option').allTextContents();
+    const ordinaryTargetOptions = await page.locator('#wb7-target option').allTextContents();
+    if (ordinarySourceOptions.some(option => option.includes('E2E Emas')) ||
+        ordinaryTargetOptions.some(option => option.includes('E2E Emas'))) {
+      throw new Error('Ordinary transfer editor must not allow an investment metal wallet as source or destination.');
+    }
+    if (!ordinarySourceOptions.some(option => option.includes('E2E Cash')) ||
+        !ordinaryTargetOptions.some(option => option.includes('E2E Cash'))) {
+      throw new Error('Ordinary cash wallet must remain available as a transfer source and destination.');
+    }
+    await page.getByRole('button', { name:'Batal' }).click();
+    console.log('PASS transaction E2E: ordinary cash editor excludes metal investment wallets');
+
+    await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Emas' });
+    if (await transactionRows.count() !== 3) {
+      throw new Error('Investment-wallet filter should show exactly three investment transactions, once each.');
+    }
+    await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Cash' });
+    if (await transactionRows.count() !== 3) {
+      throw new Error('Cash source-wallet filter should show both investment purchases and the sale exactly once.');
+    }
+    await page.locator('#wb7-filter-type').selectOption('expense');
+    if (await transactionRows.count() !== 2) {
+      throw new Error('Combined cash-wallet and expense filter should show only the two purchase records.');
+    }
+    await page.locator('#wb7-search').fill('E2E sell partial');
+    if (await transactionRows.count() !== 0) {
+      throw new Error('Combined filters must not show the sale when expense type is selected.');
+    }
+    await page.locator('#wb7-filter-type').selectOption('income');
+    if (await transactionRows.count() !== 1) {
+      throw new Error('Combined cash-wallet, income and search filters should isolate the partial sale.');
+    }
+    console.log('PASS transaction E2E: asset/source wallet filters, type filter, and text search combine correctly');
+
+    await page.locator('#wb7-filter-wallet').selectOption({label:'E2E Emas'});
+    await page.locator('#wb7-filter-type').selectOption('all');
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.today);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.today);
+    if (await transactionRows.count() !== 2) throw new Error('Today date range should show exactly two E2E investment transactions.');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.yesterday);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.yesterday);
+    if (await transactionRows.count() !== 1) throw new Error('Yesterday date range should isolate the first E2E purchase.');
+    console.log('PASS transaction E2E: inclusive date range combines with asset-wallet filters');
+
+    // Edit an investment purchase and move its effective date; ledger replay must
+    // recalculate the lot basis without duplicating its cash settlement.
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    await page.locator('#wb7-search').fill('E2E buy lot two');
+    const editedInvestmentRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E buy lot two'});
+    await editedInvestmentRow.locator('[data-tx-edit]').click();
+    await page.locator('#yufa-investment-price').fill('3200000');
+    await page.locator('#yufa-investment-date').fill(investmentDates.yesterday);
+    await page.waitForFunction(() => Number(document.getElementById('yufa-investment-total')?.value) === 1600000, { timeout: 5000 });
+    await page.locator('button[form="yufa-investment-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.yesterday);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.yesterday);
+    if (await transactionRows.count() !== 2) {
+      throw new Error('Moving the second purchase to yesterday must replay the ledger and show both dated purchase records.');
+    }
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.today);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.today);
+    if (await transactionRows.count() !== 1) {
+      throw new Error('After the purchase date edit, today must show only the partial sale.');
+    }
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    await page.locator('#wb7-filter-wallet').selectOption({label:'Semua dompet'});
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="investments"]').click();
+    const editedInvestmentSummary = await page.locator('#app-main').innerText();
+    if (!editedInvestmentSummary.includes('2.062.500') || !editedInvestmentSummary.includes('37.500')) {
+      throw new Error('Investment edit/date replay must recalculate remaining cost basis and realized P/L: ' + editedInvestmentSummary);
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    const editedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const editedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
+    if (!editedCashBalance.includes('7.975.000') || !editedGoldBalance.includes('2.062.500')) {
+      throw new Error('Editing investment price/date must settle cash once and update portfolio value: ' + JSON.stringify({editedCashBalance,editedGoldBalance}));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.locator('#wb7-filter-wallet').selectOption({label:'E2E Emas'});
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    const saleRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E sell partial'});
+    await saleRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E sell partial'));
+    const firstBuyRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E buy lot one'});
+    await firstBuyRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E buy lot one'));
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    const deletedCashBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const deletedGoldBalance = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Emas'}).innerText();
+    if (!deletedCashBalance.includes('8.300.000') || !deletedGoldBalance.includes('1.700.000')) {
+      throw new Error('Deleting investment sale and purchase must replay cash and remaining holdings exactly once: ' + JSON.stringify({deletedCashBalance,deletedGoldBalance}));
+    }
+
+    // The preceding assertions deliberately leave the app on the Wallets page.
+    // Return to Transactions before interacting with the transaction-only filters.
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-transaction-management #wb7-filter-wallet', { timeout: 10000 });
+
+    console.log('PASS investment CRUD E2E: edit purchase price/date, delete sale and purchase, replay grams, basis, P/L, and cash');
+
+
+    // Exercise the ordinary transaction CRUD flow on the isolated local state.
+    // Reset the filters through their supported controls; the UI has no reset button.
+    await page.locator('#wb7-filter-wallet').selectOption({label:'Semua dompet'});
+    await page.locator('#wb7-filter-type').selectOption('all');
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('expense');
+    await page.locator('#wb7-amount').fill('25000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E generic CRUD');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD'});
+    await genericRow.waitFor({state:'visible',timeout:10000});
+    const createdRowText = normalizeVisibleText(await genericRow.innerText());
+    if (!createdRowText.includes('25.000')) {
+      throw new Error('Generic transaction create did not render the saved expense amount: ' + JSON.stringify(await genericRow.innerText()));
+    }
+
+    await genericRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-amount').fill('30000');
+    await page.locator('#wb7-note').fill('E2E generic CRUD edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD edited'});
+    await genericRow.waitFor({state:'visible',timeout:10000});
+    const editedRowText = normalizeVisibleText(await genericRow.innerText());
+    if (!editedRowText.includes('30.000')) {
+      throw new Error('Generic transaction edit did not update the amount and note: ' + JSON.stringify(await genericRow.innerText()));
+    }
+
+    await genericRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E generic CRUD edited'));
+    console.log('PASS transaction CRUD E2E: create, edit, delete, and confirmation flow');
+
+    // Add a second ordinary cash wallet and verify transfer create/edit/delete end to end.
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#stage8-add-wallet', { timeout: 10000 });
+    await page.locator('#stage8-add-wallet').click();
+    await page.locator('#wallet-editor-name').fill('E2E Bank');
+    await page.locator('#wallet-editor-type').selectOption('bank');
+    await page.locator('#wallet-editor-balance').fill('1000000');
+    await page.locator('#wallet-editor-save').click();
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+
+    const readTransferWalletBalances = async () => {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+      await page.waitForSelector('#wb6-wallet-management article', { timeout: 10000 });
+      const cash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+      const bank = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Bank'}).innerText();
+      await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+      await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
+      return {cash,bank};
+    };
+
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    await page.locator('#wb7-amount').fill('100000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-target').selectOption({label:'E2E Bank'});
+    await page.locator('#wb7-admin-fee').fill('2500');
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E transfer lifecycle');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let transferRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle'});
+    await transferRow.waitFor({state:'visible',timeout:10000});
+    if (await transferRow.count() !== 1) throw new Error('Creating one transfer must produce exactly one history row.');
+    let transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.197.500') || !transferBalances.bank.includes('1.100.000')) {
+      throw new Error('Transfer must reduce the source by amount + fee and credit the destination by amount only: ' + JSON.stringify(transferBalances));
+    }
+
+    await transferRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-amount').fill('150000');
+    await page.locator('#wb7-admin-fee').fill('5000');
+    await page.locator('#wb7-note').fill('E2E transfer lifecycle edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    transferRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle edited'});
+    await transferRow.waitFor({state:'visible',timeout:10000});
+    if (await transferRow.count() !== 1 ||
+        await page.locator('#wb7-transaction-management article').filter({hasText:'E2E transfer lifecycle'}).count() !== 1) {
+      throw new Error('Editing a transfer must update one existing record without creating a duplicate.');
+    }
+    transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.145.000') || !transferBalances.bank.includes('1.150.000')) {
+      throw new Error('Edited transfer must replay source and destination balances exactly once: ' + JSON.stringify(transferBalances));
+    }
+
+    await transferRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E transfer lifecycle'));
+    transferBalances = await readTransferWalletBalances();
+    if (!transferBalances.cash.includes('8.300.000') || !transferBalances.bank.includes('1.000.000')) {
+      throw new Error('Deleting a transfer must restore both wallet balances and remove its remaining cash effect: ' + JSON.stringify(transferBalances));
+    }
+    console.log('PASS transfer E2E: create, edit without duplicates, fee treatment, and delete balance replay');
+
+    // Change a normal transaction from expense to income and move its wallet.
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('expense');
+    await page.locator('#wb7-amount').fill('25000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E type-wallet change');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let changedRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change'});
+    await changedRow.waitFor({state:'visible',timeout:10000});
+    let changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.275.000') || !changedBalances.bank.includes('1.000.000')) {
+      throw new Error('Initial expense must reduce only the selected source wallet: ' + JSON.stringify(changedBalances));
+    }
+
+    await changedRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-type').selectOption('income');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Bank'});
+    await page.locator('#wb7-amount').fill('30000');
+    await page.locator('#wb7-note').fill('E2E type-wallet change edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    changedRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change edited'});
+    await changedRow.waitFor({state:'visible',timeout:10000});
+    if (await page.locator('#wb7-transaction-management article').filter({hasText:'E2E type-wallet change'}).count() !== 1) {
+      throw new Error('Changing transaction type and wallet must update the existing row without duplication.');
+    }
+    const changedRowText = normalizeVisibleText(await changedRow.innerText());
+    if (!changedRowText.includes('30.000') || !changedRowText.includes('E2EBank') || !changedRowText.includes('Pemasukan')) {
+      throw new Error('Edited transaction must show its new amount, income type, and destination wallet: ' + JSON.stringify(changedRowText));
+    }
+    changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.300.000') || !changedBalances.bank.includes('1.030.000')) {
+      throw new Error('Editing type and wallet must reverse the old expense and apply the new income exactly once: ' + JSON.stringify(changedBalances));
+    }
+
+    await changedRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E type-wallet change'));
+    changedBalances = await readTransferWalletBalances();
+    if (!changedBalances.cash.includes('8.300.000') || !changedBalances.bank.includes('1.000.000')) {
+      throw new Error('Deleting the edited income must restore the original balances of both wallets: ' + JSON.stringify(changedBalances));
+    }
+    console.log('PASS transaction E2E: change type, switch wallet, edit without duplicates, and delete replay');
+
+    const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
+    if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
+    console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
+
     if (runtimeErrors.length) throw new Error('Uncaught browser runtime errors:\n' + runtimeErrors.join('\n\n'));
+    if (consoleErrors.length) throw new Error('Browser console errors:\n' + consoleErrors.join('\n\n'));
     console.log('PASS browser layout: Menu, 44x44 controls, native date alignment');
     console.log('PASS browser runtime: no JavaScript page or console errors across report and core routes');
   } finally {
