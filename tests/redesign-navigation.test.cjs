@@ -25,7 +25,12 @@ assert.ok(html.includes('function renderBudgetPage()'), 'Anggaran has a dedicate
 assert.ok(!html.includes('data-stage9-tab="budgets"'), 'Anggaran tab is absent from Impian');
 assert.ok(html.includes('data-yufa-menu-back'), 'menu feature pages have a back-to-menu control');
 assert.ok(html.includes("main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'))"), 'Tagihan binds its back button directly so it survives local rerenders');
-assert.ok(html.includes('function _stage13PeriodMetrics') && html.includes('const rows=_engineTransactions(state).filter(tx=>tx.date>=start&&tx.date<=end)'), 'reports use the canonical financial-engine transaction collection');
+assert.ok(
+  html.includes('function _stage13PeriodMetrics') &&
+  html.includes('const rows=effectiveEnd<start?[]:_engineTransactions(state).filter(tx=>') &&
+  html.includes('txDate>=start&&txDate<=effectiveEnd'),
+  'reports use the canonical financial-engine transaction collection and cap current periods at today'
+);
 assert.ok(html.includes('function _stage13GenerateMissingReports') && html.includes('const fresh=_stage13GenerateReport(state,period'), 'existing reports refresh from current transactions');
 assert.ok(html.includes('Rincian Seluruh Aktivitas Keuangan'), 'PDF contains transaction-level details');
 assert.ok(html.includes("'walletName','toWalletName'"), 'CSV exports source and destination wallet names');
