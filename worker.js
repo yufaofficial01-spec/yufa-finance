@@ -726,7 +726,9 @@ async function handleYufaAiRequest(request, env) {
   const rateLimit = await checkAiRateLimit(env,authenticated.userId);
   if (!rateLimit.available) return secureJson({code:"AI_RATE_LIMIT_UNAVAILABLE",message:"Layanan AI sedang tidak tersedia. Coba lagi sebentar."},{status:503,headers:{"Cache-Control":"no-store"}});
   if (!rateLimit.allowed) return secureJson({code:"RATE_LIMITED",message:"Batas 8 permintaan per menit tercapai. Coba lagi sebentar."},{status:429,headers:{"Cache-Control":"no-store","Retry-After":String(rateLimit.retryAfter || 60)}});
-  const context = buildAiFinancialContext(authenticated.state,question);
+  let context;
+  try { context = buildAiFinancialContext(authenticated.state,question); }
+  catch (_) { return secureJson({code:"FINANCIAL_CONTEXT_UNAVAILABLE",message:"Data keuangan akun belum dapat dianalisis saat ini."},{status:503,headers:{"Cache-Control":"no-store"}}); }
   if (mode === "parse-transaction") {
     const fallback = parseLocalTransaction(question,context.asOf,context.wallets);
     if (!env.YUFA_AI_API_KEY) return secureJson({ok:true,provider:"local",draft:fallback,requiresConfirmation:true,notice:"AI eksternal belum dikonfigurasi. Ini hasil parsing lokal dan wajib diperiksa."},{headers:{"Cache-Control":"no-store"}});
