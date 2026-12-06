@@ -643,7 +643,7 @@ async function readAuthenticatedFinancialState(request, env) {
   const user = await authResponse.json().catch(() => null);
   if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) return {error:"AUTH_REQUIRED",status:401};
   const dataUrl = new URL("/rest/v1/yufa_user_data", SUPABASE_ORIGIN);
-  dataUrl.searchParams.set("select","state,reports,revision");
+  dataUrl.searchParams.set("select","state");
   dataUrl.searchParams.set("user_id","eq." + user.id);
   dataUrl.searchParams.set("limit","1");
   let dataResponse;
