@@ -670,6 +670,9 @@ async function readAuthenticatedFinancialState(request, env) {
   if (!authResponse.ok) return {error:"AUTH_REQUIRED",status:401};
   const user = await authResponse.json().catch(() => null);
   if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) return {error:"AUTH_REQUIRED",status:401};
+  const rateLimit = await checkAiRateLimit(env,user.id);
+  if (!rateLimit.available) return {error:"AI_RATE_LIMIT_UNAVAILABLE",status:503};
+  if (!rateLimit.allowed) return {error:"RATE_LIMITED",status:429,retryAfter:rateLimit.retryAfter || 60};
   const dataUrl = new URL("/rest/v1/yufa_user_data", SUPABASE_ORIGIN);
   dataUrl.searchParams.set("select","state");
   dataUrl.searchParams.set("user_id","eq." + user.id);
@@ -722,10 +725,14 @@ async function handleYufaAiRequest(request, env) {
     item && ["user","assistant"].includes(item.role) && typeof item.content === "string" && item.content.length <= 1200
   ).map(item => ({role:item.role,content:item.content})) : [];
   const authenticated = await readAuthenticatedFinancialState(request,env);
-  if (authenticated.error) return secureJson({code:authenticated.error},{status:authenticated.status,headers:{"Cache-Control":"no-store"}});
-  const rateLimit = await checkAiRateLimit(env,authenticated.userId);
-  if (!rateLimit.available) return secureJson({code:"AI_RATE_LIMIT_UNAVAILABLE",message:"Layanan AI sedang tidak tersedia. Coba lagi sebentar."},{status:503,headers:{"Cache-Control":"no-store"}});
-  if (!rateLimit.allowed) return secureJson({code:"RATE_LIMITED",message:"Batas 8 permintaan per menit tercapai. Coba lagi sebentar."},{status:429,headers:{"Cache-Control":"no-store","Retry-After":String(rateLimit.retryAfter || 60)}});
+  if (authenticated.error) {
+    const headers = {"Cache-Control":"no-store"};
+    if (authenticated.status === 429) headers["Retry-After"] = String(authenticated.retryAfter || 60);
+    return secureJson({
+      code:authenticated.error,
+      ...(authenticated.status === 429 ? {message:"Batas 8 permintaan per menit tercapai. Coba lagi sebentar."} : {})
+    },{status:authenticated.status,headers});
+  }
   const contextIntent = mode === "assistant"
     ? [question,...messages.filter(item=>item.role === "user").map(item=>item.content)].join(" ")
     : question;
