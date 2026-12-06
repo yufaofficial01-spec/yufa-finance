@@ -432,6 +432,23 @@ async function main() {
     await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
     await page.waitForSelector('#wb7-filter-wallet', { timeout: 10000 });
     const transactionRows = page.locator('#wb7-transaction-management [data-tx-edit]');
+
+    // Ordinary cash transaction editor must not offer metal investment wallets.
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    const ordinarySourceOptions = await page.locator('#wb7-wallet option').allTextContents();
+    const ordinaryTargetOptions = await page.locator('#wb7-target option').allTextContents();
+    if (ordinarySourceOptions.some(option => option.includes('E2E Emas')) ||
+        ordinaryTargetOptions.some(option => option.includes('E2E Emas'))) {
+      throw new Error('Ordinary transfer editor must not allow an investment metal wallet as source or destination.');
+    }
+    if (!ordinarySourceOptions.some(option => option.includes('E2E Cash')) ||
+        !ordinaryTargetOptions.some(option => option.includes('E2E Cash'))) {
+      throw new Error('Ordinary cash wallet must remain available as a transfer source and destination.');
+    }
+    await page.locator('button[data-modal-close="true"]').click();
+    console.log('PASS transaction E2E: ordinary cash editor excludes metal investment wallets');
+
     await page.locator('#wb7-filter-wallet').selectOption({ label:'E2E Emas' });
     if (await transactionRows.count() !== 3) {
       throw new Error('Investment-wallet filter should show exactly three investment transactions, once each.');

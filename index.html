@@ -6334,6 +6334,26 @@
       const existing = (state.transactions || []).find(tx => String(tx.id) === String(excludeId || '')) || null;
       const rawAsset = input.investmentAsset ?? existing?.investmentAsset ?? null;
       const investmentWalletId = String(input.investmentWalletId ?? existing?.investmentWalletId ?? '').trim();
+      const destinationWallet = type === 'transfer'
+        ? (state.wallets || []).find(wallet => String(wallet.id) === toWalletId)
+        : null;
+      const existingSourceWallet = existing
+        ? (state.wallets || []).find(wallet => String(wallet.id) === String(existing.walletId))
+        : null;
+      const existingDestinationWallet = existing?.toWalletId
+        ? (state.wallets || []).find(wallet => String(wallet.id) === String(existing.toWalletId))
+        : null;
+      const touchesInvestmentWallet = source.type === 'investment' ||
+        destinationWallet?.type === 'investment' ||
+        existingSourceWallet?.type === 'investment' ||
+        existingDestinationWallet?.type === 'investment';
+      const preservesLegacyInvestmentReference = Boolean(existing && !existing.investmentAsset &&
+        existing.type === type &&
+        String(existing.walletId) === walletId &&
+        String(existing.toWalletId || '') === String(toWalletId || ''));
+      if (touchesInvestmentWallet && !preservesLegacyInvestmentReference) {
+        return { ok:false, error:'Dompet investasi emas/perak hanya dapat berubah melalui transaksi beli atau jual pada halaman Investasi.' };
+      }
       let investmentAsset = null;
       if (rawAsset) {
         if (!['income','expense'].includes(type)) return { ok:false, error:'Transaksi investasi hanya mendukung pembelian atau penjualan.' };
@@ -6589,7 +6609,13 @@
       if (tx?.investmentAsset) return openInvestmentTransactionEditor(tx.investmentWalletId, tx.investmentAsset.action, transactionId);
       if (!state.wallets.length) return showToast('Tambahkan dompet terlebih dahulu.', 'warning');
       const type = tx?.type || 'expense';
-      const walletOptions = state.wallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
+      const legacyInvestmentWalletIds = new Set(tx && !tx.investmentAsset
+        ? [tx.walletId, tx.toWalletId].filter(value => value !== undefined && value !== null).map(String)
+        : []);
+      const transactionWallets = state.wallets.filter(wallet =>
+        wallet.type !== 'investment' || legacyInvestmentWalletIds.has(String(wallet.id))
+      );
+      const walletOptions = transactionWallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
       const categoryOptions = (kind, selected) => getAvailableCategories(kind).map(c => `<option value="${escapeHTML(c.name)}" ${selected===c.name?'selected':''}>${escapeHTML(c.name)}</option>`).join('');
       const today = getTodayDateString();
       openModal({
