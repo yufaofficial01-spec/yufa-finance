@@ -8810,7 +8810,7 @@
       host.querySelector('#sfa-chat-input')?.addEventListener('keydown',event=>{
         if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitSmartFinanceChat(event.currentTarget.value);}
       });
-      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceChatUserId=null;_smartFinanceError='';renderSmartPastePanel();});
+      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitSmartFinanceChat(button.getAttribute('data-sfa-quick'))));
       host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
       host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
