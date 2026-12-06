@@ -92,6 +92,9 @@
     let sessionActive = false;
     let activeSession = null;
     let recoveryPending = false;
+    // Empty cloud bootstrap is permitted only during an explicit new-account signup flow.
+    // A normal login on a pristine device must never infer that a missing row means an empty account.
+    let allowEmptyCloudBootstrap = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
     let autoSyncEnabled = false;
@@ -268,6 +271,7 @@
             // cloud restoration, and the app-shell readiness gate.
             if (result && result.session) say('Login berhasil. Menyiapkan sesi perangkat dan memulihkan data cloud…');
           } else if (mode === 'signup') {
+            allowEmptyCloudBootstrap = true;
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             const identities = result && result.user && Array.isArray(result.user.identities) ? result.user.identities : null;
             if (result && result.session) {
@@ -277,6 +281,7 @@
               render();
               say('Email ini sudah terdaftar. Tidak perlu membuat akun atau verifikasi ulang. Silakan masuk menggunakan kata sandi akun yang sudah ada.');
             } else {
+              allowEmptyCloudBootstrap = false;
               say('Pendaftaran pertama diterima. Verifikasi email satu kali diperlukan sebelum login. Jika email tidak masuk, periksa folder spam atau pengaturan SMTP.');
             }
           } else if (mode === 'update-password') {
@@ -292,6 +297,7 @@
           }
           if (password && mode !== 'update-password') password.value = '';
         } catch (error) {
+          if (mode === 'signup') allowEmptyCloudBootstrap = false;
           const errorCode = error && error.code ? String(error.code) : '';
           if (mode === 'login' && errorCode === 'EMAIL_NOT_CONFIRMED') {
             say('Akun ini belum menyelesaikan verifikasi email saat pendaftaran pertama. Akun yang sudah terverifikasi tidak perlu verifikasi lagi untuk login.', true);
@@ -878,11 +884,18 @@
                 hydrationStage = 'sync-activation';
                 await enableAutoSync(session, { requireExistingCloud: true });
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
+                allowEmptyCloudBootstrap = false;
                 cloudBaselineReady = true;
               } else {
-                // Only a genuinely pristine device may initialize an account
-                // with no cloud row. Never replace an existing local financial
-                // document with an empty template.
+                // A normal login must never interpret an absent SELECT row as permission
+                // to seed an empty cloud snapshot. This can otherwise mask a transient
+                // visibility/RLS issue on a pristine new device. Only an explicit signup
+                // flow may initialize a genuinely new account with an empty baseline.
+                if (!allowEmptyCloudBootstrap) {
+                  throw Object.assign(new Error('Snapshot cloud akun tidak ditemukan saat login. Perangkat tetap terkunci dan tidak mengunggah data kosong. Periksa akses baca/RLS atau pulihkan snapshot akun terlebih dahulu.'), {
+                    code: 'CLOUD_BASELINE_MISSING_ON_LOGIN'
+                  });
+                }
                 if (!isPristineLocalDocument(localBaseline)) {
                   throw Object.assign(new Error('Snapshot akun belum ditemukan di cloud, tetapi perangkat ini berisi data lokal. Data lokal dipertahankan dan tidak dikirim atau dihapus otomatis.'), {
                     code: 'CLOUD_BASELINE_MISSING_LOCAL_DATA'
@@ -901,6 +914,7 @@
                 hydrationStage = 'sync-activation';
                 await enableAutoSync(session);
                 syncStatus.textContent = 'Akun cloud baru berhasil diinisialisasi. Data awal kosong telah disimpan dan dikonfirmasi di cloud.';
+                allowEmptyCloudBootstrap = false;
                 cloudBaselineReady = true;
               }
             } catch (error) {
