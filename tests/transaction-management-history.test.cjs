@@ -45,3 +45,8 @@ test('history summary totals are calculated from the visible filtered rows', () 
   assert.match(panel, /const expense = rows\.reduce/);
   assert.match(panel, /\$\{rows\.length\}/);
 });
+
+test('expanded history renders every matching transaction instead of silently stopping at 100', () => {
+  assert.match(panel, /rows\.map\(tx =>/);
+  assert.doesNotMatch(panel, /rows\.slice\(0,\s*TRANSACTION_MANAGEMENT_CONFIG\.pageSize\)/);
+});
