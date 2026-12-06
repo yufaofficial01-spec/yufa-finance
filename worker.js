@@ -691,8 +691,8 @@ async function handleYufaAiRequest(request, env) {
   const mode = body.mode === "parse-transaction" ? "parse-transaction" : "assistant";
   const question = String(mode === "parse-transaction" ? body.text || "" : body.question || "").trim();
   if (!question || question.length > 3000) return secureJson({code:"INVALID_INPUT"},{status:400});
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-8).filter(item =>
-    item && ["user","assistant"].includes(item.role) && typeof item.content === "string" && item.content.length <= 1800
+  const messages = Array.isArray(body.messages) ? body.messages.slice(-6).filter(item =>
+    item && ["user","assistant"].includes(item.role) && typeof item.content === "string" && item.content.length <= 1200
   ).map(item => ({role:item.role,content:item.content})) : [];
   const authenticated = await readAuthenticatedFinancialState(request,env);
   if (authenticated.error) return secureJson({code:authenticated.error},{status:authenticated.status,headers:{"Cache-Control":"no-store"}});
