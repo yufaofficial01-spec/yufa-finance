@@ -161,3 +161,10 @@ test('bottom tab navigation soft-refreshes and resets document plus nested app s
   assert.ok(html.includes('renderStage8Page(target, getState());\n        scrollAllAppContainersToTop();'));
   assert.ok(html.includes("updateState({ ui: { activePage: target } }, { reason: 'navigation' });\n      scrollAllAppContainersToTop();"));
 });
+
+test('a normal login never seeds an empty cloud row on a pristine device', () => {
+  assert.match(authSource, /let allowEmptyCloudBootstrap = false/);
+  assert.match(authSource, /if \(!allowEmptyCloudBootstrap\)[\s\S]*?CLOUD_BASELINE_MISSING_ON_LOGIN/);
+  assert.match(authSource, /mode === 'signup'[\s\S]*?allowEmptyCloudBootstrap = true[\s\S]*?cloud\.signUp/);
+  assert.match(authSource, /allowEmptyCloudBootstrap = false;[\s\S]*?cloudBaselineReady = true/);
+});
