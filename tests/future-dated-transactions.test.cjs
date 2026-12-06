@@ -31,6 +31,8 @@ function loadFunction(name) {
       (Array.isArray(state && state.transactions) ? state.transactions : []).filter(predicate),
     _engineAmount: (value, fallback = 0) =>
       typeof value === 'number' && Number.isFinite(value) ? value : fallback,
+    _isValidFinancialNumber: value =>
+      typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999999999999999,
     _stage9NormalizeMonth: value => {
       const month = String(value || '');
       return month.length === 7 && month[4] === '-' ? month : null;
@@ -94,4 +96,12 @@ test('monthly charts exclude future-dated rows even when their month is in the s
   const state = {wallets:[{id:'cash'},{id:'bank'}],transactions:rows};
   const result = chartsValidRows(state,{months:['2026-12']},'expense');
   assert.deepEqual(Array.from(result,row=>row.id),['today-expense']);
+});
+
+
+test('financial engine excludes voided status consistently with the investment ledger', () => {
+  const included = loadFunction('_engineTransactionIncluded');
+  const base = {id:'status-row',type:'expense',amount:100,date:'2026-12-06',walletId:'cash'};
+  assert.equal(included({...base,status:'voided'},new Set(['cash'])),false);
+  assert.equal(included({...base,status:'completed'},new Set(['cash'])),true);
 });
