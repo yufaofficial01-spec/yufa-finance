@@ -541,6 +541,12 @@ async function main() {
     if (!deletedCashBalance.includes('8.300.000') || !deletedGoldBalance.includes('1.700.000')) {
       throw new Error('Deleting investment sale and purchase must replay cash and remaining holdings exactly once: ' + JSON.stringify({deletedCashBalance,deletedGoldBalance}));
     }
+
+    // The preceding assertions deliberately leave the app on the Wallets page.
+    // Return to Transactions before interacting with the transaction-only filters.
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-transaction-management #wb7-filter-wallet', { timeout: 10000 });
+
     console.log('PASS investment CRUD E2E: edit purchase price/date, delete sale and purchase, replay grams, basis, P/L, and cash');
 
 
