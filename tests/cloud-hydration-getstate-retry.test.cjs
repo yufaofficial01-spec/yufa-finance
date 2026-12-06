@@ -20,11 +20,15 @@ test('cloud hydration uses the application in-memory state getter', () => {
 test('failed cloud hydration offers a retry without releasing the app shell', () => {
   assert.match(authSource, /const retryCloudButton = el\('button',[\s\S]*?'Coba Lagi'/,
     'a dedicated retry control is created');
-  assert.match(authSource, /retryCloudButton\.addEventListener\('click',[\s\S]*?refreshSession\(retrySession, !!retrySession\)/,
-    'retry reuses the authenticated session and repeats the serialized hydration flow');
-  assert.match(authSource, /Status sesi belum dapat diperiksa\.[\s\S]*?retryCloudButton\.hidden = false/);
-  assert.match(authSource, /Data cloud belum berhasil dimuat\.[\s\S]*?retryCloudButton\.hidden = false/,
-    'retry is exposed when the cloud baseline cannot be loaded');
+  assert.match(authSource, /retryCloudButton\.addEventListener\('click',[\s\S]*?cloud\.refreshCurrentSession\(retrySession\.user\.id\)[\s\S]*?refreshSession\(refreshedSession, true\)/,
+    'retry refreshes and persists a new auth session before repeating serialized hydration');
+  assert.match(authSource, /stopAutoSync\(''\)/,
+    'retry clears partial sync state instead of reusing a stale ready flag');
+  assert.match(authSource, /Pemulihan cloud gagal pada tahap [\s\S]*?hydrationStage \+ ' \[' \+ code \+ '\]/,
+    'a failed retry exposes the exact hydration stage and technical code');
+  assert.match(authSource, /Pemulihan gagal pada tahap [\s\S]*?retryCloudButton\.hidden = false/);
+  assert.match(authSource, /Pemulihan cloud gagal pada tahap [\s\S]*?retryCloudButton\.hidden = false/,
+    'retry is exposed with an explicit phase and code when the cloud baseline cannot be loaded');
   assert.match(authSource, /if \(signedIn && !recoveryActive && deviceSessionReady && cloudBaselineReady &&[\s\S]*?retryCloudButton\.hidden = true;\s*options\.onSessionChange\(true/,
     'the app shell is released only after successful cloud hydration');
   assert.match(authSource, /sessionActions\.appendChild\(retryCloudButton\);\s*sessionActions\.appendChild\(logout\)/,

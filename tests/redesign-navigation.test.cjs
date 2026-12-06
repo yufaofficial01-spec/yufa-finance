@@ -68,6 +68,30 @@ assert.ok(html.includes("mountAdminTools?.(document.getElementById('yufa-admin-s
 assert.ok(html.includes('function recoverStaleModalLayer()'), 'stale full-screen modal click shields can be cleared');
 console.log('redesign-navigation: five-tab navigation and personal-account assertions passed');
 
+for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+  assert.ok(html.includes('data-dashboard-collapse-card="' + key + '"'), key + ' dashboard card is collapsible');
+  assert.ok(html.includes('data-dashboard-body="' + key + '"'), key + ' content has its own collapse panel');
+  assert.ok(html.includes('data-dashboard-collapse="' + key + '"'), key + ' has header and chevron controls');
+}
+assert.equal((html.match(/data-dashboard-collapse-card=/g) || []).length, 4,
+  'exactly the four requested Home cards are collapsible');
+for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+  assert.ok(html.includes('data-dashboard-body="' + key + '" aria-hidden="true" inert'));
+}
+assert.ok(html.includes("event.preventDefault();\n          event.stopPropagation();"));
+assert.ok(html.includes("event.stopPropagation();\n          const target = button.getAttribute('data-dashboard-nav')"),
+  'Kelola and Lihat semua actions do not bubble into card collapse handlers');
+assert.ok(html.includes('function scrollAllAppContainersToTop()'));
+assert.ok(html.includes("window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })"));
+assert.ok(html.includes('document.documentElement.scrollTop = 0'));
+assert.ok(html.includes('document.body.scrollTop = 0'));
+assert.ok(html.includes("appRoot.querySelectorAll('*').forEach"));
+assert.ok(html.includes('Re-rendering the active destination is a soft refresh'));
+assert.ok(html.includes('renderStage8Page(target, getState());\n        scrollAllAppContainersToTop();'));
+assert.ok(html.includes("updateState({ ui: { activePage: target } }, { reason: 'navigation' });\n      scrollAllAppContainersToTop();"));
+
+
+
 assert.ok(html.includes("layer.style.display = 'flex'") && html.includes("layer.style.display = 'none'"), 'modal layer has explicit open/closed display states');
 assert.ok(html.includes("layer.style.pointerEvents = 'none'") && html.includes("layer.setAttribute('hidden', '')"), 'closed modal cannot intercept Settings taps');
 assert.ok(html.includes("attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']"), 'modal observer detects every visibility state mutation');

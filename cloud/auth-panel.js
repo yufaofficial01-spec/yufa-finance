@@ -14,19 +14,36 @@
     if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((k) => JSON.stringify(k) + ':' + stableJson(value[k])).join(',') + '}';
     return JSON.stringify(value);
   }
-  function syncFingerprint(payload) {
-    const state = payload && payload.state && typeof payload.state === 'object'
-      ? JSON.parse(JSON.stringify(payload.state)) : payload && payload.state;
+  function syncFingerprint(payload, normalizeForComparison) {
+    const comparable = typeof normalizeForComparison === 'function'
+      ? normalizeForComparison(payload)
+      : payload;
+    const state = comparable && comparable.state && typeof comparable.state === 'object'
+      ? JSON.parse(JSON.stringify(comparable.state)) : comparable && comparable.state;
     if (state && state.meta && typeof state.meta === 'object') {
       delete state.meta.updatedAt;
       delete state.meta.lastSavedAt;
       delete state.meta.lastOpenedAt;
+      // Schema/app versions describe the writer, not the financial payload.
+      delete state.meta.schemaVersion;
+      delete state.meta.appVersion;
     }
     if (state && state.ui && typeof state.ui === 'object') {
       delete state.ui.activePage;
       delete state.ui.sidebarCollapsed;
     }
-    return stableJson({ state, reports: payload && payload.reports, onboardingComplete: payload && payload.onboardingComplete });
+    if (state && state.settings && typeof state.settings === 'object') {
+      // Notification, sound and haptics follow the permission of each device.
+      // They must never make a valid cross-device cloud snapshot fail verification.
+      delete state.settings.notificationsEnabled;
+      delete state.settings.soundEnabled;
+      delete state.settings.hapticEnabled;
+    }
+    return stableJson({
+      state,
+      reports: comparable && comparable.reports,
+      onboardingComplete: comparable && comparable.onboardingComplete
+    });
   }
 
   function isPristineLocalDocument(document) {
@@ -39,7 +56,7 @@
     // report archives, income settings, custom categories, and license state
     // still make the local document non-pristine. A verified local backup is
     // created before any cloud-authoritative restore.
-    const collections = ['wallets', 'transactions', 'budgets', 'bills', 'dreams', 'customCategories'];
+    const collections = ['wallets', 'transactions', 'budgets', 'bills', 'debts', 'dreams', 'customCategories'];
     if (collections.some((key) => {
       // Older app builds may not have initialized every collection key yet.
       // Missing/null collections are empty; actual entries and malformed
@@ -75,6 +92,9 @@
     let sessionActive = false;
     let activeSession = null;
     let recoveryPending = false;
+    // Empty cloud bootstrap is permitted only during an explicit new-account signup flow.
+    // A normal login on a pristine device must never infer that a missing row means an empty account.
+    let allowEmptyCloudBootstrap = false;
     let unsubscribe = null;
     let unsubscribeLocal = null;
     let autoSyncEnabled = false;
@@ -251,6 +271,7 @@
             // cloud restoration, and the app-shell readiness gate.
             if (result && result.session) say('Login berhasil. Menyiapkan sesi perangkat dan memulihkan data cloud…');
           } else if (mode === 'signup') {
+            allowEmptyCloudBootstrap = true;
             const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             const identities = result && result.user && Array.isArray(result.user.identities) ? result.user.identities : null;
             if (result && result.session) {
@@ -260,6 +281,7 @@
               render();
               say('Email ini sudah terdaftar. Tidak perlu membuat akun atau verifikasi ulang. Silakan masuk menggunakan kata sandi akun yang sudah ada.');
             } else {
+              allowEmptyCloudBootstrap = false;
               say('Pendaftaran pertama diterima. Verifikasi email satu kali diperlukan sebelum login. Jika email tidak masuk, periksa folder spam atau pengaturan SMTP.');
             }
           } else if (mode === 'update-password') {
@@ -275,6 +297,7 @@
           }
           if (password && mode !== 'update-password') password.value = '';
         } catch (error) {
+          if (mode === 'signup') allowEmptyCloudBootstrap = false;
           const errorCode = error && error.code ? String(error.code) : '';
           if (mode === 'login' && errorCode === 'EMAIL_NOT_CONFIRMED') {
             say('Akun ini belum menyelesaikan verifikasi email saat pendaftaran pertama. Akun yang sudah terverifikasi tidak perlu verifikasi lagi untuk login.', true);
@@ -317,9 +340,36 @@
       const retrySession = activeSession;
       setBusy(true);
       retryCloudButton.hidden = true;
-      syncStatus.textContent = 'Mencoba memuat ulang sesi dan data cloud…';
+      syncStatus.textContent = 'Menyegarkan token autentikasi dan mengulang pemulihan data cloud…';
       try {
-        await refreshSession(retrySession, !!retrySession);
+        if (!retrySession || !retrySession.user || !retrySession.user.id ||
+            typeof cloud.refreshCurrentSession !== 'function') {
+          throw Object.assign(new Error('Sesi akun tidak tersedia untuk diperbarui. Silakan masuk kembali.'), {
+            code: 'AUTH_SESSION_REFRESH_UNAVAILABLE'
+          });
+        }
+        // Clear any partially initialized listeners/baseline so the retry cannot
+        // short-circuit against stale auto-sync state from a previous attempt.
+        stopAutoSync('');
+        const refreshedSession = await cloud.refreshCurrentSession(retrySession.user.id);
+        if (!refreshedSession || !refreshedSession.user ||
+            refreshedSession.user.id !== retrySession.user.id) {
+          throw Object.assign(new Error('Sesi baru tidak cocok dengan akun yang sedang masuk.'), {
+            code: 'AUTH_SESSION_REFRESH_FAILED'
+          });
+        }
+        activeSession = refreshedSession;
+        await refreshSession(refreshedSession, true);
+        if (!retryCloudButton.hidden && !syncStatus.textContent) {
+          syncStatus.textContent = 'Retry belum berhasil. Periksa tahap dan kode error, lalu coba kembali.';
+        }
+      } catch (error) {
+        const code = String(error && error.code || 'AUTH_SESSION_REFRESH_FAILED');
+        const detail = String(error && error.message || 'Sesi tidak dapat diperbarui.');
+        intro.textContent = 'Sesi akun belum siap. Aplikasi tetap terkunci sampai sesi dan data cloud berhasil diverifikasi.';
+        syncStatus.textContent = 'Retry gagal pada tahap auth/session [' + code + ']. ' + detail;
+        retryCloudButton.hidden = false;
+        if (options.onError) options.onError(error);
       } finally {
         setBusy(false);
       }
@@ -354,7 +404,12 @@
       syncArea.appendChild(b);
       return b;
     }
-    function samePayload(a, b) { return syncFingerprint(a) === syncFingerprint(b); }
+    function samePayload(a, b) {
+      const normalizer = typeof options.normalizeSyncDocument === 'function'
+        ? options.normalizeSyncDocument
+        : null;
+      return syncFingerprint(a, normalizer) === syncFingerprint(b, normalizer);
+    }
     function localPayload() {
       if (typeof options.getLocalDocument !== 'function') throw new Error('Local state bridge unavailable');
       return options.getLocalDocument();
@@ -504,7 +559,7 @@
       scheduleRemotePull(0);
       scheduleRemotePoll();
     }
-    async function enableAutoSync(sessionOverride) {
+    async function enableAutoSync(sessionOverride, requirements = {}) {
       setCloudConnectionState(false);
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -512,6 +567,11 @@
       }
       syncStatus.textContent = 'Menghubungkan data akun langsung ke cloud…';
       const remote = await cloud.fetchMyData(sessionOverride);
+      if (requirements.requireExistingCloud === true && !remote.exists) {
+        throw Object.assign(new Error('Snapshot cloud hilang saat aktivasi sinkronisasi. Perangkat tetap terkunci dan tidak mengunggah data lokal.'), {
+          code: 'CLOUD_BASELINE_DISAPPEARED'
+        });
+      }
       let local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
         if (typeof options.replaceLocalDocument !== 'function' ||
@@ -720,6 +780,7 @@
       return task;
     }
     async function refreshSessionInternal(sessionOverride, hasSessionOverride) {
+      let hydrationStage = 'auth/session';
       try {
         // Supabase supplies the authoritative session with every auth event.
         // Use it directly instead of calling getSession() during auth-event recovery;
@@ -745,6 +806,7 @@
         intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Data keuangan akan dimuat dari cloud sebelum aplikasi dibuka.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
+          hydrationStage = 'device-registration';
           try {
             const registration = await cloud.registerCurrentDevice(session);
             deviceSessionReady = !!(registration && registration.ok);
@@ -762,7 +824,10 @@
               if (typeof options.onSessionChange === 'function') options.onSessionChange(false, null);
               return;
             }
-            syncStatus.textContent = 'Cloud-only dikunci: koneksi internet dan verifikasi sesi perangkat diperlukan sebelum data dapat dibuka.';
+            intro.textContent = 'Login berhasil, tetapi sesi perangkat belum dapat diverifikasi. Aplikasi tetap terkunci.';
+            const code = String(error && error.code || 'DEVICE_REGISTER_FAILED');
+            syncStatus.textContent = 'Pendaftaran sesi perangkat gagal [' + code + ']. ' +
+              String(error && error.message || 'Periksa koneksi dan coba lagi.');
             retryCloudButton.hidden = false;
           }
         }
@@ -800,41 +865,69 @@
               if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 throw Object.assign(new Error('Koneksi internet diperlukan untuk memuat data akun dari cloud.'), { code: 'NETWORK_OFFLINE' });
               }
+              hydrationStage = 'cloud-fetch';
               const remoteBaseline = await cloud.fetchMyData(session);
+              hydrationStage = 'cloud-validation';
               const localBaseline = localPayload();
               if (remoteBaseline.exists) {
                 if (!samePayload(localBaseline, remoteBaseline.document)) {
+                  hydrationStage = 'cloud-restore';
                   if (typeof options.replaceLocalDocument !== 'function' ||
                       !options.replaceLocalDocument(remoteBaseline.document, { reason: 'cloud-authoritative-login' })) {
                     throw Object.assign(new Error('Data cloud gagal diterapkan ke perangkat baru.'), { code: 'CLOUD_HYDRATION_APPLY_FAILED' });
                   }
                 }
+                hydrationStage = 'cloud-verification';
                 if (!samePayload(localPayload(), remoteBaseline.document)) {
-                  throw Object.assign(new Error('Verifikasi data cloud setelah login gagal.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
+                  throw Object.assign(new Error('Verifikasi data cloud setelah normalisasi dan pemulihan gagal.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
                 }
-                await enableAutoSync(session);
+                hydrationStage = 'sync-activation';
+                await enableAutoSync(session, { requireExistingCloud: true });
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
+                allowEmptyCloudBootstrap = false;
                 cloudBaselineReady = true;
               } else {
-                // A missing cloud row is an empty account, never permission to
-                // copy unowned legacy device data into this user's account.
+                // A normal login must never interpret an absent SELECT row as permission
+                // to seed an empty cloud snapshot. This can otherwise mask a transient
+                // visibility/RLS issue on a pristine new device. Only an explicit signup
+                // flow may initialize a genuinely new account with an empty baseline.
+                if (!allowEmptyCloudBootstrap) {
+                  throw Object.assign(new Error('Snapshot cloud akun tidak ditemukan saat login. Perangkat tetap terkunci dan tidak mengunggah data kosong. Periksa akses baca/RLS atau pulihkan snapshot akun terlebih dahulu.'), {
+                    code: 'CLOUD_BASELINE_MISSING_ON_LOGIN'
+                  });
+                }
+                if (!isPristineLocalDocument(localBaseline)) {
+                  throw Object.assign(new Error('Snapshot akun belum ditemukan di cloud, tetapi perangkat ini berisi data lokal. Data lokal dipertahankan dan tidak dikirim atau dihapus otomatis.'), {
+                    code: 'CLOUD_BASELINE_MISSING_LOCAL_DATA'
+                  });
+                }
                 if (typeof options.getEmptyDocument !== 'function' ||
                     typeof options.replaceLocalDocument !== 'function') {
                   throw Object.assign(new Error('Template data cloud kosong tidak tersedia.'), { code: 'CLOUD_EMPTY_TEMPLATE_UNAVAILABLE' });
                 }
+                hydrationStage = 'cloud-empty-initialization';
                 const emptyDocument = options.getEmptyDocument();
                 if (!emptyDocument || !options.replaceLocalDocument(emptyDocument, { reason: 'cloud-authoritative-empty-account' }) ||
                     !samePayload(localPayload(), emptyDocument)) {
                   throw Object.assign(new Error('Perangkat gagal menerapkan data awal kosong dari cloud.'), { code: 'CLOUD_EMPTY_APPLY_FAILED' });
                 }
+                hydrationStage = 'sync-activation';
                 await enableAutoSync(session);
                 syncStatus.textContent = 'Akun cloud baru berhasil diinisialisasi. Data awal kosong telah disimpan dan dikonfirmasi di cloud.';
+                allowEmptyCloudBootstrap = false;
                 cloudBaselineReady = true;
               }
             } catch (error) {
-              const detail = error && error.message ? ' ' + String(error.message) : '';
-              syncStatus.textContent = 'Data cloud belum berhasil dimuat. Aplikasi tetap terkunci agar data lokal tidak dipakai sebagai sumber utama.' + detail;
+              // Fail closed even if a later activation step partially initialized
+              // listeners. No local edit is allowed to write until verification passes.
+              if (autoSyncEnabled) stopAutoSync('');
+              const code = String(error && error.code || 'CLOUD_HYDRATION_FAILED');
+              const detail = String(error && error.message || 'Kesalahan tidak diketahui.');
+              intro.textContent = 'Login berhasil, tetapi pemulihan data cloud gagal. Aplikasi tetap terkunci sampai verifikasi selesai.';
+              syncStatus.textContent = 'Pemulihan cloud gagal pada tahap ' + hydrationStage + ' [' + code + ']. ' +
+                detail + ' Data cloud tidak digunakan sebagai tujuan penulisan selama pemulihan gagal.';
               retryCloudButton.hidden = false;
+              if (options.onError) options.onError(error);
               // If the saved session is restored while offline or behind a
               // captive/blocked network, retry baseline hydration on reconnect.
               // Do not overwrite a non-pristine local snapshot automatically.
@@ -858,7 +951,10 @@
         else if (!status.textContent) say('Masuk untuk mengakses akun YUFA Finance.');
       } catch (error) {
         setCloudConnectionState(false);
-        say('Status sesi belum dapat diperiksa. Coba ulangi pemuatan cloud.', true);
+        const code = String(error && error.code || 'AUTH_SESSION_FAILED');
+        intro.textContent = 'Sesi akun belum dapat diperiksa. Aplikasi tetap terkunci.';
+        syncStatus.textContent = 'Pemulihan gagal pada tahap ' + hydrationStage + ' [' + code + ']. ' +
+          String(error && error.message || 'Periksa koneksi lalu coba lagi.');
         retryCloudButton.hidden = false;
         if (options.onError) options.onError(error);
       }

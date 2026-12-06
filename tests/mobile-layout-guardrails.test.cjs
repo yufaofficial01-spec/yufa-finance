@@ -153,5 +153,19 @@ test('theme and balance visibility icons use fixed 1:1 rounded-square hit areas'
 
 test('PWA shell cache is incremented so installed iOS clients receive layout fixes', () => {
   const sw = read('service-worker.js');
-  assert.match(sw, /yufa-finance-shell-v58/);
+  assert.match(sw, /yufa-finance-shell-v59/);
+});
+
+test('dashboard accordion controls retain compact mobile spacing and a responsive transition', () => {
+  const html = read('index.html');
+  const trigger = html.match(/\.yufa-dashboard-collapse-trigger\s*\{([^}]*)\}/)?.[1] || '';
+  const toggle = html.match(/\.yufa-dashboard-collapse-toggle\s*\{([^}]*)\}/)?.[1] || '';
+  const panel = html.match(/\.yufa-dashboard-collapse-panel\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(trigger, /min-width:\s*0/);
+  assert.match(trigger, /gap:\s*\.65rem/);
+  assert.match(toggle, /width:\s*40px/);
+  assert.match(toggle, /min-width:\s*40px/);
+  assert.match(toggle, /flex:\s*0 0 40px/);
+  assert.match(panel, /grid-template-rows:\s*1fr/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
 });

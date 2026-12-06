@@ -1068,7 +1068,64 @@
     .yufa-admin-accordion > summary { list-style: none; cursor: pointer; }
     .yufa-admin-accordion > summary::-webkit-details-marker { display: none; }
     .yufa-admin-accordion[open] > summary .yufa-chevron { transform: rotate(180deg); }
-  </style>
+      .yufa-dashboard-collapse-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .65rem;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: .1rem 0;
+      border: 0;
+      border-radius: .75rem;
+      background: transparent;
+      text-align: left;
+      color: inherit;
+    }
+    .yufa-dashboard-collapse-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      flex: 0 0 40px;
+      border: 1px solid var(--yufa-border);
+      border-radius: .75rem;
+      background: var(--yufa-elevated);
+      color: var(--yufa-text-secondary);
+    }
+    .yufa-dashboard-collapse-toggle:focus-visible,
+    .yufa-dashboard-collapse-trigger:focus-visible {
+      outline: 2px solid var(--yufa-emerald);
+      outline-offset: 2px;
+    }
+    .yufa-dashboard-collapse-panel {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows .22s ease;
+    }
+    .yufa-dashboard-collapse-panel.is-collapsed {
+      grid-template-rows: 0fr;
+    }
+    .yufa-dashboard-collapse-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .yufa-dashboard-collapse-toggle svg {
+      transition: transform .22s ease;
+    }
+    .yufa-dashboard-collapse-toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .yufa-dashboard-collapse-panel,
+      .yufa-dashboard-collapse-toggle svg {
+        transition: none;
+      }
+    }
+
+</style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
 
@@ -3940,8 +3997,8 @@
         if(!_isPlainObject(c)){errors.push(`customCategories[${i}] harus berupa object.`);return;}
         if(typeof c.id!=='string'||!c.id.trim()||customIds.has(c.id))errors.push(`customCategories[${i}].id harus unik dan valid.`);else customIds.add(c.id);
         if(typeof c.name!=='string'||!c.name.trim())errors.push(`customCategories[${i}].name wajib diisi.`);
-        if(!['income','expense'].includes(c.type))errors.push(`customCategories[${i}].type tidak valid.`);
-        if(!CATEGORY_ICON_OPTIONS.includes(c.icon))errors.push(`customCategories[${i}].icon tidak didukung.`);
+        if(!['income','expense'].includes(c.type))warnings.push(`customCategories[${i}].type belum dikenal; nilainya dipertahankan untuk kompatibilitas data cloud.`);
+        if(!CATEGORY_ICON_OPTIONS.includes(c.icon))warnings.push(`customCategories[${i}].icon belum dikenal; nilainya dipertahankan untuk kompatibilitas data cloud.`);
         const n=`${c.type}:${String(c.name||'').toLocaleLowerCase('id-ID')}`;if(customNames.has(n))errors.push(`Nama kategori kustom duplikat: ${c.name}`);else customNames.add(n);
       });
 
@@ -8334,11 +8391,19 @@
               </div>
             </article>
 
-            <article class="yufa-dashboard-card p-4">
-              <div class="flex items-start justify-between gap-3">
-                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Skor arus kas berdasarkan seluruh riwayat tersimpan; anggaran dan tagihan memakai kondisi aktif</p></div>
-                <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
+            <article class="yufa-dashboard-card p-4" data-dashboard-collapse-card="health">
+              <div class="flex items-center gap-2">
+                <button type="button" data-dashboard-collapse="health" aria-controls="dashboard-collapse-health" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-xs font-bold text-yufa-primary">Kesehatan Keuangan</span>
+                    <span class="mt-0.5 block text-[11px] text-yufa-secondary">Skor arus kas, anggaran, dan tagihan</span>
+                  </span>
+                  <span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
+                </button>
+                <button type="button" data-dashboard-collapse="health" aria-controls="dashboard-collapse-health" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Kesehatan Keuangan" title="Buka Kesehatan Keuangan">${renderIcon('chevronDown','w-4 h-4')}</button>
               </div>
+              <div id="dashboard-collapse-health" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="health" aria-hidden="true" inert>
+                <div class="yufa-dashboard-collapse-inner">
               <div class="mt-4 flex items-center gap-4">
                 <div class="relative w-20 h-20 rounded-full flex items-center justify-center shrink-0" role="img" aria-label="Kesehatan keuangan ${vm.health.score} persen" style="background:conic-gradient(var(--yufa-emerald) ${(vm.health.score || 0) * 3.6}deg,var(--yufa-elevated) 0deg)">
                   <div class="w-[66px] h-[66px] rounded-full bg-yufa-surface flex flex-col items-center justify-center"><p class="text-xl font-extrabold yufa-dashboard-number ${healthMeta.className}">${vm.health.score}%</p><p class="text-[9px] text-yufa-secondary">Skor</p></div>
@@ -8383,14 +8448,24 @@
                 </div>
                 <div><p class="text-[11px] font-bold text-yufa-primary">Tagihan aktif</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.financialComposition.bills.activeCount} tagihan · ${vm.health.financialComposition.bills.overdueCount} terlambat · total nominal ${_dashboardMoney(vm.health.financialComposition.bills.totalAmount)}</p></div>
               </div>
+                            </div>
+              </div>
             </article>
           </section>
 
-          <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Tagihan Rutin</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Pantau tagihan aktif, jatuh tempo, dan pembayaran.</p></div>
-              <button type="button" data-dashboard-nav="bills" class="yufa-dashboard-action">${renderIcon('receipt','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+          <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills" data-dashboard-collapse-card="bills">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="bills" aria-controls="dashboard-collapse-bills" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Tagihan Rutin</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Tagihan aktif dan pembayaran mendatang</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="bills" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('receipt','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+              <button type="button" data-dashboard-collapse="bills" aria-controls="dashboard-collapse-bills" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Tagihan Rutin" title="Buka Tagihan Rutin">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
+            <div id="dashboard-collapse-bills" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="bills" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
             ${(() => {
               const billVm = getBillOverview(state);
               const overdue = billVm.filter(b => b.status === 'overdue').length;
@@ -8403,13 +8478,23 @@
               </div>
               ${upcoming.length ? `<div class="mt-3 space-y-2">${upcoming.map(b => `<div class="flex items-center justify-between gap-2 rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><div class="min-w-0"><p class="text-[11px] font-bold text-yufa-primary truncate">${escapeHTML(b.title)}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatDateID(b.nextDueDate))}</p></div><p class="text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(b.amount))}</p></div>`).join('')}</div>` : `<p class="mt-3 text-[10px] text-yufa-secondary">Belum ada tagihan aktif mendatang.</p>`}`;
             })()}
+                        </div>
+            </div>
           </section>
 
-          <section class="yufa-dashboard-card p-4">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Dompet</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Semua ${vm.wallets.length} dompet terdaftar</p></div>
-              <button type="button" data-dashboard-nav="wallets" class="yufa-dashboard-action">${renderIcon('wallet','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+          <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="wallets">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="wallets" aria-controls="dashboard-collapse-wallets" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Dompet</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Semua ${vm.wallets.length} dompet terdaftar</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="wallets" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('wallet','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+              <button type="button" data-dashboard-collapse="wallets" aria-controls="dashboard-collapse-wallets" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Dompet" title="Buka Dompet">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
+            <div id="dashboard-collapse-wallets" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="wallets" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
             ${vm.wallets.length ? `<div class="mt-3 space-y-2">${vm.wallets.map(wallet => {
               const meta = getWalletTypeMeta(wallet.type);
               const color = wallet.color || meta.defaultColor;
@@ -8419,13 +8504,23 @@
                 <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? _dashboardMoney(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
               </div>`;
             }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet untuk mulai melihat saldo aktual dan kondisi kekayaan bersih.' })}
+                        </div>
+            </div>
           </section>
 
-          <section class="yufa-dashboard-card p-4">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Transaksi Terbaru</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Maksimal 8 transaksi valid terbaru.</p></div>
-              <button type="button" data-dashboard-nav="transactions" class="yufa-dashboard-action">${renderIcon('chevronRight','w-3.5 h-3.5 inline mr-1')} Lihat semua</button>
+          <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="recent-transactions">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="recent-transactions" aria-controls="dashboard-collapse-recent-transactions" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Transaksi Terbaru</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Maksimal 8 transaksi valid terbaru</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="transactions" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('chevronRight','w-3.5 h-3.5 inline mr-1')} Lihat semua</button>
+              <button type="button" data-dashboard-collapse="recent-transactions" aria-controls="dashboard-collapse-recent-transactions" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Transaksi Terbaru" title="Buka Transaksi Terbaru">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
+            <div id="dashboard-collapse-recent-transactions" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="recent-transactions" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
             ${vm.recentTransactions.length ? `<div class="mt-3 space-y-2">${vm.recentTransactions.map(tx => {
               const source = vm.wallets.find(w => String(w.id) === String(tx.walletId));
               const target = vm.wallets.find(w => String(w.id) === String(tx.toWalletId));
@@ -8440,6 +8535,8 @@
                 </div>
               </div>`;
             }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'inbox', title: 'Belum Ada Transaksi', description: 'Belum ada aktivitas transaksi valid. Tambahkan pemasukan, pengeluaran, atau transfer untuk melihat aktivitas di sini.' })}
+                        </div>
+            </div>
           </section>
         </div>
       `;
@@ -8453,8 +8550,34 @@
         _dashboardBalanceVisible = !_dashboardBalanceVisible;
         renderDashboardPage(getState());
       });
+      main.querySelectorAll('[data-dashboard-collapse]').forEach((button) => {
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const key = button.getAttribute('data-dashboard-collapse');
+          const panel = key ? main.querySelector('[data-dashboard-body="' + key + '"]') : null;
+          if (!panel) return;
+          const expanding = panel.classList.contains('is-collapsed');
+          panel.classList.toggle('is-collapsed', !expanding);
+          if (expanding) panel.removeAttribute('inert');
+          else panel.setAttribute('inert', '');
+          panel.setAttribute('aria-hidden', String(!expanding));
+          main.querySelectorAll('[data-dashboard-collapse="' + key + '"]').forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', String(expanding));
+            const label = (expanding ? 'Tutup ' : 'Buka ') + ({
+              health: 'Kesehatan Keuangan',
+              bills: 'Tagihan Rutin',
+              wallets: 'Dompet',
+              'recent-transactions': 'Transaksi Terbaru'
+            }[key] || 'kartu');
+            toggle.setAttribute('aria-label', label);
+            toggle.setAttribute('title', label);
+          });
+        });
+      });
       main.querySelectorAll('[data-dashboard-nav]').forEach((button) => {
-        button.addEventListener('click', () => {
+        button.addEventListener('click', (event) => {
+          event.stopPropagation();
           const target = button.getAttribute('data-dashboard-nav');
           if (target === 'wallets') {
             navigateToPage('wallets');
@@ -10099,6 +10222,64 @@
     }
 
 
+
+    function normalizeCloudStateForLocal(state) {
+      if (!_isPlainObject(state)) {
+        throw Object.assign(new Error('Snapshot cloud tidak memiliki objek state yang valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      const candidate = _deepClone(state);
+      if (candidate.meta === undefined || candidate.meta === null) {
+        candidate.meta = { ...createDefaultState({ timestamp: null }).meta };
+      } else if (!_isPlainObject(candidate.meta)) {
+        throw Object.assign(new Error('Metadata state cloud tidak valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      const cloudSchemaVersion = candidate.meta.schemaVersion;
+      if (cloudSchemaVersion !== undefined &&
+          (!Number.isInteger(cloudSchemaVersion) || cloudSchemaVersion < 1)) {
+        throw Object.assign(new Error('Nomor versi skema cloud tidak valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      // Keep unknown fields verbatim, but validate against the schema this client
+      // understands. This permits additive newer snapshots without discarding data.
+      candidate.meta.schemaVersion = CURRENT_SCHEMA_VERSION;
+      const validationCandidate = _deepClone(candidate);
+      if (validationCandidate.ui && _isPlainObject(validationCandidate.ui)) {
+        if (!SUPPORTED_THEMES.includes(validationCandidate.ui.theme)) validationCandidate.ui.theme = DEFAULT_APP_STATE.ui.theme;
+        if (!_isSupportedCurrency(validationCandidate.ui.currency)) validationCandidate.ui.currency = DEFAULT_APP_STATE.ui.currency;
+      }
+      if (validationCandidate.settings && _isPlainObject(validationCandidate.settings) &&
+          !_isSupportedCurrency(validationCandidate.settings.currency)) {
+        validationCandidate.settings.currency = DEFAULT_APP_STATE.settings.currency;
+      }
+      if (Array.isArray(validationCandidate.customCategories)) {
+        validationCandidate.customCategories.forEach((category) => {
+          if (_isPlainObject(category) && !CATEGORY_ICON_OPTIONS.includes(category.icon)) {
+            category.icon = CATEGORY_ICON_OPTIONS[0];
+          }
+        });
+      }
+      const validation = validateState(validationCandidate);
+      if (!validation.isValid) {
+        throw Object.assign(new Error('Struktur snapshot cloud tidak kompatibel: ' + validation.errors.slice(0, 3).join(' ')), {
+          code: 'CLOUD_PAYLOAD_INVALID',
+          details: validation.errors
+        });
+      }
+      return normalizeState(candidate);
+    }
+
+    function normalizeCloudDocumentForSync(document) {
+      if (!document || !_isPlainObject(document) ||
+          !Array.isArray(document.reports) ||
+          typeof document.onboardingComplete !== 'boolean') {
+        throw Object.assign(new Error('Struktur snapshot cloud tidak lengkap.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      return {
+        state: normalizeCloudStateForLocal(document.state),
+        reports: _deepClone(document.reports),
+        onboardingComplete: document.onboardingComplete
+      };
+    }
+
     function createYufaCloudSyncOptions() {
       return {
         emailRedirectTo: 'https://yufa-finance.yufaofficial01.workers.dev/',
@@ -10108,6 +10289,7 @@
           reports: _stage13ReadReports(),
           onboardingComplete: getState()?.ui?.onboardingCompleted === true
         }),
+        normalizeSyncDocument: normalizeCloudDocumentForSync,
         getEmptyDocument: () => ({
           state: createDefaultState({ timestamp: new Date().toISOString() }),
           reports: [],
@@ -10120,11 +10302,18 @@
           return () => { unsubscribeState(); window.removeEventListener('yufa:reports-changed', reportsChanged); };
         },
         replaceLocalDocument: (document) => {
-          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports) ||
+          if (!document || !_isPlainObject(document) || !Array.isArray(document.reports) ||
               typeof document.onboardingComplete !== 'boolean') return false;
+          let normalizedCloudState;
+          try {
+            normalizedCloudState = normalizeCloudStateForLocal(document.state);
+          } catch (error) {
+            console.warn('[YUFA Finance] Snapshot cloud ditolak sebelum restore:', error && error.code || 'CLOUD_PAYLOAD_INVALID', error);
+            return false;
+          }
           const cloudState = {
-            ...document.state,
-            ui: { ...(document.state.ui || {}), onboardingCompleted: document.onboardingComplete }
+            ...normalizedCloudState,
+            ui: { ...(normalizedCloudState.ui || {}), onboardingCompleted: document.onboardingComplete }
           };
           const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
@@ -11504,14 +11693,59 @@
       });
     }
 
+
+    function scrollAllAppContainersToTop() {
+      const targets = new Set();
+      targets.add(window);
+      targets.add(document.documentElement);
+      targets.add(document.body);
+      if (document.scrollingElement) targets.add(document.scrollingElement);
+      const appRoot = document.getElementById('app-root');
+      if (appRoot) {
+        targets.add(appRoot);
+        appRoot.querySelectorAll('*').forEach((element) => {
+          if (element.scrollHeight > element.clientHeight + 1 || element.scrollTop > 0) targets.add(element);
+        });
+      }
+      const reset = () => {
+        targets.forEach((target) => {
+          try {
+            if (target === window) {
+              window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+              return;
+            }
+            if (target && typeof target.scrollTo === 'function') {
+              target.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+            } else if (target && typeof target.scrollTop === 'number') {
+              target.scrollTop = 0;
+            }
+            if (target === document.documentElement || target === document.body) {
+              target.scrollTop = 0;
+            }
+          } catch (_) {
+            try { if (target && typeof target.scrollTop === 'number') target.scrollTop = 0; } catch (_) {}
+          }
+        });
+        // WebKit may keep body and root offsets separately in standalone PWA mode.
+        try { document.documentElement.scrollTop = 0; } catch (_) {}
+        try { document.body.scrollTop = 0; } catch (_) {}
+      };
+      reset();
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reset);
+    }
+
     function navigateToPage(page) {
       const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','analysis','settings'];
       const target = allowed.includes(page) ? page : 'dashboard';
       if (getState().ui.activePage === target) {
+        // Re-rendering the active destination is a soft refresh: no browser reload
+        // and no return to the login splash screen.
         renderStage8Page(target, getState());
+        scrollAllAppContainersToTop();
         return;
       }
       updateState({ ui: { activePage: target } }, { reason: 'navigation' });
+      scrollAllAppContainersToTop();
     }
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
