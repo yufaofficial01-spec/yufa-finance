@@ -820,6 +820,11 @@ async function main() {
     await assertAllScrollersAtTop('returning from a Menu subpage to Semua Menu');
     console.log('PASS bottom navigation: tab switches and Menu subpage return land at the top');
 
+    // The Menu subpage assertion above intentionally leaves the app on Semua Menu.
+    // Return to Beranda before measuring its four dashboard accordion cards.
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.waitForSelector('#app-main [data-dashboard-collapse-card="health"]', { timeout: 10000 });
+
     // Verify the four accordion headers also fit the original iPhone-sized viewport.
     const mobileLayout = await page.evaluate(() => {
       const cards = Array.from(document.querySelectorAll('#app-main [data-dashboard-collapse-card]'));
