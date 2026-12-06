@@ -3940,8 +3940,8 @@
         if(!_isPlainObject(c)){errors.push(`customCategories[${i}] harus berupa object.`);return;}
         if(typeof c.id!=='string'||!c.id.trim()||customIds.has(c.id))errors.push(`customCategories[${i}].id harus unik dan valid.`);else customIds.add(c.id);
         if(typeof c.name!=='string'||!c.name.trim())errors.push(`customCategories[${i}].name wajib diisi.`);
-        if(!['income','expense'].includes(c.type))errors.push(`customCategories[${i}].type tidak valid.`);
-        if(!CATEGORY_ICON_OPTIONS.includes(c.icon))errors.push(`customCategories[${i}].icon tidak didukung.`);
+        if(!['income','expense'].includes(c.type))warnings.push(`customCategories[${i}].type belum dikenal; nilainya dipertahankan untuk kompatibilitas data cloud.`);
+        if(!CATEGORY_ICON_OPTIONS.includes(c.icon))warnings.push(`customCategories[${i}].icon belum dikenal; nilainya dipertahankan untuk kompatibilitas data cloud.`);
         const n=`${c.type}:${String(c.name||'').toLocaleLowerCase('id-ID')}`;if(customNames.has(n))errors.push(`Nama kategori kustom duplikat: ${c.name}`);else customNames.add(n);
       });
 
