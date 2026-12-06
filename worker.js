@@ -504,8 +504,8 @@ function buildAiFinancialContext(state, question) {
   const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset investasi/.test(q);
-  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset|keuangan|kondisi/.test(q) && !wantsHabits;
-  const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan|keuangan|kondisi|kebiasaan|pola/.test(q);
+  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment);
+  const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment) || wantsHabits;
   const context = {asOf:today};
   if (wantsBalances) {
     context.netWorth = safeNetWorth;
