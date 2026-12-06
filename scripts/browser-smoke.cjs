@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { normalizeVisibleText } = require('./browser-smoke-helpers.cjs');
 
 const root = path.resolve(__dirname, '..');
 const mime = {
@@ -476,7 +477,7 @@ async function main() {
     await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
     let genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD'});
     await genericRow.waitFor({state:'visible',timeout:10000});
-    const createdRowText = (await genericRow.innerText()).replace(/[\\s\\u00a0]+/g, '');
+    const createdRowText = normalizeVisibleText(await genericRow.innerText());
     if (!createdRowText.includes('25.000')) {
       throw new Error('Generic transaction create did not render the saved expense amount: ' + JSON.stringify(await genericRow.innerText()));
     }
@@ -488,7 +489,7 @@ async function main() {
     await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
     genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD edited'});
     await genericRow.waitFor({state:'visible',timeout:10000});
-    const editedRowText = (await genericRow.innerText()).replace(/[\\s\\u00a0]+/g, '');
+    const editedRowText = normalizeVisibleText(await genericRow.innerText());
     if (!editedRowText.includes('30.000')) {
       throw new Error('Generic transaction edit did not update the amount and note: ' + JSON.stringify(await genericRow.innerText()));
     }
