@@ -303,3 +303,13 @@ test('financial health composition excludes unvalued wallets and labels its know
   assert.match(html, /dompet dengan valuasi tersedia/);
   assert.match(html, /tidak dimasukkan ke subtotal komposisi/);
 });
+
+
+test('saving an investment trade refreshes the inventory only when the inventory page is active', () => {
+  const start = html.indexOf('    function openInvestmentTransactionEditor(');
+  const end = html.indexOf('    function renderInvestmentsPage(', start);
+  assert.ok(start >= 0 && end > start);
+  const editor = html.slice(start, end);
+  assert.match(editor, /if \(getState\(\)\?\.ui\?\.activePage === 'investments'\) renderInvestmentsPage\(\);/);
+  assert.doesNotMatch(editor, /\n\s*renderInvestmentsPage\(\);/);
+});

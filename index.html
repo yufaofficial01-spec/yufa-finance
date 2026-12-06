@@ -6232,7 +6232,7 @@
         closeModal('investment-transaction-saved');
         renderTransactionManagementPanel();
         renderWalletManagementPanel();
-        renderInvestmentsPage();
+        if (getState()?.ui?.activePage === 'investments') renderInvestmentsPage();
         triggerHapticFeedback('success');
         showToast(transactionId ? 'Transaksi investasi diperbarui.' : 'Transaksi investasi disimpan.', 'success');
       });
