@@ -1,0 +1,96 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ledger = require('../investment-transaction-ledger.js');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
+const wrangler = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'));
+
+test('Smart Finance Assistant preserves Smart Paste and provides transaction input plus multi-turn chat', () => {
+  assert.match(html, /Smart Finance Assistant/);
+  assert.match(html, /Smart Transaction Input/);
+  assert.match(html, /Tanya YUFA AI/);
+  assert.match(html, /sfa-chat-log/);
+  assert.match(html, /sfa-chat-send/);
+  assert.match(html, /sfa-chat-clear/);
+  assert.match(html, /data-sfa-quick/);
+  assert.match(html, /submitSmartFinanceChat/);
+  assert.match(html, /analyzeSmartFinanceTransaction/);
+  assert.match(html, /parseSmartPasteBatch\(_smartPasteInput\)/);
+  assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
+  assert.match(html, /requiresReview/);
+});
+
+test('AI Worker authenticates the Supabase user and reads only that user data under RLS', () => {
+  assert.match(worker, /url\.pathname === "\/ai\/assistant"/);
+  assert.match(worker, /\/auth\/v1\/user/);
+  assert.match(worker, /\/rest\/v1\/yufa_user_data/);
+  assert.match(worker, /dataUrl\.searchParams\.set\("user_id","eq\." \+ user\.id\)/);
+  assert.match(worker, /Authorization:"Bearer " \+ tokenMatch\[1\]/);
+  assert.match(worker, /env\.YUFA_AI_API_KEY/);
+  assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
+  assert.match(worker, /AbortSignal\.timeout\(15000\)/);
+  assert.match(worker, /AI_MAX_BODY_CHARS/);
+  assert.match(worker, /YUFA_AI_RATE_LIMITER/);
+  assert.doesNotMatch(worker, /service_role|sb_secret_/i);
+  assert.match(worker, /provider:"local"/);
+  assert.match(worker, /provider:"openai"/);
+});
+
+test('AI Worker route is intercepted and rate limited by a per-user Durable Object', () => {
+  assert.ok(wrangler.assets.run_worker_first.includes('/ai/*'));
+  assert.ok(wrangler.durable_objects.bindings.some(binding => binding.name === 'YUFA_AI_RATE_LIMITER'));
+  assert.ok(wrangler.migrations.some(migration => migration.tag === 'v2' && migration.new_sqlite_classes.includes('YufaAIRateLimiter')));
+  assert.match(worker, /export class YufaAIRateLimiter extends DurableObject/);
+  assert.match(worker, /AI_RATE_LIMIT_MAX_REQUESTS = 8/);
+});
+
+test('server-side financial context reuses the investment ledger and excludes internal transfers from income/expense', () => {
+  const start = worker.indexOf('function jakartaDateString');
+  const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
+  assert.ok(start >= 0 && end > start);
+  const context = {YufaInvestmentLedger:ledger};
+  vm.runInNewContext(worker.slice(start,end),context);
+  const today = context.jakartaDateString();
+  const state = {
+    wallets:[
+      {id:'cash',name:'Tunai',type:'cash',balance:10000000},
+      {id:'bank',name:'Bank',type:'bank',balance:2000000},
+      {id:'gold',name:'Emas Aa',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:2000000}
+    ],
+    transactions:[
+      {id:'buy',date:today,createdAt:'2026-12-06T08:00:00Z',type:'expense',amount:2500000,walletId:'cash',investmentWalletId:'gold',
+        investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:2500000,totalPrice:2500000}},
+      {id:'sell',date:today,createdAt:'2026-12-06T09:00:00Z',type:'income',amount:1350000,walletId:'cash',investmentWalletId:'gold',
+        investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:2700000,totalPrice:1350000}},
+      {id:'transfer',date:today,createdAt:'2026-12-06T10:00:00Z',type:'transfer',amount:1000000,adminFee:10000,walletId:'cash',toWalletId:'bank'}
+    ]
+  };
+  const result = context.buildAiFinancialContext(state,'ringkasan pemasukan pengeluaran investasi dan transaksi');
+  assert.equal(result.currentMonth.income,1350000);
+  assert.equal(result.currentMonth.expense,2510000);
+  assert.equal(result.currentMonth.transferCount,1);
+  assert.equal(result.wallets.find(wallet=>wallet.name==='Tunai').balance,7840000);
+  assert.equal(result.wallets.find(wallet=>wallet.name==='Bank').balance,3000000);
+  assert.equal(result.investments[0].grams,2.5);
+  assert.equal(result.recentTransactions.length,3);
+});
+
+test('local transaction parsing returns a reviewable draft without persisting anything', () => {
+  const start = worker.indexOf('function jakartaDateString');
+  const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
+  const context = {YufaInvestmentLedger:ledger};
+  vm.runInNewContext(worker.slice(start,end),context);
+  const today = context.jakartaDateString();
+  const draft = context.parseLocalTransaction('Beli bensin Rp30.000 hari ini',today,[{name:'Tunai'}]);
+  assert.equal(draft.type,'expense');
+  assert.equal(draft.amount,30000);
+  assert.equal(draft.date,today);
+  assert.equal(draft.requiresReview,true);
+  assert.equal(draft.walletName,null);
+});
