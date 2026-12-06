@@ -48,7 +48,7 @@ test('investment valuation never falls back to external quotes and uses purchase
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -75,7 +75,7 @@ test('per-wallet manual current price overrides live quote and calculates gain p
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -134,7 +134,7 @@ test('manual current price calculates valuation and profit or loss with purity a
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
-    _engineDateString: value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) ? value : null,
+    _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
     _engineTransactions: (state, predicate) => (Array.isArray(state.transactions) ? state.transactions : []).filter(predicate),
     getTodayDateString: () => '2026-12-01',
     Date
@@ -200,7 +200,7 @@ test('net worth uses ledger grams while cash settlement remains in the cash wall
     _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
     _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
     _engineState:state=>state,
-    _engineDateString:value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)?value:null,
+    _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
     _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state.transactions)?state.transactions:[]).filter(predicate),
     getTodayDateString:()=> '2026-12-06',
     Date
