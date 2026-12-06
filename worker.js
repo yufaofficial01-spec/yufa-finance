@@ -595,12 +595,20 @@ function parseLocalTransaction(text, today, wallets) {
   }
   const iso = working.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if (iso) { date = iso[1]; working = working.replace(iso[0], ""); }
+  const numericDate = working.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](20\d{2}))?\b/);
+  if (numericDate) {
+    const day = Number(numericDate[1]), month = Number(numericDate[2]), year = Number(numericDate[3] || today.slice(0,4));
+    date = String(year) + "-" + String(month).padStart(2,"0") + "-" + String(day).padStart(2,"0");
+    working = working.replace(numericDate[0], "");
+  }
   const monthNames = {januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12"};
   const namedDate = working.match(/\b(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)(?:\s+(20\d{2}))?/i);
   if (namedDate) {
     date = (namedDate[3] || today.slice(0,4)) + "-" + monthNames[namedDate[2].toLowerCase()] + "-" + String(namedDate[1]).padStart(2,"0");
     working = working.replace(namedDate[0], "");
   }
+  const dateCheck = new Date(date + "T12:00:00+07:00");
+  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0,10) !== date) return null;
   const amountMatch = working.match(/(?:rp\.?\s*)?(\d[\d.,]*)(?:\s*(rb|ribu|jt|juta))?/i);
   if (!amountMatch) return null;
   let amountText = amountMatch[1];
