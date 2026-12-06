@@ -8531,6 +8531,7 @@
       if(!['income','expense','transfer'].includes(draft?.type)) errors.push('Jenis transaksi belum valid.');
       if(!getAvailableCategories(draft?.type,state).some(c=>c.name===draft?.category)) errors.push('Kategori tidak sesuai jenis transaksi.');
       if(!(state.wallets||[]).some(w=>String(w.id)===String(draft?.walletId))) errors.push('Pilih dompet yang tersedia.');
+      if(draft?.type==='transfer' && (!(state.wallets||[]).some(w=>String(w.id)===String(draft?.toWalletId)) || String(draft?.toWalletId)===String(draft?.walletId))) errors.push('Pilih dompet tujuan transfer yang berbeda.');
       return errors;
     }
     function detectSmartPasteDuplicates(drafts) {
@@ -8765,9 +8766,10 @@
           <label class="block text-xs">Tanggal<input id="sp-date" type="date" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.date||'')}"></label>
           <label class="block text-xs">Deskripsi<input id="sp-note" maxlength="180" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.note||'')}"></label>
           <label class="block text-xs">Nominal<input id="sp-amount" inputmode="decimal" required class="yufa-field px-3 mt-1" value="${escapeHTML(String(d.amount??''))}"></label>
-          <label class="block text-xs">Jenis<select id="sp-type" class="yufa-field px-3 mt-1">${options(['income','expense'],d.type)}</select></label>
+          <label class="block text-xs">Jenis<select id="sp-type" class="yufa-field px-3 mt-1">${options(['income','expense','transfer'],d.type)}</select></label>
           <label class="block text-xs">Kategori<select id="sp-category" class="yufa-field px-3 mt-1">${options(getAvailableCategories(d.type).map(c=>c.name),d.category)}</select></label>
-          <fieldset class="space-y-2"><legend class="block text-xs font-semibold text-yufa-secondary mb-1">Pilih dompet</legend><div id="sp-wallet-list" class="space-y-2 max-h-56 overflow-y-auto">${walletCards}</div></fieldset>
+          <fieldset class="space-y-2"><legend class="block text-xs font-semibold text-yufa-secondary mb-1">Dompet sumber</legend><div id="sp-wallet-list" class="space-y-2 max-h-56 overflow-y-auto">${walletCards}</div></fieldset>
+          <label id="sp-target-wrap" class="block text-xs ${d.type==='transfer'?'':'hidden'}">Dompet tujuan<select id="sp-target" class="yufa-field px-3 mt-1"><option value="">Pilih dompet tujuan</option>${wallets.map(w=>'<option value="'+escapeHTML(w.id)+'" '+(String(w.id)===String(d.toWalletId||'')?'selected':'')+'>'+escapeHTML(w.name)+'</option>').join('')}</select></label>
           <p id="sp-error" class="text-xs text-yufa-danger"></p></form>`,
         footerHtml:`<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border">Batal</button><button type="submit" form="stage12-edit-form" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary font-bold">Terapkan</button></div>`});
       document.querySelectorAll('#stage12-edit-form input[name="sp-wallet"]').forEach(radio => radio.addEventListener('change', () => {
@@ -8781,13 +8783,18 @@
           if (badge) badge.textContent = input.checked ? 'Dipilih' : '';
         });
       }));
-      document.getElementById('sp-type')?.addEventListener('change',e=>{const c=document.getElementById('sp-category');c.innerHTML=getAvailableCategories(e.target.value).map(c=>c.name).map(v=>`<option>${escapeHTML(v)}</option>`).join('');});
+      document.getElementById('sp-type')?.addEventListener('change',e=>{
+        const kind=e.target.value;
+        const category=document.getElementById('sp-category');
+        category.innerHTML=getAvailableCategories(kind).map(c=>'<option>'+escapeHTML(c.name)+'</option>').join('');
+        document.getElementById('sp-target-wrap')?.classList.toggle('hidden',kind!=='transfer');
+      });
       document.getElementById('stage12-edit-form')?.addEventListener('submit',e=>{
         e.preventDefault();
         const type=document.getElementById('sp-type').value;
         const amount=parseSmartPasteAmount(document.getElementById('sp-amount').value).value;
         const selectedWallet=document.querySelector('#stage12-edit-form input[name="sp-wallet"]:checked');
-        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',warnings:[]};
+        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',toWalletId:document.getElementById('sp-target')?.value||'',warnings:[]};
         const errors=validateSmartPasteDraft(next);
         if(errors.length){document.getElementById('sp-error').textContent=errors.join(' ');return;}
         _smartPasteDrafts[index]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
@@ -8803,7 +8810,7 @@
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,date:d.date,note:d.note});
+        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,date:d.date,note:d.note});
         if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
       });
       _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
