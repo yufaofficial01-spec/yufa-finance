@@ -153,7 +153,8 @@
       if (query) {
         const walletRows = Array.isArray(opts.wallets) ? opts.wallets : [];
         const walletName = id => walletRows.find(wallet => String(wallet.id) === String(id))?.name || '';
-        const haystack = [tx.note,tx.description,tx.category,tx.walletName,tx.fromWalletName,tx.toWalletName,
+        const haystack = [tx.note,tx.description,tx.category,tx.type,tx.date,tx.amount,
+          tx.walletName,tx.fromWalletName,tx.toWalletName,
           walletName(tx.walletId),walletName(tx.toWalletId),walletName(tx.investmentWalletId),
           asset && asset.metal,asset && asset.identity].filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
         if (!haystack.includes(query)) return false;
