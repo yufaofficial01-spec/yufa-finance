@@ -12,9 +12,9 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Checkout expected source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Wait for Pages to deploy this exact commit
@@ -56,7 +56,7 @@ jobs:
           esac
           health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGES_BASE_URL/healthz")"
           printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.ok!==true){console.error("Pages health check failed",x);process.exit(1)}console.log("Pages Worker health:",x.ok)})'
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js cloud/auth-panel.js storage/cloud-outbox.js service-worker.js; do
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js vendor/purify.min.js cloud/auth-panel.js storage/cloud-outbox.js service-worker.js; do
             curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 "$PAGES_BASE_URL/$asset" -o /dev/null
             echo "OK: $asset"
           done

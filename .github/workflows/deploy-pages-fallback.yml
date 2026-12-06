@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Checkout verified source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -111,7 +111,7 @@ jobs:
           fi
           health="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$PAGES_BASE_URL/healthz")"
           printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.ok!==true)process.exit(1);console.log("Pages Worker health verified.")})'
-          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js service-worker.js; do
+          for asset in vendor/supabase.js vendor/tailwind.js vendor/chart.umd.js vendor/purify.min.js service-worker.js; do
             curl --fail --silent --show-error --location "$PAGES_BASE_URL/$asset" -o /dev/null
             echo "OK: $asset"
           done
