@@ -504,14 +504,18 @@ function buildAiFinancialContext(state, question) {
   const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset/.test(q);
-  const context = {
-    asOf:today,
-    netWorth:safeNetWorth,
-    netWorthComplete,
-    wallets:finalWallets,
-    currentMonth:{month,income:monthly.income,expense:monthly.expense,netCashflow:monthly.income-monthly.expense,transferCount:monthly.transferCount,transactionCount:monthly.transactionCount},
-    expenseByCategory:monthExpensesByCategory
-  };
+  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset|keuangan|kondisi/.test(q);
+  const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan|keuangan|kondisi|kebiasaan|pola/.test(q);
+  const context = {asOf:today};
+  if (wantsBalances) {
+    context.netWorth = safeNetWorth;
+    context.netWorthComplete = netWorthComplete;
+    context.wallets = finalWallets;
+  }
+  if (wantsCashflow || wantsBudget || wantsHabits) {
+    context.currentMonth = {month,income:monthly.income,expense:monthly.expense,netCashflow:monthly.income-monthly.expense,transferCount:monthly.transferCount,transactionCount:monthly.transactionCount};
+    context.expenseByCategory = monthExpensesByCategory;
+  }
   if (wantsInvestment) context.investments = investmentContext;
   if (wantsBudget) {
     const budgets = (Array.isArray(state?.budgets) ? state.budgets : [])
