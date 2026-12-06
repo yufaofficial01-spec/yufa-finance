@@ -38,6 +38,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /dataUrl\.searchParams\.set\("user_id","eq\." \+ user\.id\)/);
   assert.match(worker, /Authorization:"Bearer " \+ tokenMatch\[1\]/);
   assert.match(worker, /env\.YUFA_AI_API_KEY/);
+  assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
   assert.match(worker, /AbortSignal\.timeout\(15000\)/);
   assert.match(worker, /AI_MAX_BODY_CHARS/);
