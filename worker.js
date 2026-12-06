@@ -501,6 +501,7 @@ function buildAiFinancialContext(state, question) {
   const safeNetWorth = finalWallets.reduce((sum,item) => sum + (Number.isFinite(item.balance) ? item.balance : 0),0);
   const q = String(question || "").toLowerCase();
   const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir|kebiasaan|pola keuangan|perilaku keuangan/.test(q);
+  const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset/.test(q);
   const context = {
@@ -531,7 +532,7 @@ function buildAiFinancialContext(state, question) {
     ).slice(0,historyLimit).map(tx => ({
       date:tx.date,type:tx.type,amount:aiFinite(tx.amount,0),
       category:String(tx.category || ""),
-      note:String(tx.note || tx.description || "").slice(0,160),
+      note:wantsHabits ? "" : String(tx.note || tx.description || "").slice(0,160),
       from:walletById.get(String(tx.walletId || ""))?.name || "",
       to:walletById.get(String(tx.toWalletId || ""))?.name || "",
       investment:tx.investmentAsset ? {
