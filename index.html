@@ -7,6 +7,7 @@
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <title>YUFA Finance — Personal Finance Companion</title>
+  <script src="./investment-transaction-ledger.js"></script>
   <meta
     name="description"
     content="YUFA Finance — Asisten keuangan pribadi untuk mengelola pemasukan, pengeluaran, dompet, anggaran, impian, dan arus kas Anda."
@@ -6164,28 +6165,31 @@
       const q = _transactionFilters.query.trim().toLocaleLowerCase('id-ID');
       const selectedWalletId = String(_transactionFilters.walletId || 'all');
       const hasActiveFilters = Boolean(q || _transactionFilters.type !== 'all' || selectedWalletId !== 'all');
-      const filteredRows = allRows.filter(tx => {
-        if (_transactionFilters.type !== 'all' && tx.type !== _transactionFilters.type) return false;
-        if (selectedWalletId !== 'all' &&
-          String(tx.walletId || '') !== selectedWalletId &&
-          String(tx.toWalletId || '') !== selectedWalletId &&
-          String(tx.investmentWalletId || '') !== selectedWalletId) return false;
-        if (q) {
-          const sourceName = wallets.find(w => String(w.id) === String(tx.walletId))?.name || '';
-          const targetName = wallets.find(w => String(w.id) === String(tx.toWalletId))?.name || '';
-          const investmentName = wallets.find(w => String(w.id) === String(tx.investmentWalletId))?.name || '';
-          const haystack = [tx.note, tx.category, tx.type, tx.date, tx.amount, sourceName, targetName, investmentName]
-            .filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
-          if (!haystack.includes(q)) return false;
-        }
-        return true;
-      });
+      const filteredRows = window.YufaInvestmentLedger?.filterTransactions
+        ? window.YufaInvestmentLedger.filterTransactions(allRows, {
+            walletId: selectedWalletId, type: _transactionFilters.type, query: q, wallets
+          })
+        : allRows.filter(tx => {
+            if (_transactionFilters.type !== 'all' && tx.type !== _transactionFilters.type) return false;
+            if (selectedWalletId !== 'all' &&
+              String(tx.walletId || '') !== selectedWalletId &&
+              String(tx.toWalletId || '') !== selectedWalletId &&
+              String(tx.investmentWalletId || '') !== selectedWalletId) return false;
+            if (q) {
+              const names = [tx.walletId,tx.toWalletId,tx.investmentWalletId]
+                .map(id => wallets.find(w => String(w.id) === String(id))?.name || '');
+              const haystack = [tx.note,tx.category,tx.type,tx.date,tx.amount,...names]
+                .filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
+              if (!haystack.includes(q)) return false;
+            }
+            return true;
+          });
       // Filters intentionally bypass the date collapse; collapse is presentation-only.
       const rows = filteredRows.filter(tx =>
         hasActiveFilters || _transactionFilters.showAll || tx.date === getTodayDateString()
       );
-      const income = allRows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-      const expense = allRows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
+      const income = rows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const expense = rows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
       container.innerHTML = `
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${formatRupiah(income)}</p></div>
