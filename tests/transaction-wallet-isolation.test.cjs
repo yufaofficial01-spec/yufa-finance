@@ -73,5 +73,6 @@ test('legacy transaction with an existing investment-wallet reference can be pre
   const preserved = validate({type:'expense',amount:10000,category:'Makanan',walletId:'gold',date:futureDate,note:'Legacy updated'},legacyState,'legacy');
   const retargeted = validate({type:'expense',amount:10000,category:'Makanan',walletId:'cash',date:futureDate,note:'Legacy updated'},legacyState,'legacy');
   assert.equal(preserved.ok,true);
-  assert.equal(retargeted.ok,true); // Existing legacy movement is replaced by an ordinary cash expense only if intentionally retargeted.
+  assert.equal(retargeted.ok,false);
+  assert.match(retargeted.error,/hanya dapat berubah melalui transaksi beli atau jual/i);
 });
