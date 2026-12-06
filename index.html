@@ -8572,9 +8572,17 @@
       const month = calculateMonthlySummary({state,month:getCurrentMonthString()});
       const money = value => formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0);
       if (/saldo|dompet|kekayaan|net worth|total aset/.test(q)) {
-        return 'Ringkasan saldo saat ini:\n' + wallets.map(wallet =>
-          '- ' + wallet.name + ': ' + money(wallet.currentBalance)
-        ).join('\n') + '\nTotal aset terhitung: ' + money(netWorth.netWorth);
+        const incompleteAssets = wallets.filter(wallet => wallet.type === 'investment' &&
+          Number(wallet.investmentGrams || 0) > 0 &&
+          !(Number(wallet.investmentManualPricePerGram || 0) > 0) &&
+          !(Number(wallet.investmentBuyPricePerGram || 0) > 0));
+        return 'Ringkasan saldo saat ini:\n' + wallets.map(wallet => {
+          const unknownValue = wallet.type === 'investment' && Number(wallet.investmentGrams || 0) > 0 &&
+            !(Number(wallet.investmentManualPricePerGram || 0) > 0) &&
+            !(Number(wallet.investmentBuyPricePerGram || 0) > 0);
+          return '- ' + wallet.name + ': ' + (unknownValue ? 'nilai belum diketahui' : money(wallet.currentBalance));
+        }).join('\n') + '\nTotal aset terhitung: ' + money(netWorth.netWorth) +
+          (incompleteAssets.length ? '\nCatatan: ' + incompleteAssets.length + ' aset belum memiliki basis nilai yang dapat diverifikasi.' : '');
       }
       if (/pemasukan|pengeluaran|arus kas|cashflow/.test(q)) {
         return 'Ringkasan ' + month.month + ':\nPemasukan: ' + money(month.income) +
