@@ -545,7 +545,12 @@ async function main() {
 
 
     // Exercise the ordinary transaction CRUD flow on the isolated local state.
-    await page.locator('#wb7-reset-filters').click();
+    // Reset the filters through their supported controls; the UI has no reset button.
+    await page.locator('#wb7-filter-wallet').selectOption({label:'Semua dompet'});
+    await page.locator('#wb7-filter-type').selectOption('all');
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill('');
+    await page.locator('#wb7-filter-date-to').fill('');
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
