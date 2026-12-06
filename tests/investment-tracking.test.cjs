@@ -230,3 +230,19 @@ test('net worth uses ledger grams while cash settlement remains in the cash wall
   assert.ok(Math.abs(gold.investmentRealizedProfitLoss-266666.66666667)<0.000001);
   assert.equal(result.netWorth,16350000);
 });
+
+test('investment purchase and sale use the existing transaction CRUD pipeline', () => {
+  assert.match(html, /function openInvestmentTransactionEditor\(/);
+  assert.match(html, /data-investment-trade/);
+  assert.match(html, /data-action="buy"/);
+  assert.match(html, /data-action="sell"/);
+  assert.match(html, /investmentWalletId/);
+  assert.match(html, /investmentAsset:\s*\{/);
+  assert.match(html, /createTransaction\(payload\)/);
+  assert.match(html, /updateTransaction\(transactionId, payload\)/);
+  assert.match(html, /if \(tx\?\.investmentAsset\) return openInvestmentTransactionEditor/);
+  assert.match(html, /_validateInvestmentLedgerMutation/);
+  assert.match(html, /investmentAverageBuyPricePerGram/);
+  assert.match(html, /investmentRealizedProfitLoss/);
+  assert.match(html, /investment-transaction-ledger\.js/);
+});
