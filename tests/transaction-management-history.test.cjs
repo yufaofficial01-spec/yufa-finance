@@ -55,8 +55,8 @@ test('expanded history renders every matching transaction instead of silently st
 test('inclusive date-from and date-to filters intersect with wallet, type and search filters', () => {
   assert.match(panel, /id="wb7-filter-date-from"/);
   assert.match(panel, /id="wb7-filter-date-to"/);
-  assert.match(panel, /tx\.date >= dateFrom/);
-  assert.match(panel, /tx\.date <= dateTo/);
+  assert.match(panel, /String\(tx\.date \|\| ''\) >= dateFrom/);
+  assert.match(panel, /String\(tx\.date \|\| ''\) <= dateTo/);
   assert.match(panel, /dateRangeValid/);
   assert.match(panel, /_transactionFilters\.dateFrom = e\.target\.value/);
   assert.match(panel, /_transactionFilters\.dateTo = e\.target\.value/);

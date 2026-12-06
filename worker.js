@@ -737,9 +737,11 @@ async function handleYufaAiRequest(request, env) {
       ...(authenticated.status === 429 ? {message:"Batas 8 permintaan per menit tercapai. Coba lagi sebentar."} : {})
     },{status:authenticated.status,headers});
   }
+  // Transaction parsing always needs the authenticated account's wallet names,
+  // even when the user's sentence does not mention wallets or balances.
   const contextIntent = mode === "assistant"
     ? [question,...messages.filter(item=>item.role === "user").map(item=>item.content)].join(" ")
-    : question;
+    : question + " dompet";
   let context;
   try { context = buildAiFinancialContext(authenticated.state,contextIntent); }
   catch (_) { return secureJson({code:"FINANCIAL_CONTEXT_UNAVAILABLE",message:"Data keuangan akun belum dapat dianalisis saat ini."},{status:503,headers:{"Cache-Control":"no-store"}}); }
