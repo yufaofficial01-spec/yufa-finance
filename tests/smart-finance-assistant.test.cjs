@@ -21,6 +21,7 @@ test('Smart Finance Assistant preserves Smart Paste and provides transaction inp
   assert.match(html, /data-sfa-quick/);
   assert.match(html, /submitSmartFinanceChat/);
   assert.match(html, /_smartFinanceChatUserId/);
+  assert.match(html, /onAuthStateChange/);
   assert.match(html, /chatChanged/);
   assert.match(html, /_smartPasteDraftUserId !== currentUserId/);
   assert.match(html, /_smartFinanceSessionCheckFailed/);
