@@ -1068,7 +1068,13 @@
     .yufa-admin-accordion > summary { list-style: none; cursor: pointer; }
     .yufa-admin-accordion > summary::-webkit-details-marker { display: none; }
     .yufa-admin-accordion[open] > summary .yufa-chevron { transform: rotate(180deg); }
-      .yufa-dashboard-collapse-trigger {
+    .yufa-dashboard-collapse-header {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      min-width: 0;
+    }
+    .yufa-dashboard-collapse-trigger {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -8392,7 +8398,7 @@
             </article>
 
             <article class="yufa-dashboard-card p-4" data-dashboard-collapse-card="health">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 yufa-dashboard-collapse-header">
                 <button type="button" data-dashboard-collapse="health" aria-controls="dashboard-collapse-health" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
                   <span class="min-w-0 flex-1">
                     <span class="block text-xs font-bold text-yufa-primary">Kesehatan Keuangan</span>
@@ -8454,7 +8460,7 @@
           </section>
 
           <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills" data-dashboard-collapse-card="bills">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 yufa-dashboard-collapse-header">
               <button type="button" data-dashboard-collapse="bills" aria-controls="dashboard-collapse-bills" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
                 <span class="min-w-0 flex-1">
                   <span class="block text-xs font-bold text-yufa-primary">Tagihan Rutin</span>
@@ -8483,7 +8489,7 @@
           </section>
 
           <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="wallets">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 yufa-dashboard-collapse-header">
               <button type="button" data-dashboard-collapse="wallets" aria-controls="dashboard-collapse-wallets" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
                 <span class="min-w-0 flex-1">
                   <span class="block text-xs font-bold text-yufa-primary">Dompet</span>
@@ -8509,7 +8515,7 @@
           </section>
 
           <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="recent-transactions">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 yufa-dashboard-collapse-header">
               <button type="button" data-dashboard-collapse="recent-transactions" aria-controls="dashboard-collapse-recent-transactions" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
                 <span class="min-w-0 flex-1">
                   <span class="block text-xs font-bold text-yufa-primary">Transaksi Terbaru</span>
