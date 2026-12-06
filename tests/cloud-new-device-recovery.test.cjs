@@ -168,3 +168,14 @@ test('a normal login never seeds an empty cloud row on a pristine device', () =>
   assert.match(authSource, /mode === 'signup'[\s\S]*?allowEmptyCloudBootstrap = true[\s\S]*?cloud\.signUp/);
   assert.match(authSource, /allowEmptyCloudBootstrap = false;[\s\S]*?cloudBaselineReady = true/);
 });
+
+test('cloud document normalization aligns legacy nested onboarding flag with authoritative document flag', () => {
+  const start = html.indexOf('function normalizeCloudDocumentForSync(document)');
+  const end = html.indexOf('function createYufaCloudSyncOptions()', start);
+  assert.ok(start >= 0 && end > start, 'cloud document normalizer is present');
+  const normalizer = html.slice(start, end);
+  assert.match(normalizer, /const normalizedState = normalizeCloudStateForLocal\(document\.state\)/);
+  assert.match(normalizer, /onboardingCompleted: document\.onboardingComplete/);
+  assert.match(normalizer, /state: normalizedState/);
+  assert.match(normalizer, /onboardingComplete: document\.onboardingComplete/);
+});
