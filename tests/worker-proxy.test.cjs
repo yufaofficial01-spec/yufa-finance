@@ -13,7 +13,8 @@ const testSource = source
   .replace('import { DurableObject } from "cloudflare:workers";',
     'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
   .replace('import { nextMinuteBoundary } from "./agenda-clock.mjs";',
-    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;');
+    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;')
+  .replace('import "./investment-transaction-ledger.js";', '');
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
 
 test('same-origin Supabase proxy forwards allowed API paths to the fixed project origin', async () => {
