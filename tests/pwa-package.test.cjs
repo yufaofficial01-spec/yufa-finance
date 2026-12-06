@@ -32,6 +32,9 @@ console.log('pwa-package: update and device-notification assertions passed');
 assert.doesNotMatch(html,/Pasang aplikasi di Android|yufa-login-install-app|_yufaRunInstallPrompt/);
 assert.match(sw,/if \(!sameOrigin\) return/);
 assert.match(html,/\.\/vendor\/supabase\.js/);
+assert.match(html,/\.\/vendor\/purify\.min\.js/);
+assert.ok(fs.existsSync(path.join(root, 'vendor', 'purify.min.js')));
+assert.match(sw,/vendor\/purify\.min\.js/);
 assert.match(html,/Komponen login lokal gagal dimuat/);
 assert.doesNotMatch(html,/cdn\.jsdelivr\.net\/npm\/@supabase/);
 assert.match(sw,/vendor\/supabase\.js/);
@@ -69,6 +72,8 @@ assert.ok(fs.readFileSync(path.join(root, '.github/workflows/pages-production-sm
 console.log('pwa-network-reliability: same-origin assets, API proxy, and cache bypass assertions passed');
 const pagesWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-pages-fallback.yml'), 'utf8');
 const pagesBuild = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
+assert.ok(pagesBuild.includes('cp vendor/purify.min.js dist/vendor/purify.min.js'));
+assert.ok(pagesBuild.includes('test -s dist/vendor/purify.min.js'));
 assert.match(pagesBuild, /cp vendor\/purify\.min\.js dist\/vendor\/purify\.min\.js/);
 assert.match(pagesBuild, /test -s dist\/vendor\/purify\.min\.js/);
 const pagesSmoke = fs.readFileSync(path.join(root, '.github/workflows/pages-production-smoke.yml'), 'utf8');

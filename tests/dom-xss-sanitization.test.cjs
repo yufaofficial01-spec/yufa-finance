@@ -74,9 +74,9 @@ test('modal sanitizer preserves safe external form association attributes', () =
 
 
 test('DOMPurify is included in the production Pages bundle and offline app shell', () => {
-  assert.match(html, /<script src="\\.\\/vendor\\/purify\\.min\\.js"><\\/script>/);
-  assert.match(serviceWorker, /yufa-finance-shell-v58/);
-  assert.match(serviceWorker, /'\\.\\/vendor\\/purify\\.min\\.js'/);
-  assert.match(pagesBuild, /cp vendor\\/purify\\.min\\.js dist\\/vendor\\/purify\\.min\\.js/);
-  assert.match(pagesBuild, /test -s dist\\/vendor\\/purify\\.min\\.js/);
+  assert.ok(html.includes('<script src="./vendor/purify.min.js"></script>'));
+  assert.ok(serviceWorker.includes("yufa-finance-shell-v58"));
+  assert.ok(serviceWorker.includes("'./vendor/purify.min.js'"));
+  assert.ok(pagesBuild.includes('cp vendor/purify.min.js dist/vendor/purify.min.js'));
+  assert.ok(pagesBuild.includes('test -s dist/vendor/purify.min.js'));
 });
