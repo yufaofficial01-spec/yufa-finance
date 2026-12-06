@@ -764,12 +764,23 @@ async function main() {
       return { nested: nested.length, y: window.scrollY };
     });
 
-    // Active-tab click is a soft refresh and must clear all active scroll offsets.
-    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
-    await primeScrollOffsets();
-    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
-    await assertAllScrollersAtTop('re-tapping the active Beranda tab');
-    console.log('PASS bottom navigation: active tab soft-refreshes and scrolls to top');
+    // Re-tapping every active primary tab is a soft refresh and must clear
+    // document and nested scroll offsets without reopening the login gate.
+    for (const route of ['dashboard', 'transactions', 'menu', 'analysis', 'settings']) {
+      const tab = page.locator('#app-bottom-nav [data-nav-page="' + route + '"]');
+      await tab.click();
+      await primeScrollOffsets();
+      await tab.click();
+      await assertAllScrollersAtTop('re-tapping the active ' + route + ' tab');
+      const shellReady = await page.evaluate(() => {
+        const shell = document.getElementById('app-shell');
+        const gate = document.getElementById('yufa-login-layer');
+        return !!shell && !shell.classList.contains('hidden') &&
+          shell.style.display !== 'none' && (!gate || gate.style.display === 'none' || gate.classList.contains('hidden'));
+      });
+      if (!shellReady) throw new Error('Soft refresh reopened the login gate on tab ' + route);
+    }
+    console.log('PASS bottom navigation: all five active tabs soft-refresh, scroll to top, and retain the authenticated shell');
 
     // Switching tab also resets scrolling; Menu from a subpage returns to Semua Menu.
     await primeScrollOffsets();
@@ -782,6 +793,37 @@ async function main() {
     await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Semua Menu'));
     await assertAllScrollersAtTop('returning from a Menu subpage to Semua Menu');
     console.log('PASS bottom navigation: tab switches and Menu subpage return land at the top');
+
+    // Verify the four accordion headers also fit the original iPhone-sized viewport.
+    const mobileLayout = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#app-main [data-dashboard-collapse-card]'));
+      const cardChecks = cards.map(card => {
+        const header = card.firstElementChild;
+        const controls = Array.from(header?.children || []).map(element => element.getBoundingClientRect());
+        const hasOverlap = controls.some((rect, index) => index > 0 && controls[index - 1].right > rect.left + 1);
+        const cardRect = card.getBoundingClientRect();
+        return {
+          scrollWidth: card.scrollWidth,
+          clientWidth: card.clientWidth,
+          controlsInside: controls.every(rect => rect.left >= cardRect.left - 1 && rect.right <= cardRect.right + 1),
+          hasOverlap
+        };
+      });
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cardChecks
+      };
+    });
+    if (mobileLayout.viewportWidth !== 390 ||
+        mobileLayout.documentWidth > 391 || mobileLayout.bodyWidth > 391 ||
+        mobileLayout.cardChecks.length !== 4 ||
+        mobileLayout.cardChecks.some(card => card.scrollWidth > card.clientWidth + 1 ||
+          !card.controlsInside || card.hasOverlap)) {
+      throw new Error('iPhone-sized layout overflow or dashboard control overlap: ' + JSON.stringify(mobileLayout));
+    }
+    console.log('PASS responsive layout: four dashboard headers fit the iPhone-sized viewport without horizontal overflow');
 
     // Run a second responsive-layout pass at an iPad-sized viewport.
     await page.setViewportSize({ width: 1024, height: 1366 });
