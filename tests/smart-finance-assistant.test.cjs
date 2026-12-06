@@ -107,3 +107,13 @@ test('local transaction parsing returns a reviewable draft without persisting an
   assert.equal(transferDraft.walletName,'Tunai');
   assert.equal(transferDraft.toWalletName,'Bank');
 });
+
+
+test('local assistant transaction history excludes future-dated records', () => {
+  const start = html.indexOf('function buildLocalSmartFinanceAnswer(');
+  const end = html.indexOf('async function submitSmartFinanceChat(', start);
+  assert.ok(start >= 0 && end > start);
+  const localAssistant = html.slice(start, end);
+  assert.match(localAssistant, /getTransactionOverview\(state\)\.filter\(tx =>/);
+  assert.match(localAssistant, /txDate <= getTodayDateString\(\)/);
+});
