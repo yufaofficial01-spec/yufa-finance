@@ -500,7 +500,7 @@ function buildAiFinancialContext(state, question) {
   });
   const safeNetWorth = finalWallets.reduce((sum,item) => sum + (Number.isFinite(item.balance) ? item.balance : 0),0);
   const q = String(question || "").toLowerCase();
-  const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir/.test(q);
+  const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir|kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset/.test(q);
   const context = {
