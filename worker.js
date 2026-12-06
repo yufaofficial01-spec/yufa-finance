@@ -558,7 +558,7 @@ function localAiAssistantAnswer(question, context) {
       "\nPengeluaran bulan ini: " + money(context.currentMonth?.expense) +
       (context.netWorthComplete === false ? "\nSebagian nilai aset belum diketahui." : "");
   }
-  if (/saldo|dompet|net worth|kekayaan|total aset/.test(q)) {
+  if (/saldo|dompet|net worth|kekayaan|total aset/.test(q) && !/investasi|emas|perak/.test(q)) {
     return "Ringkasan saldo per " + context.asOf + ":\n" +
       context.wallets.map(wallet => "- " + wallet.name + ": " + (wallet.balance === null ? "nilai belum diketahui" : money(wallet.balance))).join("\n") +
       "\nTotal aset terhitung: " + money(context.netWorth) +
