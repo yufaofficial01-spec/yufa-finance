@@ -686,7 +686,7 @@ async function main() {
       throw new Error('Changing transaction type and wallet must update the existing row without duplication.');
     }
     const changedRowText = normalizeVisibleText(await changedRow.innerText());
-    if (!changedRowText.includes('30.000') || !changedRowText.includes('E2E Bank') || !changedRowText.includes('Pemasukan')) {
+    if (!changedRowText.includes('30.000') || !changedRowText.includes('E2EBank') || !changedRowText.includes('Pemasukan')) {
       throw new Error('Edited transaction must show its new amount, income type, and destination wallet: ' + JSON.stringify(changedRowText));
     }
     changedBalances = await readTransferWalletBalances();
