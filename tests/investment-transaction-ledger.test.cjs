@@ -57,3 +57,18 @@ test('combines wallet, transfer direction, type and search filters', () => {
   assert.deepEqual(ledger.filterTransactions(tx,{walletId:'bank',type:'transfer'}).map(x=>x.id),['b']);
   assert.deepEqual(ledger.filterTransactions(tx,{walletId:'bank',query:'gaji'}).map(x=>x.id),['a']);
 });
+
+test('tracks investment ownership separately from the cash settlement wallet', () => {
+  const transactions = [
+    {id:'buy-gold',date:'2026-12-01',type:'expense',walletId:'bank',
+      investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:2000000,totalPrice:2000000}},
+    {id:'sell-gold',date:'2026-12-02',type:'income',walletId:'cash',
+      investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'sell',grams:0.25,pricePerGram:2200000,totalPrice:550000}}
+  ];
+  const wallets = [{id:'bank',name:'Bank'},{id:'cash',name:'Tunai'},{id:'gold',name:'Emas Aa'}];
+  assert.equal(ledger.calculate({id:'gold',type:'investment',investmentMetal:'gold',investmentGrams:0,investmentBuyPricePerGram:0},transactions).grams,0.75);
+  assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'gold'}).map(x=>x.id),['buy-gold','sell-gold']);
+  assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'bank',type:'expense'}).map(x=>x.id),['buy-gold']);
+  assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'cash',type:'income'}).map(x=>x.id),['sell-gold']);
+  assert.deepEqual(ledger.filterTransactions(transactions,{walletId:'gold',type:'expense',query:'emas aa',wallets}).map(x=>x.id),['buy-gold']);
+});
