@@ -370,7 +370,6 @@ export class AgendaReminderClock extends DurableObject {
   }
 }
 
-const AI_RATE_LIMIT_BUCKETS = new Map();
 const AI_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const AI_RATE_LIMIT_MAX_REQUESTS = 8;
 const AI_MAX_BODY_CHARS = 16000;
@@ -659,21 +658,18 @@ async function readAuthenticatedFinancialState(request, env) {
   return {userId:user.id,state:rows[0].state};
 }
 
-function consumeAiRateLimit(userId) {
-  const now = Date.now();
-  const current = AI_RATE_LIMIT_BUCKETS.get(userId);
-  if (!current || now - current.startedAt >= AI_RATE_LIMIT_WINDOW_MS) {
-    AI_RATE_LIMIT_BUCKETS.set(userId,{startedAt:now,count:1});
-    if (AI_RATE_LIMIT_BUCKETS.size > 5000) {
-      for (const [id,bucket] of AI_RATE_LIMIT_BUCKETS) {
-        if (now - bucket.startedAt >= AI_RATE_LIMIT_WINDOW_MS) AI_RATE_LIMIT_BUCKETS.delete(id);
-      }
-    }
-    return true;
+async function checkAiRateLimit(env, userId) {
+  if (!env.YUFA_AI_RATE_LIMITER) return {available:false,allowed:false};
+  try {
+    const id = env.YUFA_AI_RATE_LIMITER.idFromName("yufa-ai-user:" + userId);
+    const limiter = env.YUFA_AI_RATE_LIMITER.get(id);
+    const response = await limiter.fetch("https://yufa-ai-rate-limit.internal/check", {method:"POST"});
+    if (!response.ok) return {available:false,allowed:false};
+    const result = await response.json();
+    return {available:true,allowed:result.allowed === true,retryAfter:result.retryAfter || 60};
+  } catch (_) {
+    return {available:false,allowed:false};
   }
-  if (current.count >= AI_RATE_LIMIT_MAX_REQUESTS) return false;
-  current.count += 1;
-  return true;
 }
 
 async function handleYufaAiRequest(request, env) {
@@ -696,7 +692,9 @@ async function handleYufaAiRequest(request, env) {
   ).map(item => ({role:item.role,content:item.content})) : [];
   const authenticated = await readAuthenticatedFinancialState(request,env);
   if (authenticated.error) return secureJson({code:authenticated.error},{status:authenticated.status,headers:{"Cache-Control":"no-store"}});
-  if (!consumeAiRateLimit(authenticated.userId)) return secureJson({code:"RATE_LIMITED",message:"Batas permintaan sementara tercapai. Coba lagi sebentar."},{status:429,headers:{"Cache-Control":"no-store","Retry-After":"60"}});
+  const rateLimit = await checkAiRateLimit(env,authenticated.userId);
+  if (!rateLimit.available) return secureJson({code:"AI_RATE_LIMIT_UNAVAILABLE",message:"Layanan AI sedang tidak tersedia. Coba lagi sebentar."},{status:503,headers:{"Cache-Control":"no-store"}});
+  if (!rateLimit.allowed) return secureJson({code:"RATE_LIMITED",message:"Batas 8 permintaan per menit tercapai. Coba lagi sebentar."},{status:429,headers:{"Cache-Control":"no-store","Retry-After":String(rateLimit.retryAfter || 60)}});
   const context = buildAiFinancialContext(authenticated.state,question);
   if (mode === "parse-transaction") {
     const fallback = parseLocalTransaction(question,context.asOf,context.wallets);
@@ -756,6 +754,24 @@ async function callYufaAiProvider(env,messages,parseMode,fallback) {
       ? {ok:true,provider:"local",draft:fallback,requiresConfirmation:true,notice:"AI eksternal gagal merespons. Hasil lokal perlu diperiksa."}
       : {ok:true,provider:"local",answer:fallback.answer,notice:"AI eksternal gagal merespons. Jawaban menggunakan analisis lokal."},
       {headers:{"Cache-Control":"no-store"}});
+  }
+}
+
+export class YufaAIRateLimiter extends DurableObject {
+  async fetch(request) {
+    if (request.method !== "POST") return new Response("Method not allowed",{status:405});
+    const now = Date.now();
+    const current = await this.ctx.storage.get("window");
+    if (!current || now - current.startedAt >= AI_RATE_LIMIT_WINDOW_MS) {
+      await this.ctx.storage.put("window",{startedAt:now,count:1});
+      return Response.json({allowed:true,retryAfter:60});
+    }
+    if (current.count >= AI_RATE_LIMIT_MAX_REQUESTS) {
+      const retryAfter = Math.max(1,Math.ceil((AI_RATE_LIMIT_WINDOW_MS-(now-current.startedAt))/1000));
+      return Response.json({allowed:false,retryAfter});
+    }
+    await this.ctx.storage.put("window",{startedAt:current.startedAt,count:current.count+1});
+    return Response.json({allowed:true,retryAfter:60});
   }
 }
 
