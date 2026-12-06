@@ -302,10 +302,19 @@ async function main() {
       throw new Error('Native date input alignment rule mismatch: ' + JSON.stringify(ui.dateRule));
     }
 
-    // Isolated investment E2E: create local-only wallets, settle two buys and a
-    // partial sale through the actual UI, then verify the financial engine and
-    // combined source/asset-wallet filters. This Chromium context is ephemeral;
-    // no signed-in user, Supabase account, or production data is used.
+    const blockedBackendRequests = [];
+    for (const pattern of ['**/supabase/**', '**/ai/assistant']) {
+      await page.route(pattern, async route => {
+        blockedBackendRequests.push({url:route.request().url(),method:route.request().method()});
+        await route.abort('blockedbyclient');
+      });
+    }
+    const authStorageKeys = await page.evaluate(() =>
+      Object.keys(localStorage).filter(key => /supabase|auth.?token|^sb-/i.test(key))
+    );
+    if (authStorageKeys.length) throw new Error('Isolated E2E context contains Supabase auth storage keys: ' + authStorageKeys.join(', '));
+
+    // This Chromium run uses an ephemeral localhost origin and cannot reach an account or production API.
     await page.evaluate(() => {
       for (const key of ['YUFA_CLOUD_CONNECTED', 'YUFA_AUTH_SIGNED_IN']) {
         Object.defineProperty(window, key, {
@@ -343,10 +352,18 @@ async function main() {
     await page.locator('#app-main [data-yufa-menu="investments"]').click();
     await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
 
-    const saveInvestmentTrade = async ({ action, grams, price, note, total }) => {
+    const investmentDates = await page.evaluate(() => {
+      const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'})
+        .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+      const today = parts.year + '-' + parts.month + '-' + parts.day;
+      const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
+      return {today, yesterday};
+    });
+    const saveInvestmentTrade = async ({ action, grams, price, note, total, date }) => {
       await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
       await page.locator('#yufa-investment-grams').fill(String(grams));
       await page.locator('#yufa-investment-price').fill(String(price));
+      if (date) await page.locator('#yufa-investment-date').fill(date);
       await page.waitForFunction(expected => {
         const input = document.getElementById('yufa-investment-total');
         return input && Number(input.value) === expected;
@@ -356,9 +373,9 @@ async function main() {
       await page.waitForFunction(() => !document.getElementById('yufa-investment-transaction-form'));
     };
 
-    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000 });
-    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000 });
-    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000 });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:2000000, note:'E2E buy lot one', total:1000000, date:investmentDates.yesterday });
+    await saveInvestmentTrade({ action:'buy', grams:0.5, price:3000000, note:'E2E buy lot two', total:1500000, date:investmentDates.today });
+    await saveInvestmentTrade({ action:'sell', grams:0.25, price:3000000, note:'E2E sell partial', total:750000, date:investmentDates.today });
 
     const investmentSummary = await page.locator('#app-main').innerText();
     if (!investmentSummary.includes('2.500.000') || !investmentSummary.includes('125.000')) {
@@ -403,7 +420,23 @@ async function main() {
     }
     console.log('PASS transaction E2E: asset/source wallet filters, type filter, and text search combine correctly');
 
+    await page.locator('#wb7-filter-wallet').selectOption({label:'E2E Emas'});
+    await page.locator('#wb7-filter-type').selectOption('all');
+    await page.locator('#wb7-search').fill('');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.today);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.today);
+    if (await transactionRows.count() !== 2) throw new Error('Today date range should show exactly two E2E investment transactions.');
+    await page.locator('#wb7-filter-date-from').fill(investmentDates.yesterday);
+    await page.locator('#wb7-filter-date-to').fill(investmentDates.yesterday);
+    if (await transactionRows.count() !== 1) throw new Error('Yesterday date range should isolate the first E2E purchase.');
+    console.log('PASS transaction E2E: inclusive date range combines with asset-wallet filters');
+
+    const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
+    if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
+    console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
+
     if (runtimeErrors.length) throw new Error('Uncaught browser runtime errors:\n' + runtimeErrors.join('\n\n'));
+    if (consoleErrors.length) throw new Error('Browser console errors:\n' + consoleErrors.join('\n\n'));
     console.log('PASS browser layout: Menu, 44x44 controls, native date alignment');
     console.log('PASS browser runtime: no JavaScript page or console errors across report and core routes');
   } finally {

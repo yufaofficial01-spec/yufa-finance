@@ -5328,21 +5328,29 @@
         const valuationWallet = ledger ? { ...wallet, investmentGrams:grams, investmentBuyPricePerGram:averageBuyPrice } : wallet;
         const quote = isMetalInvestment ? _getInvestmentQuoteForWallet(valuationWallet, state) : null;
         const purityFactor = Math.max(1, Math.min(1000, _engineAmount(wallet.investmentPurity, 999.9))) / 999.9;
-        const fallbackCost = averageBuyPrice * grams * purityFactor;
-        const base = isMetalInvestment ? (quote ? quote.value : fallbackCost) : _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
-        balances.set(String(wallet.id), base);
+        const costBasisKnown = ledger
+          ? ledger.costBasisKnown === true
+          : grams <= 1e-9 || averageBuyPrice > 0;
+        const fallbackCost = costBasisKnown ? averageBuyPrice * grams * purityFactor : null;
+        const base = isMetalInvestment ? (quote ? quote.value : fallbackCost)
+          : _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
+        const valuationKnown = Number.isFinite(base);
+        const safeBase = valuationKnown ? base : null;
+        balances.set(String(wallet.id), safeBase);
         walletDetails.push({
           id:wallet.id, name:String(wallet.name || 'Dompet'), type:String(wallet.type || 'cash'),
-          baseBalance:base, balance:base, isMetalInvestment, investmentMetal:wallet.investmentMetal || null,
+          baseBalance:safeBase, balance:safeBase, isMetalInvestment, investmentMetal:wallet.investmentMetal || null,
           investmentGrams:grams, investmentAverageBuyPricePerGram:averageBuyPrice,
           investmentRemainingCostBasis:ledger ? ledger.remainingCostBasis : fallbackCost,
-          investmentRealizedProfitLoss:ledger ? ledger.realizedProfitLoss : 0,
+          investmentRealizedProfitLoss:ledger ? ledger.realizedProfitLoss : (costBasisKnown ? 0 : null),
           investmentLedgerAudits:ledger ? ledger.audits : [],
           marketPricePerGram:quote?.pricePerGram || null,
+          valuationKnown,
+          valuationStatus:valuationKnown ? (quote ? 'manual' : isMetalInvestment ? (fallbackCost > 0 ? 'purchase-cost-fallback' : 'no-holdings') : 'known') : 'unknown',
           valuationBasis:quote?.basis || (fallbackCost > 0 ? 'purchase-cost-fallback' : null),
           quoteDate:quote?.quoteDate || null, quoteStale:quote?.isStale ?? true,
-          unrealizedGainLoss:quote && fallbackCost > 0 ? quote.value - fallbackCost : null,
-          unrealizedGainLossPercent:quote && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null
+          unrealizedGainLoss:quote && fallbackCost !== null && fallbackCost > 0 ? quote.value - fallbackCost : null,
+          unrealizedGainLossPercent:quote && fallbackCost !== null && fallbackCost > 0 ? ((quote.value - fallbackCost) / fallbackCost) * 100 : null
         });
       }
       const walletIndex = new Map(walletDetails.map(wallet => [String(wallet.id), wallet]));
@@ -5357,9 +5365,26 @@
         else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) { balances.set(sourceId, balances.get(sourceId) - amount); includedTransactions += 1; }
         else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) { const adminFee = _engineAmount(tx.adminFee, 0); balances.set(sourceId, balances.get(sourceId) - amount - adminFee); balances.set(destinationId, balances.get(destinationId) + amount); includedTransactions += 1; }
       }
-      let totalAssets = 0; for (const wallet of walletDetails) { wallet.balance = balances.get(String(wallet.id)); totalAssets += wallet.balance; }
-      const safeTotal = Number.isFinite(totalAssets) ? totalAssets : 0;
-      return { asOf:asOf || null, totalAssets:safeTotal, netWorth:safeTotal, walletCount:walletDetails.length, transactionCount:includedTransactions, wallets:walletDetails };
+      let totalAssets = 0;
+      let unvaluedWalletCount = 0;
+      for (const wallet of walletDetails) {
+        wallet.balance = balances.get(String(wallet.id));
+        if (Number.isFinite(wallet.balance)) totalAssets += wallet.balance;
+        else unvaluedWalletCount += 1;
+      }
+      const safeKnownAssetTotal = Number.isFinite(totalAssets) ? totalAssets : 0;
+      const valuationComplete = unvaluedWalletCount === 0;
+      return {
+        asOf:asOf || null,
+        totalAssets:valuationComplete ? safeKnownAssetTotal : null,
+        netWorth:valuationComplete ? safeKnownAssetTotal : null,
+        knownAssetTotal:safeKnownAssetTotal,
+        valuationComplete,
+        unvaluedWalletCount,
+        walletCount:walletDetails.length,
+        transactionCount:includedTransactions,
+        wallets:walletDetails
+      };
     }
 
     function calculateMonthlySummary(input = {}, options = {}) {
@@ -5817,6 +5842,8 @@
             ...wallet,
             initialBalance,
             currentBalance: actual ? actual.balance : initialBalance,
+            valuationKnown: actual ? actual.valuationKnown !== false : true,
+            valuationStatus: actual?.valuationStatus || 'known',
             investmentGrams: actual?.investmentGrams ?? wallet.investmentGrams,
             investmentBuyPricePerGram: actual?.investmentAverageBuyPricePerGram ?? wallet.investmentBuyPricePerGram,
             investmentRemainingCostBasis: actual?.investmentRemainingCostBasis ?? null,
@@ -5901,13 +5928,16 @@
       const container = document.getElementById('wb6-wallet-management');
       if (!container) return;
       const wallets = getWalletOverview();
-      const total = wallets.reduce((sum, wallet) => sum + wallet.currentBalance, 0);
+      const valuedWallets = wallets.filter(wallet => Number.isFinite(wallet.currentBalance));
+      const total = valuedWallets.reduce((sum, wallet) => sum + wallet.currentBalance, 0);
+      const unvaluedWalletCount = wallets.length - valuedWallets.length;
       container.innerHTML = `
         <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
           <div class="flex items-center justify-between gap-3">
-            <div><p class="text-[11px] text-yufa-secondary">Total saldo aktual</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${formatRupiah(total)}</p></div>
+            <div><p class="text-[11px] text-yufa-secondary">Total aset terukur</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${formatRupiah(total)}</p></div>
             <div class="text-right"><p class="text-[11px] text-yufa-secondary">Jumlah dompet</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${wallets.length}</p></div>
           </div>
+          ${unvaluedWalletCount ? `<p class="mt-2 text-[10px] text-yufa-warning">${unvaluedWalletCount} dompet investasi belum memiliki valuasi yang dapat diverifikasi; nilainya tidak dimasukkan ke total.</p>` : ''}
         </div>
         ${wallets.length ? `<div class="space-y-2">${wallets.map(wallet => {
           const meta = getWalletTypeMeta(wallet.type);
@@ -5916,7 +5946,7 @@
               <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(wallet.color || meta.defaultColor)}22;color:${escapeHTML(wallet.color || meta.defaultColor)}">${renderIcon(meta.icon, 'w-5 h-5')}</span>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
-                <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${formatRupiah(wallet.currentBalance)}</p>
+                <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatRupiah(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
                 <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatRupiah(wallet.initialBalance)}`} · ${wallet.transactionCount} transaksi terkait</p>
                 <div class="mt-2 flex gap-2">
                   <button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-elevated border border-yufa-border text-yufa-primary">${renderIcon('edit','w-3.5 h-3.5 inline mr-1')}Edit</button>
@@ -6208,8 +6238,11 @@
         const buyPrice = Number(wallet.investmentBuyPricePerGram || 0);
         const currentPrice = Number(wallet.investmentManualPricePerGram || 0);
         const purchaseValue = grams * buyPrice * purity / 999.9;
-        const currentValue = currentPrice > 0 ? Number(wallet.currentBalance || 0) : null;
-        const gain = currentPrice > 0 && buyPrice > 0 ? Number(wallet.investmentUnrealizedGainLoss || 0) : null;
+        const currentValue = currentPrice > 0 && Number.isFinite(wallet.currentBalance) ? wallet.currentBalance : null;
+        const currentValueLabel = currentValue !== null ? _investmentMoney(currentValue)
+          : wallet.valuationKnown === false ? 'Valuasi belum tersedia' : 'Harga sekarang belum diisi';
+        const gain = currentPrice > 0 && buyPrice > 0 && wallet.investmentUnrealizedGainLoss !== null
+          ? Number(wallet.investmentUnrealizedGainLoss) : null;
         const gainPercent = gain !== null && purchaseValue > 0 ? gain / purchaseValue * 100 : null;
         const realized = wallet.investmentRealizedProfitLoss;
         const realizedLabel = realized === null || realized === undefined ? 'Tidak diketahui' : _investmentMoney(realized);
@@ -6220,7 +6253,7 @@
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
           <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${grams.toLocaleString('id-ID')} gram · kadar ${purity.toLocaleString('id-ID')}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
           <div class="mt-3 grid grid-cols-2 gap-2"><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga beli / gram</p><p class="mt-1 text-xs font-bold text-yufa-primary">${buyPrice > 0 ? _investmentMoney(buyPrice) : 'Belum diisi'}</p></div><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga sekarang / gram</p><p class="mt-1 text-xs font-bold text-yufa-primary">${currentPrice > 0 ? _investmentMoney(currentPrice) : 'Belum diisi'}</p></div></div>
-          <div class="mt-2 rounded-lg border border-yufa-border p-2"><div class="flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Modal pembelian</span><strong class="text-yufa-primary">${buyPrice > 0 ? _investmentMoney(purchaseValue) : '—'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Nilai saat ini</span><strong class="text-yufa-primary">${currentValue !== null ? _investmentMoney(currentValue) : 'Belum dihitung'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">P/L terealisasi</span><strong class="${realizedClass}">${realizedLabel}</strong></div><p class="mt-2 text-xs font-bold ${gainClass}">${gainLabel}</p>${updatedAt ? `<p class="mt-1 text-[10px] text-yufa-secondary">Harga manual diperbarui: ${escapeHTML(updatedAt)}</p>` : ''}</div>
+          <div class="mt-2 rounded-lg border border-yufa-border p-2"><div class="flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Modal pembelian</span><strong class="text-yufa-primary">${buyPrice > 0 ? _investmentMoney(purchaseValue) : '—'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Nilai saat ini</span><strong class="text-yufa-primary">${currentValueLabel}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">P/L terealisasi</span><strong class="${realizedClass}">${realizedLabel}</strong></div><p class="mt-2 text-xs font-bold ${gainClass}">${gainLabel}</p>${updatedAt ? `<p class="mt-1 text-[10px] text-yufa-secondary">Harga manual diperbarui: ${escapeHTML(updatedAt)}</p>` : ''}</div>
         </article>`;
       };
       const renderGroup = (title, items, metal) => `<section class="yufa-dashboard-card p-4"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-yufa-primary">${title}</h3><p class="mt-1 text-[10px] text-yufa-secondary">${items.length} aset tercatat</p></div><button type="button" data-investment-add="${metal}" class="min-h-[40px] rounded-xl yufa-btn-primary px-3 text-xs font-bold">+ Tambah</button></div><div class="mt-3 space-y-2">${items.length ? items.map(renderHolding).join('') : '<p class="text-xs text-yufa-secondary">Belum ada aset yang dicatat.</p>'}</div></section>`;
@@ -6264,7 +6297,7 @@
     const TRANSACTION_MANAGEMENT_CONFIG = Object.freeze({
       maxNoteLength: 180
     });
-    let _transactionFilters = { query: '', type: 'all', walletId: 'all', showAll: false };
+    let _transactionFilters = { query: '', type: 'all', walletId: 'all', dateFrom: '', dateTo: '', showAll: false };
 
     function _validateTransactionInput(input, state, excludeId = null) {
       if (!_isPlainObject(input)) return { ok: false, error: 'Data transaksi tidak valid.' };
@@ -6446,7 +6479,10 @@
       const allRows = getTransactionOverview(state);
       const q = _transactionFilters.query.trim().toLocaleLowerCase('id-ID');
       const selectedWalletId = String(_transactionFilters.walletId || 'all');
-      const hasActiveFilters = Boolean(q || _transactionFilters.type !== 'all' || selectedWalletId !== 'all');
+      const dateFrom = String(_transactionFilters.dateFrom || '');
+      const dateTo = String(_transactionFilters.dateTo || '');
+      const dateRangeValid = !dateFrom || !dateTo || dateFrom <= dateTo;
+      const hasActiveFilters = Boolean(q || _transactionFilters.type !== 'all' || selectedWalletId !== 'all' || dateFrom || dateTo);
       const filteredRows = window.YufaInvestmentLedger?.filterTransactions
         ? window.YufaInvestmentLedger.filterTransactions(allRows, {
             walletId: selectedWalletId, type: _transactionFilters.type, query: q, wallets
@@ -6466,8 +6502,11 @@
             }
             return true;
           });
+      const dateFilteredRows = dateRangeValid
+        ? filteredRows.filter(tx => (!dateFrom || String(tx.date || '') >= dateFrom) && (!dateTo || String(tx.date || '') <= dateTo))
+        : [];
       // Filters intentionally bypass the date collapse; collapse is presentation-only.
-      const rows = filteredRows.filter(tx =>
+      const rows = dateFilteredRows.filter(tx =>
         hasActiveFilters || _transactionFilters.showAll || tx.date === getTodayDateString()
       );
       const income = rows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
@@ -6478,7 +6517,7 @@
           <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${formatRupiah(expense)}</p></div>
         </div>
         ${wallets.length ? '' : `<div class="rounded-xl border border-yufa-warning/30 bg-yufa-warning-soft p-3 text-xs text-yufa-warning">Tambahkan dompet pada Tahap 6 sebelum mencatat transaksi.</div>`}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           <input id="wb7-search" class="yufa-field px-3 min-w-0" placeholder="Cari catatan, kategori, dompet..." value="${escapeHTML(_transactionFilters.query)}" aria-label="Cari transaksi">
           <select id="wb7-filter-type" class="yufa-field px-3 min-w-0" aria-label="Filter jenis transaksi">
             ${[['all','Semua jenis'],['income','Pemasukan'],['expense','Pengeluaran'],['transfer','Transfer']].map(([v,l])=>`<option value="${v}" ${_transactionFilters.type===v?'selected':''}>${l}</option>`).join('')}
@@ -6487,10 +6526,13 @@
             <option value="all" ${selectedWalletId==='all'?'selected':''}>Semua dompet</option>
             ${wallets.map(w=>`<option value="${escapeHTML(w.id)}" ${selectedWalletId===String(w.id)?'selected':''}>${escapeHTML(w.name)}</option>`).join('')}
           </select>
+          <label class="min-w-0"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Dari tanggal</span><input id="wb7-filter-date-from" type="date" class="yufa-field px-3 min-w-0" value="${escapeHTML(dateFrom)}" aria-label="Filter dari tanggal"></label>
+          <label class="min-w-0"><span class="block mb-1 text-[10px] font-semibold text-yufa-secondary">Sampai tanggal</span><input id="wb7-filter-date-to" type="date" class="yufa-field px-3 min-w-0" value="${escapeHTML(dateTo)}" aria-label="Filter sampai tanggal"></label>
         </div>
+        ${dateRangeValid ? '' : '<p class="text-xs text-yufa-danger" role="alert">Rentang tanggal tidak valid. Tanggal awal harus sama dengan atau sebelum tanggal akhir.</p>'}
         <div class="yufa-transaction-history-header flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs font-semibold text-yufa-primary">Riwayat transaksi <span class="text-yufa-secondary font-normal">(${rows.length})</span>
-            <span class="block text-[10px] font-normal text-yufa-secondary">${hasActiveFilters?'Filter aktif menampilkan seluruh tanggal.':_transactionFilters.showAll?'Seluruh histori':'Transaksi hari ini'}</span>
+            <span class="block text-[10px] font-normal text-yufa-secondary">${!dateRangeValid?'Rentang tanggal tidak valid.':dateFrom || dateTo?'Filter rentang tanggal aktif.':hasActiveFilters?'Filter aktif menampilkan seluruh tanggal.':_transactionFilters.showAll?'Seluruh histori':'Transaksi hari ini'}</span>
           </p>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="wb7-history-toggle" class="min-h-[40px] px-3 rounded-xl border border-yufa-border text-xs font-semibold" ${hasActiveFilters?'disabled':''}>${hasActiveFilters?'Filter aktif':_transactionFilters.showAll?'Tampilkan hari ini':'Tampilkan semua riwayat'}</button>
@@ -6517,11 +6559,15 @@
       container.querySelector('#wb7-search')?.addEventListener('input', e => { _transactionFilters.query = e.target.value; renderTransactionManagementPanel(); const el=document.getElementById('wb7-search'); if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);} });
       container.querySelector('#wb7-filter-type')?.addEventListener('change', e => { _transactionFilters.type = e.target.value; renderTransactionManagementPanel(); });
       container.querySelector('#wb7-filter-wallet')?.addEventListener('change', e => { _transactionFilters.walletId = e.target.value; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-filter-date-from')?.addEventListener('change', e => { _transactionFilters.dateFrom = e.target.value; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-filter-date-to')?.addEventListener('change', e => { _transactionFilters.dateTo = e.target.value; renderTransactionManagementPanel(); });
       container.querySelector('#wb7-history-toggle')?.addEventListener('click', () => { _transactionFilters.showAll = !_transactionFilters.showAll; renderTransactionManagementPanel(); });
       container.querySelector('#wb7-reset-filters')?.addEventListener('click', () => {
         _transactionFilters.query = '';
         _transactionFilters.type = 'all';
         _transactionFilters.walletId = 'all';
+        _transactionFilters.dateFrom = '';
+        _transactionFilters.dateTo = '';
         renderTransactionManagementPanel();
       });
       container.querySelector('#wb7-add-transaction')?.addEventListener('click', () => openTransactionEditor());
@@ -8163,12 +8209,13 @@
               </button>
             </div>
             <div class="mt-5">
-              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">Total Kekayaan Bersih</p>
-              <p id="dashboard-net-worth" class="mt-1 text-3xl sm:text-4xl font-extrabold yufa-dashboard-number ${vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.netWorth.netWorth)}</p>
+              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">${vm.netWorth.valuationComplete ? 'Total Kekayaan Bersih' : 'Total aset terukur'}</p>
+              <p id="dashboard-net-worth" class="mt-1 text-3xl sm:text-4xl font-extrabold yufa-dashboard-number ${!vm.netWorth.valuationComplete ? 'text-yufa-secondary' : vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.netWorth.valuationComplete ? vm.netWorth.netWorth : vm.netWorth.knownAssetTotal)}</p>
               <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
                 <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">${vm.netWorth.walletCount} dompet aktif</span>
-                <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">Saldo seluruh dompet: ${_dashboardMoney(vm.netWorth.totalAssets)}</span>
+                <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">Aset dengan valuasi tersedia</span>
               </div>
+              ${vm.netWorth.valuationComplete ? '' : `<p class="mt-2 text-[10px] text-yufa-warning">${vm.netWorth.unvaluedWalletCount} dompet investasi belum memiliki valuasi. Angka di atas belum mencakup aset tersebut dan bukan total kekayaan bersih lengkap.</p>`}
             </div>
           </section>
 
@@ -8301,7 +8348,7 @@
               return `<div class="flex items-center gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
                 <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon,'w-4 h-4')}</span>
                 <div class="min-w-0 flex-1"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · ${wallet.transactionCount} transaksi</p></div>
-                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${_dashboardMoney(wallet.currentBalance)}</p>
+                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? _dashboardMoney(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
               </div>`;
             }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet untuk mulai melihat saldo aktual dan kondisi kekayaan bersih.' })}
           </section>
@@ -8579,17 +8626,13 @@
       const month = calculateMonthlySummary({state,month:getCurrentMonthString()});
       const money = value => formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0);
       if (/saldo|dompet|kekayaan|net worth|total aset/.test(q)) {
-        const incompleteAssets = wallets.filter(wallet => wallet.type === 'investment' &&
-          Number(wallet.investmentGrams || 0) > 0 &&
-          !(Number(wallet.investmentManualPricePerGram || 0) > 0) &&
-          !(Number(wallet.investmentBuyPricePerGram || 0) > 0));
-        return 'Ringkasan saldo saat ini:\n' + wallets.map(wallet => {
-          const unknownValue = wallet.type === 'investment' && Number(wallet.investmentGrams || 0) > 0 &&
-            !(Number(wallet.investmentManualPricePerGram || 0) > 0) &&
-            !(Number(wallet.investmentBuyPricePerGram || 0) > 0);
-          return '- ' + wallet.name + ': ' + (unknownValue ? 'nilai belum diketahui' : money(wallet.currentBalance));
-        }).join('\n') + '\nTotal aset terhitung: ' + money(netWorth.netWorth) +
-          (incompleteAssets.length ? '\nCatatan: ' + incompleteAssets.length + ' aset belum memiliki basis nilai yang dapat diverifikasi.' : '');
+        const incompleteAssets = wallets.filter(wallet => wallet.valuationKnown === false);
+        const totalLabel = netWorth.valuationComplete ? 'Total kekayaan bersih' : 'Subtotal aset dengan valuasi tersedia';
+        const knownTotal = netWorth.valuationComplete ? netWorth.netWorth : netWorth.knownAssetTotal;
+        return 'Ringkasan saldo saat ini:\n' + wallets.map(wallet =>
+          '- ' + wallet.name + ': ' + (wallet.valuationKnown === false || wallet.currentBalance === null ? 'valuasi belum tersedia' : money(wallet.currentBalance))
+        ).join('\n') + '\n' + totalLabel + ': ' + money(knownTotal) +
+          (incompleteAssets.length ? '\nCatatan: ' + incompleteAssets.length + ' aset belum memiliki valuasi yang dapat diverifikasi; subtotal tidak mencakup aset tersebut.' : '');
       }
       if (/pemasukan|pengeluaran|arus kas|cashflow/.test(q)) {
         return 'Ringkasan ' + month.month + ':\nPemasukan: ' + money(month.income) +
@@ -8600,7 +8643,7 @@
         const assets = wallets.filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
         return assets.length ? 'Aset investasi:\n' + assets.map(wallet =>
           '- ' + wallet.name + ': ' + Number(wallet.investmentGrams || 0).toLocaleString('id-ID') +
-          ' gram; nilai ' + money(wallet.currentBalance) +
+          ' gram; nilai ' + (wallet.valuationKnown === false || wallet.currentBalance === null ? 'belum dapat dinilai' : money(wallet.currentBalance)) +
           '; P/L terealisasi ' + (wallet.investmentRealizedProfitLoss == null ? 'belum diketahui' : money(wallet.investmentRealizedProfitLoss))
         ).join('\n') : 'Belum ada aset investasi emas atau perak yang tercatat.';
       }
@@ -12499,10 +12542,12 @@
 
     function getWalletBalanceData(state = getState(), asOf = getTodayDateString()) {
       const source = _isPlainObject(state) ? state : getState();
-      const rows = getWalletOverview(source, asOf)
-        .filter(wallet => wallet.isActive !== false && wallet.deleted !== true && wallet.isDeleted !== true)
-        .map(wallet=>({ id:wallet.id, name:String(wallet.name||'Dompet'), type:wallet.type, balance:Number(wallet.currentBalance)||0, color:wallet.color || null }));
-      return { rows, labels:rows.map(row=>row.name), balances:rows.map(row=>row.balance) };
+      const allRows = getWalletOverview(source, asOf)
+        .filter(wallet => wallet.isActive !== false && wallet.deleted !== true && wallet.isDeleted !== true);
+      const unvaluedWalletCount = allRows.filter(wallet => !Number.isFinite(wallet.currentBalance)).length;
+      const rows = allRows.filter(wallet => Number.isFinite(wallet.currentBalance))
+        .map(wallet=>({ id:wallet.id, name:String(wallet.name||'Dompet'), type:wallet.type, balance:wallet.currentBalance, color:wallet.color || null }));
+      return {rows,labels:rows.map(row=>row.name),balances:rows.map(row=>row.balance),unvaluedWalletCount,valuationComplete:unvaluedWalletCount===0};
     }
 
     function getFinancialChartsViewModel(state = getState(), period = _chartsPeriod, selectedMonth = _chartsSelectedMonth, now = new Date()) {
@@ -12544,7 +12589,11 @@
         <div class="flex justify-between gap-2"><span class="text-[11px] font-semibold text-yufa-primary">${escapeHTML(row.category)}</span><span class="text-[10px] font-bold ${row.actual>row.limit?'text-yufa-danger':'text-yufa-primary'}">${_chartsMoney(row.actual)} / ${_chartsMoney(row.limit)}</span></div>
         <div class="mt-1.5 h-2 rounded-full bg-yufa-elevated overflow-hidden"><span class="block h-full rounded-full" style="width:${row.limit>0?Math.min(100,row.actual/row.limit*100):100}%;background:${row.actual>row.limit?'var(--yufa-danger)':'var(--yufa-emerald)'}"></span></div>
         <p class="mt-1 text-[10px] ${row.remaining<0?'text-yufa-danger':'yufa-stage11-muted'}">${row.remaining<0?'Melebihi anggaran ': 'Sisa anggaran '}${_chartsMoney(Math.abs(row.remaining))}</p></div>`).join('') : `<p class="text-[11px] yufa-stage11-muted py-3">Belum ada anggaran aktif untuk ${escapeHTML(_chartsMonthLabel(vm.budget.month))}.</p>`;
-      const walletDetails = walletRows.length ? walletRows.map(row=>`<div class="flex justify-between gap-3 py-2 border-b border-yufa-border last:border-0"><span class="text-[11px] text-yufa-primary truncate">${escapeHTML(row.name)}</span><span class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">${_chartsMoney(row.balance)}</span></div>`).join('') : `<p class="text-[11px] yufa-stage11-muted py-3">Belum ada dompet tersedia.</p>`;
+      const walletDetails = walletRows.length
+        ? walletRows.map(row=>`<div class="flex justify-between gap-3 py-2 border-b border-yufa-border last:border-0"><span class="text-[11px] text-yufa-primary truncate">${escapeHTML(row.name)}</span><span class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">${_chartsMoney(row.balance)}</span></div>`).join('')
+        : vm.wallets.unvaluedWalletCount
+          ? `<p class="text-[11px] yufa-stage11-muted py-3">Valuasi belum tersedia pada ${vm.wallets.unvaluedWalletCount} dompet investasi.</p>`
+          : `<p class="text-[11px] yufa-stage11-muted py-3">Belum ada dompet tersedia.</p>`;
       return `<div class="space-y-4 animate-yufa-in" id="stage11-analysis-root">
         <section><p class="text-xs text-yufa-secondary">Financial Overview</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Analisis</h2><p class="mt-1 text-xs text-yufa-secondary">Visualisasi berdasarkan transaksi valid dan perhitungan Financial Engine.</p></section>
         <section class="yufa-stage11-card p-3">
@@ -12579,9 +12628,10 @@
             <div class="mt-2">${budgetDetails}</div>
           </section>
         </div>
-        <section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Saldo Dompet</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Saldo aktual per dompet dari Financial Engine · transfer internal netral terhadap total aset.</p></div>
-          <div class="yufa-stage11-chart-wrap yufa-stage11-chart-wrap--wide"><canvas id="stage11-wallet-balances" role="img" aria-label="Saldo aktual setiap dompet"></canvas></div>
-          <p id="stage11-wallet-balances-empty" class="${walletRows.length?'hidden':''} mt-3 text-center text-[11px] yufa-stage11-muted">Belum ada dompet tersedia.</p>
+        <section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Saldo Dompet</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Saldo terukur dari Financial Engine; dompet dengan valuasi tidak diketahui tidak dimasukkan ke grafik.</p></div>
+          <div class="yufa-stage11-chart-wrap yufa-stage11-chart-wrap--wide"><canvas id="stage11-wallet-balances" role="img" aria-label="Saldo dompet dengan valuasi tersedia"></canvas></div>
+          <p id="stage11-wallet-balances-empty" class="${walletRows.length?'hidden':''} mt-3 text-center text-[11px] yufa-stage11-muted">Belum ada dompet dengan valuasi yang tersedia.</p>
+          ${vm.wallets.unvaluedWalletCount ? `<p class="mt-2 text-[10px] text-yufa-warning">${vm.wallets.unvaluedWalletCount} dompet investasi belum dimasukkan karena valuasinya belum tersedia.</p>` : ''}
           <div class="mt-2">${walletDetails}</div>
         </section>
       </div>`;

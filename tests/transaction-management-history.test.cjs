@@ -12,7 +12,7 @@ assert.ok(start >= 0 && end > start, 'transaction history renderer exists');
 const panel = html.slice(start, end);
 
 test('transaction history defaults to today and expand/collapse only changes presentation', () => {
-  assert.match(html, /let _transactionFilters = \{ query: '', type: 'all', walletId: 'all', showAll: false \}/);
+  assert.match(html, /let _transactionFilters = \{ query: '', type: 'all', walletId: 'all', dateFrom: '', dateTo: '', showAll: false \}/);
   assert.match(panel, /_transactionFilters\.showAll \|\| tx\.date === getTodayDateString\(\)/);
   assert.match(panel, /id="wb7-history-toggle"/);
   assert.match(panel, /Tampilkan semua riwayat/);
@@ -49,4 +49,18 @@ test('history summary totals are calculated from the visible filtered rows', () 
 test('expanded history renders every matching transaction instead of silently stopping at 100', () => {
   assert.match(panel, /rows\.map\(tx =>/);
   assert.doesNotMatch(panel, /rows\.slice\(0,\s*TRANSACTION_MANAGEMENT_CONFIG\.pageSize\)/);
+});
+
+
+test('inclusive date-from and date-to filters intersect with wallet, type and search filters', () => {
+  assert.match(panel, /id="wb7-filter-date-from"/);
+  assert.match(panel, /id="wb7-filter-date-to"/);
+  assert.match(panel, /tx\.date >= dateFrom/);
+  assert.match(panel, /tx\.date <= dateTo/);
+  assert.match(panel, /dateRangeValid/);
+  assert.match(panel, /_transactionFilters\.dateFrom = e\.target\.value/);
+  assert.match(panel, /_transactionFilters\.dateTo = e\.target\.value/);
+  assert.match(panel, /_transactionFilters\.dateFrom = ''/);
+  assert.match(panel, /_transactionFilters\.dateTo = ''/);
+  assert.match(panel, /dateFrom \|\| dateTo/);
 });

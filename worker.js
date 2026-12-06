@@ -382,6 +382,13 @@ function jakartaDateString(date = new Date()) {
   return part("year") + "-" + part("month") + "-" + part("day");
 }
 
+function aiValidDateString(value) {
+  const date = String(value || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(date + "T12:00:00+07:00");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === date;
+}
+
 function aiFinite(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
@@ -396,9 +403,7 @@ function aiValidTransaction(tx, walletIds, today) {
   const amount = aiFinite(tx.amount,-1);
   if (!(amount > 0) || amount > 999999999999999) return false;
   const date = String(tx.date || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return false;
-  const dateCheck = new Date(date + "T12:00:00+07:00");
-  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0,10) !== date) return false;
+  if (!aiValidDateString(date) || date > today) return false;
   const sourceId = String(tx.walletId || "").trim();
   if (!sourceId || !walletIds.has(sourceId)) return false;
   if (tx.type === "transfer") {
@@ -626,8 +631,7 @@ function parseLocalTransaction(text, today, wallets) {
     date = (namedDate[3] || today.slice(0,4)) + "-" + monthNames[namedDate[2].toLowerCase()] + "-" + String(namedDate[1]).padStart(2,"0");
     working = working.replace(namedDate[0], "");
   }
-  const dateCheck = new Date(date + "T12:00:00+07:00");
-  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0,10) !== date) return null;
+  if (!aiValidDateString(date)) return null;
   const amountMatch = working.match(/(?:rp\.?\s*)?(\d[\d.,]*)(?:\s*(rb|ribu|jt|juta))?/i);
   if (!amountMatch) return null;
   let amountText = amountMatch[1];
@@ -778,7 +782,7 @@ async function callYufaAiProvider(env,messages,parseMode,fallback) {
       const type = ["income","expense","transfer"].includes(parsed.type) ? parsed.type : null;
       const amount = aiFinite(parsed.amount,-1);
       const date = String(parsed.date || "");
-      if (!type || !(amount > 0 && amount <= 1000000000000) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (!type || !(amount > 0 && amount <= 1000000000000) || !aiValidDateString(date)) {
         return secureJson({ok:true,provider:"local",draft:fallback,requiresConfirmation:true,notice:"Hasil AI tidak lolos validasi; gunakan hasil parsing lokal."},{headers:{"Cache-Control":"no-store"}});
       }
       return secureJson({ok:true,provider:"openai",draft:{

@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const ledger = require('../investment-transaction-ledger.js');
@@ -162,6 +163,53 @@ test('AI transaction parsing returns a local reviewable draft and never persists
     assert.equal(payload.draft.amount,30000);
     assert.equal(payload.draft.requiresReview,true);
     assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('AI date validation rejects impossible calendar dates instead of accepting ISO-shaped strings', () => {
+  const context = {};
+  const start = source.indexOf('function jakartaDateString');
+  const end = source.indexOf('async function readAuthenticatedFinancialState', start);
+  vm.runInNewContext(source.slice(start, end), context);
+  assert.equal(context.aiValidDateString('2026-02-28'), true);
+  assert.equal(context.aiValidDateString('2024-02-29'), true);
+  assert.equal(context.aiValidDateString('2026-02-29'), false);
+  assert.equal(context.aiValidDateString('2026-02-31'), false);
+  assert.equal(context.aiValidDateString('28-02-2026'), false);
+});
+
+test('AI provider falls back to a reviewable local draft when its response contains an impossible date', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:1000000}],transactions:[]}}]);
+    }
+    if (parsed.hostname === 'api.openai.com') {
+      return Response.json({choices:[{message:{content:JSON.stringify({
+        type:'expense',amount:30000,date:'2026-02-31',category:'Transportasi',note:'Beli bensin',walletName:'Tunai'
+      })}}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 hari ini'}),{
+      YUFA_AI_RATE_LIMITER:limiter(),YUFA_AI_API_KEY:'test-only-provider-key'
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'local');
+    assert.equal(payload.requiresConfirmation,true);
+    assert.equal(payload.draft.requiresReview,true);
+    assert.match(payload.notice,/validasi|gagal/i);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1/chat/completions']);
   } finally {
     global.fetch = originalFetch;
   }

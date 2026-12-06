@@ -117,3 +117,22 @@ test('local assistant transaction history excludes future-dated records', () => 
   assert.match(localAssistant, /getTransactionOverview\(state\)\.filter\(tx =>/);
   assert.match(localAssistant, /txDate <= getTodayDateString\(\)/);
 });
+
+
+test('Smart Finance Assistant keeps unvalued legacy metal assets null and flags incomplete net worth', () => {
+  const start = worker.indexOf('function jakartaDateString');
+  const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
+  const context = {YufaInvestmentLedger:ledger};
+  vm.runInNewContext(worker.slice(start, end), context);
+  const result = context.buildAiFinancialContext({
+    wallets:[
+      {id:'cash',name:'Tunai',type:'cash',balance:1000},
+      {id:'legacy-gold',name:'Emas lama',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:0}
+    ],transactions:[]
+  },'saldo dan investasi');
+  assert.equal(result.netWorthComplete,false);
+  assert.equal(result.netWorth,1000);
+  assert.equal(result.wallets.find(wallet=>wallet.name==='Emas lama').balance,null);
+  assert.equal(result.investments[0].currentValue,null);
+  assert.equal(result.investments[0].costBasisKnown,false);
+});

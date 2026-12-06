@@ -246,3 +246,47 @@ test('investment purchase and sale use the existing transaction CRUD pipeline', 
   assert.match(html, /investmentRealizedProfitLoss/);
   assert.match(html, /investment-transaction-ledger\.js/);
 });
+
+
+test('legacy metal holdings without purchase basis stay unvalued and outside numeric net worth', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    window:{YufaInvestmentLedger:require('../investment-transaction-ledger.js')},
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
+    _engineState:state=>state,
+    _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
+    _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state.transactions)?state.transactions:[]).filter(predicate),
+    getTodayDateString:()=> '2026-12-06',
+    Date
+  };
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {wallets:[
+    {id:'cash',name:'Tunai',type:'cash',balance:1000},
+    {id:'legacy-gold',name:'Emas lama',type:'investment',investmentMetal:'gold',investmentGrams:2,investmentPurity:999.9,investmentBuyPricePerGram:0}
+  ],transactions:[]};
+  const unknown = context.calculateNetWorth({state,asOf:'2026-12-06'});
+  const gold = unknown.wallets.find(wallet=>wallet.id==='legacy-gold');
+  assert.equal(gold.investmentGrams,2);
+  assert.equal(gold.investmentRemainingCostBasis,null);
+  assert.equal(gold.balance,null);
+  assert.equal(gold.valuationKnown,false);
+  assert.equal(unknown.valuationComplete,false);
+  assert.equal(unknown.unvaluedWalletCount,1);
+  assert.equal(unknown.totalAssets,null);
+  assert.equal(unknown.netWorth,null);
+  assert.equal(unknown.knownAssetTotal,1000);
+  const pricedState = {...state,wallets:state.wallets.map(wallet=>wallet.id==='legacy-gold'
+    ? {...wallet,investmentManualPricePerGram:3000000,investmentManualPriceUpdatedAt:'2026-12-06T00:00:00.000Z'} : wallet)};
+  const priced = context.calculateNetWorth({state:pricedState,asOf:'2026-12-06'});
+  const pricedGold = priced.wallets.find(wallet=>wallet.id==='legacy-gold');
+  assert.equal(pricedGold.balance,6000000);
+  assert.equal(pricedGold.valuationKnown,true);
+  assert.equal(pricedGold.investmentRemainingCostBasis,null);
+  assert.equal(pricedGold.unrealizedGainLoss,null);
+  assert.equal(priced.valuationComplete,true);
+  assert.equal(priced.netWorth,6001000);
+});
