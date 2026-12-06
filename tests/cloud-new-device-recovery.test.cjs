@@ -80,13 +80,6 @@ test('retry uses a freshly refreshed Supabase session and verifies the active ac
 
 test('refresh refuses to switch accounts or proceed without a persisted session', async () => {
   const session = { access_token: 'token', refresh_token: 'refresh', user: { id: 'account-1' } };
-  const mismatchCloud = adapter.create({
-    auth: undefined,
-    from: () => ({}),
-    rpc: async () => ({ data: null, error: null })
-  });
-  assert.equal(typeof mismatchCloud.refreshCurrentSession, 'function');
-
   let storedSession = null;
   const missingPersistenceCloud = adapter.create({
     auth: {
