@@ -57,9 +57,28 @@ jobs:
           path: dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip
           if-no-files-found: error
 
-  publish-required-status:
+  browser-smoke:
     needs: test
-    if: needs.test.result == 'success'
+    # Pin a supported runner image; ubuntu-latest currently resolves to 26.04,
+    # which Playwright 1.56.1 does not support for --with-deps installation.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated browser test dependency
+        run: npm install --no-save playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke across core pages
+        run: node scripts/browser-smoke.cjs
+
+  publish-required-status:
+    needs: [test, browser-smoke]
+    if: needs.test.result == 'success' && needs.browser-smoke.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -82,11 +101,11 @@ jobs:
     # This job updates only the existing Cloudflare Worker assets/bindings.
     # It deliberately does not run Supabase migrations, alter database schema,
     # change user data, or overwrite Supabase Edge Function secrets.
-    needs: test
+    needs: [test, browser-smoke]
     concurrency:
       group: yufa-finance-production
       cancel-in-progress: false
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main')
+    if: needs.test.result == 'success' && needs.browser-smoke.result == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout verified source

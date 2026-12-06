@@ -970,7 +970,9 @@
         deviceRefresh.addEventListener('click', loadDeviceHistory);
         target.appendChild(deviceSection);
 
-        const pushSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3' });
+        const pushSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border bg-yufa-surface p-3', 'aria-hidden': 'true' });
+        // Keep registration controls connected for automatic setup without exposing this Settings UI.
+        pushSection.hidden = true;
         pushSection.appendChild(el('p', { className: 'text-xs font-bold text-yufa-primary' }, 'Notifikasi Agenda'));
         pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'));
         pushSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'iPhone/iPad: tambahkan YUFA Finance ke Layar Utama, buka dari ikon Home Screen, lalu izinkan notifikasi. Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.'));
@@ -1201,6 +1203,8 @@
           });
         };
         if (!target.isConnected) return false;
+        const previousAccordion = target.querySelector('details[data-yufa-admin-accordion]');
+        const restoreExpanded = !!(previousAccordion && previousAccordion.open);
         target.replaceChildren();
         target.hidden = true;
         if (recoveryPending || typeof cloud.currentSession !== 'function') return false;
@@ -1232,23 +1236,24 @@
             return hideAdminTarget();
           }
           target.replaceChildren();
-          const wrap = el('div', { className: 'yufa-admin-layout' });
-          const head = el('div', { className: 'yufa-admin-header' });
-          const titleWrap = el('div', { className: 'yufa-admin-heading' });
-          titleWrap.appendChild(el('p', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
-          titleWrap.appendChild(el('p', { className: 'text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
-          const actions = el('div', { className: 'yufa-admin-actions' });
-          const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-refresh' }, 'Perbarui');
-          refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
-          let collapse = null;
-          if (ownerCanMinimize) {
-            collapse = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-collapse', 'aria-label': 'Minimalkan YUFA Admin Center', 'aria-expanded': 'true' }, '⌃');
-            actions.appendChild(collapse);
-          }
-          actions.appendChild(refresh);
+          const accordion = el('details', { className: 'yufa-admin-accordion' });
+          accordion.setAttribute('data-yufa-admin-accordion', '');
+          const head = el('summary', { className: 'yufa-admin-header flex items-center justify-between gap-3' });
+          const titleWrap = el('span', { className: 'yufa-admin-heading' });
+          titleWrap.appendChild(el('strong', { className: 'text-sm font-extrabold text-yufa-primary' }, 'YUFA Admin Center'));
+          titleWrap.appendChild(el('small', { className: 'block text-[11px] text-yufa-secondary mt-1' }, 'Akses pengelola terverifikasi · pemantauan akun platform'));
+          const actions = el('span', { className: 'yufa-admin-actions' });
+          actions.appendChild(el('span', { className: 'yufa-chevron', 'aria-hidden': 'true' }, '⌄'));
           head.appendChild(titleWrap);
           head.appendChild(actions);
-          wrap.appendChild(head);
+          accordion.appendChild(head);
+
+          const wrap = el('div', { className: 'yufa-admin-layout pt-3' });
+          const refreshRow = el('div', { className: 'flex justify-end' });
+          const refresh = el('button', { type: 'button', className: 'yufa-dashboard-action yufa-admin-refresh' }, 'Perbarui');
+          refresh.addEventListener('click', async () => { refresh.disabled = true; await this.mountAdminTools(target); });
+          refreshRow.appendChild(refresh);
+          wrap.appendChild(refreshRow);
 
           const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 yufa-admin-stats' });
           [
@@ -1294,25 +1299,10 @@
           table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
           const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
-          if (ownerCanMinimize && collapse) {
-            const collapseKey = 'yufa-admin-center-minimized:yusrulfalahh@gmail.com';
-            const applyAdminMinimized = (minimized) => {
-              Array.from(wrap.children).slice(1).forEach(child => { child.hidden = minimized; });
-              collapse.textContent = minimized ? '⌄' : '⌃';
-              collapse.setAttribute('aria-expanded', minimized ? 'false' : 'true');
-              collapse.setAttribute('aria-label', minimized ? 'Perluas YUFA Admin Center' : 'Minimalkan YUFA Admin Center');
-              collapse.title = minimized ? 'Perluas' : 'Minimalkan';
-            };
-            let adminMinimized = false;
-            try { adminMinimized = doc.defaultView.localStorage.getItem(collapseKey) === 'true'; } catch (_) {}
-            collapse.addEventListener('click', () => {
-              adminMinimized = !adminMinimized;
-              try { doc.defaultView.localStorage.setItem(collapseKey, String(adminMinimized)); } catch (_) {}
-              applyAdminMinimized(adminMinimized);
-            });
-            applyAdminMinimized(adminMinimized);
-          }
-          target.appendChild(wrap);
+          accordion.appendChild(wrap);
+          // A fresh Settings visit starts collapsed; refresh while expanded preserves its state.
+          accordion.open = restoreExpanded;
+          target.appendChild(accordion);
           target.hidden = false;
           return true;
         } catch (error) {
