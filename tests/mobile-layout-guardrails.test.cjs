@@ -72,6 +72,42 @@ test('iOS month inputs use regular typography and centered native control alignm
   assert.match(budgetPickerHandler, /renderStage8Page\('budget', getState\(\)\)/);
 });
 
+test('Calendar agenda time input matches the adjacent date field and iOS WebKit centering', () => {
+  const html = read('index.html');
+  const timeRule = html.match(/#app-root #calendar-agenda-form input\[name="time"\]\[type="time"\]\s*\{([^}]*)\}/)?.[1] || '';
+  assert.ok(timeRule, 'Calendar agenda time-only alignment rule must exist');
+  assert.match(timeRule, /display:\s*flex/);
+  assert.match(timeRule, /align-items:\s*center/);
+  assert.match(timeRule, /height:\s*44px/);
+  assert.match(timeRule, /min-height:\s*44px/);
+  assert.match(timeRule, /padding-top:\s*0 !important/);
+  assert.match(timeRule, /padding-bottom:\s*0 !important/);
+  assert.match(timeRule, /font-family:\s*inherit/);
+  assert.match(timeRule, /font-size:\s*inherit/);
+  assert.match(timeRule, /font-weight:\s*400/);
+  assert.match(timeRule, /line-height:\s*44px/);
+  assert.doesNotMatch(timeRule, /(?:^|\n)\s*(?:width|border)\s*:/);
+
+  const timeValueRule = html.match(/#app-root #calendar-agenda-form input\[name="time"\]\[type="time"\]::-webkit-date-and-time-value\s*\{([^}]*)\}/)?.[1] || '';
+  assert.ok(timeValueRule, 'iOS time value wrapper rule must exist');
+  assert.match(timeValueRule, /display:\s*inline-flex/);
+  assert.match(timeValueRule, /align-items:\s*center/);
+  assert.match(timeValueRule, /height:\s*100%/);
+  assert.match(timeValueRule, /font-family:\s*inherit/);
+  assert.match(timeValueRule, /font-size:\s*inherit/);
+  assert.match(timeValueRule, /font-weight:\s*400 !important/);
+  assert.match(timeValueRule, /line-height:\s*1/);
+
+  const timeEditRule = html.match(/#app-root #calendar-agenda-form input\[name="time"\]\[type="time"\]::-webkit-datetime-edit,[\s\S]*?#app-root #calendar-agenda-form input\[name="time"\]\[type="time"\]::-webkit-datetime-edit-ampm-field\s*\{([^}]*)\}/)?.[1] || '';
+  assert.ok(timeEditRule, 'iOS hour/minute and optional AM/PM fields must share centered regular typography');
+  assert.match(timeEditRule, /display:\s*inline-flex/);
+  assert.match(timeEditRule, /align-items:\s*center/);
+  assert.match(timeEditRule, /height:\s*100%/);
+  assert.match(timeEditRule, /font:\s*inherit/);
+  assert.match(timeEditRule, /font-weight:\s*400 !important/);
+  assert.match(timeEditRule, /line-height:\s*1/);
+});
+
 test('all Menu back controls share one arrow icon, border, size and Tagihan spacing', () => {
   const html = read('index.html');
   assert.match(html, /#app-root \[data-yufa-menu-back\] svg\s*\{\s*display: none !important;/);
