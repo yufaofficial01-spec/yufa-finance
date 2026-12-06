@@ -8564,7 +8564,8 @@
     function getSmartPasteSummary(drafts) {
       const selected=drafts.filter(d=>d.selected);
       return { count:selected.length, income:selected.filter(d=>d.type==='income').reduce((a,d)=>a+Number(d.amount||0),0),
-        expense:selected.filter(d=>d.type==='expense').reduce((a,d)=>a+Number(d.amount||0),0) };
+        expense:selected.filter(d=>d.type==='expense').reduce((a,d)=>a+Number(d.amount||0),0),
+        transfers:selected.filter(d=>d.type==='transfer').length };
     }
     function resetSmartPasteState() { _smartPasteDrafts=[]; _smartPasteInput=''; _smartPasteDraftUserId=null; }
     function buildLocalSmartFinanceAnswer(question) {
@@ -8817,7 +8818,7 @@
         <p class="text-[11px] text-yufa-secondary">Satu transaksi memakai AI eksternal bila secret tersedia; batch beberapa baris tetap menggunakan parser lokal. Teks tidak disimpan otomatis.</p>
         <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold" ${_smartFinanceParsing?'disabled':''}>${_smartFinanceParsing?'Menganalisis…':'Analisis Teks'}</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
         <div id="stage12-results" class="space-y-2">${rows}</div>
-        ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
+        ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
         ${chatSection}
       </section>`;
       host.querySelector('#stage12-smart-input')?.addEventListener('input',e=>{_smartPasteInput=e.target.value;});
@@ -8906,7 +8907,7 @@
       if(invalid.length){const msg=invalid.map(x=>`${x.i+1}. ${x.d.note||'Tanpa deskripsi'}: ${x.errors.join(' ')}`).join('\n');const out=document.getElementById('stage12-save-result');if(out)out.textContent=msg;return showToast('Ada draft terpilih yang belum valid.','error');}
       const summary=getSmartPasteSummary(_smartPasteDrafts);
       const recap=chosen.map((d,i)=>`${i+1}. ${formatDateID(d.date)} — ${d.note} — ${formatRupiah(d.amount)}`).join('\n');
-      if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\n\n${recap}`))return;
+      if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
         const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,date:d.date,note:d.note});
