@@ -552,7 +552,7 @@ function buildAiFinancialContext(state, question) {
 function localAiAssistantAnswer(question, context) {
   const q = String(question || "").toLowerCase();
   const money = value => "Rp" + Math.round(aiFinite(value,0)).toLocaleString("id-ID");
-  if (/keuangan|kondisi/.test(q)) {
+  if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak/.test(q)) {
     return "Ringkasan kondisi keuangan per " + context.asOf + ":\nTotal aset terhitung: " + money(context.netWorth) +
       "\nPemasukan bulan ini: " + money(context.currentMonth?.income) +
       "\nPengeluaran bulan ini: " + money(context.currentMonth?.expense) +
