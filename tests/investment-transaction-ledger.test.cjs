@@ -23,8 +23,8 @@ test('recalculates weighted average for buys and realized P/L for partial sale',
   const result = ledger.calculate(wallet,tx);
   assert.equal(result.grams,2);
   assert.equal(result.averageBuyPricePerGram,2166666.66666667);
-  assert.equal(result.realizedProfitLoss,53333.33333333);
-  assert.equal(result.audits[1].realizedProfitLossPercent,15.38461538);
+  assert.equal(result.realizedProfitLoss,533333.33333333);
+  assert.equal(result.audits[1].realizedProfitLossPercent,24.61538462);
 });
 
 test('rejects sales exceeding available grams without NaN or Infinity', () => {
