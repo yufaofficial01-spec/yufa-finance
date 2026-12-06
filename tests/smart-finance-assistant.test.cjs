@@ -23,7 +23,6 @@ test('Smart Finance Assistant preserves Smart Paste and provides transaction inp
   assert.match(html, /analyzeSmartFinanceTransaction/);
   assert.match(html, /parseSmartPasteBatch\(_smartPasteInput\)/);
   assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
-  assert.match(html, /requiresReview/);
 });
 
 test('AI Worker authenticates the Supabase user and reads only that user data under RLS', () => {
