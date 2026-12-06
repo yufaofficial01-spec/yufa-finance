@@ -703,6 +703,86 @@ async function main() {
     }
     console.log('PASS transaction E2E: change type, switch wallet, edit without duplicates, and delete replay');
 
+    // Verify the four Home-card accordions in a real Chromium DOM.
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+      const controls = page.locator('#app-main [data-dashboard-collapse="' + key + '"]');
+      const panel = page.locator('#app-main [data-dashboard-body="' + key + '"]');
+      if (await controls.count() !== 2) throw new Error('Expected header and chevron controls for dashboard card ' + key);
+      if (!await panel.evaluate(element => element.classList.contains('is-collapsed'))) {
+        throw new Error('Dashboard card must start minimized: ' + key);
+      }
+      await controls.nth(0).click();
+      await page.waitForFunction(key => {
+        const panel = document.querySelector('#app-main [data-dashboard-body="' + key + '"]');
+        return panel && !panel.classList.contains('is-collapsed') &&
+          document.querySelectorAll('#app-main [data-dashboard-collapse="' + key + '"][aria-expanded="true"]').length === 2;
+      }, key, { timeout: 5000 });
+      await controls.nth(1).click();
+      await page.waitForFunction(key => {
+        const panel = document.querySelector('#app-main [data-dashboard-body="' + key + '"]');
+        return panel && panel.classList.contains('is-collapsed') &&
+          document.querySelectorAll('#app-main [data-dashboard-collapse="' + key + '"][aria-expanded="false"]').length === 2;
+      }, key, { timeout: 5000 });
+    }
+    console.log('PASS dashboard accordions: all four cards minimize and maximize with synchronized controls');
+
+    // Kelola / Lihat semua must navigate without toggling a neighboring accordion.
+    await page.locator('#app-main [data-dashboard-nav="bills"]').click();
+    await page.waitForFunction(() => document.getElementById('app-main')?.innerText.includes('Tagihan'));
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.locator('#app-main [data-dashboard-nav="wallets"]').click();
+    await page.waitForFunction(() => document.getElementById('app-main')?.innerText.includes('Dompet'));
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.locator('#app-main [data-dashboard-nav="transactions"]').click();
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Transaksi'));
+    console.log('PASS dashboard actions: Kelola and Lihat semua open their destination pages');
+
+    const assertAllScrollersAtTop = async label => {
+      await page.waitForFunction(() => {
+        const root = document.documentElement;
+        const body = document.body;
+        const app = document.getElementById('app-root');
+        const nested = app ? Array.from(app.querySelectorAll('*')).filter(el =>
+          el.scrollHeight > el.clientHeight + 1 || el.scrollTop > 0
+        ) : [];
+        return window.scrollY <= 1 && root.scrollTop <= 1 && body.scrollTop <= 1 &&
+          nested.every(el => el.scrollTop <= 1);
+      }, undefined, { timeout: 5000 }).catch(error => {
+        throw new Error('Scroll-to-top failed after ' + label + ': ' + error.message);
+      });
+    };
+    const primeScrollOffsets = async () => page.evaluate(() => {
+      const app = document.getElementById('app-root');
+      const nested = app ? Array.from(app.querySelectorAll('*')).filter(el =>
+        el.scrollHeight > el.clientHeight + 1
+      ) : [];
+      nested.forEach(el => { el.scrollTop = Math.min(240, el.scrollHeight - el.clientHeight); });
+      document.documentElement.scrollTop = 240;
+      document.body.scrollTop = 240;
+      window.scrollTo(0, 240);
+      return { nested: nested.length, y: window.scrollY };
+    });
+
+    // Active-tab click is a soft refresh and must clear all active scroll offsets.
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await primeScrollOffsets();
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await assertAllScrollersAtTop('re-tapping the active Beranda tab');
+    console.log('PASS bottom navigation: active tab soft-refreshes and scrolls to top');
+
+    // Switching tab also resets scrolling; Menu from a subpage returns to Semua Menu.
+    await primeScrollOffsets();
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await assertAllScrollersAtTop('switching to Transaksi');
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Dompet'));
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Semua Menu'));
+    await assertAllScrollersAtTop('returning from a Menu subpage to Semua Menu');
+    console.log('PASS bottom navigation: tab switches and Menu subpage return land at the top');
+
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
     console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
