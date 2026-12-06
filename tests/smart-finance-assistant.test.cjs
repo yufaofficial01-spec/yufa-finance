@@ -76,7 +76,7 @@ test('server-side financial context reuses the investment ledger and excludes in
       {id:'transfer',date:today,createdAt:'2026-12-06T10:00:00Z',type:'transfer',amount:1000000,adminFee:10000,walletId:'cash',toWalletId:'bank'}
     ]
   };
-  const result = context.buildAiFinancialContext(state,'ringkasan pemasukan pengeluaran investasi dan transaksi');
+  const result = context.buildAiFinancialContext(state,'ringkasan saldo pemasukan pengeluaran investasi dan transaksi');
   assert.equal(result.currentMonth.income,1350000);
   assert.equal(result.currentMonth.expense,2510000);
   assert.equal(result.currentMonth.transferCount,1);
