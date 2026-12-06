@@ -32,3 +32,9 @@ test('the sanitizer configuration preserves app HTML, SVG icons, data attributes
   assert.match(html, /ALLOW_DATA_ATTR:\s*true/);
   assert.match(html, /ALLOW_ARIA_ATTR:\s*true/);
 });
+
+test('modal sanitizer preserves safe external form association attributes', () => {
+  const modal = html.slice(html.indexOf('function openModal('), html.indexOf('function closeModal('));
+  assert.match(modal, /ADD_ATTR:\s*\['form'\]/);
+  assert.match(modal, /form="wallet-editor-form"/);
+});

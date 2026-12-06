@@ -358,6 +358,12 @@ async function main() {
     await page.locator('#wallet-editor-name').fill('E2E Cash');
     await page.locator('#wallet-editor-type').selectOption('cash');
     await page.locator('#wallet-editor-balance').fill('10000000');
+    const walletFormAssociation = await page.evaluate(() => {
+      const form = document.getElementById('wallet-editor-form');
+      const button = document.getElementById('wallet-editor-save');
+      return Boolean(form && button && button.form === form && button.getAttribute('form') === 'wallet-editor-form');
+    });
+    if (!walletFormAssociation) throw new Error('Sanitized modal did not preserve the wallet submit button form association.');
     await page.locator('#wallet-editor-save').click();
     await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
     await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('E2E Cash'));
