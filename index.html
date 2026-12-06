@@ -6061,7 +6061,7 @@
       maxNoteLength: 180,
       pageSize: 100
     });
-    let _transactionFilters = { query: '', type: 'all' };
+    let _transactionFilters = { query: '', type: 'all', walletId: 'all', showAll: false };
 
     function _validateTransactionInput(input, state, excludeId = null) {
       if (!_isPlainObject(input)) return { ok: false, error: 'Data transaksi tidak valid.' };
@@ -6161,10 +6161,29 @@
       const state = getState();
       const wallets = state.wallets || [];
       const allRows = getTransactionOverview(state);
-      const q = _transactionFilters.query.toLocaleLowerCase('id-ID');
-      const rows = allRows.filter(tx => (_transactionFilters.type === 'all' || tx.type === _transactionFilters.type) &&
-        (!q || [tx.note, tx.category, tx.type, tx.date, tx.amount, (wallets.find(w => String(w.id) === String(tx.walletId)) || {}).name,
-          (wallets.find(w => String(w.id) === String(tx.toWalletId)) || {}).name].join(' ').toLocaleLowerCase('id-ID').includes(q)));
+      const q = _transactionFilters.query.trim().toLocaleLowerCase('id-ID');
+      const selectedWalletId = String(_transactionFilters.walletId || 'all');
+      const hasActiveFilters = Boolean(q || _transactionFilters.type !== 'all' || selectedWalletId !== 'all');
+      const filteredRows = allRows.filter(tx => {
+        if (_transactionFilters.type !== 'all' && tx.type !== _transactionFilters.type) return false;
+        if (selectedWalletId !== 'all' &&
+          String(tx.walletId || '') !== selectedWalletId &&
+          String(tx.toWalletId || '') !== selectedWalletId &&
+          String(tx.investmentWalletId || '') !== selectedWalletId) return false;
+        if (q) {
+          const sourceName = wallets.find(w => String(w.id) === String(tx.walletId))?.name || '';
+          const targetName = wallets.find(w => String(w.id) === String(tx.toWalletId))?.name || '';
+          const investmentName = wallets.find(w => String(w.id) === String(tx.investmentWalletId))?.name || '';
+          const haystack = [tx.note, tx.category, tx.type, tx.date, tx.amount, sourceName, targetName, investmentName]
+            .filter(Boolean).join(' ').toLocaleLowerCase('id-ID');
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+      // Filters intentionally bypass the date collapse; collapse is presentation-only.
+      const rows = filteredRows.filter(tx =>
+        hasActiveFilters || _transactionFilters.showAll || tx.date === getTodayDateString()
+      );
       const income = allRows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       const expense = allRows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
       container.innerHTML = `
@@ -6173,14 +6192,25 @@
           <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${formatRupiah(expense)}</p></div>
         </div>
         ${wallets.length ? '' : `<div class="rounded-xl border border-yufa-warning/30 bg-yufa-warning-soft p-3 text-xs text-yufa-warning">Tambahkan dompet pada Tahap 6 sebelum mencatat transaksi.</div>`}
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-          <input id="wb7-search" class="yufa-field px-3" placeholder="Cari catatan, kategori, dompet..." value="${escapeHTML(_transactionFilters.query)}" aria-label="Cari transaksi">
-          <select id="wb7-filter-type" class="yufa-field px-3" aria-label="Filter jenis transaksi">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="wb7-search" class="yufa-field px-3 min-w-0" placeholder="Cari catatan, kategori, dompet..." value="${escapeHTML(_transactionFilters.query)}" aria-label="Cari transaksi">
+          <select id="wb7-filter-type" class="yufa-field px-3 min-w-0" aria-label="Filter jenis transaksi">
             ${[['all','Semua jenis'],['income','Pemasukan'],['expense','Pengeluaran'],['transfer','Transfer']].map(([v,l])=>`<option value="${v}" ${_transactionFilters.type===v?'selected':''}>${l}</option>`).join('')}
           </select>
+          <select id="wb7-filter-wallet" class="yufa-field px-3 min-w-0" aria-label="Filter dompet">
+            <option value="all" ${selectedWalletId==='all'?'selected':''}>Semua dompet</option>
+            ${wallets.map(w=>`<option value="${escapeHTML(w.id)}" ${selectedWalletId===String(w.id)?'selected':''}>${escapeHTML(w.name)}</option>`).join('')}
+          </select>
         </div>
-        <div class="yufa-transaction-history-header flex items-center justify-between gap-2"><p class="text-xs font-semibold text-yufa-primary">Riwayat transaksi <span class="text-yufa-secondary font-normal">(${rows.length})</span></p>
-          <button type="button" id="wb7-add-transaction" class="min-h-[44px] px-3 rounded-xl yufa-btn-primary text-xs font-bold" ${wallets.length?'':'disabled'}>${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah transaksi</button>
+        <div class="yufa-transaction-history-header flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-semibold text-yufa-primary">Riwayat transaksi <span class="text-yufa-secondary font-normal">(${rows.length})</span>
+            <span class="block text-[10px] font-normal text-yufa-secondary">${hasActiveFilters?'Filter aktif menampilkan seluruh tanggal.':_transactionFilters.showAll?'Seluruh histori':'Transaksi hari ini'}</span>
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="wb7-history-toggle" class="min-h-[40px] px-3 rounded-xl border border-yufa-border text-xs font-semibold" ${hasActiveFilters?'disabled':''}>${hasActiveFilters?'Filter aktif':_transactionFilters.showAll?'Tampilkan hari ini':'Tampilkan semua riwayat'}</button>
+            ${hasActiveFilters?'<button type="button" id="wb7-reset-filters" class="min-h-[40px] px-3 rounded-xl border border-yufa-border text-xs font-semibold">Reset filter</button>':''}
+            <button type="button" id="wb7-add-transaction" class="min-h-[44px] px-3 rounded-xl yufa-btn-primary text-xs font-bold" ${wallets.length?'':'disabled'}>${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah transaksi</button>
+          </div>
         </div>
         ${rows.length ? `<div class="space-y-2">${rows.slice(0, TRANSACTION_MANAGEMENT_CONFIG.pageSize).map(tx => {
           const source = wallets.find(w => String(w.id) === String(tx.walletId));
@@ -6200,6 +6230,14 @@
       `;
       container.querySelector('#wb7-search')?.addEventListener('input', e => { _transactionFilters.query = e.target.value; renderTransactionManagementPanel(); const el=document.getElementById('wb7-search'); if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);} });
       container.querySelector('#wb7-filter-type')?.addEventListener('change', e => { _transactionFilters.type = e.target.value; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-filter-wallet')?.addEventListener('change', e => { _transactionFilters.walletId = e.target.value; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-history-toggle')?.addEventListener('click', () => { _transactionFilters.showAll = !_transactionFilters.showAll; renderTransactionManagementPanel(); });
+      container.querySelector('#wb7-reset-filters')?.addEventListener('click', () => {
+        _transactionFilters.query = '';
+        _transactionFilters.type = 'all';
+        _transactionFilters.walletId = 'all';
+        renderTransactionManagementPanel();
+      });
       container.querySelector('#wb7-add-transaction')?.addEventListener('click', () => openTransactionEditor());
       container.querySelectorAll('[data-tx-edit]').forEach(btn => btn.addEventListener('click', () => openTransactionEditor(btn.getAttribute('data-tx-edit'))));
       container.querySelectorAll('[data-tx-delete]').forEach(btn => btn.addEventListener('click', () => confirmDeleteTransaction(btn.getAttribute('data-tx-delete'))));
