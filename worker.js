@@ -513,7 +513,8 @@ function buildAiFinancialContext(state, question) {
   };
   if (wantsInvestment) context.investments = investmentContext;
   if (wantsBudget) {
-    const budgets = Array.isArray(state?.budgets) ? state.budgets : [];
+    const budgets = (Array.isArray(state?.budgets) ? state.budgets : [])
+      .filter(item => item && item.active !== false && item.isArchived !== true && (!item.month || item.month === month));
     context.budgets = budgets.map(item => ({
       name:String(item.name || item.category || "Anggaran"),
       category:String(item.category || ""),
