@@ -38,7 +38,7 @@ function loadFunction(name) {
       return month.length === 7 && month[4] === '-' ? month : null;
     },
     _isPlainObject: value => !!value && typeof value === 'object' && !Array.isArray(value),
-    FINANCIAL_ENGINE_CONFIG: {warningUtilization:0.8},
+    FINANCIAL_ENGINE_CONFIG: {warningUtilization:0.8,excludedTransactionStatuses:['void','voided','cancelled','canceled','deleted','rejected','pending']},
     getCurrentMonthString: () => '2026-12',
     getTodayDateString: () => '2026-12-06',
     getState: () => ({wallets:[],transactions:[],budgets:[]}),
