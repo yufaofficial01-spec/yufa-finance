@@ -6258,8 +6258,7 @@
        ======================================================================= */
 
     const TRANSACTION_MANAGEMENT_CONFIG = Object.freeze({
-      maxNoteLength: 180,
-      pageSize: 100
+      maxNoteLength: 180
     });
     let _transactionFilters = { query: '', type: 'all', walletId: 'all', showAll: false };
 
@@ -6495,7 +6494,7 @@
             <button type="button" id="wb7-add-transaction" class="min-h-[44px] px-3 rounded-xl yufa-btn-primary text-xs font-bold" ${wallets.length?'':'disabled'}>${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah transaksi</button>
           </div>
         </div>
-        ${rows.length ? `<div class="space-y-2">${rows.slice(0, TRANSACTION_MANAGEMENT_CONFIG.pageSize).map(tx => {
+        ${rows.length ? `<div class="space-y-2">${rows.map(tx => {
           const source = wallets.find(w => String(w.id) === String(tx.walletId));
           const target = wallets.find(w => String(w.id) === String(tx.toWalletId));
           const meta = getCategoryMeta(tx.category, state, tx.type);
