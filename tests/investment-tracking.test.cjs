@@ -188,3 +188,45 @@ test('calendar is an eighth menu item with agenda CRUD and annual observances', 
   assert.match(calendar, /Hari Besar/);
   assert.doesNotMatch(calendar, /Tab Puasa|data-calendar-tab="fasting"/);
 });
+
+test('net worth uses ledger grams while cash settlement remains in the cash wallet', () => {
+  const ledger = require('../investment-transaction-ledger.js');
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateMonthlySummary(', start);
+  const source = html.slice(start, end);
+  const context = {
+    window:{YufaInvestmentLedger:ledger},
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
+    _engineState:state=>state,
+    _engineDateString:value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)?value:null,
+    _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state.transactions)?state.transactions:[]).filter(predicate),
+    getTodayDateString:()=> '2026-12-06',
+    Date
+  };
+  vm.runInNewContext(source + '\nthis.calculateNetWorth = calculateNetWorth;', context);
+  const state = {
+    wallets:[
+      {id:'cash',name:'Tunai',type:'cash',balance:10000000},
+      {id:'gold',name:'Emas Aa',type:'investment',investmentMetal:'gold',investmentGrams:2,
+        investmentPurity:999.9,investmentBuyPricePerGram:2000000,
+        investmentManualPricePerGram:3000000,investmentManualPriceUpdatedAt:new Date().toISOString()}
+    ],
+    transactions:[
+      {id:'buy',date:'2026-12-01',createdAt:'2026-12-01T09:00:00Z',type:'expense',amount:2500000,walletId:'cash',
+        investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:2500000,totalPrice:2500000}},
+      {id:'sell',date:'2026-12-02',createdAt:'2026-12-02T09:00:00Z',type:'income',amount:1350000,walletId:'cash',
+        investmentWalletId:'gold',investmentAsset:{metal:'gold',action:'sell',grams:0.5,pricePerGram:2700000,totalPrice:1350000}}
+    ]
+  };
+  const result = context.calculateNetWorth({state,asOf:'2026-12-06'});
+  const cash = result.wallets.find(wallet=>wallet.id==='cash');
+  const gold = result.wallets.find(wallet=>wallet.id==='gold');
+  assert.equal(cash.balance,8850000);
+  assert.equal(gold.investmentGrams,2.5);
+  assert.equal(gold.balance,7500000);
+  assert.ok(Math.abs(gold.investmentAverageBuyPricePerGram-2166666.66666667)<0.000001);
+  assert.ok(Math.abs(gold.investmentRealizedProfitLoss-266666.66666667)<0.000001);
+  assert.equal(result.netWorth,16350000);
+});
