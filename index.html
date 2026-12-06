@@ -10273,8 +10273,17 @@
           typeof document.onboardingComplete !== 'boolean') {
         throw Object.assign(new Error('Struktur snapshot cloud tidak lengkap.'), { code: 'CLOUD_PAYLOAD_INVALID' });
       }
+      const normalizedState = normalizeCloudStateForLocal(document.state);
+      // Legacy snapshots can contain a stale/missing copy of the onboarding flag
+      // inside state.ui while the dedicated cloud column is authoritative.
+      // Canonicalize both representations before fingerprinting and restoring;
+      // otherwise valid financial payloads can fail post-restore verification.
+      normalizedState.ui = {
+        ...(normalizedState.ui || {}),
+        onboardingCompleted: document.onboardingComplete
+      };
       return {
-        state: normalizeCloudStateForLocal(document.state),
+        state: normalizedState,
         reports: _deepClone(document.reports),
         onboardingComplete: document.onboardingComplete
       };
