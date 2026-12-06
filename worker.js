@@ -390,18 +390,21 @@ function aiFinite(value, fallback = 0) {
 function aiValidTransaction(tx, walletIds, today) {
   if (!tx || typeof tx !== "object" || Array.isArray(tx)) return false;
   const status = String(tx.status || "").trim().toLowerCase();
-  if (["pending","cancelled","canceled","void","voided","deleted"].includes(status)) return false;
+  if (["pending","cancelled","canceled","void","voided","deleted","rejected"].includes(status)) return false;
   if (tx.deleted === true || tx.voided === true || tx.isDeleted === true) return false;
   if (!["income","expense","transfer"].includes(tx.type)) return false;
-  if (!(aiFinite(tx.amount, -1) > 0)) return false;
+  const amount = aiFinite(tx.amount,-1);
+  if (!(amount > 0) || amount > 999999999999999) return false;
   const date = String(tx.date || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return false;
-  const sourceId = String(tx.walletId || "");
+  const dateCheck = new Date(date + "T12:00:00+07:00");
+  if (!Number.isFinite(dateCheck.getTime()) || dateCheck.toISOString().slice(0,10) !== date) return false;
+  const sourceId = String(tx.walletId || "").trim();
   if (!sourceId || !walletIds.has(sourceId)) return false;
   if (tx.type === "transfer") {
     const targetId = String(tx.toWalletId || "");
     if (!targetId || targetId === sourceId || !walletIds.has(targetId)) return false;
-    if (aiFinite(tx.adminFee, 0) < 0) return false;
+    if (aiFinite(tx.adminFee, 0) < 0 || aiFinite(tx.adminFee, 0) > 999999999999999) return false;
   }
   return true;
 }
