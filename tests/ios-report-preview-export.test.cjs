@@ -42,8 +42,8 @@ test('PDF preview uses a single aligned container and fixed-layout tables', () =
   assert.match(reportHtml, /\.report-page table\{width:100%;max-width:100%;table-layout:fixed/);
   assert.match(reportHtml, /overflow-wrap:anywhere;word-break:break-word/);
   assert.match(reportHtml, /class="activity-table"/);
-  assert.match(reportHtml, /@media print\\{/);
-  assert.match(reportHtml, /\\.no-print\\{display:none !important\\}/);
+  assert.match(reportHtml, /@media print\{/);
+  assert.match(reportHtml, /\.no-print\{display:none !important\}/);
 });
 
 test('report export creates a valid multi-page PDF without changing report values', async () => {
@@ -117,7 +117,7 @@ test('PDF delivery supports iOS file sharing and a local download fallback', () 
     'async function _stage13ExportReportPdf(report){',
     'function _stage13CloseReportPreview(){'
   );
-  assert.match(delivery, /new Blob\(\[documentText\],\{type:'application\/pdf'\}\)/);
+  assert.match(delivery, /_stage13BuildPdfBlob\(report\)/);
   assert.match(delivery, /new File\(\[blob\],filename,\{type:'application\/pdf'/);
   assert.match(delivery, /shareNavigator\.canShare\(\{files:\[file\]\}\)/);
   assert.match(delivery, /shareNavigator\.share\(\{files:\[file\]/);
