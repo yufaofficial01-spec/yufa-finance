@@ -8947,10 +8947,269 @@
       const reportStartLabel=report.start?formatDateID(report.start):'—';
       const reportEndLabel=report.end?formatDateID(report.end):'—';
       const reportCreatedLabel=report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
-      const categoryRows=(m.topCategories||[]).map(c=>`<tr><td>${escapeHTML(c.category)}</td><td class="right">${escapeHTML(money(c.amount))}</td></tr>`).join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori.</td></tr>';
-      const suggestions=(report.suggestions||[]).map(x=>`<li>${escapeHTML(x)}</li>`).join('');
-      const transactionRows=(report.transactionSnapshot||[]).map(tx=>`<tr><td>${escapeHTML(tx.date?formatDateID(tx.date):'')}</td><td>${escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')}</td><td>${escapeHTML(tx.category||'')}</td><td>${escapeHTML(tx.description||'')}</td><td>${escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)}</td><td class="right">${escapeHTML(money(tx.amount))}</td><td class="right">${tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—'}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
-      return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YUFA Finance — ${escapeHTML(report.label)} ${escapeHTML(reportStartLabel)}–${escapeHTML(reportEndLabel)}</title><style>body{font:15px system-ui,-apple-system,sans-serif;color:#15202b;margin:32px auto;max-width:1000px;padding:0 18px}header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}h1{margin:0;color:#15803d}h2{margin-top:26px;font-size:18px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.card{border:1px solid #d1d5db;border-radius:12px;padding:14px}.label{font-size:12px;color:#64748b}.value{font-size:21px;font-weight:800;margin-top:5px}.positive{color:#15803d}.negative{color:#b91c1c}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.right{text-align:right;white-space:nowrap}li{margin:8px 0}.muted{color:#64748b;font-size:12px}@media print{body{margin:0;max-width:none}.noprint{display:none}tr{break-inside:avoid}}</style></head><body><header><h1>YUFA FINANCE</h1><div>Financial Review · ${escapeHTML(report.label)}</div><p>${escapeHTML(reportStartLabel)} — ${escapeHTML(reportEndLabel)}</p></header><div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">${escapeHTML(money(m.income))}</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">${escapeHTML(money(m.expense))}</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value ${m.net>=0?'positive':'negative'}">${escapeHTML(money(m.net))}</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">${m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%')}</div></div></div><h2>Ringkasan</h2><p>${escapeHTML(report.assessment||'')}</p><p class="muted">${m.transactionCount||0} transaksi · ${m.incomeCount||0} pemasukan · ${m.expenseCount||0} pengeluaran</p><h2>Kategori Pengeluaran Terbesar</h2><table><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>Rincian Seluruh Aktivitas Keuangan</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th><th class="right">Biaya admin</th></tr></thead><tbody>${transactionRows}</tbody></table>${report.comparison?`<h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: ${escapeHTML(money(report.comparison.income))} · Pengeluaran: ${escapeHTML(money(report.comparison.expense))} · Surplus: ${escapeHTML(money(report.comparison.net))}</p>`:'<h2>Perbandingan</h2><p>Rentang tanggal manual tidak dibandingkan dengan periode lain.</p>'}<h2>Rekomendasi</h2><ul>${suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>'}</ul><p class="muted">Dibuat otomatis oleh YUFA Finance pada ${escapeHTML(reportCreatedLabel)} · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p><button class="noprint" onclick="window.print()">Cetak / Simpan PDF</button></body></html>`;
+      const categoryRows=(m.topCategories||[]).map(c=>'<tr><td>'+escapeHTML(c.category)+'</td><td class="right">'+escapeHTML(money(c.amount))+'</td></tr>').join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori.</td></tr>';
+      const suggestions=(report.suggestions||[]).map(x=>'<li>'+escapeHTML(x)+'</li>').join('');
+      const transactionRows=(report.transactionSnapshot||[]).map(tx=>'<tr><td>'+escapeHTML(tx.date?formatDateID(tx.date):'')+'</td><td>'+escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')+'</td><td>'+escapeHTML(tx.category||'')+'</td><td>'+escapeHTML(tx.description||'')+'</td><td>'+escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)+'</td><td class="right">'+escapeHTML(money(tx.amount))+'</td><td class="right">'+(tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—')+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
+      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>YUFA Finance — '+escapeHTML(report.label)+' '+escapeHTML(reportStartLabel)+'–'+escapeHTML(reportEndLabel)+'</title><style>'+
+        '*{box-sizing:border-box}body.stage13-report-standalone{margin:0;background:#fff}.report-page{font:15px system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#15202b;background:#fff;width:100%;max-width:1000px;margin:0 auto;padding:28px 22px;box-sizing:border-box}.report-page>*{width:100%;max-width:100%;box-sizing:border-box}.report-page header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}.report-page h1{margin:0;color:#15803d;font-size:26px;line-height:1.2}.report-page h2{margin:24px 0 9px;font-size:18px;line-height:1.3}.report-page .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.report-page .card{min-width:0;border:1px solid #d1d5db;border-radius:12px;padding:14px}.report-page .label{font-size:12px;color:#64748b;overflow-wrap:anywhere}.report-page .value{font-size:21px;font-weight:800;margin-top:5px;overflow-wrap:anywhere;word-break:break-word}.report-page .positive{color:#15803d}.report-page .negative{color:#b91c1c}.report-page table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}.report-page td,.report-page th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}.report-page .right{text-align:right;white-space:normal;overflow-wrap:anywhere}.report-page .category-table th:first-child{width:70%}.report-page .category-table th:last-child{width:30%}.report-page .activity-table th:nth-child(1){width:8%}.report-page .activity-table th:nth-child(2){width:8%}.report-page .activity-table th:nth-child(3){width:12%}.report-page .activity-table th:nth-child(4){width:22%}.report-page .activity-table th:nth-child(5){width:16%}.report-page .activity-table th:nth-child(6){width:17%}.report-page .activity-table th:nth-child(7){width:17%}.report-page li{margin:8px 0;overflow-wrap:anywhere;word-break:break-word}.report-page .muted{color:#64748b;font-size:12px;overflow-wrap:anywhere}.report-page footer{margin-top:22px;border-top:1px solid #e5e7eb;padding-top:12px}@media(max-width:600px){.report-page{padding:18px 14px}.report-page .grid{gap:8px}.report-page .card{padding:10px}.report-page .value{font-size:17px}.report-page table{font-size:9px}.report-page td,.report-page th{padding:5px 3px}.report-page h2{font-size:16px}}@page{size:A4 portrait;margin:10mm}@media print{body.stage13-report-standalone{margin:0}.report-page{width:100%;max-width:none;margin:0;padding:0}.no-print{display:none !important}.report-page tr{break-inside:avoid}}'+
+        '</style></head><body class="stage13-report-standalone"><main class="report-page"><header><h1>YUFA FINANCE</h1><div>Financial Review · '+escapeHTML(report.label)+'</div><p>'+escapeHTML(reportStartLabel)+' — '+escapeHTML(reportEndLabel)+'</p></header>'+
+        '<div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">'+escapeHTML(money(m.income))+'</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">'+escapeHTML(money(m.expense))+'</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value '+(m.net>=0?'positive':'negative')+'">'+escapeHTML(money(m.net))+'</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">'+(m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%'))+'</div></div></div>'+
+        '<h2>Ringkasan</h2><p>'+escapeHTML(report.assessment||'')+'</p><p class="muted">'+(m.transactionCount||0)+' transaksi · '+(m.incomeCount||0)+' pemasukan · '+(m.expenseCount||0)+' pengeluaran</p>'+
+        '<h2>Kategori Pengeluaran Terbesar</h2><table class="category-table"><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>'+categoryRows+'</tbody></table>'+
+        '<h2>Rincian Seluruh Aktivitas Keuangan</h2><table class="activity-table"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Deskripsi</th><th>Dompet</th><th class="right">Nominal</th><th class="right">Biaya admin</th></tr></thead><tbody>'+transactionRows+'</tbody></table>'+
+        (report.comparison?'<h2>Perbandingan Periode Sebelumnya</h2><p>Pemasukan: '+escapeHTML(money(report.comparison.income))+' · Pengeluaran: '+escapeHTML(money(report.comparison.expense))+' · Surplus: '+escapeHTML(money(report.comparison.net))+'</p>':'<h2>Perbandingan Periode Sebelumnya</h2><p>Rentang tanggal manual tidak dibandingkan dengan periode lain.</p>')+
+        '<h2>Rekomendasi</h2><ul>'+ (suggestions||'<li>Terus catat transaksi untuk evaluasi berikutnya.</li>')+'</ul><footer><p class="muted">Dibuat otomatis oleh YUFA Finance pada '+escapeHTML(reportCreatedLabel)+' · Laporan ini bersifat informatif, bukan nasihat keuangan profesional.</p></footer></main></body></html>';
+    }
+    function _stage13BuildPdfBlob(report){
+      const pageWidth=595.28,pageHeight=841.89,margin=40,contentWidth=pageWidth-margin*2;
+      const pages=[];let commands=[],y=42;
+      const safe=value=>String(value===null||value===undefined?'':value).replace(/\r\n?/g,' ').replace(/\n/g,' ').replace(/\u00a0/g,' ').replace(/\u2192/g,' -> ').replace(/[\u2013\u2014\u2212]/g,'-').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim();
+      const escapePdf=value=>safe(value).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+      const money=value=>safe(formatRupiah(Number(value||0)));
+      const rgb={ink:'0.08 0.13 0.20',muted:'0.38 0.43 0.50',green:'0.08 0.48 0.29',red:'0.70 0.12 0.15',pale:'0.94 0.97 0.95',border:'0.82 0.85 0.88',white:'1 1 1'};
+      function addText(value,x,top,size,bold,color){
+        const baseline=pageHeight-top-size;
+        commands.push('q '+(color||rgb.ink)+' rg BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+baseline.toFixed(2)+' Tm ('+escapePdf(value)+') Tj ET Q');
+      }
+      function addLine(x1,top,x2,color,width){
+        const py=pageHeight-top;
+        commands.push('q '+(color||rgb.border)+' RG '+(width||0.7)+' w '+x1.toFixed(2)+' '+py.toFixed(2)+' m '+x2.toFixed(2)+' '+py.toFixed(2)+' l S Q');
+      }
+      function addRect(x,top,width,height,fill,stroke){
+        const bottom=pageHeight-top-height;
+        if(fill)commands.push('q '+fill+' rg '+x.toFixed(2)+' '+bottom.toFixed(2)+' '+width.toFixed(2)+' '+height.toFixed(2)+' re f Q');
+        if(stroke)commands.push('q '+stroke+' RG 0.7 w '+x.toFixed(2)+' '+bottom.toFixed(2)+' '+width.toFixed(2)+' '+height.toFixed(2)+' re S Q');
+      }
+      function wrap(value,maxChars){
+        const source=safe(value);if(!source)return [''];
+        const words=source.split(' '),lines=[];let line='';
+        words.forEach(word=>{
+          if(word.length>maxChars){
+            if(line){lines.push(line);line='';}
+            for(let i=0;i<word.length;i+=maxChars)lines.push(word.slice(i,i+maxChars));
+            return;
+          }
+          const next=line?line+' '+word:word;
+          if(next.length>maxChars){lines.push(line);line=word;}else line=next;
+        });
+        if(line)lines.push(line);
+        return lines.length?lines:[''];
+      }
+      function drawWrapped(value,x,top,maxWidth,size,bold,color){
+        const maxChars=Math.max(5,Math.floor(maxWidth/(size*0.52)));
+        const lines=wrap(value,maxChars),lineHeight=size+3;
+        lines.forEach((line,index)=>addText(line,x,top+index*lineHeight,size,bold,color));
+        return lines.length*lineHeight;
+      }
+      function newPage(){
+        if(commands.length)pages.push(commands.join('\n'));
+        commands=[];y=42;
+        addText('YUFA FINANCE',margin,y,10,true,rgb.green);
+        addText('Financial Review - lanjutan',margin+120,y,9,false,rgb.muted);
+        addLine(margin,y+17,pageWidth-margin,rgb.green,1.2);
+        y+=30;
+      }
+      function ensureSpace(height){
+        if(y+height>pageHeight-margin-12)newPage();
+      }
+      function drawSection(title){
+        ensureSpace(34);
+        addText(title,margin,y,12,true,rgb.ink);
+        addLine(margin,y+18,pageWidth-margin,rgb.border,0.6);
+        y+=27;
+      }
+      function drawTable(headers,rows,widths,fontSize){
+        const fs=fontSize||8,rowLeading=fs+2;
+        const drawHeader=()=>{
+          addRect(margin,y,contentWidth,22,rgb.pale,rgb.border);
+          let x=margin;
+          headers.forEach((label,index)=>{
+            drawWrapped(label,x+4,y+6,widths[index]-8,fs,true,rgb.ink);
+            x+=widths[index];
+          });
+          y+=22;
+        };
+        drawHeader();
+        rows.forEach(row=>{
+          const cells=row.map((cell,index)=>wrap(cell,Math.max(5,Math.floor((widths[index]-8)/(fs*0.52)))));
+          const lineCount=Math.max(1,...cells.map(lines=>lines.length));
+          const height=Math.max(22,lineCount*rowLeading+8);
+          if(y+height>pageHeight-margin-12){newPage();drawHeader();}
+          let x=margin;
+          cells.forEach((lines,index)=>{
+            lines.forEach((line,lineIndex)=>addText(line,x+4,y+5+lineIndex*rowLeading,fs,false,rgb.ink));
+            x+=widths[index];
+          });
+          addLine(margin,y+height,pageWidth-margin,rgb.border,0.45);
+          y+=height;
+        });
+        y+=12;
+      }
+      const metrics=report.metrics||{};
+      const startLabel=report.start?formatDateID(report.start):'-';
+      const endLabel=report.end?formatDateID(report.end):'-';
+      addText('YUFA FINANCE',margin+155,y,16,true,rgb.green);
+      y+=24;
+      addText('Financial Review - '+safe(report.label),margin,y,11,true,rgb.ink);
+      y+=17;
+      addText(safe(startLabel)+' - '+safe(endLabel),margin,y,9,false,rgb.muted);
+      addLine(margin,y+15,pageWidth-margin,rgb.green,1.4);
+      y+=29;
+      const cardGap=10,cardWidth=(contentWidth-cardGap)/2,cardHeight=53;
+      const cards=[
+        ['Total Pemasukan',money(metrics.income),rgb.green],
+        ['Total Pengeluaran',money(metrics.expense),rgb.red],
+        ['Surplus / Defisit',money(metrics.net),Number(metrics.net||0)>=0?rgb.green:rgb.red],
+        ['Saving Rate',metrics.savingsRate===null||metrics.savingsRate===undefined?'-':(Number(metrics.savingsRate)*100).toFixed(1)+'%',rgb.ink]
+      ];
+      cards.forEach((card,index)=>{
+        const col=index%2,row=Math.floor(index/2),x=margin+col*(cardWidth+cardGap),top=y+row*(cardHeight+8);
+        addRect(x,top,cardWidth,cardHeight,'0.97 0.98 0.97',rgb.border);
+        addText(card[0],x+10,top+9,8,false,rgb.muted);
+        addText(card[1],x+10,top+25,12,true,card[2]);
+      });
+      y+=cardHeight*2+24;
+      drawSection('Ringkasan');
+      const assessmentHeight=drawWrapped(report.assessment||'-',margin,y,contentWidth,9,false,rgb.ink);
+      y+=assessmentHeight+5;
+      addText(String(metrics.transactionCount||0)+' transaksi - '+String(metrics.incomeCount||0)+' pemasukan - '+String(metrics.expenseCount||0)+' pengeluaran',margin,y,8,false,rgb.muted);
+      y+=22;
+      drawSection('Kategori Pengeluaran Terbesar');
+      const categories=(metrics.topCategories||[]).map(item=>[item.category||'',money(item.amount)]);
+      if(!categories.length)categories.push(['Belum ada pengeluaran kategori','-']);
+      drawTable(['Kategori','Jumlah'],categories,[contentWidth*0.70,contentWidth*0.30],8);
+      drawSection('Rincian Seluruh Aktivitas Keuangan');
+      const transactions=Array.isArray(report.transactionSnapshot)?report.transactionSnapshot:[];
+      const transactionRows=transactions.map(tx=>[
+        tx.date?formatDateID(tx.date):'',
+        tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer',
+        tx.category||'',
+        tx.description||'',
+        tx.type==='transfer'?(String(tx.walletName||'')+' -> '+String(tx.toWalletName||'')):(tx.walletName||''),
+        money(tx.amount),
+        tx.type==='transfer'&&Number(tx.adminFee||0)>0?money(tx.adminFee):'-'
+      ]);
+      if(!transactionRows.length)transactionRows.push(['-','-','-','Belum ada transaksi pada periode ini','-','-','-']);
+      const widths=[0.08,0.08,0.12,0.22,0.16,0.17,0.17].map(ratio=>contentWidth*ratio);
+      drawTable(['Tanggal','Jenis','Kategori','Deskripsi','Dompet','Nominal','Biaya admin'],transactionRows,widths,7);
+      drawSection('Perbandingan Periode Sebelumnya');
+      if(report.comparison){
+        const comparison='Pemasukan: '+money(report.comparison.income)+' - Pengeluaran: '+money(report.comparison.expense)+' - Surplus: '+money(report.comparison.net);
+        y+=drawWrapped(comparison,margin,y,contentWidth,9,false,rgb.ink)+12;
+      }else{
+        y+=drawWrapped('Rentang tanggal manual tidak dibandingkan dengan periode lain.',margin,y,contentWidth,9,false,rgb.ink)+12;
+      }
+      drawSection('Rekomendasi');
+      const suggestions=Array.isArray(report.suggestions)&&report.suggestions.length?report.suggestions:['Terus catat transaksi untuk evaluasi berikutnya.'];
+      suggestions.forEach(suggestion=>{
+        const h=drawWrapped('- '+suggestion,margin+4,y,contentWidth-8,9,false,rgb.ink);
+        y+=h+5;
+      });
+      ensureSpace(38);
+      addLine(margin,y+3,pageWidth-margin,rgb.border,0.6);
+      y+=12;
+      addText('Dibuat otomatis oleh YUFA Finance pada '+safe(report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'-'),margin,y,7,false,rgb.muted);
+      y+=11;
+      drawWrapped('Laporan ini bersifat informatif, bukan nasihat keuangan profesional.',margin,y,contentWidth,7,false,rgb.muted);
+      if(commands.length)pages.push(commands.join('\n'));
+      const pageRefs=pages.map((page,index)=>5+index*2+' 0 R').join(' ');
+      const objects=[];
+      objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
+      objects[2]='<< /Type /Pages /Kids ['+pageRefs+'] /Count '+pages.length+' >>';
+      objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+      objects[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+      pages.forEach((page,index)=>{
+        const pageObject=5+index*2,contentObject=pageObject+1;
+        objects[pageObject]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageWidth+' '+pageHeight+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+contentObject+' 0 R >>';
+        objects[contentObject]='<< /Length '+page.length+' >>\nstream\n'+page+'\nendstream';
+      });
+      let documentText='%PDF-1.4\n%YUFA-Finance\n';
+      const offsets=[0];
+      for(let objectNumber=1;objectNumber<objects.length;objectNumber++){
+        offsets[objectNumber]=documentText.length;
+        documentText+=objectNumber+' 0 obj\n'+objects[objectNumber]+'\nendobj\n';
+      }
+      const xrefOffset=documentText.length;
+      documentText+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+      for(let objectNumber=1;objectNumber<objects.length;objectNumber++)documentText+=String(offsets[objectNumber]).padStart(10,'0')+' 00000 n \n';
+      documentText+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF';
+      return new Blob([documentText],{type:'application/pdf'});
+    }
+    async function _stage13ExportReportPdf(report){
+      try{
+        const blob=_stage13BuildPdfBlob(report);
+        const safePart=value=>String(value||'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'');
+        const filename='YUFA_'+safePart(report.type||'laporan')+'_'+safePart(report.start)+'_'+safePart(report.end)+'.pdf';
+        const shareNavigator=window.navigator;
+        if(typeof window.File==='function'&&typeof shareNavigator.share==='function'){
+          const file=new File([blob],filename,{type:'application/pdf',lastModified:Date.now()});
+          let canShare=true;
+          try{if(typeof shareNavigator.canShare==='function')canShare=shareNavigator.canShare({files:[file]});}catch(_){canShare=false;}
+          if(canShare){
+            try{
+              await shareNavigator.share({files:[file],title:'Laporan Keuangan YUFA Finance'});
+              showToast('Lembar berbagi terbuka. Pilih “Simpan ke File” untuk menyimpan PDF.','success');
+              return;
+            }catch(shareError){
+              if(shareError&&shareError.name==='AbortError'){
+                showToast('Ekspor dibatalkan. Pratinjau tetap terbuka.','info');
+                return;
+              }
+            }
+          }
+        }
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement('a');
+        link.href=url;link.download=filename;link.rel='noopener';link.style.position='fixed';link.style.left='-10000px';
+        document.body.appendChild(link);link.click();link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+        showToast('Berkas PDF dibuat. Periksa Unduhan atau buka berkas lalu pilih Bagikan → Simpan ke File.','success');
+      }catch(error){
+        showToast('PDF gagal dibuat: '+String(error&&error.message||error),'error');
+      }
+    }
+    function _stage13CloseReportPreview(){
+      const layer=document.getElementById('stage13-report-preview-layer');if(!layer)return;
+      if(layer.__stage13KeyHandler)document.removeEventListener('keydown',layer.__stage13KeyHandler);
+      const previousFocus=layer.__stage13PreviousFocus;
+      layer.remove();
+      document.body.classList.remove('stage13-report-print-active');
+      if(previousFocus&&document.contains(previousFocus)&&typeof previousFocus.focus==='function'){
+        try{previousFocus.focus({preventScroll:true});}catch(_){previousFocus.focus();}
+      }
+    }
+    function _stage13OpenReportPreview(report,trigger){
+      _stage13CloseReportPreview();
+      const parsed=new DOMParser().parseFromString(_stage13ReportHtml(report),'text/html');
+      const layer=document.createElement('div');
+      layer.id='stage13-report-preview-layer';
+      layer.className='stage13-report-preview-layer';
+      layer.setAttribute('role','dialog');
+      layer.setAttribute('aria-modal','true');
+      layer.setAttribute('aria-label','Pratinjau laporan keuangan');
+      layer.__stage13PreviousFocus=trigger||document.activeElement;
+      const style=document.createElement('style');
+      style.textContent=(parsed.head.querySelector('style')?.textContent||'')+
+        '.stage13-report-preview-layer{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#0b1628;color:#fff;isolation:isolate}.stage13-report-preview-toolbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:#0b2340;border-bottom:1px solid #31506c}.stage13-report-preview-toolbar button{min-height:44px;padding:10px 14px;border:1px solid #52708b;border-radius:11px;font:600 14px system-ui,-apple-system,sans-serif;white-space:nowrap;touch-action:manipulation}.stage13-report-preview-toolbar [data-stage13-preview-close]{background:#193554;color:#fff}.stage13-report-preview-toolbar [data-stage13-preview-save]{background:#087a4b;border-color:#159765;color:#fff}.stage13-report-preview-caption{min-width:0;flex:1;text-align:center;font:700 12px system-ui,-apple-system,sans-serif;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stage13-report-preview-viewport{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff;color:#15202b}.stage13-report-preview-content{width:100%;min-width:0;margin:0 auto}@media print{.no-print{display:none !important}body.stage13-report-print-active>*:not(#stage13-report-preview-layer){display:none !important}#stage13-report-preview-layer{position:static !important;display:block !important;width:100% !important;height:auto !important;overflow:visible !important;background:#fff !important;color:#15202b !important}#stage13-report-preview-layer .stage13-report-preview-viewport{height:auto !important;max-height:none !important;overflow:visible !important}#stage13-report-preview-layer .report-page{max-width:none;width:100%;margin:0;padding:0}}';
+      const toolbar=document.createElement('div');
+      toolbar.className='stage13-report-preview-toolbar no-print';
+      toolbar.innerHTML='<button type="button" data-stage13-preview-close aria-label="Kembali ke halaman Laporan">‹ Kembali</button><div class="stage13-report-preview-caption">Pratinjau Laporan</div><button type="button" data-stage13-preview-save> Cetak / Simpan PDF </button>';
+      const viewport=document.createElement('div');
+      viewport.className='stage13-report-preview-viewport';
+      viewport.setAttribute('tabindex','0');
+      const content=document.createElement('div');
+      content.className='stage13-report-preview-content';
+      content.innerHTML=parsed.body.innerHTML;
+      viewport.appendChild(content);
+      layer.appendChild(style);layer.appendChild(toolbar);layer.appendChild(viewport);
+      document.body.appendChild(layer);
+      const closeButton=toolbar.querySelector('[data-stage13-preview-close]');
+      const saveButton=toolbar.querySelector('[data-stage13-preview-save]');
+      closeButton?.addEventListener('click',_stage13CloseReportPreview);
+      saveButton?.addEventListener('click',()=>{_stage13ExportReportPdf(report);});
+      layer.__stage13KeyHandler=event=>{if(event.key==='Escape')_stage13CloseReportPreview();};
+      document.addEventListener('keydown',layer.__stage13KeyHandler);
+      try{closeButton?.focus({preventScroll:true});}catch(_){}
     }
     function _stage13ReportCsv(report){
       const cols=['id','date','type','amount','adminFee','category','walletName','toWalletName','description','status'];const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>cols.map(k=>tx[k]??''))];return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
@@ -8973,12 +9232,12 @@
         if(pdfButton)pdfButton.disabled=false;if(csvButton)csvButton.disabled=false;
         if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
       });
-      pdfButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const win=window.open('','_blank');if(!win){showToast('Popup diblokir. Izinkan popup untuk mencetak laporan.','error');return;}win.document.open();win.document.write(_stage13ReportHtml(_stage13CustomRangeReport));win.document.close();});
+      pdfButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;_stage13OpenReportPreview(_stage13CustomRangeReport,pdfButton);});
       csvButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const report=_stage13CustomRangeReport;const out=_stage13Download('YUFA_Rentang_'+report.start+'_'+report.end+'.csv',_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');});
       const generated=_stage13GenerateMissingReports();const reports=generated.reports;
       const labelType={weekly:'Mingguan',monthly:'Bulanan',yearly:'Tahunan'};
       container.innerHTML=`<div class="space-y-2">${reports.length?reports.map(r=>`<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(formatRupiah(r.metrics.income))} · Pengeluaran ${escapeHTML(formatRupiah(r.metrics.expense))} · ${r.metrics.transactionCount} transaksi</p></div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`;
-      container.querySelectorAll('.stage13-report-print').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;const win=window.open('','_blank');if(!win){showToast('Popup diblokir. Izinkan popup untuk melihat laporan.','error');return;}win.document.open();win.document.write(_stage13ReportHtml(report));win.document.close();}));
+      container.querySelectorAll('.stage13-report-print').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;_stage13OpenReportPreview(report,btn);}));
       container.querySelectorAll('.stage13-report-csv').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;const out=_stage13Download(`YUFA_${report.type}_${report.start}_${report.end}.csv`,_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');}));
       const status=document.getElementById('stage13-report-status');if(status)status.textContent=!generated.storageOk?'Penyimpanan arsip laporan gagal (ruang penyimpanan penuh atau diblokir).':generated.added.length?`${generated.added.length} laporan periode selesai dibuat otomatis.`:generated.updated?'Data arsip laporan disegarkan dari seluruh transaksi terbaru.':'Laporan periode terkini sudah sesuai dengan data transaksi.';
     }
