@@ -464,6 +464,38 @@ async function main() {
     if (await transactionRows.count() !== 1) throw new Error('Yesterday date range should isolate the first E2E purchase.');
     console.log('PASS transaction E2E: inclusive date range combines with asset-wallet filters');
 
+    // Exercise the ordinary transaction CRUD flow on the isolated local state.
+    await page.locator('#wb7-reset-filters').click();
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('expense');
+    await page.locator('#wb7-amount').fill('25000');
+    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E generic CRUD');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    let genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD'});
+    await genericRow.waitFor({state:'visible',timeout:10000});
+    if (!(await genericRow.innerText()).includes('Rp25.000')) {
+      throw new Error('Generic transaction create did not render the saved expense.');
+    }
+
+    await genericRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-amount').fill('30000');
+    await page.locator('#wb7-note').fill('E2E generic CRUD edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'));
+    genericRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E generic CRUD edited'});
+    await genericRow.waitFor({state:'visible',timeout:10000});
+    if (!(await genericRow.innerText()).includes('Rp30.000')) {
+      throw new Error('Generic transaction edit did not update the amount and note.');
+    }
+
+    await genericRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() => !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E generic CRUD edited'));
+    console.log('PASS transaction CRUD E2E: create, edit, delete, and confirmation flow');
+
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
     console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
