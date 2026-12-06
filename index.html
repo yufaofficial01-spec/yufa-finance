@@ -8605,7 +8605,10 @@
         ).join('\n') : 'Belum ada aset investasi emas atau perak yang tercatat.';
       }
       if (/transaksi|riwayat|histori|catatan/.test(q)) {
-        const rows = getTransactionOverview(state).slice(0,8);
+        const rows = getTransactionOverview(state).filter(tx => {
+          const txDate = _engineDateString(tx.date);
+          return Boolean(txDate && txDate <= getTodayDateString());
+        }).slice(0,8);
         return rows.length ? 'Transaksi terbaru:\n' + rows.map(tx =>
           '- ' + tx.date + ' · ' + tx.type + ' · ' + money(tx.amount) + ' · ' + (tx.note || tx.category || 'Tanpa catatan')
         ).join('\n') : 'Belum ada transaksi yang tercatat.';
