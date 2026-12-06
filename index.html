@@ -8359,6 +8359,7 @@
     let _smartPasteDraftUserId = null;
     let _smartFinanceChat = [];
     let _smartFinanceChatUserId = null;
+    let _smartFinanceSessionCheck = false;
     let _smartFinanceBusy = false;
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
@@ -8716,6 +8717,31 @@
 
     function renderSmartPastePanel() {
       const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      if (!_smartFinanceBusy && !_smartFinanceParsing && !_smartFinanceSessionCheck &&
+          window.YufaSupabaseCloudAdapter && typeof window.YufaSupabaseCloudAdapter.currentSession === 'function') {
+        _smartFinanceSessionCheck = true;
+        window.YufaSupabaseCloudAdapter.currentSession().then(session => {
+          const currentUserId = session?.user?.id || null;
+          const chatChanged = _smartFinanceChatUserId !== currentUserId;
+          const draftChanged = _smartPasteDrafts.length > 0 && _smartPasteDraftUserId !== currentUserId;
+          let shouldRender = false;
+          if (chatChanged) {
+            shouldRender = _smartFinanceChat.length > 0 || _smartPasteDrafts.length > 0;
+            _smartFinanceChat = [];
+            _smartFinanceError = '';
+            _smartPasteDrafts = [];
+            _smartPasteInput = '';
+            _smartPasteDraftUserId = null;
+            _smartFinanceChatUserId = currentUserId;
+          } else if (draftChanged) {
+            _smartPasteDrafts = [];
+            _smartPasteInput = '';
+            _smartPasteDraftUserId = currentUserId;
+            shouldRender = true;
+          }
+          if (shouldRender) renderSmartPastePanel();
+        }).catch(() => {}).finally(() => { _smartFinanceSessionCheck = false; });
+      }
       const rows=_smartPasteDrafts.map((d,i)=>{
         const errors=validateSmartPasteDraft(d);
         const status=errors.length?'Tidak valid':d.warnings.length||d.duplicate?'Perlu diperiksa':'Valid';
