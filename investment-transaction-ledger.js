@@ -40,8 +40,11 @@
       buyPricePerGram: finite(wallet.investmentBuyPricePerGram)
     };
     let grams = Math.max(0, finite(opening.grams));
-    let costBasis = grams * Math.max(0, finite(opening.buyPricePerGram));
+    const openingPrice = Math.max(0, finite(opening.buyPricePerGram));
+    let costBasisKnown = grams <= EPSILON || openingPrice > 0;
+    let costBasis = costBasisKnown ? grams * openingPrice : null;
     let realizedProfitLoss = 0;
+    let realizedProfitLossKnown = true;
     const audits = [];
     const rows = (Array.isArray(transactions) ? transactions : [])
       .filter(tx => isValidAssetTransaction(tx) && transactionWalletId(tx) === String(wallet.id))
@@ -64,16 +67,28 @@
         continue;
       }
       if (isBuy) {
-        const nextGrams = grams + weight;
-        costBasis = nextGrams > EPSILON
-          ? (costBasis + weight * price) / nextGrams * nextGrams
-          : 0;
-        grams = nextGrams;
+        grams += weight;
+        if (costBasisKnown) costBasis += weight * price;
         audits.push({ transactionId:tx.id, valid:true, action:'buy', gramsDelta:weight,
-          pricePerGram:price, realizedProfitLoss:0, realizedProfitLossPercent:null });
+          pricePerGram:price, realizedProfitLoss:0, realizedProfitLossPercent:null,
+          costBasisKnown });
       } else {
         if (weight > grams + EPSILON) {
           audits.push({ transactionId:tx.id, valid:false, reason:'insufficient-grams', availableGrams:grams });
+          continue;
+        }
+        if (!costBasisKnown) {
+          grams = Math.max(0, grams - weight);
+          realizedProfitLossKnown = false;
+          audits.push({ transactionId:tx.id, valid:true, action:'sell', gramsDelta:-weight,
+            pricePerGram:price, averageCostPerGram:null, realizedProfitLoss:null,
+            realizedProfitLossPercent:null, costBasisKnown:false,
+            note:'Modal awal tidak diketahui; realized P/L tidak dapat dihitung tanpa mengarang basis biaya.' });
+          if (grams <= EPSILON) {
+            grams = 0;
+            costBasis = 0;
+            costBasisKnown = true;
+          }
           continue;
         }
         const averageCost = grams > EPSILON ? costBasis / grams : 0;
@@ -82,16 +97,19 @@
         grams = Math.max(0, grams - weight);
         costBasis = Math.max(0, costBasis - averageCost * weight);
         realizedProfitLoss += pnl;
+        if (grams <= EPSILON) { grams = 0; costBasis = 0; }
         audits.push({ transactionId:tx.id, valid:true, action:'sell', gramsDelta:-weight,
           pricePerGram:price, averageCostPerGram:averageCost, realizedProfitLoss:pnl,
-          realizedProfitLossPercent:Number.isFinite(pnlPercent) ? pnlPercent : null });
+          realizedProfitLossPercent:Number.isFinite(pnlPercent) ? pnlPercent : null,
+          costBasisKnown:true });
       }
     }
     return {
       walletId:String(wallet.id), metal, grams:round(grams),
-      averageBuyPricePerGram:grams > EPSILON ? round(costBasis / grams) : 0,
-      remainingCostBasis:round(costBasis), realizedProfitLoss:round(realizedProfitLoss),
-      audits
+      averageBuyPricePerGram:costBasisKnown && grams > EPSILON ? round(costBasis / grams) : (costBasisKnown ? 0 : null),
+      remainingCostBasis:costBasisKnown ? round(costBasis) : null,
+      realizedProfitLoss:realizedProfitLossKnown ? round(realizedProfitLoss) : null,
+      realizedProfitLossKnown, costBasisKnown, audits
     };
   }
 
