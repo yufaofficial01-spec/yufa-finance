@@ -211,6 +211,36 @@
       return result.data && result.data.session ? result.data.session : null;
     }
 
+    // Explicit refresh for the locked-screen recovery action. Supabase persists
+    // the rotated token pair before this resolves; the caller then repeats device
+    // registration and cloud hydration with this fresh session.
+    async function refreshCurrentSession(expectedUserId) {
+      if (!client.auth || typeof client.auth.refreshSession !== 'function') {
+        throw cloudError('AUTH_SESSION_REFRESH_UNAVAILABLE', 'Auth provider does not support token refresh.');
+      }
+      let refreshed;
+      try {
+        refreshed = await client.auth.refreshSession();
+      } catch (error) {
+        throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi akun tidak dapat diperbarui. Silakan masuk kembali.', error);
+      }
+      const session = refreshed && refreshed.data && refreshed.data.session;
+      if (refreshed && refreshed.error || !session || !session.user || !session.user.id) {
+        throw cloudError('AUTH_SESSION_REFRESH_FAILED', 'Sesi akun tidak dapat diperbarui. Silakan masuk kembali.',
+          refreshed && refreshed.error || null);
+      }
+      if (expectedUserId && session.user.id !== expectedUserId) {
+        throw cloudError('AUTH_SESSION_USER_MISMATCH', 'Sesi yang diperbarui tidak cocok dengan akun aktif.');
+      }
+      // Confirm that the refreshed session is present in the SDK's persisted
+      // session store before the next PostgREST/RPC request is issued.
+      const persisted = await currentSession();
+      if (!persisted || !persisted.user || persisted.user.id !== session.user.id) {
+        throw cloudError('AUTH_SESSION_PERSISTENCE_FAILED', 'Token baru belum tersedia pada penyimpanan sesi perangkat.');
+      }
+      return session;
+    }
+
     async function signUp(input) {
       input = input || {};
       if (!input.email || !input.password) throw cloudError('MISSING_CREDENTIALS', 'Email and password are required.');
@@ -794,7 +824,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

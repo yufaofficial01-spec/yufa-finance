@@ -387,11 +387,15 @@ async function main() {
     await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
 
     const investmentDates = await page.evaluate(() => {
-      const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'})
-        .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
-      const today = parts.year + '-' + parts.month + '-' + parts.day;
-      const yesterday = new Date(Date.UTC(Number(parts.year), Number(parts.month)-1, Number(parts.day)-1)).toISOString().slice(0,10);
-      return {today, yesterday};
+      // The app's getTodayDateString() uses the browser's local calendar date.
+      // Match that exact clock for E2E trades; forcing Asia/Jakarta while the
+      // CI browser runs in UTC can make today's transactions look future-dated.
+      const pad = value => String(value).padStart(2, '0');
+      const now = new Date();
+      const today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+      const previous = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const yesterday = previous.getFullYear() + '-' + pad(previous.getMonth() + 1) + '-' + pad(previous.getDate());
+      return { today, yesterday };
     });
     const saveInvestmentTrade = async ({ action, grams, price, note, total, fee = 0, date }) => {
       await page.locator('[data-investment-trade][data-action="' + action + '"]').first().click();
@@ -702,6 +706,200 @@ async function main() {
       throw new Error('Deleting the edited income must restore the original balances of both wallets: ' + JSON.stringify(changedBalances));
     }
     console.log('PASS transaction E2E: change type, switch wallet, edit without duplicates, and delete replay');
+
+    // Verify the four Home-card accordions in a real Chromium DOM.
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    for (const key of ['health', 'bills', 'wallets', 'recent-transactions']) {
+      const controls = page.locator('#app-main [data-dashboard-collapse="' + key + '"]');
+      const panel = page.locator('#app-main [data-dashboard-body="' + key + '"]');
+      if (await controls.count() !== 2) throw new Error('Expected header and chevron controls for dashboard card ' + key);
+      if (!await panel.evaluate(element => element.classList.contains('is-collapsed'))) {
+        throw new Error('Dashboard card must start minimized: ' + key);
+      }
+      await controls.nth(0).click();
+      await page.waitForFunction(key => {
+        const panel = document.querySelector('#app-main [data-dashboard-body="' + key + '"]');
+        return panel && !panel.classList.contains('is-collapsed') &&
+          document.querySelectorAll('#app-main [data-dashboard-collapse="' + key + '"][aria-expanded="true"]').length === 2;
+      }, key, { timeout: 5000 });
+      await controls.nth(1).click();
+      await page.waitForFunction(key => {
+        const panel = document.querySelector('#app-main [data-dashboard-body="' + key + '"]');
+        return panel && panel.classList.contains('is-collapsed') &&
+          document.querySelectorAll('#app-main [data-dashboard-collapse="' + key + '"][aria-expanded="false"]').length === 2;
+      }, key, { timeout: 5000 });
+    }
+    console.log('PASS dashboard accordions: all four cards minimize and maximize with synchronized controls');
+
+    // Kelola / Lihat semua must navigate without toggling a neighboring accordion.
+    await page.locator('#app-main [data-dashboard-nav="bills"]').click();
+    await page.waitForSelector('#stage10-add-bill', { timeout: 10000 });
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.locator('#app-main [data-dashboard-nav="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management', { timeout: 10000 });
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.locator('#app-main [data-dashboard-nav="transactions"]').click();
+    await page.waitForSelector('#wb7-transaction-management', { timeout: 10000 });
+    console.log('PASS dashboard actions: Kelola and Lihat semua open their destination pages');
+
+    const assertAllScrollersAtTop = async label => {
+      await page.waitForFunction(() => {
+        const root = document.documentElement;
+        const body = document.body;
+        const app = document.getElementById('app-root');
+        const nested = app ? Array.from(app.querySelectorAll('*')).filter(el =>
+          el.scrollHeight > el.clientHeight + 1 || el.scrollTop > 0
+        ) : [];
+        return window.scrollY <= 1 && root.scrollTop <= 1 && body.scrollTop <= 1 &&
+          nested.every(el => el.scrollTop <= 1);
+      }, undefined, { timeout: 5000 }).catch(error => {
+        throw new Error('Scroll-to-top failed after ' + label + ': ' + error.message);
+      });
+    };
+    const primeScrollOffsets = async () => page.evaluate(() => {
+      const app = document.getElementById('app-root');
+      const nested = app ? Array.from(app.querySelectorAll('*')).filter(el =>
+        el.scrollHeight > el.clientHeight + 1
+      ) : [];
+      nested.forEach(el => { el.scrollTop = Math.min(240, el.scrollHeight - el.clientHeight); });
+      document.documentElement.scrollTop = 240;
+      document.body.scrollTop = 240;
+      window.scrollTo(0, 240);
+      return { nested: nested.length, y: window.scrollY };
+    });
+
+    // This isolated browser fixture intentionally has no real account session.
+    // Capture its initial auth-gate state and assert that soft refresh does not
+    // change it; a separate authenticated recovery test covers actual login.
+    const initialAuthGateState = await page.evaluate(() => {
+      const gate = document.getElementById('yufa-login-layer');
+      const shell = document.getElementById('app-shell');
+      return {
+        gateDisplay: gate ? getComputedStyle(gate).display : null,
+        gateHidden: gate?.classList.contains('hidden') ?? null,
+        gateAriaHidden: gate?.getAttribute('aria-hidden') ?? null,
+        shellHidden: shell?.classList.contains('hidden') ?? null
+      };
+    });
+
+    // Re-tapping every active primary tab is a soft refresh and must clear
+    // document and nested scroll offsets without changing the auth-gate state.
+    for (const route of ['dashboard', 'transactions', 'menu', 'analysis', 'settings']) {
+      const tab = page.locator('#app-bottom-nav [data-nav-page="' + route + '"]');
+      await tab.click();
+      await primeScrollOffsets();
+      await tab.click();
+      await assertAllScrollersAtTop('re-tapping the active ' + route + ' tab');
+      const authGateState = await page.evaluate(() => {
+        const gate = document.getElementById('yufa-login-layer');
+        const shell = document.getElementById('app-shell');
+        return {
+          gateDisplay: gate ? getComputedStyle(gate).display : null,
+          gateHidden: gate?.classList.contains('hidden') ?? null,
+          gateAriaHidden: gate?.getAttribute('aria-hidden') ?? null,
+          shellHidden: shell?.classList.contains('hidden') ?? null
+        };
+      });
+      if (JSON.stringify(authGateState) !== JSON.stringify(initialAuthGateState)) {
+        throw new Error('Soft refresh changed the existing auth-gate state on tab ' + route +
+          ': before=' + JSON.stringify(initialAuthGateState) +
+          ', after=' + JSON.stringify(authGateState));
+      }
+    }
+    console.log('PASS bottom navigation: all five active tabs soft-refresh, scroll to top, and retain the authenticated shell');
+
+    // Switching tab also resets scrolling; Menu from a subpage returns to Semua Menu.
+    await primeScrollOffsets();
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await assertAllScrollersAtTop('switching to Transaksi');
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Dompet'));
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.waitForFunction(() => (document.getElementById('app-main')?.innerText || '').includes('Semua Menu'));
+    await assertAllScrollersAtTop('returning from a Menu subpage to Semua Menu');
+    console.log('PASS bottom navigation: tab switches and Menu subpage return land at the top');
+
+    // The Menu subpage assertion above intentionally leaves the app on Semua Menu.
+    // Return to Beranda before measuring its four dashboard accordion cards.
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    await page.waitForSelector('#app-main [data-dashboard-collapse-card="health"]', { timeout: 10000 });
+
+    // Verify the four accordion headers also fit the original iPhone-sized viewport.
+    const mobileLayout = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#app-main [data-dashboard-collapse-card]'));
+      const cardChecks = cards.map(card => {
+        const header = card.firstElementChild;
+        const controls = Array.from(header?.children || []).map(element => element.getBoundingClientRect());
+        const hasOverlap = controls.some((rect, index) => index > 0 && controls[index - 1].right > rect.left + 1);
+        const cardRect = card.getBoundingClientRect();
+        return {
+          scrollWidth: card.scrollWidth,
+          clientWidth: card.clientWidth,
+          controlsInside: controls.every(rect => rect.left >= cardRect.left - 1 && rect.right <= cardRect.right + 1),
+          hasOverlap
+        };
+      });
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cardChecks
+      };
+    });
+    if (mobileLayout.viewportWidth !== 390 ||
+        mobileLayout.documentWidth > 391 || mobileLayout.bodyWidth > 391 ||
+        mobileLayout.cardChecks.length !== 4 ||
+        mobileLayout.cardChecks.some(card => card.scrollWidth > card.clientWidth + 1 ||
+          !card.controlsInside || card.hasOverlap)) {
+      throw new Error('iPhone-sized layout overflow or dashboard control overlap: ' + JSON.stringify(mobileLayout));
+    }
+    console.log('PASS responsive layout: four dashboard headers fit the iPhone-sized viewport without horizontal overflow');
+
+    // Run a second responsive-layout pass at an iPad-sized viewport.
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    const tabletLayout = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#app-main [data-dashboard-collapse-card]'));
+      const cardChecks = cards.map(card => {
+        const header = card.firstElementChild;
+        const controls = Array.from(header?.children || []).map(element => element.getBoundingClientRect());
+        const hasOverlap = controls.some((rect, index) =>
+          index > 0 && controls[index - 1].right > rect.left + 1
+        );
+        const cardRect = card.getBoundingClientRect();
+        return {
+          width: cardRect.width,
+          scrollWidth: card.scrollWidth,
+          clientWidth: card.clientWidth,
+          controlsInside: controls.every(rect => rect.left >= cardRect.left - 1 && rect.right <= cardRect.right + 1),
+          hasOverlap
+        };
+      });
+      const nav = Array.from(document.querySelectorAll('#app-bottom-nav [data-nav-page]'))
+        .map(element => element.getBoundingClientRect());
+      const navOverlap = nav.some((rect, index) =>
+        index > 0 && nav[index - 1].right > rect.left + 1
+      );
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cardChecks,
+        navCount: nav.length,
+        navOverlap
+      };
+    });
+    if (tabletLayout.viewportWidth !== 1024 ||
+        tabletLayout.documentWidth > tabletLayout.viewportWidth + 1 ||
+        tabletLayout.bodyWidth > tabletLayout.viewportWidth + 1 ||
+        tabletLayout.cardChecks.length !== 4 ||
+        tabletLayout.cardChecks.some(card => card.scrollWidth > card.clientWidth + 1 ||
+          !card.controlsInside || card.hasOverlap) ||
+        tabletLayout.navCount !== 5 || tabletLayout.navOverlap) {
+      throw new Error('iPad-sized layout overflow or dashboard control overlap: ' + JSON.stringify(tabletLayout));
+    }
+    console.log('PASS responsive layout: four dashboard headers and five bottom tabs fit an iPad-sized viewport without horizontal overflow');
 
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));

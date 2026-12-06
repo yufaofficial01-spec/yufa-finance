@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v58';
+const CACHE_NAME = 'yufa-finance-shell-v59';
 const APP_SHELL = [
   './',
   './index.html',
