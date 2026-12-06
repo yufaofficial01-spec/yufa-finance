@@ -166,3 +166,33 @@ test('transfer destination wallet filter returns one transfer record and support
     walletId:'source-wallet',query:'dompet sumber',wallets
   }).map(row=>row.id),['transfer-one']);
 });
+
+
+test('cost basis and realized proceeds reconcile to settled Rupiah totals after unit-price rounding', () => {
+  const wallet = {id:'silver-rounding',type:'investment',investmentMetal:'silver',
+    investmentGrams:0,investmentBuyPricePerGram:0};
+  const result = ledger.calculate(wallet,[
+    {id:'buy-rounded',date:'2026-12-01',walletId:'cash',investmentWalletId:wallet.id,
+      type:'expense',amount:37037,
+      investmentAsset:{metal:'silver',action:'buy',grams:0.3,pricePerGram:123456.78,totalPrice:37037}},
+    {id:'sell-rounded',date:'2026-12-02',walletId:'cash',investmentWalletId:wallet.id,
+      type:'income',amount:14000,
+      investmentAsset:{metal:'silver',action:'sell',grams:0.1,pricePerGram:140000,totalPrice:14000}}
+  ]);
+  assert.equal(result.grams,0.2);
+  assert.equal(result.remainingCostBasis,24691.33333333);
+  assert.equal(result.realizedProfitLoss,1654.33333333);
+  assert.equal(result.audits[0].transactionValue,37037);
+  assert.equal(result.audits[1].transactionValue,14000);
+});
+
+test('ledger marks materially inconsistent unit price and transaction total as invalid', () => {
+  const result = ledger.calculate({id:'gold-mismatch',type:'investment',investmentMetal:'gold',
+    investmentGrams:0,investmentBuyPricePerGram:0},[
+    {id:'mismatch',date:'2026-12-01',walletId:'cash',investmentWalletId:'gold-mismatch',
+      type:'expense',investmentAsset:{metal:'gold',action:'buy',grams:1,pricePerGram:1000,totalPrice:10000}}
+  ]);
+  assert.equal(result.grams,0);
+  assert.equal(result.audits[0].valid,false);
+  assert.equal(result.audits[0].reason,'invalid-asset-values');
+});
