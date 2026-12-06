@@ -8693,24 +8693,54 @@
           ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
       }).join('');
+      const chatRows = _smartFinanceChat.map(message =>
+        '<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-1">' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-yufa-secondary">' +
+        (message.role === 'user' ? 'Kamu' : 'YUFA AI') + '</span><span class="text-[10px] text-yufa-secondary">' +
+        (message.provider === 'openai' ? 'AI eksternal' : message.role === 'assistant' ? 'Analisis lokal' : '') +
+        '</span></div><p class="text-xs text-yufa-primary whitespace-pre-wrap break-words">' + escapeHTML(message.content) +
+        '</p>' + (message.notice ? '<p class="text-[10px] text-yufa-secondary">' + escapeHTML(message.notice) + '</p>' : '') +
+        '</article>'
+      ).join('');
+      const chatSection =
+        '<section class="border-t border-yufa-border pt-4 space-y-3">' +
+        '<div><p class="text-sm font-bold text-yufa-primary">Tanya YUFA AI</p><p class="text-xs text-yufa-secondary mt-1">Tanyakan kondisi keuangan berdasarkan data akun yang sedang login.</p></div>' +
+        '<div id="sfa-chat-log" class="max-h-72 overflow-y-auto space-y-2 rounded-xl bg-yufa-surface p-2" role="log" aria-live="polite">' +
+        (chatRows || '<p class="p-3 text-xs text-yufa-secondary">Mulai dengan salah satu pertanyaan cepat atau tulis pertanyaanmu.</p>') +
+        (_smartFinanceBusy ? '<p class="p-3 text-xs text-yufa-secondary">YUFA sedang menganalisis data akun…</p>' : '') +
+        '</div>' +
+        (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
+        '<div class="flex flex-wrap gap-2">' +
+        '<button type="button" data-sfa-quick="Ringkas pemasukan dan pengeluaran bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Ringkasan bulan ini</button>' +
+        '<button type="button" data-sfa-quick="Berapa saldo setiap dompet dan total aset saya?" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Saldo dompet</button>' +
+        '<button type="button" data-sfa-quick="Bagaimana kondisi aset investasi emas dan perak saya?" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Aset investasi</button>' +
+        '<button type="button" data-sfa-quick="Bantu evaluasi anggaran saya bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi anggaran</button>' +
+        '</div>' +
+        '<textarea id="sfa-chat-input" maxlength="1800" rows="3" class="yufa-field p-3 text-sm" placeholder="Contoh: Mengapa pengeluaran saya bulan ini meningkat?"></textarea>' +
+        '<div class="flex gap-2"><button type="button" id="sfa-chat-send" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold" ' +
+        (_smartFinanceBusy ? 'disabled' : '') + '>Kirim pertanyaan</button><button type="button" id="sfa-chat-clear" class="min-h-[44px] rounded-xl border border-yufa-border px-3 text-xs font-semibold">Bersihkan percakapan</button></div>' +
+        '<p class="text-[10px] text-yufa-secondary">Privasi: server memverifikasi sesi akun dan mengambil ringkasan data milik akun tersebut. Hanya konteks relevan yang dikirim; transaksi tidak pernah disimpan oleh AI.</p>' +
+        '</section>';
       host.innerHTML=`<section class="yufa-dashboard-card p-4 space-y-3">
-        <div><p class="text-sm font-bold">Smart Paste</p><p class="text-xs text-yufa-secondary mt-1">Tempelkan catatan transaksi kamu di sini. YUFA Finance akan mencoba mengenali tanggal, nominal, keterangan, kategori, dan jenis transaksi.</p></div>
+        <div><p class="text-sm font-bold">Smart Finance Assistant</p><p class="text-xs text-yufa-secondary mt-1">Asisten finansial YUFA dengan Smart Transaction Input dan percakapan Tanya YUFA AI.</p></div>
+        <div><p class="text-xs font-bold text-yufa-primary">Smart Transaction Input</p><p class="text-[11px] text-yufa-secondary mt-1">Tulis transaksi dengan bahasa sehari-hari. Hasil parsing selalu menjadi draft untuk diperiksa dan dikonfirmasi.</p></div>
         <textarea id="stage12-smart-input" maxlength="${SMART_PASTE_LIMIT}" rows="6" class="yufa-field p-3 text-sm" placeholder="28 November 2026&#10;Makan siang 25.000&#10;Beli bensin 30rb&#10;Belanja bulanan Rp250.000&#10;Gaji freelance 1.500.000&#10;Bayar listrik Rp175.000">${escapeHTML(_smartPasteInput)}</textarea>
-        <p class="text-[11px] text-yufa-secondary">Analisis berjalan lokal di perangkat. Teks tidak dikirim ke layanan eksternal.</p>
+        <p class="text-[11px] text-yufa-secondary">Satu transaksi memakai AI eksternal bila secret tersedia; batch beberapa baris tetap menggunakan parser lokal. Teks tidak disimpan otomatis.</p>
         <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold">Analisis Teks</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
         <div id="stage12-results" class="space-y-2">${rows}</div>
         ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
+        ${chatSection}
       </section>`;
       host.querySelector('#stage12-smart-input')?.addEventListener('input',e=>{_smartPasteInput=e.target.value;});
       host.querySelector('#stage12-example')?.addEventListener('click',()=>{_smartPasteInput='28 November 2026\nMakan siang 25.000\nBeli bensin 30rb\nBelanja bulanan Rp250.000\nGaji freelance 1.500.000\nBayar listrik Rp175.000';renderSmartPastePanel();});
       host.querySelector('#stage12-clear')?.addEventListener('click',()=>{resetSmartPasteState();renderSmartPastePanel();});
-      host.querySelector('#stage12-analyze')?.addEventListener('click',()=>{
-        if(!_smartPasteInput.trim()) return showToast('Tempelkan teks transaksi terlebih dahulu.','warning');
-        if(_smartPasteInput.length>SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.','warning');
-        _smartPasteDrafts=parseSmartPasteBatch(_smartPasteInput);
-        renderSmartPastePanel();
-        if(!_smartPasteDrafts.length) showToast('Tidak ditemukan kandidat transaksi.','warning');
+      host.querySelector('#stage12-analyze')?.addEventListener('click',analyzeSmartFinanceTransaction);
+      host.querySelector('#sfa-chat-send')?.addEventListener('click',()=>submitSmartFinanceChat(host.querySelector('#sfa-chat-input')?.value || ''));
+      host.querySelector('#sfa-chat-input')?.addEventListener('keydown',event=>{
+        if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitSmartFinanceChat(event.currentTarget.value);}
       });
+      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
+      host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitSmartFinanceChat(button.getAttribute('data-sfa-quick'))));
       host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
       host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
       host.querySelector('#stage12-save')?.addEventListener('click',saveSmartPasteTransactions);
