@@ -43,5 +43,5 @@ test('reset clears combined filters but preserves the active history display mod
 test('history summary totals are calculated from the visible filtered rows', () => {
   assert.match(panel, /const income = rows\.filter/);
   assert.match(panel, /const expense = rows\.reduce/);
-  assert.match(panel, /\(rows\.length\)/);
+  assert.match(panel, /\$\{rows\.length\}/);
 });
