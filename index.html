@@ -8334,112 +8334,73 @@
               </div>
             </article>
 
-            <article class="yufa-dashboard-card p-4">
-              <div class="flex items-start justify-between gap-3">
-                <div><p class="text-xs font-bold text-yufa-primary">Kesehatan Keuangan</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Skor arus kas berdasarkan seluruh riwayat tersimpan; anggaran dan tagihan memakai kondisi aktif</p></div>
-                <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
+            <article class="yufa-dashboard-card p-4" data-dashboard-collapse-card="health">
+              <div class="flex items-center gap-2">
+                <button type="button" data-dashboard-collapse="health" aria-controls="dashboard-collapse-health" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-xs font-bold text-yufa-primary">Kesehatan Keuangan</span>
+                    <span class="mt-0.5 block text-[11px] text-yufa-secondary">Skor arus kas, anggaran, dan tagihan</span>
+                  </span>
+                  <span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${healthMeta.bg} ${healthMeta.className}">${escapeHTML(vm.health.label)}</span>
+                </button>
+                <button type="button" data-dashboard-collapse="health" aria-controls="dashboard-collapse-health" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Kesehatan Keuangan" title="Buka Kesehatan Keuangan">${renderIcon('chevronDown','w-4 h-4')}</button>
               </div>
-              <div class="mt-4 flex items-center gap-4">
-                <div class="relative w-20 h-20 rounded-full flex items-center justify-center shrink-0" role="img" aria-label="Kesehatan keuangan ${vm.health.score} persen" style="background:conic-gradient(var(--yufa-emerald) ${(vm.health.score || 0) * 3.6}deg,var(--yufa-elevated) 0deg)">
-                  <div class="w-[66px] h-[66px] rounded-full bg-yufa-surface flex flex-col items-center justify-center"><p class="text-xl font-extrabold yufa-dashboard-number ${healthMeta.className}">${vm.health.score}%</p><p class="text-[9px] text-yufa-secondary">Skor</p></div>
-                </div>
-                <div class="min-w-0 flex-1"><p class="text-xs font-semibold text-yufa-primary">${escapeHTML(vm.health.label)}</p><p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${vm.health.isProvisional ? 'Skor awal sementara; belum ada indikator yang dapat dinilai.' : `Cakupan indikator terukur: ${vm.health.coverage}% dari bobot penilaian.`}</p></div>
-              </div>
-              <div class="mt-4 space-y-2 border-t border-yufa-border pt-3">
-                <p class="text-[11px] font-bold text-yufa-primary">Analisis kondisi</p>
-                ${[
-                  ['Arus kas sepanjang riwayat', vm.health.components.savings, 50],
-                  ['Kepatuhan anggaran', vm.health.components.budget, 30],
-                  ['Ketepatan tagihan', vm.health.components.bills, 20]
-                ].map(([label, component, max]) => component.score === null
-                  ? '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + label + '</span><span class="text-yufa-secondary">Belum ada data</span></div>'
-                  : '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + label + '</span><span class="font-semibold text-yufa-primary">' + Math.round(component.score / max * 100) + '%</span></div>'
-                ).join('')}
-              </div>
-              <div class="mt-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
-                <p class="text-[11px] font-bold text-yufa-primary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).headline)}</p>
-                <p class="mt-1 text-[10px] leading-relaxed text-yufa-secondary">${escapeHTML(getFinancialHealthGuidance(vm.health, state).message)}</p>
-                <ul class="mt-2 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).advice.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
-              </div>
-              <div class="mt-3">
-                <p class="text-[11px] font-bold text-yufa-primary">Tips & trik finansial</p>
-                <ul class="mt-1.5 space-y-1.5 list-disc pl-4 text-[10px] text-yufa-secondary">${getFinancialHealthGuidance(vm.health, state).tips.map(item => '<li>' + escapeHTML(item) + '</li>').join('')}</ul>
-              </div>
-              <div class="mt-3 border-t border-yufa-border pt-3 space-y-3">
-                <div><p class="text-[11px] font-bold text-yufa-primary">Ringkasan sejak awal pencatatan</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.lifetimeSummary.transactionCount} transaksi valid · ${vm.health.lifetimeSummary.activeMonths} bulan aktif · mulai ${vm.health.lifetimeSummary.firstTransactionDate ? escapeHTML(formatDateID(vm.health.lifetimeSummary.firstTransactionDate)) : 'belum ada transaksi'}</p>
-                  <div class="mt-2 grid grid-cols-2 gap-2">
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-xs font-bold text-yufa-emerald yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.income)}</p></div>
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-xs font-bold text-yufa-danger yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.expense)}</p></div>
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Surplus / defisit</p><p class="mt-1 text-xs font-bold yufa-dashboard-number ${vm.health.lifetimeSummary.netCashflow >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.health.lifetimeSummary.netCashflow)}</p></div>
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Rasio surplus</p><p class="mt-1 text-xs font-bold text-yufa-primary yufa-dashboard-number">${vm.health.lifetimeSummary.savingsRate === null ? '—' : _dashboardPercent(vm.health.lifetimeSummary.savingsRate)}</p></div>
-                  </div>
-                </div>
-                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif dompet dengan valuasi tersedia.</p>
-                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset dengan valuasi tersedia.</p>'}
-                  ${vm.health.financialComposition.assets.valuationComplete ? '' : '<p class="mt-2 text-[10px] text-yufa-warning">' + vm.health.financialComposition.assets.unvaluedWalletCount + ' dompet investasi belum memiliki valuasi dan tidak dimasukkan ke subtotal komposisi.</p>'}
-                </div>
-                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi pengeluaran sepanjang riwayat</p>
-                  ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
-                </div>
-                <div><p class="text-[11px] font-bold text-yufa-primary">Tagihan aktif</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.financialComposition.bills.activeCount} tagihan · ${vm.health.financialComposition.bills.overdueCount} terlambat · total nominal ${_dashboardMoney(vm.health.financialComposition.bills.totalAmount)}</p></div>
+              <div id="dashboard-collapse-health" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="health" aria-hidden="true" inert>
+                <div class="yufa-dashboard-collapse-inner">
+${healthBody}                </div>
               </div>
             </article>
           </section>
 
-          <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Tagihan Rutin</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Pantau tagihan aktif, jatuh tempo, dan pembayaran.</p></div>
-              <button type="button" data-dashboard-nav="bills" class="yufa-dashboard-action">${renderIcon('receipt','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+          <section class="yufa-dashboard-card p-4" id="stage10-dashboard-bills" data-dashboard-collapse-card="bills">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="bills" aria-controls="dashboard-collapse-bills" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Tagihan Rutin</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Tagihan aktif dan pembayaran mendatang</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="bills" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('receipt','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+              <button type="button" data-dashboard-collapse="bills" aria-controls="dashboard-collapse-bills" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Tagihan Rutin" title="Buka Tagihan Rutin">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
-            ${(() => {
-              const billVm = getBillOverview(state);
-              const overdue = billVm.filter(b => b.status === 'overdue').length;
-              const todayBills = billVm.filter(b => b.status === 'today').length;
-              const upcoming = billVm.filter(b => b.status === 'upcoming').sort((a,b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate))).slice(0,2);
-              return `<div class="mt-3 grid grid-cols-3 gap-2">
-                <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><p class="text-[9px] text-yufa-secondary">Aktif</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-primary">${billVm.filter(b => b.effectiveActive).length}</p></div>
-                <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Terlambat</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${overdue}</p></div>
-                <div class="rounded-xl bg-yufa-warning-soft border border-yufa-warning/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Hari ini</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-warning">${todayBills}</p></div>
-              </div>
-              ${upcoming.length ? `<div class="mt-3 space-y-2">${upcoming.map(b => `<div class="flex items-center justify-between gap-2 rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><div class="min-w-0"><p class="text-[11px] font-bold text-yufa-primary truncate">${escapeHTML(b.title)}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatDateID(b.nextDueDate))}</p></div><p class="text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(b.amount))}</p></div>`).join('')}</div>` : `<p class="mt-3 text-[10px] text-yufa-secondary">Belum ada tagihan aktif mendatang.</p>`}`;
-            })()}
+            <div id="dashboard-collapse-bills" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="bills" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
+${billsBody}              </div>
+            </div>
           </section>
 
-          <section class="yufa-dashboard-card p-4">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Dompet</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Semua ${vm.wallets.length} dompet terdaftar</p></div>
-              <button type="button" data-dashboard-nav="wallets" class="yufa-dashboard-action">${renderIcon('wallet','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+          <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="wallets">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="wallets" aria-controls="dashboard-collapse-wallets" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Dompet</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Semua ${vm.wallets.length} dompet terdaftar</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="wallets" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('wallet','w-3.5 h-3.5 inline mr-1')} Kelola</button>
+              <button type="button" data-dashboard-collapse="wallets" aria-controls="dashboard-collapse-wallets" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Dompet" title="Buka Dompet">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
-            ${vm.wallets.length ? `<div class="mt-3 space-y-2">${vm.wallets.map(wallet => {
-              const meta = getWalletTypeMeta(wallet.type);
-              const color = wallet.color || meta.defaultColor;
-              return `<div class="flex items-center gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
-                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon,'w-4 h-4')}</span>
-                <div class="min-w-0 flex-1"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · ${wallet.transactionCount} transaksi</p></div>
-                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? _dashboardMoney(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
-              </div>`;
-            }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet untuk mulai melihat saldo aktual dan kondisi kekayaan bersih.' })}
+            <div id="dashboard-collapse-wallets" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="wallets" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
+${walletBody}              </div>
+            </div>
           </section>
 
-          <section class="yufa-dashboard-card p-4">
-            <div class="flex items-center justify-between gap-2">
-              <div><p class="text-xs font-bold text-yufa-primary">Transaksi Terbaru</p><p class="mt-0.5 text-[11px] text-yufa-secondary">Maksimal 8 transaksi valid terbaru.</p></div>
-              <button type="button" data-dashboard-nav="transactions" class="yufa-dashboard-action">${renderIcon('chevronRight','w-3.5 h-3.5 inline mr-1')} Lihat semua</button>
+          <section class="yufa-dashboard-card p-4" data-dashboard-collapse-card="recent-transactions">
+            <div class="flex items-center gap-2">
+              <button type="button" data-dashboard-collapse="recent-transactions" aria-controls="dashboard-collapse-recent-transactions" aria-expanded="false" class="yufa-dashboard-collapse-trigger">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-yufa-primary">Transaksi Terbaru</span>
+                  <span class="mt-0.5 block text-[11px] text-yufa-secondary">Maksimal 8 transaksi valid terbaru</span>
+                </span>
+              </button>
+              <button type="button" data-dashboard-nav="transactions" class="yufa-dashboard-action shrink-0 whitespace-nowrap">${renderIcon('chevronRight','w-3.5 h-3.5 inline mr-1')} Lihat semua</button>
+              <button type="button" data-dashboard-collapse="recent-transactions" aria-controls="dashboard-collapse-recent-transactions" aria-expanded="false" class="yufa-dashboard-collapse-toggle" aria-label="Buka Transaksi Terbaru" title="Buka Transaksi Terbaru">${renderIcon('chevronDown','w-4 h-4')}</button>
             </div>
-            ${vm.recentTransactions.length ? `<div class="mt-3 space-y-2">${vm.recentTransactions.map(tx => {
-              const source = vm.wallets.find(w => String(w.id) === String(tx.walletId));
-              const target = vm.wallets.find(w => String(w.id) === String(tx.toWalletId));
-              const meta = getCategoryMeta(tx.category, state, tx.type);
-              const typeMeta = TRANSACTION_TYPES[tx.type] || TRANSACTION_TYPES.expense;
-              const title = tx.note || tx.category || typeMeta.label;
-              return `<div class="flex items-start gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
-                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
-                <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(title)}</p><p class="text-xs font-bold yufa-dashboard-number whitespace-nowrap ${typeMeta.key === 'income' ? 'text-yufa-emerald' : typeMeta.key === 'expense' ? 'text-yufa-danger' : 'text-yufa-info'}">${typeMeta.sign} ${_dashboardMoney(tx.amount)}</p></div>
-                  <p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(meta.type === 'transfer' ? 'Transfer' : typeMeta.label)} · ${escapeHTML(tx.category || '')} · ${escapeHTML(_dashboardDateTime(tx))}</p>
-                  <p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type === 'transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
-                </div>
-              </div>`;
-            }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'inbox', title: 'Belum Ada Transaksi', description: 'Belum ada aktivitas transaksi valid. Tambahkan pemasukan, pengeluaran, atau transfer untuk melihat aktivitas di sini.' })}
+            <div id="dashboard-collapse-recent-transactions" class="yufa-dashboard-collapse-panel is-collapsed" data-dashboard-body="recent-transactions" aria-hidden="true" inert>
+              <div class="yufa-dashboard-collapse-inner">
+${recentBody}              </div>
+            </div>
           </section>
         </div>
       `;
@@ -8453,8 +8414,34 @@
         _dashboardBalanceVisible = !_dashboardBalanceVisible;
         renderDashboardPage(getState());
       });
+      main.querySelectorAll('[data-dashboard-collapse]').forEach((button) => {
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const key = button.getAttribute('data-dashboard-collapse');
+          const panel = key ? main.querySelector('[data-dashboard-body="' + key + '"]') : null;
+          if (!panel) return;
+          const expanding = panel.classList.contains('is-collapsed');
+          panel.classList.toggle('is-collapsed', !expanding);
+          if (expanding) panel.removeAttribute('inert');
+          else panel.setAttribute('inert', '');
+          panel.setAttribute('aria-hidden', String(!expanding));
+          main.querySelectorAll('[data-dashboard-collapse="' + key + '"]').forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', String(expanding));
+            const label = (expanding ? 'Tutup ' : 'Buka ') + ({
+              health: 'Kesehatan Keuangan',
+              bills: 'Tagihan Rutin',
+              wallets: 'Dompet',
+              'recent-transactions': 'Transaksi Terbaru'
+            }[key] || 'kartu');
+            toggle.setAttribute('aria-label', label);
+            toggle.setAttribute('title', label);
+          });
+        });
+      });
       main.querySelectorAll('[data-dashboard-nav]').forEach((button) => {
-        button.addEventListener('click', () => {
+        button.addEventListener('click', (event) => {
+          event.stopPropagation();
           const target = button.getAttribute('data-dashboard-nav');
           if (target === 'wallets') {
             navigateToPage('wallets');
@@ -9808,7 +9795,65 @@
       const transactionRows=(report.transactionSnapshot||[]).map(tx=>'<tr><td>'+escapeHTML(tx.date?formatDateID(tx.date):'')+'</td><td>'+escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')+'</td><td>'+escapeHTML(tx.category||'')+'</td><td>'+escapeHTML(tx.description||'')+'</td><td>'+escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)+'</td><td class="right">'+escapeHTML(money(tx.amount))+'</td><td class="right">'+(tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee)):'—')+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
       return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>YUFA Finance — '+escapeHTML(report.label)+' '+escapeHTML(reportStartLabel)+'–'+escapeHTML(reportEndLabel)+'</title><style>'+
         '*{box-sizing:border-box}body.stage13-report-standalone{margin:0;background:#fff}.report-page{font:15px system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#15202b;background:#fff;width:100%;max-width:1000px;margin:0 auto;padding:28px 22px;box-sizing:border-box}.report-page>*{width:100%;max-width:100%;box-sizing:border-box}.report-page header{text-align:center;border-bottom:2px solid #16a34a;padding-bottom:18px}.report-page h1{margin:0;color:#15803d;font-size:26px;line-height:1.2}.report-page h2{margin:24px 0 9px;font-size:18px;line-height:1.3}.report-page .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.report-page .card{min-width:0;border:1px solid #d1d5db;border-radius:12px;padding:14px}.report-page .label{font-size:12px;color:#64748b;overflow-wrap:anywhere}.report-page .value{font-size:21px;font-weight:800;margin-top:5px;overflow-wrap:anywhere;word-break:break-word}.report-page .positive{color:#15803d}.report-page .negative{color:#b91c1c}.report-page table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}.report-page td,.report-page th{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}.report-page .right{text-align:right;white-space:normal;overflow-wrap:anywhere}.report-page .category-table th:first-child{width:70%}.report-page .category-table th:last-child{width:30%}.report-page .activity-table th:nth-child(1){width:8%}.report-page .activity-table th:nth-child(2){width:8%}.report-page .activity-table th:nth-child(3){width:12%}.report-page .activity-table th:nth-child(4){width:22%}.report-page .activity-table th:nth-child(5){width:16%}.report-page .activity-table th:nth-child(6){width:17%}.report-page .activity-table th:nth-child(7){width:17%}.report-page li{margin:8px 0;overflow-wrap:anywhere;word-break:break-word}.report-page .muted{color:#64748b;font-size:12px;overflow-wrap:anywhere}.report-page footer{margin-top:22px;border-top:1px solid #e5e7eb;padding-top:12px}@media(max-width:600px){.report-page{padding:18px 14px}.report-page .grid{gap:8px}.report-page .card{padding:10px}.report-page .value{font-size:17px}.report-page table{font-size:9px}.report-page td,.report-page th{padding:5px 3px}.report-page h2{font-size:16px}}@page{size:A4 portrait;margin:10mm}@media print{body.stage13-report-standalone{margin:0}.report-page{width:100%;max-width:none;margin:0;padding:0}.no-print{display:none !important}.report-page tr{break-inside:avoid}}'+
-        '</style></head><body class="stage13-report-standalone"><main class="report-page"><header><h1>YUFA FINANCE</h1><div>Financial Review · '+escapeHTML(report.label)+'</div><p>'+escapeHTML(reportStartLabel)+' — '+escapeHTML(reportEndLabel)+'</p></header>'+
+        '
+    .yufa-dashboard-collapse-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .65rem;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: .1rem 0;
+      border: 0;
+      border-radius: .75rem;
+      background: transparent;
+      text-align: left;
+      color: inherit;
+    }
+    .yufa-dashboard-collapse-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      flex: 0 0 40px;
+      border: 1px solid var(--yufa-border);
+      border-radius: .75rem;
+      background: var(--yufa-elevated);
+      color: var(--yufa-text-secondary);
+    }
+    .yufa-dashboard-collapse-toggle:focus-visible,
+    .yufa-dashboard-collapse-trigger:focus-visible {
+      outline: 2px solid var(--yufa-emerald);
+      outline-offset: 2px;
+    }
+    .yufa-dashboard-collapse-panel {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows .22s ease;
+    }
+    .yufa-dashboard-collapse-panel.is-collapsed {
+      grid-template-rows: 0fr;
+    }
+    .yufa-dashboard-collapse-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .yufa-dashboard-collapse-toggle svg {
+      transition: transform .22s ease;
+    }
+    .yufa-dashboard-collapse-toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .yufa-dashboard-collapse-panel,
+      .yufa-dashboard-collapse-toggle svg {
+        transition: none;
+      }
+    }
+
+</style></head><body class="stage13-report-standalone"><main class="report-page"><header><h1>YUFA FINANCE</h1><div>Financial Review · '+escapeHTML(report.label)+'</div><p>'+escapeHTML(reportStartLabel)+' — '+escapeHTML(reportEndLabel)+'</p></header>'+
         '<div class="grid"><div class="card"><div class="label">Total Pemasukan</div><div class="value positive">'+escapeHTML(money(m.income))+'</div></div><div class="card"><div class="label">Total Pengeluaran</div><div class="value negative">'+escapeHTML(money(m.expense))+'</div></div><div class="card"><div class="label">Surplus / Defisit</div><div class="value '+(m.net>=0?'positive':'negative')+'">'+escapeHTML(money(m.net))+'</div></div><div class="card"><div class="label">Saving Rate</div><div class="value">'+(m.savingsRate===null?'—':escapeHTML((m.savingsRate*100).toFixed(1)+'%'))+'</div></div></div>'+
         '<h2>Ringkasan</h2><p>'+escapeHTML(report.assessment||'')+'</p><p class="muted">'+(m.transactionCount||0)+' transaksi · '+(m.incomeCount||0)+' pemasukan · '+(m.expenseCount||0)+' pengeluaran</p>'+
         '<h2>Kategori Pengeluaran Terbesar</h2><table class="category-table"><thead><tr><th>Kategori</th><th class="right">Jumlah</th></tr></thead><tbody>'+categoryRows+'</tbody></table>'+
@@ -10099,6 +10144,64 @@
     }
 
 
+
+    function normalizeCloudStateForLocal(state) {
+      if (!_isPlainObject(state)) {
+        throw Object.assign(new Error('Snapshot cloud tidak memiliki objek state yang valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      const candidate = _deepClone(state);
+      if (candidate.meta === undefined || candidate.meta === null) {
+        candidate.meta = { ...createDefaultState({ timestamp: null }).meta };
+      } else if (!_isPlainObject(candidate.meta)) {
+        throw Object.assign(new Error('Metadata state cloud tidak valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      const cloudSchemaVersion = candidate.meta.schemaVersion;
+      if (cloudSchemaVersion !== undefined &&
+          (!Number.isInteger(cloudSchemaVersion) || cloudSchemaVersion < 1)) {
+        throw Object.assign(new Error('Nomor versi skema cloud tidak valid.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      // Keep unknown fields verbatim, but validate against the schema this client
+      // understands. This permits additive newer snapshots without discarding data.
+      candidate.meta.schemaVersion = CURRENT_SCHEMA_VERSION;
+      const validationCandidate = _deepClone(candidate);
+      if (validationCandidate.ui && _isPlainObject(validationCandidate.ui)) {
+        if (!SUPPORTED_THEMES.includes(validationCandidate.ui.theme)) validationCandidate.ui.theme = DEFAULT_APP_STATE.ui.theme;
+        if (!_isSupportedCurrency(validationCandidate.ui.currency)) validationCandidate.ui.currency = DEFAULT_APP_STATE.ui.currency;
+      }
+      if (validationCandidate.settings && _isPlainObject(validationCandidate.settings) &&
+          !_isSupportedCurrency(validationCandidate.settings.currency)) {
+        validationCandidate.settings.currency = DEFAULT_APP_STATE.settings.currency;
+      }
+      if (Array.isArray(validationCandidate.customCategories)) {
+        validationCandidate.customCategories.forEach((category) => {
+          if (_isPlainObject(category) && !CATEGORY_ICON_OPTIONS.includes(category.icon)) {
+            category.icon = CATEGORY_ICON_OPTIONS[0];
+          }
+        });
+      }
+      const validation = validateState(validationCandidate);
+      if (!validation.isValid) {
+        throw Object.assign(new Error('Struktur snapshot cloud tidak kompatibel: ' + validation.errors.slice(0, 3).join(' ')), {
+          code: 'CLOUD_PAYLOAD_INVALID',
+          details: validation.errors
+        });
+      }
+      return normalizeState(candidate);
+    }
+
+    function normalizeCloudDocumentForSync(document) {
+      if (!document || !_isPlainObject(document) ||
+          !Array.isArray(document.reports) ||
+          typeof document.onboardingComplete !== 'boolean') {
+        throw Object.assign(new Error('Struktur snapshot cloud tidak lengkap.'), { code: 'CLOUD_PAYLOAD_INVALID' });
+      }
+      return {
+        state: normalizeCloudStateForLocal(document.state),
+        reports: _deepClone(document.reports),
+        onboardingComplete: document.onboardingComplete
+      };
+    }
+
     function createYufaCloudSyncOptions() {
       return {
         emailRedirectTo: 'https://yufa-finance.yufaofficial01.workers.dev/',
@@ -10108,6 +10211,7 @@
           reports: _stage13ReadReports(),
           onboardingComplete: getState()?.ui?.onboardingCompleted === true
         }),
+        normalizeSyncDocument: normalizeCloudDocumentForSync,
         getEmptyDocument: () => ({
           state: createDefaultState({ timestamp: new Date().toISOString() }),
           reports: [],
@@ -10120,11 +10224,18 @@
           return () => { unsubscribeState(); window.removeEventListener('yufa:reports-changed', reportsChanged); };
         },
         replaceLocalDocument: (document) => {
-          if (!document || !document.state || typeof document.state !== 'object' || !Array.isArray(document.reports) ||
+          if (!document || !_isPlainObject(document) || !Array.isArray(document.reports) ||
               typeof document.onboardingComplete !== 'boolean') return false;
+          let normalizedCloudState;
+          try {
+            normalizedCloudState = normalizeCloudStateForLocal(document.state);
+          } catch (error) {
+            console.warn('[YUFA Finance] Snapshot cloud ditolak sebelum restore:', error && error.code || 'CLOUD_PAYLOAD_INVALID', error);
+            return false;
+          }
           const cloudState = {
-            ...document.state,
-            ui: { ...(document.state.ui || {}), onboardingCompleted: document.onboardingComplete }
+            ...normalizedCloudState,
+            ui: { ...(normalizedCloudState.ui || {}), onboardingCompleted: document.onboardingComplete }
           };
           const restored = setState(cloudState, { persist: true, immediate: true, force: true, reason: 'cloud-authoritative-restore' });
           if (!restored) return false;
@@ -11504,14 +11615,59 @@
       });
     }
 
+
+    function scrollAllAppContainersToTop() {
+      const targets = new Set();
+      targets.add(window);
+      targets.add(document.documentElement);
+      targets.add(document.body);
+      if (document.scrollingElement) targets.add(document.scrollingElement);
+      const appRoot = document.getElementById('app-root');
+      if (appRoot) {
+        targets.add(appRoot);
+        appRoot.querySelectorAll('*').forEach((element) => {
+          if (element.scrollHeight > element.clientHeight + 1 || element.scrollTop > 0) targets.add(element);
+        });
+      }
+      const reset = () => {
+        targets.forEach((target) => {
+          try {
+            if (target === window) {
+              window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+              return;
+            }
+            if (target && typeof target.scrollTo === 'function') {
+              target.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+            } else if (target && typeof target.scrollTop === 'number') {
+              target.scrollTop = 0;
+            }
+            if (target === document.documentElement || target === document.body) {
+              target.scrollTop = 0;
+            }
+          } catch (_) {
+            try { if (target && typeof target.scrollTop === 'number') target.scrollTop = 0; } catch (_) {}
+          }
+        });
+        // WebKit may keep body and root offsets separately in standalone PWA mode.
+        try { document.documentElement.scrollTop = 0; } catch (_) {}
+        try { document.body.scrollTop = 0; } catch (_) {}
+      };
+      reset();
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reset);
+    }
+
     function navigateToPage(page) {
       const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','analysis','settings'];
       const target = allowed.includes(page) ? page : 'dashboard';
       if (getState().ui.activePage === target) {
+        // Re-rendering the active destination is a soft refresh: no browser reload
+        // and no return to the login splash screen.
         renderStage8Page(target, getState());
+        scrollAllAppContainersToTop();
         return;
       }
       updateState({ ui: { activePage: target } }, { reason: 'navigation' });
+      scrollAllAppContainersToTop();
     }
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
