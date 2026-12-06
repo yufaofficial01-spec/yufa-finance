@@ -19,8 +19,10 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v56/);
+assert.match(sw, /yufa-finance-shell-v57/);
 assert.match(sw, /calendar\.js/);
+assert.match(sw, /investment-transaction-ledger\.js/);
+assert.ok(fs.existsSync(path.join(root, 'investment-transaction-ledger.js')));
 assert.ok(fs.existsSync(path.join(root, 'calendar.js')));
 assert.doesNotMatch(sw, /storage\/cloud-outbox\.js/);
 assert.doesNotMatch(sw, /cache\.put\(request,\s*await\s*fetch\(request\)\)/);
