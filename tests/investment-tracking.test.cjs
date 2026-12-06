@@ -290,3 +290,16 @@ test('legacy metal holdings without purchase basis stay unvalued and outside num
   assert.equal(priced.valuationComplete,true);
   assert.equal(priced.netWorth,6001000);
 });
+
+
+test('financial health composition excludes unvalued wallets and labels its known-value subtotal', () => {
+  const start = html.indexOf('    function calculateHealth(');
+  const end = html.indexOf('    function getFinancialHealthGuidance(', start);
+  assert.ok(start >= 0 && end > start);
+  const health = html.slice(start, end);
+  assert.match(health, /if \(!Number\.isFinite\(wallet\.balance\)\)/);
+  assert.match(health, /unvaluedWalletCount \+= 1/);
+  assert.match(health, /valuationComplete:assetValuationComplete/);
+  assert.match(html, /dompet dengan valuasi tersedia/);
+  assert.match(html, /tidak dimasukkan ke subtotal komposisi/);
+});

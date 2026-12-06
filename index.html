@@ -5568,12 +5568,18 @@
         : 'Perlu Perbaikan';
       const netWorth = calculateNetWorth({ state, asOf });
       const assetByTypeMap = new Map();
+      let unvaluedWalletCount = 0;
       for (const wallet of netWorth.wallets) {
-        const value = Math.max(0, _engineAmount(wallet.balance, 0));
+        if (!Number.isFinite(wallet.balance)) {
+          unvaluedWalletCount += 1;
+          continue;
+        }
+        const value = Math.max(0, wallet.balance);
         const key = String(wallet.type || 'other');
         assetByTypeMap.set(key, (assetByTypeMap.get(key) || 0) + value);
       }
       const assetTotal = [...assetByTypeMap.values()].reduce((sum, value) => sum + value, 0);
+      const assetValuationComplete = unvaluedWalletCount === 0;
       const assetByType = [...assetByTypeMap.entries()].map(([type,value]) => ({
         type, value, percent:assetTotal > 0 ? value / assetTotal * 100 : 0
       })).sort((a,b) => b.value - a.value);
@@ -5591,7 +5597,7 @@
         monthlySummary:monthly,
         lifetimeSummary:lifetime,
         financialComposition:{
-          assets:{ total:assetTotal, byType:assetByType },
+          assets:{ total:assetTotal, byType:assetByType, valuationComplete:assetValuationComplete, unvaluedWalletCount },
           expenses:{ total:lifetime.expense, byCategory:expenseByCategory },
           bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal }
         },
@@ -8307,8 +8313,9 @@
                     <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Rasio surplus</p><p class="mt-1 text-xs font-bold text-yufa-primary yufa-dashboard-number">${vm.health.lifetimeSummary.savingsRate === null ? '—' : _dashboardPercent(vm.health.lifetimeSummary.savingsRate)}</p></div>
                   </div>
                 </div>
-                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif seluruh dompet yang tercatat.</p>
-                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset tercatat.</p>'}
+                <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif dompet dengan valuasi tersedia.</p>
+                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset dengan valuasi tersedia.</p>'}
+                  ${vm.health.financialComposition.assets.valuationComplete ? '' : '<p class="mt-2 text-[10px] text-yufa-warning">' + vm.health.financialComposition.assets.unvaluedWalletCount + ' dompet investasi belum memiliki valuasi dan tidak dimasukkan ke subtotal komposisi.</p>'}
                 </div>
                 <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi pengeluaran sepanjang riwayat</p>
                   ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
