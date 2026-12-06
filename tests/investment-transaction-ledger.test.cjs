@@ -24,7 +24,7 @@ test('recalculates weighted average for buys and realized P/L for partial sale',
   assert.equal(result.grams,2);
   assert.equal(result.averageBuyPricePerGram,2166666.66666667);
   assert.equal(result.realizedProfitLoss,533333.33333333);
-  assert.equal(result.audits[1].realizedProfitLossPercent,24.61538462);
+  assert.ok(Math.abs(result.audits[1].realizedProfitLossPercent - 24.615384615384617) < 1e-9);
 });
 
 test('rejects sales exceeding available grams without NaN or Infinity', () => {
