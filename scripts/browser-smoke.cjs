@@ -783,6 +783,51 @@ async function main() {
     await assertAllScrollersAtTop('returning from a Menu subpage to Semua Menu');
     console.log('PASS bottom navigation: tab switches and Menu subpage return land at the top');
 
+    // Run a second responsive-layout pass at an iPad-sized viewport.
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await page.locator('#app-bottom-nav [data-nav-page="dashboard"]').click();
+    const tabletLayout = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#app-main [data-dashboard-collapse-card]'));
+      const cardChecks = cards.map(card => {
+        const header = card.firstElementChild;
+        const controls = Array.from(header?.children || []).map(element => element.getBoundingClientRect());
+        const hasOverlap = controls.some((rect, index) =>
+          index > 0 && controls[index - 1].right > rect.left + 1
+        );
+        const cardRect = card.getBoundingClientRect();
+        return {
+          width: cardRect.width,
+          scrollWidth: card.scrollWidth,
+          clientWidth: card.clientWidth,
+          controlsInside: controls.every(rect => rect.left >= cardRect.left - 1 && rect.right <= cardRect.right + 1),
+          hasOverlap
+        };
+      });
+      const nav = Array.from(document.querySelectorAll('#app-bottom-nav [data-nav-page]'))
+        .map(element => element.getBoundingClientRect());
+      const navOverlap = nav.some((rect, index) =>
+        index > 0 && nav[index - 1].right > rect.left + 1
+      );
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cardChecks,
+        navCount: nav.length,
+        navOverlap
+      };
+    });
+    if (tabletLayout.viewportWidth !== 1024 ||
+        tabletLayout.documentWidth > tabletLayout.viewportWidth + 1 ||
+        tabletLayout.bodyWidth > tabletLayout.viewportWidth + 1 ||
+        tabletLayout.cardChecks.length !== 4 ||
+        tabletLayout.cardChecks.some(card => card.scrollWidth > card.clientWidth + 1 ||
+          !card.controlsInside || card.hasOverlap) ||
+        tabletLayout.navCount !== 5 || tabletLayout.navOverlap) {
+      throw new Error('iPad-sized layout overflow or dashboard control overlap: ' + JSON.stringify(tabletLayout));
+    }
+    console.log('PASS responsive layout: four dashboard headers and five bottom tabs fit an iPad-sized viewport without horizontal overflow');
+
     const backendWrites = blockedBackendRequests.filter(item => ['POST','PUT','PATCH','DELETE'].includes(item.method));
     if (backendWrites.length) throw new Error('Browser E2E attempted backend write: ' + JSON.stringify(backendWrites));
     console.log('PASS E2E isolation: backend routes fenced; no backend write attempted');
