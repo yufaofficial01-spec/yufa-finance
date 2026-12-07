@@ -779,7 +779,7 @@ async function handleYufaAiRequest(request, env) {
     const payload = {
       prompt:receiptPrompt,
       today:context.asOf,
-      categories:["Makanan & Minuman","Transportasi","Belanja & Kebutuhan","Tagihan & Langganan","Hiburan & Nongkrong","Kesehatan & Lainnya","Pendidikan","Lainnya"].concat(Array.isArray(authenticated.state?.customCategories)?authenticated.state.customCategories.map(item=>String(item?.name||"")):[]),
+      categories:[...new Set(buildSmartFinanceActionContext(authenticated.state,context).categories.map(item=>item.name))],
       wallets:context.wallets.map(wallet=>({name:wallet.name,type:wallet.type})),
       image:{mimeType:image.mimeType,data:image.data}
     };
@@ -847,10 +847,10 @@ function selectYufaAiProvider(env) {
 }
 
 async function callGeminiProvider(env,messages,structured,visionPayload) {
-  const preferred = String(env.GEMINI_MODEL || "gemini-3.6-flash").replace(/^models\//,"");
-  const candidates = [preferred,"gemini-3.5-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
+  const candidates = [preferred,"gemini-3.5-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload
-    ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inline_data:{mime_type:visionPayload.image.mimeType,data:visionPayload.image.data}}]
+    ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inlineData:{mimeType:visionPayload.image.mimeType,data:visionPayload.image.data}}]
     : [{text:String(messages[messages.length-1]?.content || "")}];
   const systemInstruction = visionPayload ? undefined : String(messages[0]?.content || "");
   const textPrompt = visionPayload ? "" : messages.slice(1).map(item=>item.role + ": " + item.content).join("\n");
@@ -866,7 +866,7 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
         }),
         signal:AbortSignal.timeout(25000)
       });
-      if (response.status === 429 || response.status === 503 || response.status === 404) continue;
+      if ([404,429,500,502,503].includes(response.status)) continue;
       if (!response.ok) return {ok:false,status:response.status};
       const payload = await response.json();
       const content = String(payload?.candidates?.[0]?.content?.parts?.map(part=>part.text || "").join("") || "").trim();
@@ -1026,17 +1026,17 @@ async function callYufaAiActionProvider(env, input) {
     "PESAN TERBARU: "+input.question
   ].join("\\n\\n");
   if(selected==="gemini"){
-    const preferred=String(env.GEMINI_MODEL||"gemini-3.6-flash").replace(/^models\//,"");
-    const models=[preferred,"gemini-3.5-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
+    const preferred=String(env.GEMINI_MODEL||"gemini-3.8-flash").replace(/^models\//,"");
+    const models=[preferred,"gemini-3.5-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
     for(const model of models){
       try{
         const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
           method:"POST",
           headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json",Accept:"application/json"},
-          body:JSON.stringify({model,input:prompt,tools:[YUFA_FINANCE_ACTION_TOOL]}),
+          body:JSON.stringify({model,store:false,input:prompt,tools:[YUFA_FINANCE_ACTION_TOOL]}),
           signal:AbortSignal.timeout(25000)
         });
-        if([404,429,503].includes(response.status))continue;
+        if([404,429,500,502,503].includes(response.status))continue;
         if(!response.ok)return {ok:false};
         const data=await response.json();
         const call=(Array.isArray(data.steps)?data.steps:[]).find(step=>step?.type==="function_call"&&step.name==="propose_finance_action");
