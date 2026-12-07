@@ -1131,6 +1131,20 @@
       }
     }
 
+
+    /* Smart Finance Assistant: iOS placeholder visibility and bounded chat scrolling. */
+    #stage12-smart-paste #sfa-unified-input {
+      box-sizing: border-box;
+      min-height: 4.75rem;
+      padding: .65rem .75rem;
+      font-size: .8125rem;
+      line-height: 1.4;
+    }
+    #stage12-smart-paste #sfa-chat-log {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      scroll-behavior: smooth;
+    }
 </style>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
@@ -1556,6 +1570,8 @@
       car: '<path d="M5 17h14v-5l-2-5H7l-2 5v5z"></path><path d="M3 17h18"></path><circle cx="7.5" cy="17.5" r="1.5"></circle><circle cx="16.5" cy="17.5" r="1.5"></circle>',
       shoppingBag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path>',
       receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"></path><path d="M8 7h8"></path><path d="M8 11h8"></path><path d="M8 15h5"></path>',
+      camera: '<path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-1.5-2z"></path><circle cx="12" cy="13" r="3"></circle>',
+      image: '<rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path>',
       coffee: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"></path><path d="M6 2v3"></path><path d="M10 2v3"></path><path d="M14 2v3"></path>',
       heartPulse: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path><path d="M3.22 12H9.5l1.5-3 2 6 1.5-3h5.27"></path>',
       graduationCap: '<path d="M22 10l-10-5L2 10l10 5 10-5z"></path><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"></path>',
@@ -8614,6 +8630,7 @@
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
     let _smartFinanceReceiptPreview = '';
+    let _smartFinanceForceChatScroll = false;
 
     function normalizeSmartPasteInput(value) {
       return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
@@ -8879,6 +8896,78 @@
       return latestSession;
     }
 
+    function _smartFinanceSessionExpiredError() {
+      const error = new Error('Sesi login Anda telah berakhir. Silakan login kembali untuk menggunakan Smart Finance Assistant.');
+      error.code = 'SESSION_EXPIRED';
+      return error;
+    }
+
+    function _smartFinanceFriendlyError(code, message, fallback) {
+      const normalized = String(code || '').toUpperCase();
+      if (['AUTH_REQUIRED','SESSION_EXPIRED','AUTH_SESSION_REFRESH_FAILED','AUTH_SERVICE_UNAVAILABLE'].includes(normalized)) {
+        return 'Sesi login Anda telah berakhir. Silakan login kembali untuk menggunakan Smart Finance Assistant.';
+      }
+      if (normalized === 'ACCOUNT_CHANGED_DURING_REQUEST') {
+        return 'Sesi akun berubah. Hasil yang sedang diproses dibuang demi menjaga privasi.';
+      }
+      if (normalized === 'RATE_LIMITED') return 'Smart Finance Assistant sedang menerima banyak permintaan. Coba lagi sebentar.';
+      if (normalized === 'GEMINI_NOT_CONFIGURED') return 'Layanan AI belum siap. Silakan coba lagi nanti.';
+      if (normalized === 'AI_UNAVAILABLE') return 'Gemini belum dapat merespons saat ini. Coba lagi beberapa saat.';
+      if (normalized === 'RECEIPT_NEEDS_REVIEW') {
+        const reviewMessage = String(message || '').trim();
+        return reviewMessage && !/^[A-Z][A-Z0-9_]+$/.test(reviewMessage)
+          ? reviewMessage
+          : 'Struk belum terbaca dengan jelas. Periksa foto atau isi detail secara manual.';
+      }
+      const safeMessage = String(message || '').trim();
+      if (safeMessage && !/^[A-Z][A-Z0-9_]+$/.test(safeMessage) &&
+          !/(?:stack trace|authorization|bearer\s|api[_ -]?key|internal_error)/i.test(safeMessage)) return safeMessage;
+      return fallback || 'Smart Finance Assistant belum dapat memproses permintaan. Periksa koneksi dan coba lagi.';
+    }
+
+    async function _fetchSmartFinanceAssistant(payload, session) {
+      const adapter = window.YufaSupabaseCloudAdapter;
+      const userId = String(session?.user?.id || '');
+      if (!session?.access_token || !userId) throw _smartFinanceSessionExpiredError();
+      const body = JSON.stringify(payload);
+      const send = accessToken => fetch('/ai/assistant', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + accessToken
+        },
+        body
+      });
+
+      let response = await send(session.access_token);
+      if (response.status !== 401) return response;
+
+      // Supabase Auth owns token rotation and persistence. Refresh once, then retry
+      // the exact same JSON request with the refreshed access token for this user.
+      if (!adapter || typeof adapter.refreshCurrentSession !== 'function') throw _smartFinanceSessionExpiredError();
+      let refreshed;
+      try {
+        refreshed = await adapter.refreshCurrentSession(userId);
+      } catch (error) {
+        if (error?.code === 'AUTH_SESSION_USER_MISMATCH') {
+          const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+          changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+          throw changed;
+        }
+        throw _smartFinanceSessionExpiredError();
+      }
+      if (!refreshed?.access_token || String(refreshed.user?.id || '') !== userId) {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw changed;
+      }
+      response = await send(refreshed.access_token);
+      if (response.status === 401) throw _smartFinanceSessionExpiredError();
+      return response;
+    }
+
 
     function _smartFinanceActionLabel(kind) {
       return ({upsert_budget:"Anggaran",create_agenda:"Agenda Kalender",create_bill:"Tagihan rutin",create_dream:"Impian keuangan",create_debt:"Catatan utang/piutang"})[kind] || "Aksi YUFA";
@@ -9040,6 +9129,7 @@
       const message = String(rawMessage || '').trim();
       if (!message || _smartFinanceBusy) return;
       if (message.length > 1800) return showToast('Pertanyaan maksimal 1.800 karakter.', 'warning');
+      _smartFinanceForceChatScroll = true;
       _smartFinanceChat.push({role:'user',content:message});
       _smartFinanceBusy = true;
       _smartFinanceError = '';
@@ -9061,18 +9151,18 @@
         }
         _smartFinanceChatUserId = currentUserId;
         const history = _smartFinanceChat.slice(0,-1).slice(-6).map(item => ({role:item.role,content:item.content}));
-        const response = await fetch('/ai/assistant', {
-          method:'POST',
-          headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
-          body:JSON.stringify({mode:'assistant',question:message,messages:history})
-        });
+        const response = await _fetchSmartFinanceAssistant({mode:'assistant',question:message,messages:history},session);
         const result = await response.json().catch(() => ({}));
         await _assertSmartFinanceSessionUnchanged(currentUserId);
-        if (!response.ok || !result.ok || !result.answer) throw new Error(result.code || 'AI_UNAVAILABLE');
+        if (!response.ok || !result.ok || !result.answer) {
+          const error = new Error(_smartFinanceFriendlyError(result.code,result.message,'Gemini belum dapat menjawab saat ini. Coba lagi beberapa saat.'));
+          error.code = result.code || 'AI_UNAVAILABLE';
+          throw error;
+        }
         _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || '',action:result.action||null,actionStatus:result.action?'pending':null,actionUserId:currentUserId});
       } catch (error) {
-        // A network/provider failure can happen after the user switches accounts too.
-        // Re-check identity before generating a local fallback from the active account.
+        // Re-check the account before presenting an error; never replace a failed Gemini
+        // request with a successful-looking local answer in chat mode.
         if (hasAuthenticatedSession && error?.code !== 'ACCOUNT_CHANGED_DURING_REQUEST') {
           try { await _assertSmartFinanceSessionUnchanged(authenticatedUserId); }
           catch (sessionError) { error = sessionError; }
@@ -9083,7 +9173,7 @@
           _smartPasteDrafts = [];
           _smartPasteInput = '';
           _smartPasteDraftUserId = null;
-          _smartFinanceError = 'Sesi akun berubah saat permintaan berlangsung. Hasil lama dibuang demi menjaga privasi.';
+          _smartFinanceError = _smartFinanceFriendlyError(error.code,error.message);
           return;
         }
         if (!hasAuthenticatedSession && _smartFinanceChatUserId !== null) {
@@ -9092,13 +9182,11 @@
           _smartPasteDrafts = [];
           _smartPasteInput = '';
         }
-        _smartFinanceError = 'Layanan AI sedang tidak tersedia. Jawaban berikut menggunakan analisis lokal dari data akun yang dapat diverifikasi.';
-        _smartFinanceChat.push({role:'assistant',content:buildLocalSmartFinanceAnswer(message),provider:'local'});
+        _smartFinanceError = _smartFinanceFriendlyError(error?.code,error?.message,
+          'Smart Finance Assistant belum dapat memproses permintaan. Periksa koneksi dan coba lagi.');
       } finally {
         _smartFinanceBusy = false;
         renderSmartPastePanel();
-        const log = document.getElementById('sfa-chat-log');
-        if (log) log.scrollTop = log.scrollHeight;
       }
     }
 
@@ -9127,11 +9215,7 @@
         if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
         authenticatedDraftUserId = session.user?.id || null;
         _smartPasteDraftUserId = authenticatedDraftUserId;
-        const response = await fetch('/ai/assistant', {
-          method:'POST',
-          headers:{'Content-Type':'application/json','Authorization':'Bearer ' + session.access_token},
-          body:JSON.stringify({mode:'parse-transaction',text:_smartPasteInput})
-        });
+        const response = await _fetchSmartFinanceAssistant({mode:'parse-transaction',text:_smartPasteInput},session);
         const result = await response.json().catch(() => ({}));
         await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId);
         if (!response.ok || !result.ok || !result.draft) {
@@ -9166,6 +9250,12 @@
           // Do not create fallback drafts from text belonging to a previous account.
           try { await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId); }
           catch (sessionError) { error = sessionError; }
+        }
+        if (['SESSION_EXPIRED','AUTH_REQUIRED','AUTH_SESSION_REFRESH_FAILED'].includes(String(error?.code || '').toUpperCase())) {
+          _smartPasteDraftUserId = null;
+          _smartPasteDrafts = [];
+          showToast(_smartFinanceFriendlyError(error.code,error.message), 'warning');
+          return;
         }
         if (error?.code === 'AMBIGUOUS_TRANSACTION') {
           _smartPasteDraftUserId = authenticatedDraftUserId;
@@ -9210,6 +9300,7 @@
 
     async function scanSmartFinanceReceipt(file) {
       if(_smartFinanceParsing||_smartFinanceBusy)return;
+      _smartFinanceForceChatScroll = true;
       _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
       try {
         const adapter=window.YufaSupabaseCloudAdapter;
@@ -9219,9 +9310,12 @@
         const compressed=await compressSmartReceiptImage(file);
         _smartFinanceReceiptPreview='data:image/jpeg;base64,'+compressed.data;
         renderSmartPastePanel();
-        const response=await fetch("/ai/assistant",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}})});
+        const response=await _fetchSmartFinanceAssistant({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}},session);
         const result=await response.json().catch(()=>({}));await _assertSmartFinanceSessionUnchanged(userId);
-        if(!response.ok||!result.ok||!result.draft){const error=new Error(result.message||result.code||"RECEIPT_SCAN_FAILED");error.code=result.code||"RECEIPT_SCAN_FAILED";throw error;}
+        if(!response.ok||!result.ok||!result.draft){
+          const error=new Error(_smartFinanceFriendlyError(result.code,result.message,'Foto struk belum dapat diproses. Periksa foto dan coba lagi.'));
+          error.code=result.code||"RECEIPT_SCAN_FAILED";throw error;
+        }
         const draft=result.draft,state=getState(),type=["income","expense","transfer"].includes(draft.type)?draft.type:"expense";
         const categories=getAvailableCategories(type,state),category=categories.find(item=>item.name===draft.category)?.name||categories.find(item=>item.name==="Lainnya")?.name||"";
         const matchWallet=name=>(state.wallets||[]).find(wallet=>name&&String(wallet.name).toLocaleLowerCase("id-ID")===String(name).toLocaleLowerCase("id-ID"));
@@ -9232,13 +9326,17 @@
         if(!draft.date)receiptWarnings.push("Tanggal tidak terbaca. Isi tanggal berdasarkan struk sebelum menyimpan.");
         if(draft.clarification)receiptWarnings.push(String(draft.clarification).slice(0,240));
         _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false}]);
+        _smartFinanceForceChatScroll = true;
         _smartFinanceChat.push({role:"assistant",content:"Struk berhasil dibaca dan dimasukkan ke Draft Transaksi. Periksa kembali semua detail sebelum menyimpan.",provider:"gemini",notice:"Foto diproses sementara dan tidak disimpan ke data akun."});
         showToast("Struk berhasil dibaca. Periksa Draft Transaksi sebelum menyimpan.","success");
       } catch(error) {
-        if(error?.code==="ACCOUNT_CHANGED_DURING_REQUEST"){_smartPasteDrafts=[];_smartPasteDraftUserId=null;_smartFinanceError="Sesi akun berubah. Hasil scan dibuang demi menjaga privasi.";}
-        else if(error?.code==="GEMINI_NOT_CONFIGURED")_smartFinanceError="Scan struk memerlukan GEMINI_API_KEY aktif di server.";
-        else _smartFinanceError=String(error?.message||"Foto struk belum dapat diproses. Coba lagi.");
-        showToast(_smartFinanceError,"warning");
+        if(error?.code==="ACCOUNT_CHANGED_DURING_REQUEST"){
+          _smartPasteDrafts=[];_smartPasteDraftUserId=null;
+          _smartFinanceError=_smartFinanceFriendlyError(error.code,error.message);
+        } else {
+          _smartFinanceError=_smartFinanceFriendlyError(error?.code || error?.message,error?.message,
+            "Foto struk belum dapat diproses. Periksa koneksi dan coba lagi.");
+        }
       } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;renderSmartPastePanel();}
     }
 
@@ -9254,6 +9352,12 @@
 
     function renderSmartPastePanel() {
       const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      const previousChatLog=host.querySelector('#sfa-chat-log');
+      const previousChatScrollTop=previousChatLog?previousChatLog.scrollTop:0;
+      const previousChatWasAtBottom=!previousChatLog ||
+        previousChatLog.scrollHeight-previousChatLog.scrollTop-previousChatLog.clientHeight<=64;
+      const forceChatScroll=_smartFinanceForceChatScroll;
+      _smartFinanceForceChatScroll=false;
       const authAdapter = window.YufaSupabaseCloudAdapter;
       if (!_smartFinanceAuthListenerRegistered && authAdapter && typeof authAdapter.onAuthStateChange === 'function') {
         _smartFinanceAuthListenerRegistered = true;
@@ -9356,6 +9460,21 @@
           </div>
         </details>
       </section>`);
+      const nextChatLog=host.querySelector('#sfa-chat-log');
+      if(nextChatLog) {
+        if(forceChatScroll || previousChatWasAtBottom) {
+          const scrollLatest=()=> {
+            const current=host.querySelector('#sfa-chat-log');
+            if(!current)return;
+            if(typeof current.scrollTo==='function') current.scrollTo({top:current.scrollHeight,behavior:forceChatScroll?'smooth':'auto'});
+            else current.scrollTop=current.scrollHeight;
+          };
+          if(typeof window.requestAnimationFrame==='function') window.requestAnimationFrame(scrollLatest);
+          else scrollLatest();
+        } else {
+          nextChatLog.scrollTop=Math.min(previousChatScrollTop,nextChatLog.scrollHeight);
+        }
+      }
       host.querySelector('#sfa-unified-input')?.addEventListener('input',event=>{_smartPasteInput=event.currentTarget.value;});
       host.querySelector('#sfa-unified-send')?.addEventListener('click',()=>submitUnifiedSmartFinanceInput(host.querySelector('#sfa-unified-input')?.value||''));
       host.querySelector('#sfa-unified-input')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitUnifiedSmartFinanceInput(event.currentTarget.value);}});
