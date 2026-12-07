@@ -329,3 +329,79 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.6-flash:generateContent']);
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('Gemini function calling returns a validated agenda proposal and does not write account data', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{
+        wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],
+        transactions:[],customCategories:[]
+      }}]);
+    }
+    if (parsed.pathname === '/v1beta/interactions') {
+      const body = JSON.parse(init.body);
+      assert.equal(body.model,'gemini-3.6-flash');
+      assert.ok(body.tools.some(tool=>tool.name==='propose_finance_action'));
+      return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
+        action:'create_agenda',title:'Rapat proyek',date:'2026-12-08',time:'14:00',note:'Diskusi progres'
+      }}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Tambahkan jadwal besok jam 14.00 untuk rapat proyek'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.equal(payload.action.kind,'create_agenda');
+    assert.equal(payload.action.payload.date,'2026-12-08');
+    assert.equal(payload.action.payload.time,'14:00');
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Gemini function calling asks for clarification when an action wallet is not in the authenticated account', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{
+        wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],
+        transactions:[],customCategories:[]
+      }}]);
+    }
+    if (parsed.pathname === '/v1beta/interactions') {
+      return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
+        action:'create_bill',title:'WiFi',amount:250000,category:'Tagihan & Langganan',
+        walletName:'BCA Utama',frequency:'monthly',startDate:'2026-12-20',nextDueDate:'2026-12-20'
+      }}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Tambahkan tagihan WiFi 250 ribu'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.equal(payload.action,undefined);
+    assert.match(payload.answer,/dompet yang tersedia/i);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
+  } finally { global.fetch = originalFetch; }
+});
