@@ -701,7 +701,8 @@
       validateDocument(document);
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before saving cloud data.');
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw cloudError('NETWORK_OFFLINE', 'Koneksi internet diperlukan. Perubahan offline tidak disimpan.');
+      // Browser online flags can be stale in Safari/iOS PWAs. Let the bounded
+      // RPC and readback verification below decide whether Cloud is reachable.
       const rpcArgs = {
         p_state: document.state,
         p_reports: document.reports,
@@ -711,11 +712,6 @@
       let result = null;
       let lastError = null;
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-        const online = await waitForOnline(ONLINE_WAIT_LIMIT_MS);
-        if (!online) {
-          lastError = cloudError('NETWORK_OFFLINE', 'Connection did not return before the retry limit.');
-          break;
-        }
         try {
           result = await client.rpc(RPC, rpcArgs);
           if (!result.error) { lastError = null; break; }
