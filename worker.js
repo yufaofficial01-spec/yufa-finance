@@ -916,7 +916,7 @@ function buildSmartFinanceActionContext(state, baseContext) {
       .filter(item=>item&&String(item.date||"")>=today)
       .sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||"").localeCompare(String(b.time||"")))
       .slice(0,20).map(item=>({title:item.title,date:item.date,time:item.time,note:item.note||""})),
-    financialSummary:baseContext
+    financialSummary:buildAiFinancialContext(state,"kondisi keuangan saldo dompet pemasukan pengeluaran investasi emas perak anggaran tagihan transaksi")
   };
 }
 
