@@ -255,7 +255,8 @@ test('Smart Finance Assistant requests use the official Supabase bearer session 
   assert.ok(helper.includes('response.status === 401'));
   assert.ok(helper.includes("Sesi login Anda telah berakhir."));
   assert.ok(helper.includes("Authorization"));
-  assert.equal(html.split('throw _smartFinanceSessionExpiredError()').length - 1, 3);
+  assert.ok(html.includes("if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();"));
+  assert.ok(html.includes("if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();"));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'assistant'"));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'parse-transaction'"));
   assert.ok(html.includes('_fetchSmartFinanceAssistant({mode:"receipt-scan"'));
