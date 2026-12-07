@@ -48,9 +48,15 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /env\.GEMINI_API_KEY/);
   assert.match(worker, /AI_PROVIDER/);
   assert.match(worker, /GEMINI_MODEL/);
-  assert.match(worker, /gemini-3\.8-flash/);
+  assert.match(worker, /callYufaAiActionProvider/);
+  assert.match(worker, /gemini-3\.6-flash/);
+  assert.match(worker, /gemini-3\.5-flash/);
   assert.match(worker, /gemini-3\.5-flash-lite/);
   assert.match(worker, /gemini-3\.1-flash-lite/);
+  assert.doesNotMatch(worker, /gemini-3\.8-flash/);
+  assert.match(worker, /generativelanguage\\.googleapis\\.com\\/v1beta\\/interactions/);
+  assert.match(worker, /propose_finance_action/);
+  assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
   assert.match(worker, /inline_data/);
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
