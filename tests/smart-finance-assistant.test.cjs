@@ -44,7 +44,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /YUFA_AI_RATE_LIMITER/);
   assert.doesNotMatch(worker, /service_role|sb_secret_/i);
   assert.match(worker, /provider:"local"/);
-  assert.match(worker, /provider:"openai"/);
+  assert.match(worker, /providerName="openai"/);
   assert.match(worker, /GEMINI_API_KEY/);
   assert.match(worker, /GEMINI_MODEL/);
   assert.match(worker, /generativelanguage\.googleapis\.com/);
