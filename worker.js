@@ -999,10 +999,15 @@ function validateSmartFinanceActionProposal(value, context) {
 
 function extractGeminiInteractionText(payload) {
   if(typeof payload?.output_text==="string"&&payload.output_text.trim())return payload.output_text.trim();
-  const texts=(Array.isArray(payload?.steps)?payload.steps:[])
-    .filter(step=>step&&["text","message"].includes(step.type))
-    .map(step=>String(step.text||step.content?.map?.(item=>item.text||"").join("")||"").trim()).filter(Boolean);
-  return texts.join("\\n");
+  const steps=Array.isArray(payload?.steps)?payload.steps:[];
+  const texts=steps.map(step=>{
+    if(!step||!["text","message","model_output"].includes(step.type))return "";
+    if(typeof step.text==="string")return step.text;
+    if(typeof step.output_text==="string")return step.output_text;
+    const content=Array.isArray(step.content)?step.content:[];
+    return content.filter(part=>part&&part.type==="text"&&typeof part.text==="string").map(part=>part.text).join("");
+  }).filter(Boolean);
+  return texts.join("\n").slice(0,5000);
 }
 
 async function callYufaAiActionProvider(env, input) {
