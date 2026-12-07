@@ -14,6 +14,233 @@ const mime = {
   '.png': 'image/png', '.woff2': 'font/woff2'
 };
 
+async function runAuthGateRecoverySmoke(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const runtimeErrors = [];
+  const consoleErrors = [];
+  page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  try {
+    await page.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="auth-gate-fixture"></div></body></html>');
+    await page.addStyleTag({ path: path.join(root, 'cloud', 'auth-panel.css') });
+    await page.addScriptTag({ path: path.join(root, 'cloud', 'auth-panel.js') });
+
+    await page.evaluate(async () => {
+      const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+      window.__mountAuthGateFixture = async kind => {
+        const container = document.getElementById('auth-gate-fixture');
+        container.replaceChildren();
+        let online = kind !== 'offline';
+        try {
+          Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+        } catch (_) {}
+        let session = {
+          access_token: 'fixture-access-token',
+          refresh_token: 'fixture-refresh-token',
+          user: {
+            id: 'auth-gate-fixture-user',
+            email: 'fixture@example.test',
+            email_confirmed_at: '2026-01-01T00:00:00.000Z'
+          }
+        };
+        let authListener = null;
+        let localDocument = {
+          state: { wallets: [], transactions: [], budgets: [], bills: [], debts: [], dreams: [], customCategories: [] },
+          reports: [],
+          onboardingComplete: true
+        };
+        const remoteDocument = {
+          state: localDocument.state,
+          reports: [],
+          onboardingComplete: true,
+          revision: 7,
+          updatedAt: '2026-12-07T00:00:00.000Z'
+        };
+        const state = { entered: false, deviceCalls: 0, refreshCalls: 0, cloudReads: 0, signOutCalls: 0 };
+        const cloud = {
+          signUp: async () => ({}),
+          signIn: async () => ({ session }),
+          requestPasswordReset: async () => ({}),
+          updatePassword: async () => ({}),
+          signOut: async () => {
+            state.signOutCalls += 1;
+            session = null;
+            if (authListener) authListener({ event: 'SIGNED_OUT', session: null });
+            return { ok: true };
+          },
+          currentSession: async () => session,
+          onAuthStateChange: callback => {
+            authListener = callback;
+            return () => { authListener = null; };
+          },
+          refreshCurrentSession: async expectedUserId => {
+            state.refreshCalls += 1;
+            await delay(60);
+            if (kind === 'invalid') {
+              throw Object.assign(new Error('Invalid Refresh Token: Refresh Token Not Found'), {
+                code: 'AUTH_SESSION_REFRESH_FAILED'
+              });
+            }
+            if (kind === 'offline' && !online) {
+              throw Object.assign(new TypeError('Failed to fetch'), { code: 'NETWORK_ERROR' });
+            }
+            return session && session.user.id === expectedUserId ? session : null;
+          },
+          registerCurrentDevice: async () => {
+            state.deviceCalls += 1;
+            if (kind === 'offline' && !online) throw new TypeError('Failed to fetch');
+            return { ok: state.deviceCalls > 1 };
+          },
+          fetchMyData: async () => {
+            state.cloudReads += 1;
+            return { exists: true, document: remoteDocument };
+          },
+          subscribeMyDataChanges: async () => () => {}
+        };
+        const options = {
+          document,
+          getLocalDocument: () => localDocument,
+          replaceLocalDocument: next => { localDocument = next; return true; },
+          subscribeLocalChanges: () => () => {},
+          getEmptyDocument: () => localDocument,
+          onSessionChange: signedIn => { state.entered = !!signedIn; },
+          onError: () => {}
+        };
+        const api = window.YufaAuthPanel.mount(container, cloud, options);
+        if (authListener) authListener({ event: 'INITIAL_SESSION', session });
+        await delay(35);
+        window.__authGateFixture = {
+          api,
+          state,
+          cloud,
+          setOnline: value => { online = !!value; }
+        };
+        return {
+          connectedMessage: container.textContent.includes('Akun YUFA Finance terhubung'),
+          resumeVisible: !container.querySelector('.yufa-auth-session-primary').hidden,
+          logoutVisible: !container.querySelector('.yufa-auth-session-secondary').hidden,
+          loginFormHidden: container.querySelector('.yufa-auth-form').hidden
+        };
+      };
+    });
+
+    const validInitial = await page.evaluate(() => window.__mountAuthGateFixture('valid'));
+    if (!validInitial.connectedMessage || !validInitial.resumeVisible ||
+        !validInitial.logoutVisible || !validInitial.loginFormHidden) {
+      throw new Error('Connected auth gate did not expose both Masuk and Keluar: ' + JSON.stringify(validInitial));
+    }
+
+    const responsiveLayouts = [];
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      responsiveLayouts.push(await page.evaluate(() => {
+        const actions = document.querySelector('.yufa-auth-session-actions');
+        const primary = document.querySelector('.yufa-auth-session-primary').getBoundingClientRect();
+        const secondary = document.querySelector('.yufa-auth-session-secondary').getBoundingClientRect();
+        const style = getComputedStyle(actions);
+        return {
+          viewport: window.innerWidth,
+          display: style.display,
+          gap: parseFloat(style.rowGap || style.gap),
+          primaryWidth: primary.width,
+          secondaryWidth: secondary.width,
+          primaryAboveLogout: primary.bottom <= secondary.top + 1,
+          buttonsVisible: primary.width > 0 && secondary.width > 0
+        };
+      }));
+    }
+    if (responsiveLayouts.some(layout => layout.display !== 'grid' ||
+        layout.gap < 8 || layout.primaryWidth < 200 ||
+        Math.abs(layout.primaryWidth - layout.secondaryWidth) > 1 ||
+        !layout.primaryAboveLogout || !layout.buttonsVisible)) {
+      throw new Error('Auth gate actions failed responsive layout checks: ' + JSON.stringify(responsiveLayouts));
+    }
+    console.log('PASS auth gate layout: primary Masuk above secondary Keluar at 390px, 1024px and 1440px');
+
+    await page.locator('.yufa-auth-session-primary').click();
+    await page.waitForFunction(() =>
+      document.querySelector('.yufa-auth-session-primary')?.textContent === 'Memuat…',
+      { timeout: 3000 }
+    );
+    await page.waitForFunction(() => window.__authGateFixture?.state.entered === true, { timeout: 10000 });
+    const resumed = await page.evaluate(() => ({
+      entered: window.__authGateFixture.state.entered,
+      cloudReads: window.__authGateFixture.state.cloudReads,
+      signOutCalls: window.__authGateFixture.state.signOutCalls,
+      resumeHidden: document.querySelector('.yufa-auth-session-primary').hidden
+    }));
+    if (!resumed.entered || resumed.cloudReads < 1 || resumed.signOutCalls !== 0 || !resumed.resumeHidden) {
+      throw new Error('Valid session did not resume through Cloud-First hydration: ' + JSON.stringify(resumed));
+    }
+    console.log('PASS auth gate recovery: valid session refreshes, verifies cloud data and releases the app without sign-out');
+
+    await page.evaluate(() => window.__authGateFixture.api.destroy());
+    const offlineInitial = await page.evaluate(() => window.__mountAuthGateFixture('offline'));
+    if (!offlineInitial.resumeVisible || !offlineInitial.logoutVisible) {
+      throw new Error('Offline connected session lost its resume action: ' + JSON.stringify(offlineInitial));
+    }
+    await page.locator('.yufa-auth-session-primary').click();
+    await page.waitForFunction(() =>
+      document.querySelector('.yufa-auth-session-primary')?.textContent === 'Masuk' &&
+      !document.querySelector('.yufa-auth-session-primary')?.disabled,
+      { timeout: 5000 }
+    );
+    const afterOfflineAttempt = await page.evaluate(() => ({
+      resumeVisible: !document.querySelector('.yufa-auth-session-primary').hidden,
+      signOutCalls: window.__authGateFixture.state.signOutCalls,
+      entered: window.__authGateFixture.state.entered
+    }));
+    if (!afterOfflineAttempt.resumeVisible || afterOfflineAttempt.signOutCalls !== 0 || afterOfflineAttempt.entered) {
+      throw new Error('Offline retry must preserve the linked session and keep Masuk available: ' + JSON.stringify(afterOfflineAttempt));
+    }
+    await page.evaluate(() => window.__authGateFixture.setOnline(true));
+    await page.locator('.yufa-auth-session-primary').click();
+    await page.waitForFunction(() => window.__authGateFixture?.state.entered === true, { timeout: 10000 });
+    console.log('PASS auth gate network recovery: offline attempt preserves the account; online retry opens the app without logout');
+
+    await page.evaluate(() => window.__authGateFixture.api.destroy());
+    await page.evaluate(() => window.__mountAuthGateFixture('invalid'));
+    await page.locator('.yufa-auth-session-primary').click();
+    await page.waitForFunction(() => {
+      const form = document.querySelector('.yufa-auth-form');
+      return form && !form.hidden &&
+        !!form.querySelector('input[name="email"]') &&
+        !!form.querySelector('input[name="password"]');
+    }, { timeout: 5000 });
+    const invalidFallback = await page.evaluate(() => ({
+      loginFormVisible: !document.querySelector('.yufa-auth-form').hidden,
+      resumeHidden: document.querySelector('.yufa-auth-session-primary').hidden,
+      logoutHidden: document.querySelector('.yufa-auth-session-secondary').hidden,
+      emailPresent: !!document.querySelector('input[name="email"]'),
+      passwordPresent: !!document.querySelector('input[name="password"]')
+    }));
+    if (!invalidFallback.loginFormVisible || !invalidFallback.resumeHidden ||
+        !invalidFallback.logoutHidden || !invalidFallback.emailPresent || !invalidFallback.passwordPresent) {
+      throw new Error('Expired session did not fall back to email/password login: ' + JSON.stringify(invalidFallback));
+    }
+    console.log('PASS auth gate fallback: expired refresh token shows email/password login without leaving a logout-only state');
+
+    await page.evaluate(() => window.__authGateFixture.api.destroy());
+    await page.evaluate(() => window.__mountAuthGateFixture('logout'));
+    await page.locator('.yufa-auth-session-secondary').click();
+    await page.waitForFunction(() =>
+      window.__authGateFixture?.state.signOutCalls === 1 &&
+      !document.querySelector('.yufa-auth-form')?.hidden,
+      { timeout: 5000 }
+    );
+    console.log('PASS auth gate sign-out: secondary Keluar still signs out and returns to login');
+
+    if (runtimeErrors.length) throw new Error('Auth gate JavaScript runtime errors:\n' + runtimeErrors.join('\n\n'));
+    if (consoleErrors.length) throw new Error('Auth gate console errors:\n' + consoleErrors.join('\n'));
+    console.log('PASS auth gate runtime: zero JavaScript page errors and console errors');
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     let pathname;
@@ -36,6 +263,7 @@ async function main() {
   let browser;
   try {
     browser = await chromium.launch({ headless: true });
+    await runAuthGateRecoverySmoke(browser);
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const runtimeErrors = [];
     const consoleErrors = [];
