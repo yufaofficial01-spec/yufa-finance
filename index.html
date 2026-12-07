@@ -8613,6 +8613,7 @@
     let _smartFinanceBusy = false;
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
+    let _smartFinanceReceiptPreview = '';
 
     function normalizeSmartPasteInput(value) {
       return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
@@ -9059,6 +9060,8 @@
         if(!session||!session.access_token)throw new Error("AUTH_REQUIRED");
         const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
         const compressed=await compressSmartReceiptImage(file);
+        _smartFinanceReceiptPreview='data:image/jpeg;base64,'+compressed.data;
+        renderSmartPastePanel();
         const response=await fetch("/ai/assistant",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}})});
         const result=await response.json().catch(()=>({}));await _assertSmartFinanceSessionUnchanged(userId);
         if(!response.ok||!result.ok||!result.draft){const error=new Error(result.message||result.code||"RECEIPT_SCAN_FAILED");error.code=result.code||"RECEIPT_SCAN_FAILED";throw error;}
@@ -9074,7 +9077,7 @@
         else if(error?.code==="GEMINI_NOT_CONFIGURED")_smartFinanceError="Scan struk memerlukan GEMINI_API_KEY aktif di server.";
         else _smartFinanceError=String(error?.message||"Foto struk belum dapat diproses. Coba lagi.");
         showToast(_smartFinanceError,"warning");
-      } finally {_smartFinanceParsing=false;renderSmartPastePanel();}
+      } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;renderSmartPastePanel();}
     }
 
     function submitUnifiedSmartFinanceInput(rawMessage) {
@@ -9155,7 +9158,8 @@
         '<section class="space-y-3">' +
         '<div id="sfa-chat-log" class="max-h-60 overflow-y-auto space-y-2 rounded-xl bg-yufa-surface p-2" role="log" aria-live="polite">' +
         (chatRows || '<p class="p-3 text-xs text-yufa-secondary">Tanyakan kondisi keuangan, tempel transaksi, atau berikan instruksi sederhana.</p>') +
-        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="p-3 text-xs text-yufa-secondary">YUFA sedang memproses…</p>' : '') +
+        (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="p-3 text-xs text-yufa-secondary">'+(_smartFinanceReceiptPreview?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning" role="status">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
         '<div class="flex flex-wrap gap-2">' +
@@ -9223,6 +9227,7 @@
           <label id="sp-category-wrap" class="block text-xs ${d.type==='transfer'?'hidden':''}">Kategori<select id="sp-category" class="yufa-field px-3 mt-1">${options(getAvailableCategories(d.type).map(c=>c.name),d.category)}</select></label>
           <fieldset class="space-y-2"><legend class="block text-xs font-semibold text-yufa-secondary mb-1">Dompet sumber</legend><div id="sp-wallet-list" class="space-y-2 max-h-56 overflow-y-auto">${walletCards}</div></fieldset>
           <label id="sp-target-wrap" class="block text-xs ${d.type==='transfer'?'':'hidden'}">Dompet tujuan<select id="sp-target" class="yufa-field px-3 mt-1"><option value="">Pilih dompet tujuan</option>${wallets.map(w=>'<option value="'+escapeHTML(w.id)+'" '+(String(w.id)===String(d.toWalletId||'')?'selected':'')+'>'+escapeHTML(w.name)+'</option>').join('')}</select></label>
+          <label id="sp-fee-wrap" class="block text-xs ${d.type==='transfer'?'':'hidden'}">Biaya admin (Rp)<input id="sp-fee" inputmode="decimal" class="yufa-field px-3 mt-1" value="${escapeHTML(String(d.adminFee||0))}"></label>
           <p id="sp-error" class="text-xs text-yufa-danger"></p></form>`,
         footerHtml:`<div class="flex gap-2 w-full"><button type="button" data-modal-close="true" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border">Batal</button><button type="submit" form="stage12-edit-form" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary font-bold">Terapkan</button></div>`});
       document.querySelectorAll('#stage12-edit-form input[name="sp-wallet"]').forEach(radio => radio.addEventListener('change', () => {
@@ -9242,13 +9247,14 @@
         setSanitizedHTML(category, getAvailableCategories(kind).map(c=>'<option>'+escapeHTML(c.name)+'</option>').join(''));
         document.getElementById('sp-target-wrap')?.classList.toggle('hidden',kind!=='transfer');
         document.getElementById('sp-category-wrap')?.classList.toggle('hidden',kind==='transfer');
+        document.getElementById('sp-fee-wrap')?.classList.toggle('hidden',kind!=='transfer');
       });
       document.getElementById('stage12-edit-form')?.addEventListener('submit',e=>{
         e.preventDefault();
         const type=document.getElementById('sp-type').value;
         const amount=parseSmartPasteAmount(document.getElementById('sp-amount').value).value;
         const selectedWallet=document.querySelector('#stage12-edit-form input[name="sp-wallet"]:checked');
-        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:type==='transfer'?'Transfer Antar Dompet':document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',toWalletId:document.getElementById('sp-target')?.value||'',warnings:[]};
+        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:type==='transfer'?'Transfer Antar Dompet':document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',toWalletId:document.getElementById('sp-target')?.value||'',adminFee:type==='transfer'?parseSmartPasteAmount(document.getElementById('sp-fee')?.value||'0').value:0,warnings:[]};
         const errors=validateSmartPasteDraft(next);
         if(errors.length){document.getElementById('sp-error').textContent=errors.join(' ');return;}
         _smartPasteDrafts[index]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
@@ -9274,7 +9280,7 @@
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,date:d.date,note:d.note});
+        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note});
         if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
       });
       _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
