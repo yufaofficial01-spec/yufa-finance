@@ -17,7 +17,7 @@ In Cloudflare Dashboard:
 | Variable | Purpose | Default |
 |---|---|---|
 | `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
-| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.6-flash` |
+| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
 
@@ -25,12 +25,23 @@ Legacy compatibility remains for `YUFA_AI_API_KEY` and `YUFA_AI_MODEL`. Do not c
 
 ## Gemini fallback
 
-When the preferred Gemini model responds with a temporary 429/503 or a network failure, the Worker tries:
-1. `GEMINI_MODEL` (or `gemini-3.8-flash`)
-2. `gemini-3.5-flash-lite`
-3. `gemini-3.1-flash-lite`
+The Worker uses the currently listed stable Gemini Flash model IDs and tries the preferred model first, then these stable fallbacks:
+1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
+2. `gemini-3.5-flash`
+3. `gemini-3.6-flash`
+4. `gemini-3.5-flash-lite`
+5. `gemini-3.1-flash-lite`
 
-If all models are unavailable, text requests use the existing local financial analysis/parser fallback. Receipt scanning reports that Gemini is unavailable and does not create a transaction.
+The Worker retries the next model for temporary 404/429/5xx responses or network failures. If all models are unavailable, text requests use the existing local financial analysis/parser fallback. Receipt scanning reports that Gemini is unavailable and does not create a transaction.
+
+## Provider references
+
+- [Gemini stable model catalogue](https://ai.google.dev/gemini-api/docs/models)
+- [Gemini Developer API pricing and Free Tier eligibility](https://ai.google.dev/gemini-api/docs/pricing)
+- [Function Calling and stateless Interactions examples](https://ai.google.dev/gemini-api/docs/get-started)
+- [Multimodal image input](https://ai.google.dev/gemini-api/docs/image-understanding)
+
+Google's current pricing page lists Gemini 3.8 Flash Standard input and output at no charge on the Free Tier. Free-tier access is limited to eligible models and Google applies account/project-specific rate limits; therefore actual access must still be verified with the configured AI Studio project. The Worker sends Interactions requests with `store:false` because financial context is personal data. Google's Free Tier data-use conditions differ from the Paid Tier.
 
 ## Privacy and transaction safety
 
