@@ -225,3 +225,14 @@ test('Smart Finance Assistant action cards require explicit confirmation and use
     /async function undoSmartFinanceAction/
   ]) assert.match(html, pattern);
 });
+
+test('unified input routes explicit budget, agenda, bill, dream and debt intents to the assistant instead of transaction parsing', () => {
+  const start = html.indexOf('function submitUnifiedSmartFinanceInput');
+  const end = html.indexOf('function renderSmartPastePanel', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /explicitDomainAction/);
+  assert.match(handler, /anggaran\|jadwal\|agenda\|tagihan\|impian\|target\|utang\|piutang/);
+  assert.match(handler, /!explicitDomainAction&&\(lines\.length>1\|\|looksLikeTransaction\)/);
+  assert.match(handler, /submitSmartFinanceChat\(message\)/);
+});
