@@ -3,6 +3,7 @@
   'use strict';
   let mounted = null;
   let client = null;
+  let activeAdapter = null;
   function configError(config) {
     if (!config || typeof config.url !== 'string' || typeof config.publishableKey !== 'string') return 'Konfigurasi Supabase belum tersedia.';
     if (!/^https:\/\//i.test(config.url) || !/^[A-Za-z0-9._-]+$/.test(config.publishableKey) || config.publishableKey.length < 20) return 'Project URL atau Publishable Key belum diisi dengan benar.';
@@ -12,6 +13,8 @@
   function destroy() {
     if (mounted && typeof mounted.destroy === 'function') mounted.destroy();
     mounted = null;
+    if (root.YufaSupabaseCloudSessionAdapter === activeAdapter) root.YufaSupabaseCloudSessionAdapter = null;
+    activeAdapter = null;
   }
   function createTimeoutFetch(fetchImpl, timeoutMs) {
     if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
@@ -65,11 +68,15 @@
         auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true },
         global: { fetch: createTimeoutFetch(baseFetch, 10000) }
       });
-      const adapter = root.YufaSupabaseCloudAdapter.create(client);
-      mounted = root.YufaAuthPanel.mount(container, adapter, root.YUFA_CLOUD_SYNC_OPTIONS || {});
+      activeAdapter = root.YufaSupabaseCloudAdapter.create(client);
+      // Keep the factory namespace intact and expose the live session adapter separately.
+      root.YufaSupabaseCloudSessionAdapter = activeAdapter;
+      mounted = root.YufaAuthPanel.mount(container, activeAdapter, root.YUFA_CLOUD_SYNC_OPTIONS || {});
       container.setAttribute('data-cloud-state', 'auth-ready');
       return { ok:true };
     } catch (_) {
+      if (root.YufaSupabaseCloudSessionAdapter === activeAdapter) root.YufaSupabaseCloudSessionAdapter = null;
+      activeAdapter = null;
       container.textContent = 'Panel akun gagal disiapkan. Periksa konfigurasi dan muat ulang.';
       container.setAttribute('data-cloud-state', 'mount-failed');
       return { ok:false, code:'MOUNT_FAILED' };
