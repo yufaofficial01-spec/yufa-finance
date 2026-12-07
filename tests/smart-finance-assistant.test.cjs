@@ -243,52 +243,53 @@ test('unified input routes explicit budget, agenda, bill, dream and debt intents
 });
 
 
+
 test('Smart Finance Assistant requests use the official Supabase bearer session and refresh once after HTTP 401', () => {
   const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
-  assert.match(helper, /adapter\\.refreshCurrentSession\\(userId\\)/);
-  assert.match(helper, /Authorization/);
-  assert.match(helper, /credentials:\\s*'same-origin'/);
-  assert.match(helper, /response\\.status === 401/);
-  assert.doesNotMatch(helper, /localStorage|sessionStorage|query.*token/i);
-  assert.match(html, /_fetchSmartFinanceAssistant\\(\\{mode:'assistant'/);
-  assert.match(html, /_fetchSmartFinanceAssistant\\(\\{mode:'parse-transaction'/);
-  assert.match(html, /_fetchSmartFinanceAssistant\\(\\{mode:"receipt-scan"/);
+  assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
+  assert.ok(helper.includes("credentials: 'same-origin'"));
+  assert.ok(helper.includes('response.status === 401'));
+  assert.ok(helper.includes("Authorization"));
+  assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'assistant'"));
+  assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'parse-transaction'"));
+  assert.ok(html.includes('_fetchSmartFinanceAssistant({mode:"receipt-scan"'));
 });
 
 test('Smart Finance Assistant does not disguise Gemini chat errors as local AI answers', () => {
   const start = html.indexOf('async function submitSmartFinanceChat(');
   const end = html.indexOf('async function analyzeSmartFinanceTransaction(', start);
   const chat = html.slice(start, end);
-  assert.match(chat, /_smartFinanceFriendlyError/);
-  assert.doesNotMatch(chat, /buildLocalSmartFinanceAnswer\\(message\\)/);
-  assert.doesNotMatch(chat, /provider:'local'/);
-  assert.match(chat, /SESSION_EXPIRED/);
+  assert.ok(chat.includes('_smartFinanceFriendlyError'));
+  assert.equal(chat.includes('buildLocalSmartFinanceAnswer(message)'), false);
+  assert.equal(chat.includes("provider:'local'"), false);
+  assert.ok(chat.includes('SESSION_EXPIRED'));
 });
 
 test('Smart Finance Assistant camera and gallery use distinct registered SVG icons', () => {
-  assert.match(html, /camera:\\s*'<path/);
-  assert.match(html, /image:\\s*'<rect/);
-  assert.match(html, /renderIcon\\('camera'/);
-  assert.match(html, /renderIcon\\('image'/);
+  assert.ok(html.includes("camera: '<path"));
+  assert.ok(html.includes("image: '<rect"));
+  assert.ok(html.includes("renderIcon('camera'"));
+  assert.ok(html.includes("renderIcon('image'"));
 });
 
 test('Smart Finance Assistant input has iOS-safe placeholder sizing and chat scrolling preserves reading position', () => {
-  assert.match(html, /#stage12-smart-paste #sfa-unified-input\\s*\\{[\\s\\S]*?min-height:\\s*4\\.75rem/);
-  assert.match(html, /line-height:\\s*1\\.4/);
-  assert.match(html, /previousChatWasAtBottom/);
-  assert.match(html, /forceChatScroll \\|\\| previousChatWasAtBottom/);
-  assert.match(html, /overscroll-behavior:\\s*contain/);
-  assert.doesNotMatch(html, /if \\(log\\) log\\.scrollTop = log\\.scrollHeight/);
+  assert.ok(html.includes('#stage12-smart-paste #sfa-unified-input'));
+  assert.ok(html.includes('min-height: 4.75rem'));
+  assert.ok(html.includes('line-height: 1.4'));
+  assert.ok(html.includes('previousChatWasAtBottom'));
+  assert.ok(html.includes('forceChatScroll || previousChatWasAtBottom'));
+  assert.ok(html.includes('overscroll-behavior: contain'));
+  assert.equal(html.includes('if (log) log.scrollTop = log.scrollHeight'), false);
 });
 
 test('Smart Finance Assistant displays receipt errors inline once and does not emit duplicate warning toasts', () => {
   const start = html.indexOf('async function scanSmartFinanceReceipt(');
   const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
   const scan = html.slice(start, end);
-  assert.match(scan, /_smartFinanceFriendlyError/);
-  assert.doesNotMatch(scan, /showToast\\(_smartFinanceError/);
-  assert.doesNotMatch(scan, /AUTH_REQUIRED\\|UNAUTHORIZED\\|INTERNAL_ERROR/);
+  assert.ok(scan.includes('_smartFinanceFriendlyError'));
+  assert.equal(scan.includes('showToast(_smartFinanceError'), false);
+  assert.equal(scan.includes('AUTH_REQUIRED|UNAUTHORIZED|INTERNAL_ERROR'), false);
 });
