@@ -326,6 +326,6 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.equal(payload.requiresConfirmation,true);
     assert.equal(payload.draft.amount,25000);
     assert.equal(payload.draft.walletName,'Tunai');
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.6-flash:generateContent']);
   } finally { global.fetch = originalFetch; }
 });
