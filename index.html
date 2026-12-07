@@ -4652,10 +4652,8 @@
     function _yufaCanMutateCloudState(previous, next, reason) {
       if (String(reason || '').startsWith('cloud-')) return true;
       if (_yufaCloudOnlyFingerprint(previous) === _yufaCloudOnlyFingerprint(next)) return true;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        showToast('Koneksi internet diperlukan. Data keuangan hanya dapat dilihat saat offline.', 'warning');
-        return false;
-      }
+      // Cloud reachability is established by authenticated Cloud requests, not the
+      // browser's advisory online flag (which can be stale on Safari/iOS PWAs).
       if (window.YUFA_CLOUD_CONNECTED !== true) {
         showToast('Koneksi cloud belum terverifikasi. Data keuangan hanya dapat dilihat sampai cloud tersambung.', 'warning');
         return false;
@@ -10252,9 +10250,8 @@
     }
     function _stage13WriteReports(reports, options = {}){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
-      if (!options.cloudRestore &&
-          ((typeof navigator !== 'undefined' && navigator.onLine === false) || window.YUFA_CLOUD_CONNECTED !== true)) {
-        showToast('Koneksi internet dan cloud diperlukan untuk memperbarui data.', 'warning');
+      if (!options.cloudRestore && window.YUFA_CLOUD_CONNECTED !== true) {
+        showToast('Koneksi cloud belum terverifikasi. Laporan belum dapat diperbarui.', 'warning');
         return false;
       }
       _stage13CloudReportsCache = _deepClone(reports);
@@ -14028,11 +14025,10 @@
 
     let _yufaCloudOnlyNetworkGuardStarted = false;
     function updateYufaCloudOnlyNetworkGuard() {
-      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
       const signedIn = window.YUFA_AUTH_SIGNED_IN === true;
-      const locked = signedIn && (!online || window.YUFA_CLOUD_CONNECTED !== true);
+      const locked = signedIn && window.YUFA_CLOUD_CONNECTED !== true;
       const shell = document.getElementById('app-shell');
-      if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'offline' : 'online';
+      if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'unverified' : 'online';
       let banner = document.getElementById('yufa-cloud-only-offline-banner');
       if (locked && !banner) {
         banner = document.createElement('div');
@@ -14040,9 +14036,7 @@
         banner.setAttribute('role', 'alert');
         banner.setAttribute('aria-live', 'assertive');
         banner.className = 'fixed top-0 inset-x-0 z-[10000] px-4 py-3 text-center text-xs font-semibold text-white bg-amber-700 shadow-lg';
-        banner.textContent = online
-          ? 'Koneksi cloud belum terverifikasi. Data hanya dapat dilihat; input dan perubahan dikunci.'
-          : 'Koneksi internet diperlukan untuk mengakses dan memperbarui data. Mode hanya-baca aktif; input dan perubahan dikunci.';
+        banner.textContent = 'Koneksi cloud belum terverifikasi. Data hanya dapat dilihat; input dan perubahan dikunci.';
         document.body.appendChild(banner);
       } else if (!locked && banner) {
         banner.remove();
@@ -14088,8 +14082,9 @@
       updateYufaCloudOnlyNetworkGuard();
     }
 
-    function handleYufaAuthSessionChange(signedIn) {
+    function handleYufaAuthSessionChange(signedIn, session) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      window.YUFA_AUTH_USER_ID = signedIn && session?.user?.id ? String(session.user.id) : null;
       // Auth panel emits true only after device validation and cloud snapshot read/apply/verify.
       _yufaCloudSnapshotReady = !!signedIn;
       if (!signedIn) window.YUFA_CLOUD_CONNECTED = false;
@@ -14117,7 +14112,7 @@
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
       window.YUFA_CLOUD_CONNECTED = false;
-      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
+      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn, session) => handleYufaAuthSessionChange(signedIn, session);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
       // The local SDK can finish loading before initApp registers its listener.
       // Check readiness explicitly to avoid leaving Android on the welcome screen.
