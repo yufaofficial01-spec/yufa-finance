@@ -484,6 +484,21 @@
       publishCloudSyncMetadata();
       try { if (typeof view.Event === 'function') view.dispatchEvent(new view.Event('yufa:cloud-connection-state')); } catch (_) {}
     }
+    function isConfirmedCloudNetworkFailure(error) {
+      let current = error;
+      let depth = 0;
+      while (current && depth < 4) {
+        const code = String(current.code || '').toUpperCase();
+        const name = String(current.name || '');
+        const message = String(current.message || '').toLowerCase();
+        if (/NETWORK|FETCH_FAILED|TIMEOUT|CONNECTION_FAILED/.test(code)) return true;
+        if (name === 'TimeoutError' || name === 'AbortError') return true;
+        if (/failed to fetch|load failed|networkerror|network request failed|connection (?:refused|reset|closed)|dns|socket|timed? out|timeout|offline|internet disconnected/.test(message)) return true;
+        current = current.cause;
+        depth += 1;
+      }
+      return false;
+    }
     function stopAutoSync(message) {
       autoSyncEnabled = false;
       setCloudConnectionState(false);
@@ -526,18 +541,15 @@
     }
     async function pullRemoteSnapshot() {
       if (!autoSyncEnabled || !sessionActive || remotePullBusy) return false;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setCloudConnectionState(false);
-        syncStatus.textContent = 'Koneksi internet diperlukan untuk membaca data cloud. Mode hanya-baca aktif.';
-        return false;
-      }
+      // Use the authenticated cloud read as the connectivity probe. navigator.onLine
+      // is advisory only and unreliable in some Safari/iOS PWA states.
       if (autoSyncBusy || autoSyncPending) {
         scheduleRemotePull(900);
         return false;
       }
       remotePullBusy = true;
       try {
-        const remote = await cloud.fetchMyData();
+        const remote = await cloud.fetchMyData(activeSession || undefined);
         if (!autoSyncEnabled || !sessionActive) return false;
         if (!remote.exists || !remote.document) return false;
         const remoteRevision = Number(remote.document.revision) || 0;
@@ -564,8 +576,15 @@
         setCloudConnectionState(true);
         return true;
       } catch (error) {
-        setCloudConnectionState(false);
-        syncStatus.textContent = 'Data cloud belum dapat diperbarui. Fitur perubahan dikunci sampai koneksi cloud pulih.';
+        if (isConfirmedCloudNetworkFailure(error)) {
+          setCloudConnectionState(false);
+          syncStatus.textContent = 'Koneksi ke cloud gagal diverifikasi melalui request jaringan. Fitur perubahan dikunci sampai koneksi pulih.';
+        } else {
+          // A transient auth, HTTP, or validation error is not proof of lost internet.
+          if (autoSyncEnabled && sessionActive) setCloudConnectionState(true);
+          const code = String(error && error.code || 'CLOUD_READ_FAILED');
+          syncStatus.textContent = 'Pemeriksaan snapshot cloud gagal [' + code + ']. Status koneksi terakhir yang telah diverifikasi dipertahankan; pemeriksaan berikutnya akan mencoba kembali.';
+        }
         if (options.onError) options.onError(error);
         return false;
       } finally {
@@ -619,9 +638,7 @@
     async function enableAutoSync(sessionOverride, requirements = {}) {
       setCloudConnectionState(false);
       if (typeof options.subscribeLocalChanges !== 'function') throw new Error('Local change subscription unavailable');
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        throw Object.assign(new Error('Koneksi internet diperlukan untuk mengaktifkan data cloud.'), { code: 'NETWORK_OFFLINE' });
-      }
+      // The authenticated snapshot request below is the source of truth for reachability.
       syncStatus.textContent = 'Menghubungkan data akun langsung ke cloud…';
       const remote = await cloud.fetchMyData(sessionOverride);
       if (requirements.requireExistingCloud === true && !remote.exists) {
@@ -665,8 +682,9 @@
         doc.defaultView.addEventListener('online', onlineHandler);
         if (offlineStatusHandler) doc.defaultView.removeEventListener('offline', offlineStatusHandler);
         offlineStatusHandler = () => {
-          setCloudConnectionState(false);
-          syncStatus.textContent = 'Koneksi internet terputus. Data keuangan hanya dapat dilihat; semua perubahan dikunci.';
+          // Verify the real Cloud endpoint; do not trust a possibly stale iOS offline event.
+          syncStatus.textContent = 'Memverifikasi koneksi cloud…';
+          scheduleRemotePull(0);
         };
         doc.defaultView.addEventListener('offline', offlineStatusHandler);
       }
@@ -707,9 +725,8 @@
       autoSyncPending = false;
       publishCloudSyncMetadata();
       try {
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          throw Object.assign(new Error('Koneksi internet diperlukan. Perubahan offline tidak disimpan.'), { code: 'NETWORK_OFFLINE' });
-        }
+        // saveMyData performs bounded RPC and readback verification; its result
+        // is more reliable than navigator.onLine for detecting an actual outage.
         const local = localPayload();
         const result = await cloud.saveMyData({
           state: local.state, reports: local.reports,
@@ -743,10 +760,13 @@
         autoSyncPending = false;
         autoSyncRetryAttempt = 0;
         publishCloudSyncMetadata();
-        setCloudConnectionState(false);
-        syncStatus.textContent = error && error.code === 'NETWORK_OFFLINE'
-          ? 'Tidak ada koneksi internet. Data hanya dapat dilihat; input dan perubahan dikunci.'
-          : 'Penyimpanan cloud gagal. Perubahan yang belum dikonfirmasi dibatalkan; coba lagi setelah koneksi pulih.';
+        if (isConfirmedCloudNetworkFailure(error)) {
+          setCloudConnectionState(false);
+          syncStatus.textContent = 'Penyimpanan cloud gagal karena request jaringan tidak dapat dijangkau. Perubahan yang belum dikonfirmasi dibatalkan.';
+        } else {
+          if (autoSyncEnabled && sessionActive) setCloudConnectionState(true);
+          syncStatus.textContent = 'Penyimpanan cloud ditolak atau belum terkonfirmasi. Perubahan yang belum dikonfirmasi dibatalkan; status sesi dan koneksi terakhir tetap dipertahankan.';
+        }
         if (options.onError) options.onError(error);
         return false;
       } finally {
@@ -766,11 +786,7 @@
       syncArea.replaceChildren();
       syncArea.hidden = !sessionActive || recoveryPending;
       syncStatus.hidden = false;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        syncStatus.textContent = 'Koneksi internet diperlukan untuk mengakses dan memperbarui data keuangan. Mode hanya-baca aktif.';
-      } else {
-        syncStatus.textContent = 'Data akun dikelola langsung oleh cloud. Sinkronisasi otomatis aktif setelah pemuatan data selesai.';
-      }
+      syncStatus.textContent = 'Data akun dikelola langsung oleh cloud. Status koneksi mengikuti request cloud yang berhasil diverifikasi.';
     }
 
     function stopDeviceSessionCheck() {
@@ -785,7 +801,7 @@
       if (!sessionActive || recoveryPending || deviceSessionCheckBusy || doc.hidden || typeof cloud.registerCurrentDevice !== 'function') return;
       deviceSessionCheckBusy = true;
       try {
-        const registration = await cloud.registerCurrentDevice(session);
+        const registration = await cloud.registerCurrentDevice(activeSession);
         if (registration && registration.ok) return;
       } catch (error) {
         if (String(error && error.code || '') === 'DEVICE_SESSION_REVOKED') {
@@ -922,9 +938,8 @@
           renderSyncActions();
           if (!autoSyncEnabled && !autoSyncBusy) {
             try {
-              if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                throw Object.assign(new Error('Koneksi internet diperlukan untuk memuat data akun dari cloud.'), { code: 'NETWORK_OFFLINE' });
-              }
+              // The authenticated Cloud read verifies reachability more reliably than
+              // navigator.onLine, which can be stale on Safari/iOS installed PWAs.
               hydrationStage = 'cloud-fetch';
               const remoteBaseline = await cloud.fetchMyData(session);
               hydrationStage = 'cloud-validation';
