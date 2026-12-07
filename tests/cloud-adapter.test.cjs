@@ -8,8 +8,10 @@ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:false}
 const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}}};}},from(){return{select(){return{maybeSingle:async()=>({data:revision?{state:remoteState,reports:[],onboarding_complete:false,revision,updated_at:'now'}:null,error:null})};}};},async rpc(name,args){rpcCalls++;revision=args.p_expected_revision+1;return{data:{ok:true,revision,updated_at:'now'},error:null};},channel(name){realtimeChannelName=name;return{on(type,filter,callback){assert.equal(type,'postgres_changes');realtimeFilter=filter;realtimeCallback=callback;return this;},subscribe(callback){callback('SUBSCRIBED');return this;}};},async removeChannel(){removedChannels++;return'ok';}};
 (async()=>{
  const cloud=Adapter.create(client),doc={state:{a:1},reports:[],onboardingComplete:false,expectedRevision:0};
- await assert.rejects(()=>cloud.saveMyData(doc),error=>error.code==='NETWORK_OFFLINE');
- assert.equal(rpcCalls,0,'offline writes must never reach the cloud RPC');
+ const staleOfflineHintSave=await cloud.saveMyData(doc);
+ assert.equal(staleOfflineHintSave.ok,true,'a reachable authenticated cloud RPC must succeed even when navigator.onLine is stale');
+ assert.equal(staleOfflineHintSave.revision,1);
+ assert.equal(rpcCalls,1,'connectivity is determined by the actual cloud request, not navigator.onLine');
  assert.equal(await cloud.pendingWriteStatus(),null,'legacy local outbox is not an active sync source');
  const realtimeEvents=[];
  const stopRealtime=await cloud.subscribeMyDataChanges((event)=>realtimeEvents.push(event));
@@ -20,10 +22,21 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  assert.equal(realtimeEvents[1].type,'CHANGE');
  await stopRealtime();assert.equal(removedChannels,1);
  Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true}});
+ doc.expectedRevision=revision;
  const saved=await cloud.saveMyData(doc);
  assert.equal(saved.ok,true);
- assert.equal(saved.revision,1);
- assert.equal(rpcCalls,1,'online writes go directly to the Supabase RPC');
+ assert.equal(saved.revision,2);
+ assert.equal(rpcCalls,2,'subsequent cloud writes still use the Supabase RPC after connectivity was verified');
+ const unreachableClient={
+  auth:client.auth,
+  from(){return{select(){return{maybeSingle:async()=>({data:null,error:{message:'Failed to fetch'}})};}};},
+  async rpc(){throw new TypeError('Failed to fetch');}
+ };
+ const unreachableCloud=Adapter.create(unreachableClient);
+ await assert.rejects(
+  ()=>unreachableCloud.saveMyData({...doc,expectedRevision:0}),
+  error=>error.code==='CLOUD_SAVE_NETWORK_FAILED'
+ );
  queued={userId:'user-1',document:doc,status:'pending'};
  await assert.rejects(()=>cloud.replayQueuedWrites(),error=>error.code==='CLOUD_ONLY_MODE');
  assert.equal(await cloud.pendingWriteStatus(),null);
