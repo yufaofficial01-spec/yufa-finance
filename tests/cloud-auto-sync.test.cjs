@@ -78,7 +78,9 @@ onboardingChange.onboardingComplete = false;
 assert.notEqual(fp(base), fp(onboardingChange), 'onboarding completion changes must be detected');
 
 const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'auth-panel.js'), 'utf8');
-assert.match(source, /if \(typeof navigator !== 'undefined' && navigator\.onLine === false\)/, 'cloud-only hydration and writes require an active network connection');
+assert.doesNotMatch(source, /navigator\.onLine\s*===\s*false/, 'a stale browser online hint must not block a reachable authenticated Cloud read');
+assert.match(source, /isConfirmedCloudNetworkFailure/, 'only confirmed request/network failures may mark Cloud disconnected');
+assert.match(source, /cloud\.fetchMyData\(activeSession \|\| undefined\)/, 'background verification uses the active authenticated session');
 assert.match(source, /options\.replaceLocalDocument\(remoteBaseline\.document, \{ reason: 'cloud-authoritative-login' \}\)/, 'every existing account snapshot replaces the device view during login');
 assert.match(source, /cloud\.refreshCurrentSession\(retrySession\.user\.id\)/, 'a cloud retry refreshes the persisted auth token before hydrating again');
 assert.match(source, /hydrationStage \+ ' \[' \+ code \+ '\]/, 'cloud failures identify their phase and technical code');
