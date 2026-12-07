@@ -276,7 +276,7 @@ test('Gemini text assistant uses server secret and authenticated account context
   try {
     const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo dompet saya?'}),{
       GEMINI_API_KEY:'server-only-test-key',
-      GEMINI_MODEL:'gemini-3.8-flash',
+      GEMINI_MODEL:'gemini-3.6-flash',
       YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload = await response.json();
@@ -326,7 +326,7 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.equal(payload.requiresConfirmation,true);
     assert.equal(payload.draft.amount,25000);
     assert.equal(payload.draft.walletName,'Tunai');
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.6-flash:generateContent']);
   } finally { global.fetch = originalFetch; }
 });
 
@@ -347,7 +347,7 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     }
     if (parsed.pathname === '/v1beta/interactions') {
       const body = JSON.parse(init.body);
-      assert.equal(body.model,'gemini-3.8-flash');
+      assert.equal(body.model,'gemini-3.6-flash');
       assert.equal(body.store,false);
       assert.ok(body.tools.some(tool=>tool.name==='propose_finance_action'));
       return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
@@ -451,7 +451,7 @@ test('Gemini Interactions falls back to another Free Tier Flash model after a te
       const body = JSON.parse(init.body);
       attempted.push(body.model);
       assert.equal(body.store,false);
-      if (body.model === 'gemini-3.8-flash') return new Response(JSON.stringify({error:{message:'quota exceeded'}}),{status:429});
+      if (body.model === 'gemini-3.6-flash') return new Response(JSON.stringify({error:{message:'quota exceeded'}}),{status:429});
       assert.equal(body.model,'gemini-3.5-flash');
       return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Silakan konfirmasi detail anggaran Anda.'}]}]});
     }
@@ -466,6 +466,6 @@ test('Gemini Interactions falls back to another Free Tier Flash model after a te
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.match(payload.answer,/konfirmasi detail/i);
-    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.5-flash']);
+    assert.deepEqual(attempted,['gemini-3.6-flash','gemini-3.5-flash']);
   } finally { global.fetch = originalFetch; }
 });
