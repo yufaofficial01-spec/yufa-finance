@@ -8929,6 +8929,20 @@
       try { window.YUFA_NOTIFY_DEVICE&&window.YUFA_NOTIFY_DEVICE("YUFA Finance","Agenda ditambahkan: "+title+" · "+formatDateID(payload.date)+" pukul "+payload.time,"yufa-agenda-"+id); } catch(_) {}
       return {ok:true,id:id,record:agenda};
     }
+    function _smartFinanceCurrentActionRecord(kind,id,state=getState()) {
+      const collection=kind==="upsert_budget"?"budgets":kind==="create_agenda"?"calendarAgendas":kind==="create_bill"?"bills":kind==="create_dream"?"dreams":"debts";
+      return (Array.isArray(state[collection])?state[collection]:[]).find(item=>String(item.id)===String(id))||null;
+    }
+    function _smartFinanceActionRecordUnchanged(kind,current,snapshot) {
+      if(!current||!snapshot)return false;
+      if(snapshot.updatedAt&&String(current.updatedAt||"")!==String(snapshot.updatedAt))return false;
+      if(kind==="create_agenda")return ["title","date","time","note"].every(key=>String(current[key]||"")===String(snapshot[key]||""));
+      if(kind==="create_debt")return ["kind","counterparty","description","amount","dueDate","notes"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="upsert_budget")return ["category","limit","month","period","active","isArchived"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="create_bill")return ["title","amount","category","walletId","frequency","nextDueDate","startDate","endDate","isActive","note"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="create_dream")return ["title","targetAmount","currentAmount","monthlyPlan","deadline"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      return false;
+    }
     async function executeSmartFinanceProposedAction(index) {
       const message=_smartFinanceChat[index];
       if(!message||!message.action||message.actionStatus!=="pending"||_smartFinanceBusy)return;
@@ -8966,6 +8980,7 @@
         message.actionRecordId=String(record&&record.id||result.id||"");
         message.actionRoute=route;
         message.actionBefore=before;
+        message.actionAfter=record?JSON.parse(JSON.stringify(record)):null;
         message.actionStatusText=_smartFinanceActionLabel(action.kind)+" berhasil disimpan";
         message.content=String(message.content||"")+"\\n\\nData sudah tersimpan melalui mekanisme resmi YUFA Finance.";
         showToast(message.actionStatusText,"success");
@@ -8986,6 +9001,10 @@
       try {
         await _assertSmartFinanceActionSession(message.actionUserId);
         const id=message.actionRecordId,state=getState(),kind=message.action.kind;
+        const currentRecord=_smartFinanceCurrentActionRecord(kind,id,state);
+        if(!_smartFinanceActionRecordUnchanged(kind,currentRecord,message.actionAfter)) {
+          throw new Error("Item sudah berubah atau dihapus sejak aksi dibuat. Undo dibatalkan agar perubahan terbaru tidak tertimpa.");
+        }
         let result=null;
         if(kind==="upsert_budget") {
           result=message.actionBefore
