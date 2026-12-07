@@ -220,6 +220,45 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
   assert.ok(catchStart >= 0 && ambiguousGuard > catchStart && localFallback > ambiguousGuard);
 });
 
+
+test('Smart Finance Assistant waits for a verified cloud revision before confirming an action', async () => {
+  const start = html.indexOf('function _smartFinanceCreateCloudSyncBarrier(');
+  const end = html.indexOf('async function executeSmartFinanceProposedAction', start);
+  assert.ok(start >= 0 && end > start, 'cloud confirmation barrier is defined before the action executor');
+  const helperSource = html.slice(start, end);
+  const listeners = new Map();
+  const view = {
+    YUFA_AUTH_SIGNED_IN: true,
+    YUFA_AUTH_USER_ID: 'user-staging-a',
+    YUFA_CLOUD_REVISION: 4,
+    addEventListener: (name, callback) => listeners.set(name, callback),
+    removeEventListener: name => listeners.delete(name),
+    setTimeout,
+    clearTimeout
+  };
+  const sandbox = { window: view, setTimeout, clearTimeout };
+  vm.runInNewContext(helperSource + '\\nthis.createBarrier = _smartFinanceCreateCloudSyncBarrier;', sandbox);
+
+  const success = sandbox.createBarrier('user-staging-a', 4);
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, revision: 5 } });
+  const saved = await success.promise;
+  assert.equal(saved.ok, true);
+  assert.equal(saved.revision, 5);
+
+  const conflict = sandbox.createBarrier('user-staging-a', 5);
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, conflict: true, revision: 6 } });
+  const conflicted = await conflict.promise;
+  assert.equal(conflicted.ok, false);
+  assert.equal(conflicted.code, 'REVISION_CONFLICT');
+
+  const changedAccount = sandbox.createBarrier('user-staging-a', 5);
+  view.YUFA_AUTH_USER_ID = 'user-staging-b';
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, revision: 7 } });
+  const rejected = await changedAccount.promise;
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.code, 'ACCOUNT_CHANGED_DURING_REQUEST');
+});
+
 test('Smart Finance Assistant action cards require explicit confirmation and use the existing state mutation APIs', () => {
   for (const pattern of [
     /function renderSmartFinanceActionCard/,
