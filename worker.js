@@ -840,7 +840,7 @@ async function callYufaAiProvider(env,messages,parseMode,fallback,image=null) {
       const parsed=JSON.parse(content.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));
       const type=["income","expense","transfer"].includes(parsed.type)?parsed.type:null;
       const amount=aiFinite(parsed.amount,-1),date=String(parsed.date||"");
-      if(!type||!(amount>0&&amount<=1000000000000)||!aiValidDateString(date)) return parseFallback("Hasil ekstraksi belum cukup pasti. Periksa foto atau input kembali.");
+      if(!type||!(amount>0&&amount<=1000000000000)||!aiValidDateString(date)) return parseFallback("Hasil AI tidak lolos validasi. Periksa foto atau input kembali.");
       return secureJson({ok:true,provider:providerName,draft:{type,amount,date,adminFee:Math.max(0,aiFinite(parsed.adminFee,0)),category:String(parsed.category||"Lainnya").slice(0,80),note:String(parsed.note||parsed.merchant||"").slice(0,180),walletName:typeof parsed.walletName==="string"?parsed.walletName.slice(0,80):null,toWalletName:typeof parsed.toWalletName==="string"?parsed.toWalletName.slice(0,80):null,confidence:String(parsed.confidence||"medium").slice(0,20),requiresReview:true},requiresConfirmation:true},{headers:{"Cache-Control":"no-store"}});
     } catch (_) {return parseFallback("Format hasil AI tidak valid. Silakan coba lagi.");}
   }
