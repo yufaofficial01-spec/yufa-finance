@@ -543,3 +543,24 @@ test('Gemini Interactions retries a transient 504 on the next configured model',
     assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('Pages AI requests are forwarded through the secret-bearing production Worker service binding', async () => {
+  const worker = await loadWorker();
+  let forwarded = null;
+  const upstreamResponse = Response.json({ok:true,provider:'gemini'});
+  const response = await worker.fetch(request({mode:'assistant',question:'Ringkas keuangan saya'}),{
+    YUFA_AI_BACKEND:{
+      fetch:async incoming=>{
+        forwarded={url:incoming.url,method:incoming.method,authorization:incoming.headers.get('authorization'),body:await incoming.json()};
+        return upstreamResponse;
+      }
+    }
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,provider:'gemini'});
+  assert.equal(forwarded.url,'https://app.example/ai/assistant');
+  assert.equal(forwarded.method,'POST');
+  assert.equal(forwarded.authorization,'Bearer abcdefghijklmnopqrstuvwxyz1234567890');
+  assert.deepEqual(forwarded.body,{mode:'assistant',question:'Ringkas keuangan saya'});
+});
