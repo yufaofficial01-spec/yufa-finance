@@ -23,6 +23,10 @@ test('initial auth hydration reuses the session delivered by Supabase auth event
 test('Supabase browser requests use a bounded abort timeout', async () => {
   let createOptions;
   let timerId = 0;
+  const activeAdapter = {
+    currentSession: async () => null,
+    refreshCurrentSession: async () => null
+  };
   const sandbox = {
     AbortController,
     Promise,
@@ -50,19 +54,23 @@ test('Supabase browser requests use a bounded abort timeout', async () => {
         return { auth: {}, from() {}, rpc() {} };
       }
     },
-    YufaSupabaseCloudAdapter: { create: () => ({}) },
-    YufaAuthPanel: { mount: () => ({}) },
+    YufaSupabaseCloudAdapter: { create: () => activeAdapter },
+    YufaAuthPanel: { mount: (_container, adapter) => { assert.equal(adapter, activeAdapter); return {}; } },
     YUFA_CLOUD_SYNC_OPTIONS: {}
   };
   sandbox.window = sandbox;
   vm.runInNewContext(fs.readFileSync(require.resolve('../cloud/cloud-auth-integration.js'), 'utf8'), sandbox);
   const result = sandbox.YufaCloudAccount.mount({ setAttribute() {} });
   assert.equal(result.ok, true);
+  assert.equal(sandbox.YufaSupabaseCloudSessionAdapter, activeAdapter, 'the active instance must be exposed separately from the factory');
+  assert.equal(typeof sandbox.YufaSupabaseCloudAdapter.create, 'function', 'the factory namespace must remain intact');
   assert.equal(typeof createOptions.global.fetch, 'function');
   await assert.rejects(
     createOptions.global.fetch('https://example.supabase.co/auth/v1/health'),
     error => error && error.name === 'TimeoutError'
   );
+  sandbox.YufaCloudAccount.destroy();
+  assert.equal(sandbox.YufaSupabaseCloudSessionAdapter, null, 'destroy must clear the exposed session adapter');
 });
 
 test('auth hydration passes the authoritative event session through all initial cloud reads', () => {
@@ -74,4 +82,11 @@ test('auth hydration passes the authoritative event session through all initial 
   assert.match(source, /enableAutoSync\(session\)/);
   assert.doesNotMatch(source, /replayQueuedWrites\(localBaseline, session\)/);
   assert.doesNotMatch(source, /restoreCloudToFreshDevice\(localBaseline, remoteBaseline, null, session\)/);
+});
+
+test('auth integration exposes the exact active adapter used by the account panel', () => {
+  const source = fs.readFileSync(require.resolve('../cloud/cloud-auth-integration.js'), 'utf8');
+  assert.match(source, /root\.YufaSupabaseCloudSessionAdapter = activeAdapter/);
+  assert.match(source, /YufaAuthPanel\.mount\(container, activeAdapter/);
+  assert.match(source, /root\.YufaSupabaseCloudSessionAdapter === activeAdapter/);
 });
