@@ -9226,7 +9226,12 @@
         const categories=getAvailableCategories(type,state),category=categories.find(item=>item.name===draft.category)?.name||categories.find(item=>item.name==="Lainnya")?.name||"";
         const matchWallet=name=>(state.wallets||[]).find(wallet=>name&&String(wallet.name).toLocaleLowerCase("id-ID")===String(name).toLocaleLowerCase("id-ID"));
         const wallet=matchWallet(draft.walletName),target=matchWallet(draft.toWalletName);
-        _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||getTodayDateString(),note:String(draft.note||"Transaksi dari struk").slice(0,180),amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."],duplicate:false}]);
+        const receiptDetailsNote=[draft.merchant,draft.itemsSummary,draft.note,draft.paymentMethod?"Pembayaran "+draft.paymentMethod:""]
+          .map(value=>String(value||"").trim()).filter(Boolean);
+        const receiptWarnings=["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."];
+        if(!draft.date)receiptWarnings.push("Tanggal tidak terbaca. Isi tanggal berdasarkan struk sebelum menyimpan.");
+        if(draft.clarification)receiptWarnings.push(String(draft.clarification).slice(0,240));
+        _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false}]);
         _smartFinanceChat.push({role:"assistant",content:"Struk berhasil dibaca dan dimasukkan ke Draft Transaksi. Periksa kembali semua detail sebelum menyimpan.",provider:"gemini",notice:"Foto diproses sementara dan tidak disimpan ke data akun."});
         showToast("Struk berhasil dibaca. Periksa Draft Transaksi sebelum menyimpan.","success");
       } catch(error) {

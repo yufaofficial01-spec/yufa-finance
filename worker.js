@@ -775,7 +775,7 @@ async function handleYufaAiRequest(request, env) {
 
   if (mode === "receipt-scan") {
     if (!env.GEMINI_API_KEY) return secureJson({ok:false,code:"GEMINI_NOT_CONFIGURED",message:"Scan struk memerlukan GEMINI_API_KEY aktif di server."},{status:503,headers:{"Cache-Control":"no-store"}});
-    const receiptPrompt = "Baca foto struk belanja, nota, atau bukti transfer untuk YUFA Finance. Ekstrak HANYA data yang benar-benar terlihat. Return JSON object dengan keys: type (income|expense|transfer|null), amount (number|null), date (YYYY-MM-DD|null), merchant (string|null), note (string|null), category (string|null), walletName (string|null), toWalletName (string|null), adminFee (number|null), confidence (high|medium|low), clarification (string|null). Untuk struk belanja gunakan grand total/total bayar setelah diskon dan pajak, bukan subtotal atau uang kembalian. Untuk bukti transfer bedakan jumlah transfer dari biaya admin. Jangan mengarang tanggal, nominal, merchant, metode pembayaran, atau dompet. Gunakan tanggal hari ini hanya jika tanggal tidak terbaca dan nyatakan dalam clarification. Pilih kategori terdekat hanya dari daftar kategori yang diberikan. Transfer wajib punya sumber dan tujuan yang jelas; bila tidak, type=null dan minta klarifikasi. Ini hanya draft; jangan pernah menyimpan transaksi.";
+    const receiptPrompt = "Baca foto struk belanja, nota, atau bukti transfer untuk YUFA Finance. Ekstrak HANYA data yang benar-benar terlihat. Return JSON object dengan keys: type (income|expense|transfer|null), amount (number|null), date (YYYY-MM-DD|null), merchant (string|null), itemsSummary (string|null), note (string|null), paymentMethod (string|null), category (string|null), walletName (string|null), toWalletName (string|null), adminFee (number|null), confidence (high|medium|low), clarification (string|null). Untuk struk belanja gunakan grand total/total bayar setelah diskon dan pajak, bukan subtotal atau uang kembalian. Untuk bukti transfer bedakan jumlah transfer dari biaya admin. Ringkas item yang benar-benar terbaca, dan sebutkan metode pembayaran hanya jika tercetak jelas. Jangan mengarang tanggal, nominal, merchant, item, metode pembayaran, atau dompet. Jika tanggal tidak terlihat, isi date=null dan minta pengguna mengisinya secara manual; jangan menggantinya dengan tanggal hari ini. Pilih kategori terdekat hanya dari daftar kategori yang diberikan. Transfer wajib punya sumber dan tujuan yang jelas; bila tidak, type=null dan minta klarifikasi. Ini hanya draft; jangan pernah menyimpan transaksi.";
     const payload = {
       prompt:receiptPrompt,
       today:context.asOf,
@@ -788,15 +788,19 @@ async function handleYufaAiRequest(request, env) {
     const parsed = result.data;
     const type = ["income","expense","transfer"].includes(parsed?.type) ? parsed.type : null;
     const amount = aiFinite(parsed?.amount,-1);
-    const date = String(parsed?.date || context.asOf);
+    const date = typeof parsed?.date === "string" && aiValidDateString(parsed.date) ? parsed.date : null;
     const confidence = String(parsed?.confidence || "low").toLowerCase();
-    if (!type || !(amount > 0 && amount <= 1000000000000) || !aiValidDateString(date) || confidence === "low") {
+    const merchant = typeof parsed?.merchant === "string" ? parsed.merchant.trim().slice(0,80) : "";
+    const itemsSummary = typeof parsed?.itemsSummary === "string" ? parsed.itemsSummary.trim().slice(0,100) : "";
+    const paymentMethod = typeof parsed?.paymentMethod === "string" ? parsed.paymentMethod.trim().slice(0,40) : "";
+    const clarification = typeof parsed?.clarification === "string" ? parsed.clarification.trim().slice(0,240) : "";
+    if (!type || !(amount > 0 && amount <= 1000000000000) || !["high","medium"].includes(confidence)) {
       return secureJson({ok:false,code:"RECEIPT_NEEDS_REVIEW",message:String(parsed?.clarification || "Struk belum terbaca cukup jelas. Periksa foto atau masukkan detail secara manual."),provider:"gemini"},{status:422,headers:{"Cache-Control":"no-store"}});
     }
     return secureJson({ok:true,provider:"gemini",requiresConfirmation:true,draft:{
-      type,amount,date,
+      type,amount,date,merchant,itemsSummary,paymentMethod,clarification,
       category:String(parsed.category || "Lainnya").slice(0,80),
-      note:String(parsed.note || parsed.merchant || "Transaksi dari struk").slice(0,180),
+      note:String(parsed.note || merchant || "Transaksi dari struk").slice(0,180),
       walletName:typeof parsed.walletName === "string" ? parsed.walletName.slice(0,80) : null,
       toWalletName:typeof parsed.toWalletName === "string" ? parsed.toWalletName.slice(0,80) : null,
       adminFee:Math.max(0,aiFinite(parsed.adminFee,0)),
@@ -866,7 +870,7 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
         }),
         signal:AbortSignal.timeout(25000)
       });
-      if ([404,429,500,502,503].includes(response.status)) continue;
+      if (response.status === 404 || response.status === 429 || response.status >= 500) continue;
       if (!response.ok) return {ok:false,status:response.status};
       const payload = await response.json();
       const content = String(payload?.candidates?.[0]?.content?.parts?.map(part=>part.text || "").join("") || "").trim();
@@ -939,6 +943,7 @@ const YUFA_FINANCE_ACTION_TOOL = Object.freeze({
       frequency:{type:"string",enum:["weekly","monthly","yearly"]},
       startDate:{type:"string"},
       nextDueDate:{type:"string"},
+      dueDate:{type:"string"},
       kind:{type:"string",enum:["receivable","payable"]},
       counterparty:{type:"string"},
       description:{type:"string"},
@@ -1036,7 +1041,7 @@ async function callYufaAiActionProvider(env, input) {
           body:JSON.stringify({model,store:false,input:prompt,tools:[YUFA_FINANCE_ACTION_TOOL]}),
           signal:AbortSignal.timeout(25000)
         });
-        if([404,429,500,502,503].includes(response.status))continue;
+        if(response.status===404||response.status===429||response.status>=500)continue;
         if(!response.ok)return {ok:false};
         const data=await response.json();
         const call=(Array.isArray(data.steps)?data.steps:[]).find(step=>step?.type==="function_call"&&step.name==="propose_finance_action");

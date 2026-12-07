@@ -309,7 +309,7 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
       assert.equal(imagePart.inlineData.data,'aGVsbG8=');
       return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
         type:'expense',amount:25000,date:today,merchant:'Warung Contoh',
-        note:'Warung Contoh - Makan siang',category:'Makanan & Minuman',
+        note:'Makan siang',itemsSummary:'Nasi goreng dan teh',paymentMethod:'QRIS',category:'Makanan & Minuman',
         walletName:'Tunai',toWalletName:null,adminFee:0,confidence:'high',clarification:null
       })}]}}]});
     }
@@ -326,10 +326,49 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.equal(payload.requiresConfirmation,true);
     assert.equal(payload.draft.amount,25000);
     assert.equal(payload.draft.walletName,'Tunai');
+    assert.equal(payload.draft.merchant,'Warung Contoh');
+    assert.equal(payload.draft.itemsSummary,'Nasi goreng dan teh');
+    assert.equal(payload.draft.paymentMethod,'QRIS');
+    assert.equal(payload.draft.date,today);
     assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
   } finally { global.fetch = originalFetch; }
 });
 
+
+
+test('Gemini receipt scan keeps an unreadable date empty for explicit user review', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.hostname === 'generativelanguage.googleapis.com') {
+      const payload = JSON.parse(init.body);
+      assert.ok(payload.contents[0].parts.some(part=>part.inlineData));
+      return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
+        type:'expense',amount:25000,date:null,merchant:'Warung Contoh',
+        itemsSummary:'Air mineral',note:'Pembelian',paymentMethod:null,
+        category:'Makanan & Minuman',walletName:'Tunai',toWalletName:null,
+        adminFee:0,confidence:'medium',clarification:'Tanggal tidak tercetak.'
+      })}]}}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.draft.date,null);
+    assert.equal(payload.draft.clarification,'Tanggal tidak tercetak.');
+    assert.equal(payload.draft.itemsSummary,'Air mineral');
+  } finally { global.fetch = originalFetch; }
+});
 
 test('Gemini function calling returns a validated agenda proposal and does not write account data', async () => {
   const worker = await loadWorker();
@@ -349,7 +388,9 @@ test('Gemini function calling returns a validated agenda proposal and does not w
       const body = JSON.parse(init.body);
       assert.equal(body.model,'gemini-3.8-flash');
       assert.equal(body.store,false);
-      assert.ok(body.tools.some(tool=>tool.name==='propose_finance_action'));
+      const actionTool=body.tools.find(tool=>tool.name==='propose_finance_action');
+      assert.ok(actionTool);
+      assert.equal(actionTool.parameters.properties.dueDate.type,'string');
       return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
         action:'create_agenda',title:'Rapat proyek',date:'2026-12-08',time:'14:00',note:'Diskusi progres'
       }}]});
@@ -466,6 +507,39 @@ test('Gemini Interactions falls back to another Free Tier Flash model after a te
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.match(payload.answer,/konfirmasi detail/i);
+    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
+  } finally { global.fetch = originalFetch; }
+});
+
+
+test('Gemini Interactions retries a transient 504 on the next configured model', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const attempted = [];
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.pathname === '/v1beta/interactions') {
+      const body = JSON.parse(init.body);
+      attempted.push(body.model);
+      if (body.model === 'gemini-3.8-flash') return new Response(JSON.stringify({error:{message:'temporary upstream outage'}}),{status:504});
+      assert.equal(body.model,'gemini-3.6-flash');
+      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban tersedia setelah fallback.'}]}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Apa ringkasan keuangan saya?'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/fallback/);
     assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
   } finally { global.fetch = originalFetch; }
 });
