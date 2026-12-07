@@ -367,7 +367,7 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     assert.equal(payload.action.kind,'create_agenda');
     assert.equal(payload.action.payload.date,'2026-12-08');
     assert.equal(payload.action.payload.time,'14:00');
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions','/v1beta/interactions']);
   } finally { global.fetch = originalFetch; }
 });
 
