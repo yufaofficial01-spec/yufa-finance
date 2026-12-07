@@ -848,7 +848,7 @@ function selectYufaAiProvider(env) {
 
 async function callGeminiProvider(env,messages,structured,visionPayload) {
   const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
-  const candidates = [preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  const candidates = [preferred,"gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload
     ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inlineData:{mimeType:visionPayload.image.mimeType,data:visionPayload.image.data}}]
     : [{text:String(messages[messages.length-1]?.content || "")}];
@@ -1027,7 +1027,7 @@ async function callYufaAiActionProvider(env, input) {
   ].join("\\n\\n");
   if(selected==="gemini"){
     const preferred=String(env.GEMINI_MODEL||"gemini-3.8-flash").replace(/^models\//,"");
-    const models=[preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
+    const models=[preferred,"gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
     for(const model of models){
       try{
         const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
