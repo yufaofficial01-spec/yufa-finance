@@ -17,7 +17,7 @@ In Cloudflare Dashboard:
 | Variable | Purpose | Default |
 |---|---|---|
 | `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
-| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
+| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.6-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
 
@@ -26,7 +26,7 @@ Legacy compatibility remains for `YUFA_AI_API_KEY` and `YUFA_AI_MODEL`. Do not c
 ## Gemini fallback
 
 The Worker uses the currently listed stable Gemini Flash model IDs and tries the preferred model first, then these stable fallbacks:
-1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
+1. `GEMINI_MODEL` (default: `gemini-3.6-flash`)
 2. `gemini-3.5-flash`
 3. `gemini-3.6-flash`
 4. `gemini-3.5-flash-lite`
