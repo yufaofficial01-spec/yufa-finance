@@ -8934,7 +8934,7 @@
           _smartPasteDrafts = [];
           _smartPasteInput = '';
         }
-        _smartFinanceError = 'Layanan AI akun belum dapat dijangkau. Jawaban berikut dibuat secara lokal dari data perangkat.';
+        _smartFinanceError = 'Layanan AI sedang tidak tersedia. Jawaban berikut menggunakan analisis lokal dari data akun yang dapat diverifikasi.';
         _smartFinanceChat.push({role:'assistant',content:buildLocalSmartFinanceAnswer(message),provider:'local'});
       } finally {
         _smartFinanceBusy = false;
@@ -9032,6 +9032,60 @@
       }
     }
 
+    async function compressSmartReceiptImage(file) {
+      if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) throw new Error("Pilih foto JPEG, PNG, atau WebP.");
+      if (file.size > 12 * 1024 * 1024) throw new Error("Ukuran foto maksimal 12 MB sebelum kompresi.");
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("Foto tidak dapat dibuka."));image.src=objectUrl;});
+        const scale=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const context=canvas.getContext("2d",{alpha:false});if(!context)throw new Error("Kompresi foto tidak didukung browser ini.");
+        context.fillStyle="#ffffff";context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(img,0,0,canvas.width,canvas.height);
+        let blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.76));if(!blob)throw new Error("Foto gagal dikompresi.");
+        for(let quality=0.66;blob.size>400*1024&&quality>=0.42;quality-=0.08){blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));if(!blob)throw new Error("Foto gagal dikompresi.");}
+        if(blob.size>400*1024)throw new Error("Foto masih terlalu besar setelah kompresi. Pilih foto yang lebih kecil.");
+        const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(new Error("Foto gagal dibaca."));reader.readAsDataURL(blob);});
+        return {data,mimeType:"image/jpeg",size:blob.size};
+      } finally {URL.revokeObjectURL(objectUrl);}
+    }
+
+    async function scanSmartFinanceReceipt(file) {
+      if(_smartFinanceParsing||_smartFinanceBusy)return;
+      _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
+      try {
+        const adapter=window.YufaSupabaseCloudAdapter;
+        const session=adapter&&typeof adapter.currentSession==="function"?await adapter.currentSession():null;
+        if(!session||!session.access_token)throw new Error("AUTH_REQUIRED");
+        const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
+        const compressed=await compressSmartReceiptImage(file);
+        const response=await fetch("/ai/assistant",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}})});
+        const result=await response.json().catch(()=>({}));await _assertSmartFinanceSessionUnchanged(userId);
+        if(!response.ok||!result.ok||!result.draft){const error=new Error(result.message||result.code||"RECEIPT_SCAN_FAILED");error.code=result.code||"RECEIPT_SCAN_FAILED";throw error;}
+        const draft=result.draft,state=getState(),type=["income","expense","transfer"].includes(draft.type)?draft.type:"expense";
+        const categories=getAvailableCategories(type,state),category=categories.find(item=>item.name===draft.category)?.name||categories.find(item=>item.name==="Lainnya")?.name||"";
+        const matchWallet=name=>(state.wallets||[]).find(wallet=>name&&String(wallet.name).toLocaleLowerCase("id-ID")===String(name).toLocaleLowerCase("id-ID"));
+        const wallet=matchWallet(draft.walletName),target=matchWallet(draft.toWalletName);
+        _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||getTodayDateString(),note:String(draft.note||"Transaksi dari struk").slice(0,180),amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."],duplicate:false}]);
+        _smartFinanceChat.push({role:"assistant",content:"Struk berhasil dibaca dan dimasukkan ke Draft Transaksi. Periksa kembali semua detail sebelum menyimpan.",provider:"gemini",notice:"Foto diproses sementara dan tidak disimpan ke data akun."});
+        showToast("Struk berhasil dibaca. Periksa Draft Transaksi sebelum menyimpan.","success");
+      } catch(error) {
+        if(error?.code==="ACCOUNT_CHANGED_DURING_REQUEST"){_smartPasteDrafts=[];_smartPasteDraftUserId=null;_smartFinanceError="Sesi akun berubah. Hasil scan dibuang demi menjaga privasi.";}
+        else if(error?.code==="GEMINI_NOT_CONFIGURED")_smartFinanceError="Scan struk memerlukan GEMINI_API_KEY aktif di server.";
+        else _smartFinanceError=String(error?.message||"Foto struk belum dapat diproses. Coba lagi.");
+        showToast(_smartFinanceError,"warning");
+      } finally {_smartFinanceParsing=false;renderSmartPastePanel();}
+    }
+
+    function submitUnifiedSmartFinanceInput(rawMessage) {
+      const message=String(rawMessage||"").trim();if(!message)return;
+      _smartPasteInput=message;
+      const lines=splitSmartPasteLines(message);
+      const looksLikeTransaction=/\b(cat(at|atkan)|beli|bayar|pengeluaran|pemasukan|gajian|gaji|terima|transfer|belanja|top ?up)\b/i.test(message);
+      if(lines.length>1||looksLikeTransaction){analyzeSmartFinanceTransaction();return;}
+      submitSmartFinanceChat(message);
+    }
+
     function renderSmartPastePanel() {
       const host=document.getElementById('stage12-smart-paste'); if(!host)return;
       const authAdapter = window.YufaSupabaseCloudAdapter;
@@ -9092,50 +9146,55 @@
         '<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-1">' +
         '<div class="flex items-center justify-between gap-2"><span class="text-[10px] font-bold text-yufa-secondary">' +
         (message.role === 'user' ? 'Kamu' : 'YUFA AI') + '</span><span class="text-[10px] text-yufa-secondary">' +
-        (message.provider === 'openai' ? 'AI eksternal' : message.role === 'assistant' ? 'Analisis lokal' : '') +
+        (message.provider === 'gemini' ? 'Gemini AI' : message.provider === 'openai' ? 'AI eksternal' : message.role === 'assistant' ? 'Analisis lokal' : '') +
         '</span></div><p class="text-xs text-yufa-primary whitespace-pre-wrap break-words">' + escapeHTML(message.content) +
         '</p>' + (message.notice ? '<p class="text-[10px] text-yufa-secondary">' + escapeHTML(message.notice) + '</p>' : '') +
         '</article>'
       ).join('');
       const chatSection =
-        '<section class="border-t border-yufa-border pt-4 space-y-3">' +
-        '<div><p class="text-sm font-bold text-yufa-primary">Tanya YUFA AI</p><p class="text-xs text-yufa-secondary mt-1">Tanyakan kondisi keuangan berdasarkan data akun yang sedang login.</p></div>' +
-        '<div id="sfa-chat-log" class="max-h-72 overflow-y-auto space-y-2 rounded-xl bg-yufa-surface p-2" role="log" aria-live="polite">' +
-        (chatRows || '<p class="p-3 text-xs text-yufa-secondary">Mulai dengan salah satu pertanyaan cepat atau tulis pertanyaanmu.</p>') +
-        (_smartFinanceBusy ? '<p class="p-3 text-xs text-yufa-secondary">YUFA sedang menganalisis data akun…</p>' : '') +
+        '<section class="space-y-3">' +
+        '<div id="sfa-chat-log" class="max-h-60 overflow-y-auto space-y-2 rounded-xl bg-yufa-surface p-2" role="log" aria-live="polite">' +
+        (chatRows || '<p class="p-3 text-xs text-yufa-secondary">Tanyakan kondisi keuangan, tempel transaksi, atau berikan instruksi sederhana.</p>') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="p-3 text-xs text-yufa-secondary">YUFA sedang memproses…</p>' : '') +
         '</div>' +
-        (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
+        (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning" role="status">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
         '<div class="flex flex-wrap gap-2">' +
+        '<button type="button" data-sfa-quick="Evaluasi kondisi keuanganku berdasarkan data akun saat ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi keuanganku</button>' +
         '<button type="button" data-sfa-quick="Ringkas pemasukan dan pengeluaran bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Ringkasan bulan ini</button>' +
-        '<button type="button" data-sfa-quick="Berapa saldo setiap dompet dan total aset saya?" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Saldo dompet</button>' +
-        '<button type="button" data-sfa-quick="Bagaimana kondisi aset investasi emas dan perak saya?" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Aset investasi</button>' +
         '<button type="button" data-sfa-quick="Bantu evaluasi anggaran saya bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi anggaran</button>' +
         '</div>' +
-        '<textarea id="sfa-chat-input" maxlength="1800" rows="3" class="yufa-field p-3 text-sm" placeholder="Contoh: Mengapa pengeluaran saya bulan ini meningkat?"></textarea>' +
-        '<div class="flex gap-2"><button type="button" id="sfa-chat-send" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold" ' +
-        (_smartFinanceBusy ? 'disabled' : '') + '>Kirim pertanyaan</button><button type="button" id="sfa-chat-clear" class="min-h-[44px] rounded-xl border border-yufa-border px-3 text-xs font-semibold">Bersihkan percakapan</button></div>' +
-        '<p class="text-[10px] text-yufa-secondary">Privasi: server memverifikasi sesi akun dan mengambil ringkasan data milik akun tersebut. Hanya konteks relevan yang dikirim; transaksi tidak pernah disimpan oleh AI.</p>' +
+        '<div class="flex items-end gap-2 min-w-0">' +
+        '<button type="button" id="sfa-camera" aria-label="Ambil foto struk dengan kamera" class="shrink-0 w-12 h-12 rounded-xl border border-yufa-border flex items-center justify-center" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>' + renderIcon('camera','w-5 h-5') + '</button>' +
+        '<button type="button" id="sfa-gallery" aria-label="Pilih foto struk dari galeri" class="shrink-0 w-12 h-12 rounded-xl border border-yufa-border flex items-center justify-center" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>' + renderIcon('image','w-5 h-5') + '</button>' +
+        '<textarea id="sfa-unified-input" maxlength="3000" rows="2" class="yufa-field min-w-0 flex-1 p-3 text-sm" placeholder="Tanya keuangan, catat transaksi, atau tempel beberapa baris…"></textarea>' +
+        '<button type="button" id="sfa-unified-send" class="shrink-0 min-h-[48px] rounded-xl yufa-btn-primary px-4 text-xs font-bold" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>Kirim</button>' +
+        '</div>' +
+        '<input id="sfa-camera-file" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Ambil foto struk">' +
+        '<input id="sfa-gallery-file" type="file" accept="image/*" class="hidden" aria-label="Pilih foto struk dari galeri">' +
+        '<p class="text-[10px] text-yufa-secondary">Foto dikompresi di perangkat sebelum dikirim. Privasi: sesi diverifikasi server; foto diproses sementara oleh Gemini dan tidak disimpan ke localStorage atau Cloud.</p>' +
+        '<div class="flex justify-end"><button type="button" id="sfa-chat-clear" class="min-h-[40px] rounded-lg border border-yufa-border px-3 text-xs font-semibold">Bersihkan chat</button></div>' +
         '</section>';
       setSanitizedHTML(host, `<section class="yufa-dashboard-card p-4 space-y-3">
-        <div><p class="text-sm font-bold">Smart Finance Assistant</p><p class="text-xs text-yufa-secondary mt-1">Asisten finansial YUFA dengan Smart Transaction Input dan percakapan Tanya YUFA AI.</p></div>
-        <div><p class="text-xs font-bold text-yufa-primary">Smart Transaction Input</p><p class="text-[11px] text-yufa-secondary mt-1">Tulis transaksi dengan bahasa sehari-hari. Hasil parsing selalu menjadi draft untuk diperiksa dan dikonfirmasi.</p></div>
-        <textarea id="stage12-smart-input" maxlength="${SMART_PASTE_LIMIT}" rows="6" class="yufa-field p-3 text-sm" placeholder="28 November 2026&#10;Makan siang 25.000&#10;Beli bensin 30rb&#10;Belanja bulanan Rp250.000&#10;Gaji freelance 1.500.000&#10;Bayar listrik Rp175.000">${escapeHTML(_smartPasteInput)}</textarea>
-        <p class="text-[11px] text-yufa-secondary">Satu transaksi memakai AI eksternal bila secret tersedia; batch beberapa baris tetap menggunakan parser lokal. Teks tidak disimpan otomatis.</p>
-        <div class="flex flex-wrap gap-2"><button id="stage12-analyze" class="min-h-[42px] rounded-xl yufa-btn-primary px-4 text-xs font-bold" ${_smartFinanceParsing?'disabled':''}>${_smartFinanceParsing?'Menganalisis…':'Analisis Teks'}</button><button id="stage12-example" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Gunakan Contoh</button><button id="stage12-clear" class="min-h-[42px] rounded-xl border border-yufa-border px-4 text-xs font-semibold">Bersihkan</button></div>
-        <div id="stage12-results" class="space-y-2">${rows}</div>
-        ${_smartPasteDrafts.length?`<div class="space-y-2 border-t border-yufa-border pt-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft dipilih · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
-        ${chatSection}
+        <details open class="min-w-0">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-3">
+            <span class="min-w-0"><span class="block text-sm font-bold">Smart Finance Assistant</span><span class="block text-xs text-yufa-secondary mt-1">Satu asisten untuk konsultasi, transaksi, dan scan struk.</span></span>
+            <span class="shrink-0 text-[10px] text-yufa-secondary">${_smartFinanceBusy||_smartFinanceParsing?'Memproses…':'Buka / tutup'}⌄</span>
+          </summary>
+          <div class="pt-3 space-y-3">
+            <div id="stage12-results" class="space-y-2">${rows}</div>
+            ${_smartPasteDrafts.length?`<div class="space-y-2 border-y border-yufa-border py-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
+            ${chatSection}
+          </div>
+        </details>
       </section>`);
-      host.querySelector('#stage12-smart-input')?.addEventListener('input',e=>{_smartPasteInput=e.target.value;});
-      host.querySelector('#stage12-example')?.addEventListener('click',()=>{_smartPasteInput='28 November 2026\nMakan siang 25.000\nBeli bensin 30rb\nBelanja bulanan Rp250.000\nGaji freelance 1.500.000\nBayar listrik Rp175.000';renderSmartPastePanel();});
-      host.querySelector('#stage12-clear')?.addEventListener('click',()=>{resetSmartPasteState();renderSmartPastePanel();});
-      host.querySelector('#stage12-analyze')?.addEventListener('click',analyzeSmartFinanceTransaction);
-      host.querySelector('#sfa-chat-send')?.addEventListener('click',()=>submitSmartFinanceChat(host.querySelector('#sfa-chat-input')?.value || ''));
-      host.querySelector('#sfa-chat-input')?.addEventListener('keydown',event=>{
-        if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitSmartFinanceChat(event.currentTarget.value);}
-      });
+      host.querySelector('#sfa-unified-input')?.addEventListener('input',event=>{_smartPasteInput=event.currentTarget.value;});
+      host.querySelector('#sfa-unified-send')?.addEventListener('click',()=>submitUnifiedSmartFinanceInput(host.querySelector('#sfa-unified-input')?.value||''));
+      host.querySelector('#sfa-unified-input')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitUnifiedSmartFinanceInput(event.currentTarget.value);}});
+      host.querySelector('#sfa-camera')?.addEventListener('click',()=>host.querySelector('#sfa-camera-file')?.click());
+      host.querySelector('#sfa-gallery')?.addEventListener('click',()=>host.querySelector('#sfa-gallery-file')?.click());
+      ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>host.querySelector(selector)?.addEventListener('change',event=>{const file=event.currentTarget.files?.[0];if(file)scanSmartFinanceReceipt(file);event.currentTarget.value='';}));
       host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
-      host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitSmartFinanceChat(button.getAttribute('data-sfa-quick'))));
+      host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitUnifiedSmartFinanceInput(button.getAttribute('data-sfa-quick'))));
       host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
       host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
       host.querySelector('#stage12-save')?.addEventListener('click',saveSmartPasteTransactions);
