@@ -777,6 +777,7 @@ async function handleYufaAiRequest(request, env) {
   if (mode === "parse-transaction" || mode === "scan-receipt") {
     const fallback = mode === "parse-transaction" ? parseLocalTransaction(question,context.asOf,context.wallets) : null;
     if (!env.GEMINI_API_KEY && !env.YUFA_AI_API_KEY && !env.OPENAI_API_KEY) {
+      if (mode === "scan-receipt") return secureJson({ok:false,code:"AI_NOT_CONFIGURED",message:"Scan struk memerlukan AI aktif. Tambahkan GEMINI_API_KEY di Cloudflare Worker Secrets."},{status:503,headers:{"Cache-Control":"no-store"}});
       if (!fallback) return secureJson({ok:false,code:"AMBIGUOUS_TRANSACTION",message:"Jenis transaksi belum jelas. Sebutkan tindakan seperti beli/bayar, terima/gaji, atau transfer dengan kedua dompet."},{status:422,headers:{"Cache-Control":"no-store"}});
       return secureJson({ok:true,provider:"local",draft:fallback,requiresConfirmation:true,notice:"AI eksternal belum dikonfigurasi. Ini hasil parsing lokal dan wajib diperiksa."},{headers:{"Cache-Control":"no-store"}});
     }
