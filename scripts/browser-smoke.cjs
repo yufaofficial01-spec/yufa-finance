@@ -340,25 +340,70 @@ async function main() {
         const main = document.getElementById('app-main');
         const text = main?.innerText || '';
         const assistantHost = document.getElementById('stage12-smart-paste');
-        const assistant = route === 'transactions' ? {
-          card: !!assistantHost?.querySelector('details'),
-          unifiedInput: !!assistantHost?.querySelector('#sfa-unified-input'),
-          sendButton: !!assistantHost?.querySelector('#sfa-unified-send'),
-          camera: !!assistantHost?.querySelector('#sfa-camera-file'),
-          gallery: !!assistantHost?.querySelector('#sfa-gallery-file'),
-          retiredPanelsAbsent: !text.includes('Smart Transaction Input') && !text.includes('Tanya YUFA AI')
-        } : null;
+        const assistant = route === 'transactions' ? (() => {
+          const initial = {
+            card: !!assistantHost?.querySelector('.yufa-dashboard-card'),
+            unifiedInput: !!assistantHost?.querySelector('#sfa-unified-input'),
+            sendButton: !!assistantHost?.querySelector('#sfa-unified-send'),
+            cameraInput: !!assistantHost?.querySelector('#sfa-camera-file'),
+            galleryInput: !!assistantHost?.querySelector('#sfa-gallery-file'),
+            infoButton: !!assistantHost?.querySelector('#sfa-info-toggle'),
+            collapseButton: !!assistantHost?.querySelector('#sfa-collapse-toggle'),
+            plusButton: !!assistantHost?.querySelector('#sfa-attach-menu'),
+            retiredPanelsAbsent: !text.includes('Smart Transaction Input') && !text.includes('Tanya YUFA AI'),
+            legacyControlsAbsent: !assistantHost?.querySelector('[data-sfa-quick], #sfa-camera, #sfa-gallery, #sfa-scan-chip') &&
+              !assistantHost?.innerText.includes('Buka / tutup'),
+            privacyInMainCardAbsent: !assistantHost?.innerText.includes('Foto dan konteks keuangan yang relevan dikirim')
+          };
+
+          assistantHost?.querySelector('#sfa-info-toggle')?.click();
+          const infoDialog = assistantHost?.querySelector('[role="dialog"]');
+          const infoText = infoDialog?.innerText || '';
+          const infoPanel = {
+            opens: !!infoDialog,
+            privacy: infoText.includes('Privasi dan data') && infoText.includes('Google Gemini'),
+            capabilities: ['anggaran', 'jadwal kalender', 'tagihan', 'impian keuangan', 'utang atau piutang']
+              .every(term => infoText.toLowerCase().includes(term))
+          };
+          assistantHost?.querySelector('#sfa-info-close')?.click();
+
+          assistantHost?.querySelector('#sfa-attach-menu')?.click();
+          const attachMenu = {
+            camera: !!assistantHost?.querySelector('#sfa-attach-camera'),
+            gallery: !!assistantHost?.querySelector('#sfa-attach-gallery')
+          };
+          assistantHost?.querySelector('#sfa-attach-menu')?.click();
+
+          assistantHost?.querySelector('#sfa-collapse-toggle')?.click();
+          const collapsed = !assistantHost?.querySelector('#sfa-unified-input');
+          assistantHost?.querySelector('#sfa-collapse-toggle')?.click();
+          const expanded = !!assistantHost?.querySelector('#sfa-unified-input');
+          const placeholder = assistantHost?.querySelector('#sfa-unified-input')?.getAttribute('placeholder') || '';
+
+          return {
+            ...initial,
+            infoPanel,
+            attachMenu,
+            accordion: collapsed && expanded,
+            placeholder
+          };
+        })() : null;
         return { text, found: text.includes(expected), length: text.length, assistant };
       }, { route, expected });
       if (!result.found || result.length < 20) {
         throw new Error('Browser smoke failed on ' + route + ': expected "' + expected + '", rendered ' + result.length + ' characters.');
       }
       if (route === 'transactions' && (!result.assistant?.card || !result.assistant?.unifiedInput ||
-          !result.assistant?.sendButton || !result.assistant?.camera || !result.assistant?.gallery ||
-          !result.assistant?.retiredPanelsAbsent)) {
-        throw new Error('Unified Smart Finance Assistant UI missing or split panels remain: ' + JSON.stringify(result.assistant));
+          !result.assistant?.sendButton || !result.assistant?.cameraInput || !result.assistant?.galleryInput ||
+          !result.assistant?.infoButton || !result.assistant?.collapseButton || !result.assistant?.plusButton ||
+          !result.assistant?.retiredPanelsAbsent || !result.assistant?.legacyControlsAbsent ||
+          !result.assistant?.privacyInMainCardAbsent || !result.assistant?.infoPanel?.opens ||
+          !result.assistant?.infoPanel?.privacy || !result.assistant?.infoPanel?.capabilities ||
+          !result.assistant?.attachMenu?.camera || !result.assistant?.attachMenu?.gallery ||
+          !result.assistant?.accordion || result.assistant?.placeholder !== 'Tulis pesan…')) {
+        throw new Error('Smart Finance Assistant minimal UI or interactive controls failed: ' + JSON.stringify(result.assistant));
       }
-      if (route === 'transactions') console.log('PASS Smart Finance Assistant: unified input, camera, gallery, compact card, no retired panels');
+      if (route === 'transactions') console.log('PASS Smart Finance Assistant: minimal header, info/privacy dialog, plus camera/gallery menu, auto-grow composer and accordion');
       console.log('PASS browser route:', route);
     }
 
