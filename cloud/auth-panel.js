@@ -477,6 +477,20 @@
       view.YUFA_CLOUD_REVISION = Number.isInteger(autoSyncRevision) ? autoSyncRevision : null;
       view.YUFA_CLOUD_SYNC_PENDING = !!(autoSyncPending || autoSyncBusy);
     }
+    function dispatchAutoSyncCompletion(outcome) {
+      const view = doc && doc.defaultView;
+      if (!view || typeof view.dispatchEvent !== 'function' || typeof view.CustomEvent !== 'function') return;
+      try {
+        view.dispatchEvent(new view.CustomEvent('yufa:cloud-sync-complete', {
+          detail: {
+            ok: outcome && outcome.ok === true,
+            revision: Number.isInteger(autoSyncRevision) ? autoSyncRevision : null,
+            conflict: !!(outcome && outcome.conflict),
+            code: String(outcome && outcome.code || '').slice(0, 80)
+          }
+        }));
+      } catch (_) {}
+    }
     function setCloudConnectionState(connected) {
       const view = doc && doc.defaultView;
       if (!view) return;
@@ -724,6 +738,7 @@
       autoSyncBusy = true;
       autoSyncPending = false;
       publishCloudSyncMetadata();
+      let syncOutcome = { ok: false, code: 'CLOUD_SAVE_FAILED' };
       try {
         // saveMyData performs bounded RPC and readback verification; its result
         // is more reliable than navigator.onLine for detecting an actual outage.
@@ -736,7 +751,9 @@
         });
         if (!result.ok || result.queued) {
           if (result.conflict) {
-            return await reconcileAutoSyncRevisionConflict();
+            const reconciled = await reconcileAutoSyncRevisionConflict();
+            syncOutcome = { ok: reconciled === true, conflict: true, code: 'REVISION_CONFLICT' };
+            return reconciled;
           }
           throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
         }
@@ -751,6 +768,7 @@
         autoSyncRetryAttempt = 0;
         syncStatus.textContent = 'Perubahan berhasil disimpan dan dikonfirmasi oleh cloud. Revisi: ' + autoSyncRevision + '.';
         setCloudConnectionState(true);
+        syncOutcome = { ok: true };
         return true;
       } catch (error) {
         if (lastSyncedDocument && typeof options.replaceLocalDocument === 'function') {
@@ -760,6 +778,7 @@
         autoSyncPending = false;
         autoSyncRetryAttempt = 0;
         publishCloudSyncMetadata();
+        syncOutcome = { ok: false, code: String(error && error.code || 'CLOUD_SAVE_FAILED') };
         if (isConfirmedCloudNetworkFailure(error)) {
           setCloudConnectionState(false);
           syncStatus.textContent = 'Penyimpanan cloud gagal karena request jaringan tidak dapat dijangkau. Perubahan yang belum dikonfirmasi dibatalkan.';
@@ -772,6 +791,7 @@
       } finally {
         autoSyncBusy = false;
         publishCloudSyncMetadata();
+        dispatchAutoSyncCompletion(syncOutcome);
       }
     }
     function clearAlignmentRetry() {
