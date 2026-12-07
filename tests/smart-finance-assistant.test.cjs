@@ -11,12 +11,20 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
 const wrangler = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'));
 
-test('Smart Finance Assistant preserves Smart Paste and provides transaction input plus multi-turn chat', () => {
+test('Smart Finance Assistant uses one unified input for chat, transaction drafts and receipt scan', () => {
   assert.match(html, /Smart Finance Assistant/);
-  assert.match(html, /Smart Transaction Input/);
+  assert.doesNotMatch(html, /Smart Transaction Input|Tanya YUFA AI/);
+  assert.match(html, /sfa-unified-input/);
+  assert.match(html, /sfa-unified-send/);
+  assert.match(html, /sfa-camera-file/);
+  assert.match(html, /sfa-gallery-file/);
+  assert.match(html, /capture="environment"/);
+  assert.match(html, /compressSmartReceiptImage/);
+  assert.match(html, /400\*1024/);
+  assert.match(html, /mode:"receipt-scan"/);
   assert.match(html, /Tanya YUFA AI/);
   assert.match(html, /sfa-chat-log/);
-  assert.match(html, /sfa-chat-send/);
+  assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
   assert.match(html, /data-sfa-quick/);
   assert.match(html, /submitSmartFinanceChat/);
@@ -38,6 +46,15 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /dataUrl\.searchParams\.set\("user_id","eq\." \+ user\.id\)/);
   assert.match(worker, /Authorization:"Bearer " \+ tokenMatch\[1\]/);
   assert.match(worker, /env\.YUFA_AI_API_KEY/);
+  assert.match(worker, /env\.GEMINI_API_KEY/);
+  assert.match(worker, /AI_PROVIDER/);
+  assert.match(worker, /GEMINI_MODEL/);
+  assert.match(worker, /gemini-3\.8-flash/);
+  assert.match(worker, /gemini-3\.5-flash-lite/);
+  assert.match(worker, /gemini-3\.1-flash-lite/);
+  assert.match(worker, /mode === "receipt-scan"/);
+  assert.match(worker, /inline_data/);
+  assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
   assert.match(worker, /AbortSignal\.timeout\(15000\)/);
