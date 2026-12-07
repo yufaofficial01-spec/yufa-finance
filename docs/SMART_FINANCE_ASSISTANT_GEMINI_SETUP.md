@@ -17,7 +17,7 @@ In Cloudflare Dashboard:
 | Variable | Purpose | Default |
 |---|---|---|
 | `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
-| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.6-flash` |
+| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
 
@@ -26,11 +26,10 @@ Legacy compatibility remains for `YUFA_AI_API_KEY` and `YUFA_AI_MODEL`. Do not c
 ## Gemini fallback
 
 The Worker uses the currently listed stable Gemini Flash model IDs and tries the preferred model first, then these stable fallbacks:
-1. `GEMINI_MODEL` (default: `gemini-3.6-flash`)
-2. `gemini-3.5-flash`
-3. `gemini-3.6-flash`
-4. `gemini-3.5-flash-lite`
-5. `gemini-3.1-flash-lite`
+1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
+2. `gemini-3.6-flash`
+3. `gemini-3.5-flash-lite`
+4. `gemini-3.1-flash-lite`
 
 The Worker retries the next model for temporary 404/429/5xx responses or network failures. If all models are unavailable, text requests use the existing local financial analysis/parser fallback. Receipt scanning reports that Gemini is unavailable and does not create a transaction.
 
@@ -66,4 +65,4 @@ Each confirmed action produces a chat status card with **Lihat** and **Batalkan 
 
 ## Model compatibility note
 
-As checked against Google's current stable model catalogue on 7 December 2026, the model IDs used by this Worker are `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite`. These are listed as stable Gemini 3 models. Gemini 3.6 Flash is explicitly used in Google's current Function Calling and Structured Output examples; the Gemini API documents image input for multimodal models. Free-tier eligibility and quota still depend on the Google AI Studio project/account and must be verified with a live request; a published model ID alone does not guarantee free-tier access.
+As checked against Google's current stable model catalogue on 7 December 2026, the model IDs used by this Worker are `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite`. These are listed as stable Gemini 3 models. Gemini 3.8 Flash is the current stable Flash model; Gemini 3.6 Flash and the Flash-Lite variants provide fallback options. the Gemini API documents image input for multimodal models. Free-tier eligibility and quota still depend on the Google AI Studio project/account and must be verified with a live request; a published model ID alone does not guarantee free-tier access.
