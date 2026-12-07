@@ -327,6 +327,8 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
     assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
   }
-  assert.match(html, /Membaca struk…/);
+  assert.match(html, /_smartFinanceReceiptScanActive=true/);
+  assert.match(html, /_smartFinanceReceiptScanActive=false/);
+  assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
