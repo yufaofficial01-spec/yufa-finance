@@ -1021,7 +1021,7 @@ async function callYufaAiActionProvider(env, input) {
     "PESAN TERBARU: "+input.question
   ].join("\\n\\n");
   if(selected==="gemini"){
-    const preferred=String(env.GEMINI_MODEL||"gemini-3.6-flash").replace(/^models\\//,"");
+    const preferred=String(env.GEMINI_MODEL||"gemini-3.6-flash").replace(/^models\//,"");
     const models=[preferred,"gemini-3.5-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
     for(const model of models){
       try{
