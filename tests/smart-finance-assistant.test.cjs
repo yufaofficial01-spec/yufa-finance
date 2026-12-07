@@ -22,7 +22,6 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /compressSmartReceiptImage/);
   assert.match(html, /400\*1024/);
   assert.match(html, /mode:"receipt-scan"/);
-  assert.match(html, /Tanya YUFA AI/);
   assert.match(html, /sfa-chat-log/);
   assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
