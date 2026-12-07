@@ -8631,6 +8631,7 @@
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
     let _smartFinanceReceiptPreview = '';
+    let _smartFinanceReceiptScanActive = false;
     let _smartFinanceForceChatScroll = false;
     let _smartFinanceExpanded = true;
     let _smartFinanceInfoOpen = false;
@@ -9367,7 +9368,7 @@
       if(_smartFinanceParsing||_smartFinanceBusy)return;
       _smartFinanceForceChatScroll = true;
       _smartFinanceAttachOpen=false;
-      _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
+      _smartFinanceParsing=true;_smartFinanceReceiptScanActive=true;_smartFinanceError="";renderSmartPastePanel();
       try {
         const session=await _smartFinanceGetAuthenticatedSession();
         const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
@@ -9401,7 +9402,7 @@
           _smartFinanceError=_smartFinanceFriendlyError(error?.code || error?.message,error?.message,
             "Foto struk belum dapat diproses. Periksa koneksi dan coba lagi.");
         }
-      } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;renderSmartPastePanel();}
+      } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;_smartFinanceReceiptScanActive=false;renderSmartPastePanel();}
     }
 
     function submitUnifiedSmartFinanceInput(rawMessage) {
@@ -9495,7 +9496,7 @@
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
         (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
         (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
-        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary">'+(_smartFinanceParsing?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary">'+(_smartFinanceReceiptScanActive?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning" role="status">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
         '<div class="relative flex min-w-0 items-end gap-2 rounded-2xl border border-yufa-border bg-yufa-surface p-2 shadow-sm">' +
