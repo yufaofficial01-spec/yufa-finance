@@ -27,7 +27,12 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /sfa-chat-log/);
   assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
-  assert.match(html, /data-sfa-quick/);
+  assert.doesNotMatch(html, /data-sfa-quick/);
+  assert.match(html, /sfa-info-toggle/);
+  assert.match(html, /sfa-collapse-toggle/);
+  assert.match(html, /sfa-attach-menu/);
+  assert.match(html, /Pilih Foto \(Galeri\)/);
+  assert.match(html, /Ambil Foto \(Kamera\)/);
   assert.match(html, /submitSmartFinanceChat/);
   assert.match(html, /_smartFinanceChatUserId/);
   assert.match(html, /onAuthStateChange/);
@@ -245,18 +250,21 @@ test('unified input routes explicit budget, agenda, bill, dream and debt intents
 
 
 
-test('Smart Finance Assistant requests use the official Supabase bearer session and refresh once after HTTP 401', () => {
+test('Smart Finance Assistant uses the active Supabase session adapter and refreshes tokens before AI requests', () => {
   const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
   assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
+  assert.ok(helper.includes('await _smartFinanceGetAuthenticatedSession(userId)'));
   assert.ok(helper.includes("credentials: 'same-origin'"));
   assert.ok(helper.includes('response.status === 401'));
-  assert.ok(html.includes("Sesi login Anda telah berakhir."));
   assert.ok(helper.includes("Authorization"));
-  assert.ok(html.includes("if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();"));
-  assert.ok(html.includes("if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();"));
+  assert.match(html, /async function _smartFinanceGetAuthenticatedSession/);
+  assert.match(html, /expiresAtMs <= Date\.now\(\) \+ 60000/);
+  assert.match(html, /window\.YufaSupabaseCloudSessionAdapter/);
+  assert.doesNotMatch(html, /window\.YufaSupabaseCloudAdapter\.(?:currentSession|refreshCurrentSession)/);
+  assert.ok(html.includes("Sesi login Anda telah berakhir."));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'assistant'"));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'parse-transaction'"));
   assert.ok(html.includes('_fetchSmartFinanceAssistant({mode:"receipt-scan"'));
@@ -271,16 +279,21 @@ test('Smart Finance Assistant does not disguise Gemini chat errors as local AI a
   assert.equal(chat.includes("provider:'local'"), false);
 });
 
-test('Smart Finance Assistant camera and gallery use distinct registered SVG icons', () => {
-  assert.ok(html.includes("camera: '<path"));
-  assert.ok(html.includes("image: '<rect"));
-  assert.ok(html.includes("renderIcon('camera'"));
-  assert.ok(html.includes("renderIcon('image'"));
+test('Smart Finance Assistant camera and gallery are available from one plus menu', () => {
+  assert.match(html, /id="sfa-attach-menu"/);
+  assert.match(html, /id="sfa-attach-camera"/);
+  assert.match(html, /id="sfa-attach-gallery"/);
+  assert.match(html, /id="sfa-camera-file"[^>]*capture="environment"/);
+  assert.match(html, /id="sfa-gallery-file"[^>]*accept="image\/\*"/);
+  assert.doesNotMatch(html, /id="sfa-camera"/);
+  assert.doesNotMatch(html, /id="sfa-gallery"/);
+  assert.doesNotMatch(html, /id="sfa-scan-chip"/);
 });
 
 test('Smart Finance Assistant input has iOS-safe placeholder sizing and chat scrolling preserves reading position', () => {
   assert.ok(html.includes('#stage12-smart-paste #sfa-unified-input'));
-  assert.ok(html.includes('min-height: 4.75rem'));
+  assert.ok(html.includes('min-height: 2.75rem'));
+  assert.ok(html.includes('max-height: 7rem'));
   assert.ok(html.includes('line-height: 1.4'));
   assert.ok(html.includes('previousChatWasAtBottom'));
   assert.ok(html.includes('forceChatScroll || previousChatWasAtBottom'));
@@ -295,4 +308,24 @@ test('Smart Finance Assistant displays receipt errors inline once and does not e
   assert.ok(scan.includes('_smartFinanceFriendlyError'));
   assert.equal(scan.includes('showToast(_smartFinanceError'), false);
   assert.equal(scan.includes('AUTH_REQUIRED|UNAUTHORIZED|INTERNAL_ERROR'), false);
+});
+
+test('Smart Finance Assistant UI keeps information and privacy in the info panel and removes legacy clutter', () => {
+  const panelStart = html.indexOf('const infoPanel = _smartFinanceInfoOpen');
+  const panelEnd = html.indexOf('setSanitizedHTML(host', panelStart);
+  assert.ok(panelStart >= 0 && panelEnd > panelStart);
+  const infoPanel = html.slice(panelStart, panelEnd);
+  assert.match(html, /id="sfa-info-toggle"/);
+  assert.match(html, /id="sfa-collapse-toggle"/);
+  assert.doesNotMatch(html, /Buka \/ tutup/);
+  assert.doesNotMatch(html, /data-sfa-quick/);
+  assert.doesNotMatch(html, /id="sfa-scan-chip"/);
+  assert.match(infoPanel, /Tentang Smart Finance Assistant/);
+  assert.match(infoPanel, /Google Gemini/);
+  assert.match(infoPanel, /PIN, kata sandi, CVV/);
+  for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
+    assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
+  }
+  assert.match(html, /Membaca struk…/);
+  assert.match(html, /Tulis pesan…/);
 });
