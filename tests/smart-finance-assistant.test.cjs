@@ -186,7 +186,7 @@ test('in-flight AI chat and parsing responses are discarded if the authenticated
 });
 
 
-test('Smart Finance Assistant revalidates account identity before local fallbacks after request failures', () => {
+test('Smart Finance Assistant revalidates account identity before surfacing chat or parser errors', () => {
   const chatStart = html.indexOf('async function submitSmartFinanceChat(');
   const parserStart = html.indexOf('async function analyzeSmartFinanceTransaction(');
   const panelStart = html.indexOf('function renderSmartPastePanel(', parserStart);
@@ -195,7 +195,8 @@ test('Smart Finance Assistant revalidates account identity before local fallback
   const chatCatch = chat.slice(chat.indexOf('} catch (error) {'));
   const parserCatch = parser.slice(parser.indexOf('} catch (error) {'));
   assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') >= 0);
-  assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') < chatCatch.indexOf('buildLocalSmartFinanceAnswer(message)'));
+  assert.equal(chatCatch.includes('buildLocalSmartFinanceAnswer(message)'), false);
+  assert.ok(chatCatch.includes('_smartFinanceFriendlyError'));
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') >= 0);
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') < parserCatch.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
 });
@@ -240,4 +241,58 @@ test('unified input routes explicit budget, agenda, bill, dream and debt intents
   assert.match(handler, /anggaran\|jadwal\|agenda\|tagihan\|impian\|target\|utang\|piutang/);
   assert.match(handler, /!explicitDomainAction&&\(lines\.length>1\|\|looksLikeTransaction\)/);
   assert.match(handler, /submitSmartFinanceChat\(message\)/);
+});
+
+
+
+test('Smart Finance Assistant requests use the official Supabase bearer session and refresh once after HTTP 401', () => {
+  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const end = html.indexOf('function _smartFinanceActionLabel(', start);
+  assert.ok(start >= 0 && end > start);
+  const helper = html.slice(start, end);
+  assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
+  assert.ok(helper.includes("credentials: 'same-origin'"));
+  assert.ok(helper.includes('response.status === 401'));
+  assert.ok(html.includes("Sesi login Anda telah berakhir."));
+  assert.ok(helper.includes("Authorization"));
+  assert.ok(html.includes("if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();"));
+  assert.ok(html.includes("if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();"));
+  assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'assistant'"));
+  assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'parse-transaction'"));
+  assert.ok(html.includes('_fetchSmartFinanceAssistant({mode:"receipt-scan"'));
+});
+
+test('Smart Finance Assistant does not disguise Gemini chat errors as local AI answers', () => {
+  const start = html.indexOf('async function submitSmartFinanceChat(');
+  const end = html.indexOf('async function analyzeSmartFinanceTransaction(', start);
+  const chat = html.slice(start, end);
+  assert.ok(chat.includes('_smartFinanceFriendlyError'));
+  assert.equal(chat.includes('buildLocalSmartFinanceAnswer(message)'), false);
+  assert.equal(chat.includes("provider:'local'"), false);
+});
+
+test('Smart Finance Assistant camera and gallery use distinct registered SVG icons', () => {
+  assert.ok(html.includes("camera: '<path"));
+  assert.ok(html.includes("image: '<rect"));
+  assert.ok(html.includes("renderIcon('camera'"));
+  assert.ok(html.includes("renderIcon('image'"));
+});
+
+test('Smart Finance Assistant input has iOS-safe placeholder sizing and chat scrolling preserves reading position', () => {
+  assert.ok(html.includes('#stage12-smart-paste #sfa-unified-input'));
+  assert.ok(html.includes('min-height: 4.75rem'));
+  assert.ok(html.includes('line-height: 1.4'));
+  assert.ok(html.includes('previousChatWasAtBottom'));
+  assert.ok(html.includes('forceChatScroll || previousChatWasAtBottom'));
+  assert.ok(html.includes('overscroll-behavior: contain'));
+  assert.equal(html.includes('if (log) log.scrollTop = log.scrollHeight'), false);
+});
+
+test('Smart Finance Assistant displays receipt errors inline once and does not emit duplicate warning toasts', () => {
+  const start = html.indexOf('async function scanSmartFinanceReceipt(');
+  const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
+  const scan = html.slice(start, end);
+  assert.ok(scan.includes('_smartFinanceFriendlyError'));
+  assert.equal(scan.includes('showToast(_smartFinanceError'), false);
+  assert.equal(scan.includes('AUTH_REQUIRED|UNAUTHORIZED|INTERNAL_ERROR'), false);
 });

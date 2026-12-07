@@ -1095,9 +1095,10 @@ async function callYufaAiProvider(env,messages,parseMode,fallback) {
         return secureJson({ok:true,provider:"gemini",draft:{type,amount,date,category:String(parsed.category || "Lainnya").slice(0,80),note:String(parsed.note || "").slice(0,180),walletName:typeof parsed.walletName==="string"?parsed.walletName.slice(0,80):null,toWalletName:typeof parsed.toWalletName==="string"?parsed.toWalletName.slice(0,80):null,confidence,requiresReview:true},requiresConfirmation:true},{headers:{"Cache-Control":"no-store"}});
       } catch (_) { return parseFallback("Format hasil Gemini tidak valid. Periksa input dan coba lagi."); }
     }
-    // If Gemini is selected explicitly, preserve local fallback rather than silently switching provider.
+    // Chat mode must never report a deterministic local answer as a successful Gemini response.
+    // Keep local parsing only for parseMode, where the result is explicitly a reviewable draft.
     return parseMode ? parseFallback("Gemini sedang sibuk atau tidak tersedia. Hasil lokal perlu diperiksa.") :
-      secureJson({ok:true,provider:"local",answer:fallback.answer,notice:"Gemini sedang sibuk atau tidak tersedia. Jawaban menggunakan analisis lokal."},{headers:{"Cache-Control":"no-store"}});
+      secureJson({ok:false,code:"AI_UNAVAILABLE",message:"Gemini belum dapat merespons saat ini. Coba lagi beberapa saat."},{status:503,headers:{"Cache-Control":"no-store"}});
   }
   try {
     const apiKey = env.OPENAI_API_KEY || env.YUFA_AI_API_KEY;
@@ -1151,6 +1152,11 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/ai/assistant") {
+      // Pages uses a service binding to the secret-bearing production Worker.
+      // Keep direct Worker execution as a safe fallback for the standalone Worker.
+      if (env.YUFA_AI_BACKEND && typeof env.YUFA_AI_BACKEND.fetch === "function") {
+        return env.YUFA_AI_BACKEND.fetch(request);
+      }
       return handleYufaAiRequest(request, env);
     }
 

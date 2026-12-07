@@ -543,3 +543,106 @@ test('Gemini Interactions retries a transient 504 on the next configured model',
     assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('Pages AI requests are forwarded through the secret-bearing production Worker service binding', async () => {
+  const worker = await loadWorker();
+  let forwarded = null;
+  const upstreamResponse = Response.json({ok:true,provider:'gemini'});
+  const response = await worker.fetch(request({mode:'assistant',question:'Ringkas keuangan saya'}),{
+    YUFA_AI_BACKEND:{
+      fetch:async incoming=>{
+        forwarded={url:incoming.url,method:incoming.method,authorization:incoming.headers.get('authorization'),body:await incoming.json()};
+        return upstreamResponse;
+      }
+    }
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,provider:'gemini'});
+  assert.equal(forwarded.url,'https://app.example/ai/assistant');
+  assert.equal(forwarded.method,'POST');
+  assert.equal(forwarded.authorization,'Bearer abcdefghijklmnopqrstuvwxyz1234567890');
+  assert.deepEqual(forwarded.body,{mode:'assistant',question:'Ringkas keuangan saya'});
+});
+
+
+test('Gemini outage returns a sanitized unavailable response instead of a successful local chat answer', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  global.fetch = async (url) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if (parsed.pathname.startsWith('/v1beta/')) return new Response('upstream unavailable',{status:503});
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,503);
+    assert.equal(payload.ok,false);
+    assert.equal(payload.code,'AI_UNAVAILABLE');
+    assert.match(payload.message,/Gemini belum dapat merespons/i);
+    assert.notEqual(payload.provider,'local');
+    assert.doesNotMatch(JSON.stringify(payload),/INTERNAL_ERROR|AUTH_REQUIRED|server-only-test-key/);
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Pages AI service binding transparently forwards multipart bodies, auth headers and upstream responses', async () => {
+  const worker = await loadWorker();
+  const boundary = '----YUFAReceiptBoundary';
+  const multipartBody = [
+    '--' + boundary,
+    'Content-Disposition: form-data; name="mode"',
+    '',
+    'receipt-scan',
+    '--' + boundary,
+    'Content-Disposition: form-data; name="image"; filename="receipt.jpg"',
+    'Content-Type: image/jpeg',
+    '',
+    'image-bytes-for-forwarding-test',
+    '--' + boundary + '--',
+    ''
+  ].join('\\r\\n');
+  let forwarded = null;
+  const upstreamResponse = new Response('forwarded response',{status:202,headers:{
+    'Content-Type':'text/plain',
+    'X-YUFA-AI-Backend':'verified-test'
+  }});
+  const response = await worker.fetch(new Request('https://app.example/ai/assistant?source=ios-camera',{
+    method:'POST',
+    headers:{
+      'origin':'https://app.example',
+      'content-type':'multipart/form-data; boundary=' + boundary,
+      'authorization':'Bearer test-session-token-that-is-not-real',
+      'cookie':'sb-yufa-auth-session=opaque-test-cookie'
+    },
+    body:multipartBody
+  }),{
+    YUFA_AI_BACKEND:{
+      fetch:async incoming=>{
+        forwarded={
+          url:incoming.url,
+          method:incoming.method,
+          authorization:incoming.headers.get('authorization'),
+          cookie:incoming.headers.get('cookie'),
+          contentType:incoming.headers.get('content-type'),
+          body:await incoming.text()
+        };
+        return upstreamResponse;
+      }
+    }
+  });
+  assert.equal(response.status,202);
+  assert.equal(response.headers.get('X-YUFA-AI-Backend'),'verified-test');
+  assert.equal(await response.text(),'forwarded response');
+  assert.equal(forwarded.url,'https://app.example/ai/assistant?source=ios-camera');
+  assert.equal(forwarded.method,'POST');
+  assert.equal(forwarded.authorization,'Bearer test-session-token-that-is-not-real');
+  assert.equal(forwarded.cookie,'sb-yufa-auth-session=opaque-test-cookie');
+  assert.equal(forwarded.contentType,'multipart/form-data; boundary=' + boundary);
+  assert.equal(forwarded.body,multipartBody);
+});
