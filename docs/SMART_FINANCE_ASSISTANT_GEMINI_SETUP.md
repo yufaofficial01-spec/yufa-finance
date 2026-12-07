@@ -17,7 +17,7 @@ In Cloudflare Dashboard:
 | Variable | Purpose | Default |
 |---|---|---|
 | `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
-| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
+| `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.6-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
 
@@ -43,3 +43,7 @@ If all models are unavailable, text requests use the existing local financial an
 ## Current implementation boundary
 
 The unified input currently routes questions to the assistant, transaction-like text to the existing transaction draft parser, and receipt photos to the Gemini vision extractor. Automatic write execution for budgets, calendar agenda, recurring bills, dreams, and debts is not enabled in this change; those actions must be integrated separately through their official state mutation and Cloud Sync pathways before being exposed.
+
+## Model compatibility note
+
+As checked against Google's current stable model catalogue on 7 December 2026, the model IDs used by this Worker are `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite`. These are listed as stable Gemini 3 models. Gemini 3.6 Flash is explicitly used in Google's current Function Calling and Structured Output examples; the Gemini API documents image input for multimodal models. Free-tier eligibility and quota still depend on the Google AI Studio project/account and must be verified with a live request; a published model ID alone does not guarantee free-tier access.
