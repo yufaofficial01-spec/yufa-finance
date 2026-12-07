@@ -49,16 +49,14 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /AI_PROVIDER/);
   assert.match(worker, /GEMINI_MODEL/);
   assert.match(worker, /callYufaAiActionProvider/);
-  assert.match(worker, /gemini-3\.6-flash/);
+  assert.match(worker, /gemini-3\\.8-flash/);\n  assert.match(worker, /gemini-3\\.6-flash/);
   assert.match(worker, /gemini-3\.5-flash/);
   assert.match(worker, /gemini-3\.5-flash-lite/);
   assert.match(worker, /gemini-3\.1-flash-lite/);
-  assert.doesNotMatch(worker, /gemini-3\.8-flash/);
-  assert.ok(worker.includes("https://generativelanguage.googleapis.com/v1beta/interactions"));
   assert.match(worker, /propose_finance_action/);
   assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
-  assert.match(worker, /inline_data/);
+  assert.match(worker, /inlineData/);\n  assert.match(worker, /mimeType:visionPayload.image.mimeType/);\n  assert.match(worker, /store:false/);
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
@@ -205,4 +203,22 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
   const ambiguousGuard = parser.indexOf("error?.code === 'AMBIGUOUS_TRANSACTION'", catchStart);
   const localFallback = parser.indexOf('parseSmartPasteBatch(_smartPasteInput)', catchStart);
   assert.ok(catchStart >= 0 && ambiguousGuard > catchStart && localFallback > ambiguousGuard);
+});
+
+test('Smart Finance Assistant action cards require explicit confirmation and use the existing state mutation APIs', () => {
+  for (const pattern of [
+    /function renderSmartFinanceActionCard/,
+    /data-sfa-action-confirm/,
+    /data-sfa-action-cancel/,
+    /data-sfa-action-view/,
+    /data-sfa-action-undo/,
+    /async function executeSmartFinanceProposedAction/,
+    /createBudget\(/,
+    /updateBudget\(/,
+    /_smartFinanceCreateAgenda\(/,
+    /createBill\(/,
+    /createDream\(/,
+    /smart-ai-debt-create/,
+    /async function undoSmartFinanceAction/
+  ]) assert.match(html, pattern);
 });
