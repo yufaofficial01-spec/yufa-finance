@@ -9166,6 +9166,7 @@
         '<button type="button" data-sfa-quick="Evaluasi kondisi keuanganku berdasarkan data akun saat ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi keuanganku</button>' +
         '<button type="button" data-sfa-quick="Ringkas pemasukan dan pengeluaran bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Ringkasan bulan ini</button>' +
         '<button type="button" data-sfa-quick="Bantu evaluasi anggaran saya bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi anggaran</button>' +
+        '<button type="button" id="sfa-scan-chip" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Scan struk</button>' +
         '</div>' +
         '<div class="flex items-end gap-2 min-w-0">' +
         '<button type="button" id="sfa-camera" aria-label="Ambil foto struk dengan kamera" class="shrink-0 w-12 h-12 rounded-xl border border-yufa-border flex items-center justify-center" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>' + renderIcon('camera','w-5 h-5') + '</button>' +
@@ -9196,6 +9197,7 @@
       host.querySelector('#sfa-unified-input')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitUnifiedSmartFinanceInput(event.currentTarget.value);}});
       host.querySelector('#sfa-camera')?.addEventListener('click',()=>host.querySelector('#sfa-camera-file')?.click());
       host.querySelector('#sfa-gallery')?.addEventListener('click',()=>host.querySelector('#sfa-gallery-file')?.click());
+      host.querySelector('#sfa-scan-chip')?.addEventListener('click',()=>host.querySelector('#sfa-gallery-file')?.click());
       ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>host.querySelector(selector)?.addEventListener('change',event=>{const file=event.currentTarget.files?.[0];if(file)scanSmartFinanceReceipt(file);event.currentTarget.value='';}));
       host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitUnifiedSmartFinanceInput(button.getAttribute('data-sfa-quick'))));
