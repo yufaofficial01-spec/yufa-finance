@@ -4,6 +4,7 @@ const panel = require('../cloud/auth-panel.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const authSource = fs.readFileSync(path.join(__dirname, '..', 'cloud', 'auth-panel.js'), 'utf8');
 
 const base = {
   state: {
@@ -113,3 +114,9 @@ assert.doesNotMatch(source, /syncButton\('Backup data ke cloud|syncButton\('Puli
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
   console.log('cloud-auto-sync: cloud-authoritative hydration and cloud-only write assertions passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+
+assert.match(authSource, /function dispatchAutoSyncCompletion\(outcome\)/, 'auto-sync publishes a completion event for callers that must await the cloud write');
+assert.match(authSource, /dispatchAutoSyncCompletion\(syncOutcome\)/, 'every completed save attempt reports its verified outcome');
+assert.match(authSource, /syncOutcome = \{ ok: true \}/, 'only a successful RPC/readback path reports cloud-save success');
+assert.match(authSource, /syncOutcome = \{ ok: false, code:/, 'failed saves report a failure outcome after rollback');
