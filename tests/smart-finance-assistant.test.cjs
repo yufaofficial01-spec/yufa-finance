@@ -252,7 +252,7 @@ test('Smart Finance Assistant waits for a verified cloud revision before confirm
     clearTimeout
   };
   const sandbox = { window: view, setTimeout, clearTimeout };
-  vm.runInNewContext(helperSource + '\\nthis.createBarrier = _smartFinanceCreateCloudSyncBarrier;', sandbox);
+  vm.runInNewContext(helperSource + '\nthis.createBarrier = _smartFinanceCreateCloudSyncBarrier;', sandbox);
 
   const success = sandbox.createBarrier('user-staging-a', 4);
   listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, revision: 5 } });
