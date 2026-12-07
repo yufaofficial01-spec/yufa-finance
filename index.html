@@ -9139,7 +9139,7 @@
       try {
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-        if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
         hasAuthenticatedSession = true;
         authenticatedUserId = session.user?.id || null;
         const currentUserId = authenticatedUserId;
@@ -9212,7 +9212,7 @@
       try {
         const adapter = window.YufaSupabaseCloudAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-        if (!session || !session.access_token) throw new Error('AUTH_REQUIRED');
+        if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
         authenticatedDraftUserId = session.user?.id || null;
         _smartPasteDraftUserId = authenticatedDraftUserId;
         const response = await _fetchSmartFinanceAssistant({mode:'parse-transaction',text:_smartPasteInput},session);
@@ -9305,7 +9305,7 @@
       try {
         const adapter=window.YufaSupabaseCloudAdapter;
         const session=adapter&&typeof adapter.currentSession==="function"?await adapter.currentSession():null;
-        if(!session||!session.access_token)throw new Error("AUTH_REQUIRED");
+        if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();
         const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
         const compressed=await compressSmartReceiptImage(file);
         _smartFinanceReceiptPreview='data:image/jpeg;base64,'+compressed.data;
