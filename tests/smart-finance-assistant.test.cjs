@@ -48,9 +48,9 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /env\.GEMINI_API_KEY/);
   assert.match(worker, /AI_PROVIDER/);
   assert.match(worker, /GEMINI_MODEL/);
-  assert.match(worker, /gemini-3\\.8-flash/);
-  assert.match(worker, /gemini-3\\.6-flash/);
-  assert.match(worker, /gemini-3\\.5-flash-lite/);
+  assert.match(worker, /gemini-3\.8-flash/);
+  assert.match(worker, /gemini-3\.6-flash/);
+  assert.match(worker, /gemini-3\.5-flash-lite/);
   assert.match(worker, /callYufaAiActionProvider/);
   assert.match(worker, /gemini-3\.6-flash/);
   assert.match(worker, /gemini-3\.5-flash/);
