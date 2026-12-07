@@ -347,7 +347,8 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     }
     if (parsed.pathname === '/v1beta/interactions') {
       const body = JSON.parse(init.body);
-      assert.equal(body.model,'gemini-3.8-flash');\n      assert.equal(body.store,false);
+      assert.equal(body.model,'gemini-3.8-flash');
+      assert.equal(body.store,false);
       assert.ok(body.tools.some(tool=>tool.name==='propose_finance_action'));
       return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
         action:'create_agenda',title:'Rapat proyek',date:'2026-12-08',time:'14:00',note:'Diskusi progres'
