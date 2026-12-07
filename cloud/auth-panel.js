@@ -147,9 +147,9 @@
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
     const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
-    const retryCloudButton = el('button', { type: 'button' }, 'Coba Lagi');
+    const retryCloudButton = el('button', { type: 'button', className: 'yufa-auth-session-primary', 'aria-live': 'polite' }, 'Masuk');
     retryCloudButton.hidden = true;
-    const logout = el('button', { type: 'button' }, 'Keluar');
+    const logout = el('button', { type: 'button', className: 'yufa-auth-session-secondary' }, 'Keluar');
     logout.hidden = true;
     sessionActions.appendChild(retryCloudButton);
     sessionActions.appendChild(logout);
@@ -175,6 +175,41 @@
       const b = el('button', { type: 'button' }, label);
       b.addEventListener('click', action);
       return b;
+    }
+    function isDefinitiveInvalidSessionError(error) {
+      const parts = [];
+      let current = error;
+      let depth = 0;
+      while (current && depth < 4) {
+        parts.push(String(current.code || ''), String(current.message || ''));
+        current = current.cause;
+        depth += 1;
+      }
+      const detail = parts.join(' ').toLowerCase();
+      // Network failures must keep the existing session and the resume action intact.
+      if (/network|fetch|offline|timeout|timed out|connection|dns|socket|load failed|temporarily unavailable/.test(detail)) return false;
+      return /auth_required|auth_session_required|auth_session_user_mismatch|auth_session_refresh_unavailable|auth_session_persistence_failed|invalid[_ -]?grant|jwt expired|refresh[_ -]?token.*(not found|invalid|expired|revoked)|(not found|invalid|expired|revoked).*refresh[_ -]?token|session.*(expired|invalid|revoked|not found)|(expired|invalid|revoked).*session/.test(detail);
+    }
+    function showCredentialLogin(message) {
+      stopDeviceSessionCheck();
+      stopAutoSync('');
+      clearAlignmentRetry();
+      activeSession = null;
+      sessionActive = false;
+      recoveryPending = false;
+      allowEmptyCloudBootstrap = false;
+      mode = 'login';
+      form.hidden = false;
+      nav.hidden = false;
+      retryCloudButton.hidden = true;
+      retryCloudButton.textContent = 'Masuk';
+      logout.hidden = true;
+      syncArea.hidden = true;
+      syncStatus.hidden = true;
+      render();
+      intro.textContent = 'Sesi akun tidak lagi valid. Masuk dengan email dan kata sandi untuk melanjutkan.';
+      say(message || 'Sesi akun perlu diverifikasi ulang. Silakan masuk menggunakan email dan kata sandi.', true);
+      if (typeof options.onSessionChange === 'function') options.onSessionChange(false, null);
     }
     function input(labelText, name, type, autocomplete, minLength) {
       const wrap = el('label', { className: 'yufa-auth-field' });
@@ -337,40 +372,62 @@
     });
     retryCloudButton.addEventListener('click', async () => {
       if (busy) return;
-      const retrySession = activeSession;
       setBusy(true);
-      retryCloudButton.hidden = true;
-      syncStatus.textContent = 'Menyegarkan token autentikasi dan mengulang pemulihan data cloud…';
+      retryCloudButton.hidden = false;
+      retryCloudButton.textContent = 'Memuat…';
+      syncStatus.hidden = false;
+      syncStatus.textContent = 'Memverifikasi sesi akun dan memulihkan data cloud…';
       try {
-        if (!retrySession || !retrySession.user || !retrySession.user.id ||
-            typeof cloud.refreshCurrentSession !== 'function') {
-          throw Object.assign(new Error('Sesi akun tidak tersedia untuk diperbarui. Silakan masuk kembali.'), {
+        const retrySession = activeSession && activeSession.user && activeSession.user.id
+          ? activeSession
+          : await cloud.currentSession();
+        if (!retrySession || !retrySession.user || !retrySession.user.id) {
+          showCredentialLogin('Sesi akun sudah berakhir. Masuk kembali menggunakan email dan kata sandi untuk melanjutkan.');
+          return;
+        }
+        if (typeof cloud.refreshCurrentSession !== 'function') {
+          throw Object.assign(new Error('Fitur pembaruan sesi akun belum tersedia. Silakan masuk kembali.'), {
             code: 'AUTH_SESSION_REFRESH_UNAVAILABLE'
           });
         }
-        // Clear any partially initialized listeners/baseline so the retry cannot
-        // short-circuit against stale auto-sync state from a previous attempt.
+        // Clear partial listeners/baseline, refresh the persisted Auth token,
+        // then reuse the serialized Cloud-First hydration and verification path.
         stopAutoSync('');
         const refreshedSession = await cloud.refreshCurrentSession(retrySession.user.id);
         if (!refreshedSession || !refreshedSession.user ||
             refreshedSession.user.id !== retrySession.user.id) {
-          throw Object.assign(new Error('Sesi baru tidak cocok dengan akun yang sedang masuk.'), {
-            code: 'AUTH_SESSION_REFRESH_FAILED'
+          throw Object.assign(new Error('Sesi baru tidak cocok dengan akun yang sedang terhubung.'), {
+            code: 'AUTH_SESSION_USER_MISMATCH'
           });
         }
         activeSession = refreshedSession;
         await refreshSession(refreshedSession, true);
         if (!retryCloudButton.hidden && !syncStatus.textContent) {
-          syncStatus.textContent = 'Retry belum berhasil. Periksa tahap dan kode error, lalu coba kembali.';
+          syncStatus.textContent = 'Pemulihan belum selesai. Periksa koneksi lalu tekan Masuk untuk mencoba kembali.';
         }
       } catch (error) {
+        let invalidSession = isDefinitiveInvalidSessionError(error);
+        if (!invalidSession && typeof cloud.currentSession === 'function') {
+          try {
+            const persistedSession = await cloud.currentSession();
+            invalidSession = !persistedSession || !persistedSession.user || !persistedSession.user.id;
+          } catch (sessionCheckError) {
+            invalidSession = isDefinitiveInvalidSessionError(sessionCheckError);
+          }
+        }
+        if (invalidSession) {
+          showCredentialLogin('Sesi akun sudah kedaluwarsa atau tidak valid. Silakan masuk menggunakan email dan kata sandi.');
+          return;
+        }
         const code = String(error && error.code || 'AUTH_SESSION_REFRESH_FAILED');
-        const detail = String(error && error.message || 'Sesi tidak dapat diperbarui.');
-        intro.textContent = 'Sesi akun belum siap. Aplikasi tetap terkunci sampai sesi dan data cloud berhasil diverifikasi.';
-        syncStatus.textContent = 'Retry gagal pada tahap auth/session [' + code + ']. ' + detail;
+        const detail = String(error && error.message || 'Periksa koneksi lalu coba kembali.');
+        intro.textContent = 'Akun masih terhubung. Tekan Masuk untuk mengulang verifikasi sesi dan pemulihan data cloud.';
+        syncStatus.textContent = 'Pemulihan belum berhasil pada tahap auth/session [' + code + ']. ' + detail +
+          ' Sesi tidak dikeluarkan dan data cloud tidak diubah.';
         retryCloudButton.hidden = false;
         if (options.onError) options.onError(error);
       } finally {
+        retryCloudButton.textContent = 'Masuk';
         setBusy(false);
       }
     });
@@ -793,6 +850,8 @@
         form.hidden = signedIn && !recoveryActive;
         nav.hidden = signedIn && !recoveryActive;
         logout.hidden = !signedIn || recoveryActive;
+        retryCloudButton.hidden = !signedIn || recoveryActive;
+        retryCloudButton.textContent = 'Masuk';
         syncArea.hidden = !signedIn || recoveryActive;
         if (!signedIn) {
           activeSession = null;
@@ -819,6 +878,7 @@
               form.hidden = false;
               nav.hidden = false;
               logout.hidden = true;
+              retryCloudButton.hidden = true;
               syncArea.hidden = true;
               intro.textContent = 'Akses perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi untuk mendaftarkan sesi baru.';
               if (typeof options.onSessionChange === 'function') options.onSessionChange(false, null);
@@ -956,6 +1016,7 @@
         syncStatus.textContent = 'Pemulihan gagal pada tahap ' + hydrationStage + ' [' + code + ']. ' +
           String(error && error.message || 'Periksa koneksi lalu coba lagi.');
         retryCloudButton.hidden = false;
+        retryCloudButton.textContent = 'Masuk';
         if (options.onError) options.onError(error);
       }
     }
