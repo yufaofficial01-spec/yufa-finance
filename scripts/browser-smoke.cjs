@@ -339,11 +339,26 @@ async function main() {
         }
         const main = document.getElementById('app-main');
         const text = main?.innerText || '';
-        return { text, found: text.includes(expected), length: text.length };
+        const assistantHost = document.getElementById('stage12-smart-paste');
+        const assistant = route === 'transactions' ? {
+          card: !!assistantHost?.querySelector('details'),
+          unifiedInput: !!assistantHost?.querySelector('#sfa-unified-input'),
+          sendButton: !!assistantHost?.querySelector('#sfa-unified-send'),
+          camera: !!assistantHost?.querySelector('#sfa-camera-file'),
+          gallery: !!assistantHost?.querySelector('#sfa-gallery-file'),
+          retiredPanelsAbsent: !text.includes('Smart Transaction Input') && !text.includes('Tanya YUFA AI')
+        } : null;
+        return { text, found: text.includes(expected), length: text.length, assistant };
       }, { route, expected });
       if (!result.found || result.length < 20) {
         throw new Error('Browser smoke failed on ' + route + ': expected "' + expected + '", rendered ' + result.length + ' characters.');
       }
+      if (route === 'transactions' && (!result.assistant?.card || !result.assistant?.unifiedInput ||
+          !result.assistant?.sendButton || !result.assistant?.camera || !result.assistant?.gallery ||
+          !result.assistant?.retiredPanelsAbsent)) {
+        throw new Error('Unified Smart Finance Assistant UI missing or split panels remain: ' + JSON.stringify(result.assistant));
+      }
+      if (route === 'transactions') console.log('PASS Smart Finance Assistant: unified input, camera, gallery, compact card, no retired panels');
       console.log('PASS browser route:', route);
     }
 
@@ -526,6 +541,12 @@ async function main() {
       const menuText = document.getElementById('app-main')?.innerText || '';
       const menuHasAdmin = menuText.includes('YUFA Admin Center');
       document.querySelector('#app-bottom-nav [data-nav-page="dashboard"]')?.click();
+      const beforeTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      document.getElementById('shell-theme-toggle')?.click();
+      const toggledTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      document.getElementById('shell-theme-toggle')?.click();
+      const restoredTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      // setAppTheme re-renders the active page; measure the current elements, not detached nodes.
       const balance = document.getElementById('dashboard-balance-toggle');
       const theme = document.getElementById('shell-theme-toggle');
       const dimensions = element => {
@@ -537,6 +558,7 @@ async function main() {
         menuHasAdmin,
         balance: dimensions(balance),
         theme: dimensions(theme),
+        themeToggle: { before: beforeTheme, toggled: toggledTheme, restored: restoredTheme },
         dateRule: (() => {
           const input = document.createElement('input');
           input.type = 'date';
@@ -554,6 +576,11 @@ async function main() {
         throw new Error(key + ' icon hit area is not 44x44: ' + JSON.stringify(ui[key]));
       }
     }
+    if (!ui.themeToggle || ui.themeToggle.toggled === ui.themeToggle.before ||
+        ui.themeToggle.restored !== ui.themeToggle.before) {
+      throw new Error('Dark/light theme toggle did not switch and restore correctly: ' + JSON.stringify(ui.themeToggle));
+    }
+    console.log('PASS dark/light theme: toggle switches theme and restores the original theme');
     if (ui.dateRule.height !== '44px' || ui.dateRule.alignItems !== 'center') {
       throw new Error('Native date input alignment rule mismatch: ' + JSON.stringify(ui.dateRule));
     }

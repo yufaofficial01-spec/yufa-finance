@@ -11,12 +11,21 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
 const wrangler = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'));
 
-test('Smart Finance Assistant preserves Smart Paste and provides transaction input plus multi-turn chat', () => {
+test('Smart Finance Assistant uses one unified input for chat, transaction drafts and receipt scan', () => {
   assert.match(html, /Smart Finance Assistant/);
-  assert.match(html, /Smart Transaction Input/);
-  assert.match(html, /Tanya YUFA AI/);
+  assert.doesNotMatch(html, /Smart Transaction Input|Tanya YUFA AI/);
+  assert.match(html, /sfa-unified-input/);
+  assert.match(html, /sfa-unified-send/);
+  assert.match(html, /sfa-camera-file/);
+  assert.match(html, /sfa-gallery-file/);
+  assert.match(html, /capture="environment"/);
+  assert.match(html, /compressSmartReceiptImage/);
+  assert.match(html, /400\*1024/);
+  assert.match(html, /mode:"receipt-scan"/);
+  assert.match(html, /receiptDetailsNote/);
+  assert.match(html, /date:draft\.date\|\|""/);
   assert.match(html, /sfa-chat-log/);
-  assert.match(html, /sfa-chat-send/);
+  assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
   assert.match(html, /data-sfa-quick/);
   assert.match(html, /submitSmartFinanceChat/);
@@ -38,6 +47,25 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /dataUrl\.searchParams\.set\("user_id","eq\." \+ user\.id\)/);
   assert.match(worker, /Authorization:"Bearer " \+ tokenMatch\[1\]/);
   assert.match(worker, /env\.YUFA_AI_API_KEY/);
+  assert.match(worker, /env\.GEMINI_API_KEY/);
+  assert.match(worker, /AI_PROVIDER/);
+  assert.match(worker, /GEMINI_MODEL/);
+  assert.ok(worker.includes("gemini-3.8-flash"));
+  assert.ok(worker.includes("gemini-3.6-flash"));
+  assert.ok(worker.includes("gemini-3.5-flash"));
+  assert.ok(worker.includes("gemini-3.5-flash-lite"));
+  assert.ok(worker.includes("gemini-3.1-flash-lite"));
+  assert.match(worker, /callYufaAiActionProvider/);
+  assert.match(worker, /propose_finance_action/);
+  assert.match(worker, /validateSmartFinanceActionProposal/);
+  assert.match(worker, /mode === "receipt-scan"/);
+  assert.match(worker, /itemsSummary/);
+  assert.match(worker, /paymentMethod/);
+  assert.match(worker, /dueDate:\{type:"string"\}/);
+  assert.match(worker, /inlineData/);
+  assert.match(worker, /mimeType:visionPayload.image.mimeType/);
+  assert.match(worker, /store:false/);
+  assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
   assert.match(worker, /AbortSignal\.timeout\(15000\)/);
@@ -183,4 +211,33 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
   const ambiguousGuard = parser.indexOf("error?.code === 'AMBIGUOUS_TRANSACTION'", catchStart);
   const localFallback = parser.indexOf('parseSmartPasteBatch(_smartPasteInput)', catchStart);
   assert.ok(catchStart >= 0 && ambiguousGuard > catchStart && localFallback > ambiguousGuard);
+});
+
+test('Smart Finance Assistant action cards require explicit confirmation and use the existing state mutation APIs', () => {
+  for (const pattern of [
+    /function renderSmartFinanceActionCard/,
+    /data-sfa-action-confirm/,
+    /data-sfa-action-cancel/,
+    /data-sfa-action-view/,
+    /data-sfa-action-undo/,
+    /async function executeSmartFinanceProposedAction/,
+    /createBudget\(/,
+    /updateBudget\(/,
+    /_smartFinanceCreateAgenda\(/,
+    /createBill\(/,
+    /createDream\(/,
+    /smart-ai-debt-create/,
+    /async function undoSmartFinanceAction/
+  ]) assert.match(html, pattern);
+});
+
+test('unified input routes explicit budget, agenda, bill, dream and debt intents to the assistant instead of transaction parsing', () => {
+  const start = html.indexOf('function submitUnifiedSmartFinanceInput');
+  const end = html.indexOf('function renderSmartPastePanel', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /explicitDomainAction/);
+  assert.match(handler, /anggaran\|jadwal\|agenda\|tagihan\|impian\|target\|utang\|piutang/);
+  assert.match(handler, /!explicitDomainAction&&\(lines\.length>1\|\|looksLikeTransaction\)/);
+  assert.match(handler, /submitSmartFinanceChat\(message\)/);
 });
