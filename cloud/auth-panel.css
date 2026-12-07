@@ -14,7 +14,7 @@
 .yufa-auth-panel [hidden]{display:none!important}
 @media(prefers-color-scheme:dark){.yufa-auth-panel{--yufa-surface:#171b22;--yufa-text:#edf1f7;--yufa-border:#394252;--yufa-button-bg:#242b36;--yufa-primary:#3b82f6}}
 
-.yufa-auth-session-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.yufa-auth-session-actions button{flex:1 1 120px;min-height:44px}
+.yufa-auth-session-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin-top:1rem}.yufa-auth-session-actions button{display:block;width:100%;min-width:0;min-height:46px}
 .yufa-cloud-sync-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.yufa-cloud-sync-actions button{border:1px solid var(--yufa-border,#475569);border-radius:.65rem;padding:.65rem .85rem;font:inherit;font-weight:600;cursor:pointer}.yufa-cloud-sync-actions button:disabled{opacity:.55;cursor:not-allowed}
 
 .yufa-cloud-auto-sync{display:flex;align-items:center;gap:.55rem;margin-top:.85rem;font-size:.82rem;line-height:1.4;color:var(--yufa-secondary,#94a3b8)}.yufa-cloud-auto-sync input{width:1rem;height:1rem;accent-color:var(--yufa-accent,#4f8cff)}
@@ -147,4 +147,20 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
 .yufa-auth-panel .yufa-auth-password-toggle[aria-pressed="true"] {
   border-color: var(--yufa-primary, #2563eb);
   color: var(--yufa-primary, #2563eb);
+}
+
+
+/* Keep the signed-in recovery action prominent and stack it above sign-out
+   at every viewport width. These rules are intentionally limited to the auth gate. */
+.yufa-auth-panel .yufa-auth-session-primary {
+  width: 100%;
+  background: var(--yufa-primary, #2563eb);
+  border-color: var(--yufa-primary, #2563eb);
+  color: #fff;
+}
+.yufa-auth-panel .yufa-auth-session-secondary {
+  width: 100%;
+  background: var(--yufa-button-bg, #2a374a);
+  border-color: var(--yufa-border, #46546a);
+  color: var(--yufa-button-text, #e8eef7);
 }
