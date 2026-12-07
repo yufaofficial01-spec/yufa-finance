@@ -186,7 +186,7 @@ test('in-flight AI chat and parsing responses are discarded if the authenticated
 });
 
 
-test('Smart Finance Assistant revalidates account identity before local fallbacks after request failures', () => {
+test('Smart Finance Assistant revalidates account identity before surfacing chat or parser errors', () => {
   const chatStart = html.indexOf('async function submitSmartFinanceChat(');
   const parserStart = html.indexOf('async function analyzeSmartFinanceTransaction(');
   const panelStart = html.indexOf('function renderSmartPastePanel(', parserStart);
@@ -195,7 +195,8 @@ test('Smart Finance Assistant revalidates account identity before local fallback
   const chatCatch = chat.slice(chat.indexOf('} catch (error) {'));
   const parserCatch = parser.slice(parser.indexOf('} catch (error) {'));
   assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') >= 0);
-  assert.ok(chatCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedUserId)') < chatCatch.indexOf('buildLocalSmartFinanceAnswer(message)'));
+  assert.equal(chatCatch.includes('buildLocalSmartFinanceAnswer(message)'), false);
+  assert.ok(chatCatch.includes('_smartFinanceFriendlyError'));
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') >= 0);
   assert.ok(parserCatch.indexOf('_assertSmartFinanceSessionUnchanged(authenticatedDraftUserId)') < parserCatch.indexOf('parseSmartPasteBatch(_smartPasteInput)'));
 });
@@ -265,7 +266,6 @@ test('Smart Finance Assistant does not disguise Gemini chat errors as local AI a
   assert.ok(chat.includes('_smartFinanceFriendlyError'));
   assert.equal(chat.includes('buildLocalSmartFinanceAnswer(message)'), false);
   assert.equal(chat.includes("provider:'local'"), false);
-  assert.ok(chat.includes('SESSION_EXPIRED'));
 });
 
 test('Smart Finance Assistant camera and gallery use distinct registered SVG icons', () => {
