@@ -541,13 +541,14 @@ async function main() {
       const menuText = document.getElementById('app-main')?.innerText || '';
       const menuHasAdmin = menuText.includes('YUFA Admin Center');
       document.querySelector('#app-bottom-nav [data-nav-page="dashboard"]')?.click();
-      const balance = document.getElementById('dashboard-balance-toggle');
-      const theme = document.getElementById('shell-theme-toggle');
       const beforeTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-      theme?.click();
+      document.getElementById('shell-theme-toggle')?.click();
       const toggledTheme = document.documentElement.getAttribute('data-theme') || 'dark';
       document.getElementById('shell-theme-toggle')?.click();
       const restoredTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      // setAppTheme re-renders the active page; measure the current elements, not detached nodes.
+      const balance = document.getElementById('dashboard-balance-toggle');
+      const theme = document.getElementById('shell-theme-toggle');
       const dimensions = element => {
         if (!element) return null;
         const style = getComputedStyle(element);
