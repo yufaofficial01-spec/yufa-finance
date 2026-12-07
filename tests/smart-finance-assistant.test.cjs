@@ -20,6 +20,7 @@ test('Smart Finance Assistant uses one unified chat/input surface with receipt s
   assert.match(html, /scanSmartReceipt/);
   assert.match(html, /canvas\.toDataURL\('image\/jpeg'/);
   assert.match(html, /Membaca struk dengan Gemini/);
+  assert.match(html, /Pratinjau struk sementara/);
   assert.match(html, /Bersihkan chat/);
   assert.match(html, /submitSmartFinanceChat/);
   assert.match(html, /_smartFinanceChatUserId/);
