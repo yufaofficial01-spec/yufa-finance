@@ -221,6 +221,21 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
 });
 
 
+test('Smart Finance Assistant marks confirmed actions and Undo only after cloud revision confirmation', () => {
+  const actionStart = html.indexOf('async function executeSmartFinanceProposedAction');
+  const undoStart = html.indexOf('async function undoSmartFinanceAction', actionStart);
+  const undoEnd = html.indexOf('function viewSmartFinanceAction', undoStart);
+  assert.ok(actionStart >= 0 && undoStart > actionStart && undoEnd > undoStart);
+  const actionSource = html.slice(actionStart, undoStart);
+  const undoSource = html.slice(undoStart, undoEnd);
+  assert.match(actionSource, /await cloudSyncBarrier\.promise/);
+  assert.match(actionSource, /message\.actionCloudRevision=cloudCommit\.revision/);
+  assert.match(actionSource, /_smartFinanceActionRecordUnchanged\(action\.kind,persistedRecord,record\)/);
+  assert.match(undoSource, /await cloudSyncBarrier\.promise/);
+  assert.match(undoSource, /message\.actionUndoCloudRevision=cloudCommit\.revision/);
+  assert.match(undoSource, /const undoVerified=/);
+});
+
 test('Smart Finance Assistant waits for a verified cloud revision before confirming an action', async () => {
   const start = html.indexOf('function _smartFinanceCreateCloudSyncBarrier(');
   const end = html.indexOf('async function executeSmartFinanceProposedAction', start);
