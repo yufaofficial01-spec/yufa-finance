@@ -49,7 +49,7 @@ Google's current pricing page lists Gemini 3.8 Flash Standard input and output a
 - Financial context is read from the authenticated account only.
 - Receipt images are resized/compressed in the browser and sent transiently to the Worker/Gemini endpoint. They are not added to YUFA state, LocalStorage, or Supabase records.
 - Gemini returns a draft only. The user must review and save it through the existing transaction mutation path; the AI endpoint never writes financial records.
-- The Worker applies the existing per-user rate limit. Gemini Free Tier availability and quotas are controlled by Google and can change.
+- The Worker applies the existing per-user rate limit. Gemini Free Tier availability and quotas are controlled by Google and can change. Google currently states that Free Tier content may be used to improve its products; `store:false` prevents Interactions API state storage but does not change Free Tier data-use terms. Do not send passwords, PINs, CVVs, or complete bank-account numbers.
 
 ## Action execution and confirmation
 
