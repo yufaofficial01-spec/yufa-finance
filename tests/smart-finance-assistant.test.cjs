@@ -332,3 +332,76 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
+
+
+test('Smart Finance Assistant refreshes an expired Supabase session before returning an AI request token', async () => {
+  const start = html.indexOf('async function _smartFinanceGetAuthenticatedSession(');
+  const end = html.indexOf('async function _assertSmartFinanceSessionUnchanged(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const context = {
+    window: {
+      YUFA_AUTH_USER_ID: '11111111-2222-4333-8444-555555555555',
+      YUFA_AUTH_SIGNED_IN: true,
+      YufaSupabaseCloudSessionAdapter: null
+    },
+    Date,
+    _smartFinanceAuthRefreshFailure: error => error,
+    _smartFinanceSessionExpiredError: () => Object.assign(new Error('expired'), {code:'SESSION_EXPIRED'})
+  };
+  vm.runInNewContext(source + '\nthis.getSession = _smartFinanceGetAuthenticatedSession;', context);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  let refreshCalls = 0;
+  context.window.YufaSupabaseCloudSessionAdapter = {
+    currentSession: async () => ({user:{id:userId},access_token:'old-token',expires_at:1}),
+    refreshCurrentSession: async expected => {
+      refreshCalls += 1;
+      assert.equal(expected,userId);
+      return {user:{id:userId},access_token:'fresh-token',expires_at:Math.floor(Date.now()/1000)+3600};
+    }
+  };
+  const session = await context.getSession(userId);
+  assert.equal(session.access_token,'fresh-token');
+  assert.equal(refreshCalls,1);
+});
+
+test('Smart Finance Assistant sends the active Bearer token and retries one expired-token 401 safely', async () => {
+  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const end = html.indexOf('function _smartFinanceActionLabel(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  const calls = [];
+  const context = {
+    window: {YufaSupabaseCloudSessionAdapter: {
+      refreshCurrentSession: async expected => {
+        assert.equal(expected,userId);
+        return {user:{id:userId},access_token:'rotated-session-token'};
+      }
+    }},
+    _smartFinanceGetAuthenticatedSession: async expected => {
+      assert.equal(expected,userId);
+      return {user:{id:userId},access_token:'current-session-token'};
+    },
+    _smartFinanceAuthRefreshFailure: error => error,
+    _smartFinanceSessionExpiredError: () => Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    fetch: async (url,init) => {
+      calls.push({url,method:init.method,credentials:init.credentials,cache:init.cache,authorization:init.headers.Authorization,body:init.body});
+      return calls.length===1 ? new Response('',{status:401}) : Response.json({ok:true,provider:'gemini',answer:'Siap'});
+    },
+    Response,
+    JSON,
+    String
+  };
+  vm.runInNewContext(source + '\nthis.fetchAssistant = _fetchSmartFinanceAssistant;',context);
+  const payload={mode:'assistant',question:'Cek'};
+  const response=await context.fetchAssistant(payload,{user:{id:userId},access_token:'stale-token'});
+  assert.equal(response.status,200);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url,'/ai/assistant');
+  assert.equal(calls[0].credentials,'same-origin');
+  assert.equal(calls[0].cache,'no-store');
+  assert.equal(calls[0].authorization,'Bearer current-session-token');
+  assert.equal(calls[1].authorization,'Bearer rotated-session-token');
+  assert.equal(calls[0].body,calls[1].body);
+});
