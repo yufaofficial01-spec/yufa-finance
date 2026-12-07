@@ -847,8 +847,8 @@ function selectYufaAiProvider(env) {
 }
 
 async function callGeminiProvider(env,messages,structured,visionPayload) {
-  const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
-  const candidates = [preferred,"gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  const preferred = String(env.GEMINI_MODEL || "gemini-3.6-flash").replace(/^models\//,"");
+  const candidates = [preferred,"gemini-3.5-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload
     ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inline_data:{mime_type:visionPayload.image.mimeType,data:visionPayload.image.data}}]
     : [{text:String(messages[messages.length-1]?.content || "")}];
