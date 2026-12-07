@@ -751,7 +751,7 @@ async function handleYufaAiRequest(request, env) {
   if (mode === "scan-receipt") {
     const mimeType = String(body.image?.mimeType || "");
     const data = String(body.image?.data || "");
-    if (!/^image\\/(jpeg|png|webp)$/.test(mimeType) || !data || data.length > 560000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return secureJson({code:"INVALID_IMAGE",message:"Foto tidak valid atau terlalu besar. Pilih JPEG, PNG, atau WebP di bawah 400 KB."},{status:400});
+    if (!/^image\/(jpeg|png|webp)$/.test(mimeType) || !data || data.length > 560000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return secureJson({code:"INVALID_IMAGE",message:"Foto tidak valid atau terlalu besar. Pilih JPEG, PNG, atau WebP di bawah 400 KB."},{status:400});
     image = {mimeType,data};
   }
   const messages = Array.isArray(body.messages) ? body.messages.slice(-6).filter(item =>
