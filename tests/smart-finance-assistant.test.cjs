@@ -54,7 +54,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /gemini-3\.5-flash-lite/);
   assert.match(worker, /gemini-3\.1-flash-lite/);
   assert.doesNotMatch(worker, /gemini-3\.8-flash/);
-  assert.match(worker, /generativelanguage\\.googleapis\\.com\\/v1beta\\/interactions/);
+  assert.ok(worker.includes("https://generativelanguage.googleapis.com/v1beta/interactions"));
   assert.match(worker, /propose_finance_action/);
   assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
