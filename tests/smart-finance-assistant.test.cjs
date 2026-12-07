@@ -179,8 +179,9 @@ test('in-flight AI chat and parsing responses are discarded if the authenticated
   const helper = html.slice(helperStart, chatStart);
   const chat = html.slice(chatStart, parserStart);
   const parser = html.slice(parserStart, panelStart);
-  assert.match(helper, /await adapter\.currentSession\(\)/);
-  assert.match(helper, /latestSession\.user\?\.id/);
+  assert.match(helper, /await _smartFinanceGetAuthenticatedSession\(expectedUserId\)/);
+  assert.match(html, /const adapter = window\.YufaSupabaseCloudSessionAdapter/);
+  assert.match(html, /latestSession\.user\?\.id/);
   assert.match(helper, /ACCOUNT_CHANGED_DURING_REQUEST/);
   assert.match(chat, /await _assertSmartFinanceSessionUnchanged\(currentUserId\)/);
   assert.match(chat, /_smartFinanceChat = \[\]/);
