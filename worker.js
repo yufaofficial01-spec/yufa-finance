@@ -791,56 +791,59 @@ async function handleYufaAiRequest(request, env) {
   return callYufaAiProvider(env,[{role:"system",content:system},...messages,{role:"user",content:latest}],false,{answer:localReply},null);
 }
 
-async function callYufaAiProvider(env,messages,parseMode,fallback) {
+async function callYufaAiProvider(env,messages,parseMode,fallback,image=null) {
   const parseFallback = notice => fallback
     ? secureJson({ok:true,provider:"local",draft:fallback,requiresConfirmation:true,notice},{headers:{"Cache-Control":"no-store"}})
-    : secureJson({ok:false,code:"AMBIGUOUS_TRANSACTION",message:"AI tidak dapat memastikan jenis atau detail transaksi. Perjelas tindakan, nominal, tanggal, dan dompet sebelum mencoba lagi."},{status:422,headers:{"Cache-Control":"no-store"}});
-  try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions",{
-      method:"POST",
-      headers:{Authorization:"Bearer " + env.YUFA_AI_API_KEY,"Content-Type":"application/json",Accept:"application/json"},
-      body:JSON.stringify({
-        model:env.YUFA_AI_MODEL || "gpt-4o-mini",
-        messages,
-        temperature:0.2,
-        max_tokens:parseMode ? 350 : 700,
-        ...(parseMode ? {response_format:{type:"json_object"}} : {})
-      }),
-      signal:AbortSignal.timeout(15000)
-    });
-    if (!response.ok) return parseMode
-      ? parseFallback("AI eksternal tidak tersedia. Hasil lokal perlu diperiksa.")
-      : secureJson({ok:true,provider:"local",answer:fallback.answer,notice:"AI eksternal tidak tersedia. Jawaban menggunakan analisis lokal."},
-          {headers:{"Cache-Control":"no-store"}});
-    const payload = await response.json();
-    const content = String(payload?.choices?.[0]?.message?.content || "").trim();
-    if (parseMode) {
-      const parsed = JSON.parse(content);
-      const type = ["income","expense","transfer"].includes(parsed.type) ? parsed.type : null;
-      const amount = aiFinite(parsed.amount,-1);
-      const date = String(parsed.date || "");
-      const confidence = String(parsed.confidence || "low").toLowerCase();
-      if (!type || !(amount > 0 && amount <= 1000000000000) || !aiValidDateString(date) ||
-          ["low","uncertain","ambiguous"].includes(confidence)) {
-        return parseFallback("Hasil AI ambigu atau tidak lolos validasi. Perjelas input dan periksa kembali.");
-      }
-      return secureJson({ok:true,provider:"openai",draft:{
-        type,amount,date,category:String(parsed.category || "Lainnya").slice(0,80),
-        note:String(parsed.note || "").slice(0,180),
-        walletName:typeof parsed.walletName === "string" ? parsed.walletName.slice(0,80) : null,
-        toWalletName:typeof parsed.toWalletName === "string" ? parsed.toWalletName.slice(0,80) : null,
-        confidence:String(parsed.confidence || "medium").slice(0,20),
-        requiresReview:true
-      },requiresConfirmation:true},{headers:{"Cache-Control":"no-store"}});
+    : secureJson({ok:false,code:"AI_UNAVAILABLE",message:notice || "AI tidak dapat membaca bukti ini. Coba foto yang lebih jelas."},{status:503,headers:{"Cache-Control":"no-store"}});
+  const localFallback = notice => parseMode ? parseFallback(notice) : secureJson({ok:true,provider:"local",answer:fallback.answer,notice},{headers:{"Cache-Control":"no-store"}});
+  const selected = String(env.AI_PROVIDER || "gemini").toLowerCase();
+  const useGemini = selected !== "openai" && !!env.GEMINI_API_KEY;
+  const useOpenAI = selected === "openai" ? !!(env.OPENAI_API_KEY || env.YUFA_AI_API_KEY) : !env.GEMINI_API_KEY && !!(env.OPENAI_API_KEY || env.YUFA_AI_API_KEY);
+  let content = "", providerName = "";
+  if (useGemini) {
+    const preferred = String(env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+    const models = [preferred,"gemini-2.5-flash-lite","gemini-2.0-flash"].filter((v,i,a)=>v && a.indexOf(v)===i);
+    for (const model of models) {
+      try {
+        const contents = messages.filter(m=>m.role!=="system").map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:String(m.content||"").slice(0,9000)}]}));
+        if (image && contents.length) contents[contents.length-1].parts.push({inlineData:{mimeType:image.mimeType,data:image.data}});
+        const systemInstruction = messages.find(m=>m.role==="system")?.content || "You are YUFA Finance assistant. Reply in Indonesian.";
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(env.GEMINI_API_KEY),{
+          method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+          body:JSON.stringify({systemInstruction:{parts:[{text:systemInstruction}]},contents,generationConfig:{temperature:0.25,maxOutputTokens:parseMode?700:1000,...(parseMode?{responseMimeType:"application/json"}:{})}}),
+          signal:AbortSignal.timeout(20000)
+        });
+        if (response.status===429 || response.status===503) continue;
+        if (!response.ok) break;
+        const payload=await response.json();
+        content=(payload?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("").trim();
+        if (content) {providerName="gemini";break;}
+      } catch (_) { /* try next configured free-tier model */ }
     }
-    if (!content) throw new Error("Empty provider response");
-    return secureJson({ok:true,provider:"openai",answer:content.slice(0,4000)},{headers:{"Cache-Control":"no-store"}});
-  } catch (_) {
-    return parseMode
-      ? parseFallback("AI eksternal gagal merespons. Hasil lokal perlu diperiksa.")
-      : secureJson({ok:true,provider:"local",answer:fallback.answer,notice:"AI eksternal gagal merespons. Jawaban menggunakan analisis lokal."},
-          {headers:{"Cache-Control":"no-store"}});
   }
+  if (!content && useOpenAI) {
+    try {
+      const openAiMessages=messages.map(m=>({role:m.role,content:m.content}));
+      if(image) openAiMessages[openAiMessages.length-1].content=[{type:"text",text:String(messages[messages.length-1]?.content||"")},{type:"image_url",image_url:{url:"data:"+image.mimeType+";base64,"+image.data,detail:"high"}}];
+      const response=await fetch("https://api.openai.com/v1/chat/completions",{
+        method:"POST",headers:{Authorization:"Bearer "+(env.OPENAI_API_KEY||env.YUFA_AI_API_KEY),"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({model:env.OPENAI_MODEL||env.YUFA_AI_MODEL||"gpt-4o-mini",messages:openAiMessages,temperature:0.2,max_tokens:parseMode?700:1000,...(parseMode?{response_format:{type:"json_object"}}:{})}),
+        signal:AbortSignal.timeout(20000)
+      });
+      if(response.ok){const payload=await response.json();content=String(payload?.choices?.[0]?.message?.content||"").trim();providerName="openai";}
+    } catch (_) {}
+  }
+  if(!content) return localFallback("Layanan AI belum dapat dijangkau atau kuota sedang penuh. Analisis lokal tetap tersedia untuk teks; scan struk memerlukan AI aktif.");
+  if(parseMode) {
+    try {
+      const parsed=JSON.parse(content.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));
+      const type=["income","expense","transfer"].includes(parsed.type)?parsed.type:null;
+      const amount=aiFinite(parsed.amount,-1),date=String(parsed.date||"");
+      if(!type||!(amount>0&&amount<=1000000000000)||!aiValidDateString(date)) return parseFallback("Hasil ekstraksi belum cukup pasti. Periksa foto atau input kembali.");
+      return secureJson({ok:true,provider:providerName,draft:{type,amount,date,adminFee:Math.max(0,aiFinite(parsed.adminFee,0)),category:String(parsed.category||"Lainnya").slice(0,80),note:String(parsed.note||parsed.merchant||"").slice(0,180),walletName:typeof parsed.walletName==="string"?parsed.walletName.slice(0,80):null,toWalletName:typeof parsed.toWalletName==="string"?parsed.toWalletName.slice(0,80):null,confidence:String(parsed.confidence||"medium").slice(0,20),requiresReview:true},requiresConfirmation:true},{headers:{"Cache-Control":"no-store"}});
+    } catch (_) {return parseFallback("Format hasil AI tidak valid. Silakan coba lagi.");}
+  }
+  return secureJson({ok:true,provider:providerName,answer:content.slice(0,5000)},{headers:{"Cache-Control":"no-store"}});
 }
 
 export class YufaAIRateLimiter extends DurableObject {
