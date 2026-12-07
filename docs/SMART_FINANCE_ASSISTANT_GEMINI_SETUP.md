@@ -40,9 +40,18 @@ If all models are unavailable, text requests use the existing local financial an
 - Gemini returns a draft only. The user must review and save it through the existing transaction mutation path; the AI endpoint never writes financial records.
 - The Worker applies the existing per-user rate limit. Gemini Free Tier availability and quotas are controlled by Google and can change.
 
-## Current implementation boundary
+## Action execution and confirmation
 
-The unified input currently routes questions to the assistant, transaction-like text to the existing transaction draft parser, and receipt photos to the Gemini vision extractor. Automatic write execution for budgets, calendar agenda, recurring bills, dreams, and debts is not enabled in this change; those actions must be integrated separately through their official state mutation and Cloud Sync pathways before being exposed.
+The unified input sends natural-language finance requests to Gemini Interactions with a single structured function declaration. The Worker validates the proposed action against the authenticated account's categories, wallets, and dates, then returns a proposal only. The client shows a review card and waits for an explicit **Konfirmasi & simpan** tap.
+
+Supported confirmed actions are:
+- Budget create/update through `createBudget` / `updateBudget`.
+- Calendar agenda creation through `updateState({ calendarAgendas })` with Asia/Jakarta local date-time and the existing agenda reminder/notification flow.
+- Recurring bill creation through `createBill`.
+- Dream creation through `createDream`.
+- Debt/receivable creation through the existing debt collection and `updateState({ debts })`.
+
+Each confirmed action produces a chat status card with **Lihat** and **Batalkan / Undo**. Undo also checks that the item has not been changed since the assistant created it; it refuses to overwrite a newer edit. The AI endpoint itself never writes financial records. All confirmed writes use the normal client state mutation and Cloud Sync path.
 
 ## Model compatibility note
 
