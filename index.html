@@ -8879,16 +8879,79 @@
       return 'Analisis lokal YUFA dapat merangkum saldo, arus kas bulan berjalan, investasi, anggaran, dan histori transaksi. Untuk percakapan yang lebih mendalam, layanan AI eksternal perlu diaktifkan.';
     }
 
-    async function _assertSmartFinanceSessionUnchanged(expectedUserId) {
-      const adapter = window.YufaSupabaseCloudAdapter;
-      let latestSession = null;
+    function _smartFinanceAuthRefreshFailure(error) {
+      const code = String(error && error.code || '').toUpperCase();
+      if (code === 'AUTH_SESSION_USER_MISMATCH') {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        return changed;
+      }
+      const message = String(error && error.message || '').toLowerCase();
+      const name = String(error && error.name || '');
+      if (/NETWORK|FETCH_FAILED|TIMEOUT|CONNECTION_FAILED/.test(code) ||
+          name === 'TimeoutError' || name === 'AbortError' ||
+          /failed to fetch|load failed|networkerror|network request failed|connection reset|connection refused|timed? out|timeout|offline/.test(message)) {
+        const unavailable = new Error('Layanan autentikasi belum dapat dijangkau. Periksa koneksi cloud dan coba lagi.');
+        unavailable.code = 'AUTH_SERVICE_UNAVAILABLE';
+        return unavailable;
+      }
+      return _smartFinanceSessionExpiredError();
+    }
+
+    async function _smartFinanceGetAuthenticatedSession(expectedUserId) {
+      const adapter = window.YufaSupabaseCloudSessionAdapter;
+      if (!adapter || typeof adapter.currentSession !== 'function') {
+        const unavailable = new Error('Adapter sesi akun belum siap.');
+        unavailable.code = 'AUTH_SERVICE_UNAVAILABLE';
+        throw unavailable;
+      }
+
+      let session = null;
+      let readError = null;
       try {
-        latestSession = adapter && typeof adapter.currentSession === 'function'
-          ? await adapter.currentSession()
-          : null;
-      } catch (_) {}
-      if (!latestSession?.access_token || !expectedUserId ||
-          String(latestSession.user?.id || '') !== String(expectedUserId)) {
+        session = await adapter.currentSession();
+      } catch (error) {
+        readError = error;
+      }
+
+      const hintedUserId = String(expectedUserId || window.YUFA_AUTH_USER_ID || session?.user?.id || '');
+      if (session?.user?.id && hintedUserId && String(session.user.id) !== hintedUserId) {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw changed;
+      }
+
+      const expiresAtMs = Number(session?.expires_at || 0) * 1000;
+      const refreshBeforeUse = !session?.access_token ||
+        (expiresAtMs > 0 && expiresAtMs <= Date.now() + 60000);
+      if (refreshBeforeUse) {
+        if (typeof adapter.refreshCurrentSession !== 'function' ||
+            (!hintedUserId && window.YUFA_AUTH_SIGNED_IN !== true)) {
+          if (readError) throw _smartFinanceAuthRefreshFailure(readError);
+          throw _smartFinanceSessionExpiredError();
+        }
+        try {
+          session = await adapter.refreshCurrentSession(hintedUserId || undefined);
+        } catch (error) {
+          throw _smartFinanceAuthRefreshFailure(error);
+        }
+      }
+
+      if (!session?.access_token || !session?.user?.id) {
+        if (readError) throw _smartFinanceAuthRefreshFailure(readError);
+        throw _smartFinanceSessionExpiredError();
+      }
+      if (hintedUserId && String(session.user.id) !== hintedUserId) {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw changed;
+      }
+      return session;
+    }
+
+    async function _assertSmartFinanceSessionUnchanged(expectedUserId) {
+      const latestSession = await _smartFinanceGetAuthenticatedSession(expectedUserId);
+      if (!expectedUserId || String(latestSession.user?.id || '') !== String(expectedUserId)) {
         const error = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
         error.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
         throw error;
@@ -8904,8 +8967,11 @@
 
     function _smartFinanceFriendlyError(code, message, fallback) {
       const normalized = String(code || '').toUpperCase();
-      if (['AUTH_REQUIRED','SESSION_EXPIRED','AUTH_SESSION_REFRESH_FAILED','AUTH_SERVICE_UNAVAILABLE'].includes(normalized)) {
+      if (['AUTH_REQUIRED','SESSION_EXPIRED','AUTH_SESSION_REFRESH_FAILED'].includes(normalized)) {
         return 'Sesi login Anda telah berakhir. Silakan login kembali untuk menggunakan Smart Finance Assistant.';
+      }
+      if (normalized === 'AUTH_SERVICE_UNAVAILABLE') {
+        return 'Layanan autentikasi belum dapat dijangkau. Periksa koneksi cloud dan coba lagi.';
       }
       if (normalized === 'ACCOUNT_CHANGED_DURING_REQUEST') {
         return 'Sesi akun berubah. Hasil yang sedang diproses dibuang demi menjaga privasi.';
@@ -8926,9 +8992,13 @@
     }
 
     async function _fetchSmartFinanceAssistant(payload, session) {
-      const adapter = window.YufaSupabaseCloudAdapter;
+      const adapter = window.YufaSupabaseCloudSessionAdapter;
       const userId = String(session?.user?.id || '');
-      if (!session?.access_token || !userId) throw _smartFinanceSessionExpiredError();
+      if (!userId) throw _smartFinanceSessionExpiredError();
+
+      // Re-read the persisted session before each request and rotate a token
+      // that is missing or close to expiry before it reaches the production Worker.
+      const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
       const body = JSON.stringify(payload);
       const send = accessToken => fetch('/ai/assistant', {
         method: 'POST',
@@ -8941,22 +9011,17 @@
         body
       });
 
-      let response = await send(session.access_token);
+      let response = await send(freshSession.access_token);
       if (response.status !== 401) return response;
 
-      // Supabase Auth owns token rotation and persistence. Refresh once, then retry
-      // the exact same JSON request with the refreshed access token for this user.
+      // The token can expire between preflight and request. Rotate once, then
+      // retry the identical payload only for the same authenticated user.
       if (!adapter || typeof adapter.refreshCurrentSession !== 'function') throw _smartFinanceSessionExpiredError();
       let refreshed;
       try {
         refreshed = await adapter.refreshCurrentSession(userId);
       } catch (error) {
-        if (error?.code === 'AUTH_SESSION_USER_MISMATCH') {
-          const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
-          changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
-          throw changed;
-        }
-        throw _smartFinanceSessionExpiredError();
+        throw _smartFinanceAuthRefreshFailure(error);
       }
       if (!refreshed?.access_token || String(refreshed.user?.id || '') !== userId) {
         const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
@@ -8996,10 +9061,8 @@
       } catch(error) { console.error("[YUFA Finance] Smart Finance UI refresh failed:",error); }
     }
     async function _assertSmartFinanceActionSession(userId) {
-      const adapter=window.YufaSupabaseCloudAdapter;
-      if(!adapter||typeof adapter.currentSession!=="function")throw new Error("Sesi akun tidak tersedia.");
-      const session=await adapter.currentSession();
-      if(!session||!session.access_token||String(session.user&&session.user.id||"")!==String(userId||"")) {
+      const session=await _smartFinanceGetAuthenticatedSession(userId);
+      if(String(session.user&&session.user.id||"")!==String(userId||"")) {
         const error=new Error("Sesi akun berubah. Aksi dibatalkan demi menjaga privasi.");
         error.code="ACCOUNT_CHANGED_DURING_REQUEST";
         throw error;
@@ -9137,9 +9200,7 @@
       let hasAuthenticatedSession = false;
       let authenticatedUserId = null;
       try {
-        const adapter = window.YufaSupabaseCloudAdapter;
-        const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-        if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
+        const session = await _smartFinanceGetAuthenticatedSession();
         hasAuthenticatedSession = true;
         authenticatedUserId = session.user?.id || null;
         const currentUserId = authenticatedUserId;
@@ -9196,9 +9257,8 @@
       if (_smartPasteInput.length > SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.', 'warning');
       if (_smartPasteInput.includes('\n')) {
         try {
-          const adapter = window.YufaSupabaseCloudAdapter;
-          const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-          _smartPasteDraftUserId = session?.user?.id || null;
+          const session = await _smartFinanceGetAuthenticatedSession();
+          _smartPasteDraftUserId = session.user.id;
         } catch (_) { _smartPasteDraftUserId = null; }
         _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
         renderSmartPastePanel();
@@ -9210,7 +9270,7 @@
       renderSmartPastePanel();
       let authenticatedDraftUserId = null;
       try {
-        const adapter = window.YufaSupabaseCloudAdapter;
+        const adapter = window.YufaSupabaseCloudSessionAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
         if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
         authenticatedDraftUserId = session.user?.id || null;
@@ -9251,7 +9311,7 @@
           try { await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId); }
           catch (sessionError) { error = sessionError; }
         }
-        if (['SESSION_EXPIRED','AUTH_REQUIRED','AUTH_SESSION_REFRESH_FAILED'].includes(String(error?.code || '').toUpperCase())) {
+        if (['SESSION_EXPIRED','AUTH_REQUIRED','AUTH_SESSION_REFRESH_FAILED','AUTH_SERVICE_UNAVAILABLE'].includes(String(error?.code || '').toUpperCase())) {
           _smartPasteDraftUserId = null;
           _smartPasteDrafts = [];
           showToast(_smartFinanceFriendlyError(error.code,error.message), 'warning');
@@ -9303,9 +9363,7 @@
       _smartFinanceForceChatScroll = true;
       _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
       try {
-        const adapter=window.YufaSupabaseCloudAdapter;
-        const session=adapter&&typeof adapter.currentSession==="function"?await adapter.currentSession():null;
-        if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();
+        const session=await _smartFinanceGetAuthenticatedSession();
         const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
         const compressed=await compressSmartReceiptImage(file);
         _smartFinanceReceiptPreview='data:image/jpeg;base64,'+compressed.data;
@@ -9358,7 +9416,7 @@
         previousChatLog.scrollHeight-previousChatLog.scrollTop-previousChatLog.clientHeight<=64;
       const forceChatScroll=_smartFinanceForceChatScroll;
       _smartFinanceForceChatScroll=false;
-      const authAdapter = window.YufaSupabaseCloudAdapter;
+      const authAdapter = window.YufaSupabaseCloudSessionAdapter;
       if (!_smartFinanceAuthListenerRegistered && authAdapter && typeof authAdapter.onAuthStateChange === 'function') {
         _smartFinanceAuthListenerRegistered = true;
         _smartFinanceAuthUnsubscribe = authAdapter.onAuthStateChange(({session}) => {
@@ -9376,9 +9434,9 @@
         });
       }
       if (!_smartFinanceBusy && !_smartFinanceParsing && !_smartFinanceSessionCheck &&
-          window.YufaSupabaseCloudAdapter && typeof window.YufaSupabaseCloudAdapter.currentSession === 'function') {
+          window.YufaSupabaseCloudSessionAdapter && typeof window.YufaSupabaseCloudSessionAdapter.currentSession === 'function') {
         _smartFinanceSessionCheck = true;
-        window.YufaSupabaseCloudAdapter.currentSession().then(session => {
+        window.YufaSupabaseCloudSessionAdapter.currentSession().then(session => {
           _smartFinanceSessionCheckFailed = false;
           const currentUserId = session?.user?.id || null;
           const chatChanged = _smartFinanceChatUserId !== currentUserId;
