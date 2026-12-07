@@ -9198,6 +9198,7 @@
       if (message.length > 1800) return showToast('Pertanyaan maksimal 1.800 karakter.', 'warning');
       _smartFinanceForceChatScroll = true;
       _smartFinanceChat.push({role:'user',content:message});
+      _smartPasteInput = '';
       _smartFinanceBusy = true;
       _smartFinanceError = '';
       renderSmartPastePanel();
@@ -9365,6 +9366,7 @@
     async function scanSmartFinanceReceipt(file) {
       if(_smartFinanceParsing||_smartFinanceBusy)return;
       _smartFinanceForceChatScroll = true;
+      _smartFinanceAttachOpen=false;
       _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
       try {
         const session=await _smartFinanceGetAuthenticatedSession();
