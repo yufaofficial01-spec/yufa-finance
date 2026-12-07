@@ -8934,7 +8934,7 @@
           _smartPasteDrafts = [];
           _smartPasteInput = '';
         }
-        _smartFinanceError = 'Layanan AI akun belum dapat dijangkau. Jawaban berikut dibuat secara lokal dari data perangkat.';
+        _smartFinanceError = 'AI eksternal belum dapat dijangkau. Jawaban lokal tetap tersedia berdasarkan data akun yang terverifikasi.';
         _smartFinanceChat.push({role:'assistant',content:buildLocalSmartFinanceAnswer(message),provider:'local'});
       } finally {
         _smartFinanceBusy = false;
@@ -9058,6 +9058,7 @@
       _smartPasteInput=message;
       const looksLikeTransactions=message.includes('\n')||/\b(cat(at|atkan)|tambah transaksi|pengeluaran|pemasukan|gajian|gaji|beli|bayar|transfer)\b/i.test(message)&&/\d/.test(message);
       if(looksLikeTransactions){await analyzeSmartFinanceTransaction();return;}
+      _smartPasteInput='';
       await submitSmartFinanceChat(message);
     }
     async function scanSmartReceipt(file,host) {
