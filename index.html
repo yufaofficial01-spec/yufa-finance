@@ -9100,12 +9100,63 @@
       if(kind==="create_dream")return ["title","targetAmount","currentAmount","monthlyPlan","deadline"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
       return false;
     }
+    function _smartFinanceCreateCloudSyncBarrier(expectedUserId, previousRevision) {
+      const view = window;
+      let settled = false;
+      let timer = null;
+      let resolvePromise;
+      const promise = new Promise(resolve => { resolvePromise = resolve; });
+      const clearTimer = typeof view.clearTimeout === 'function' ? view.clearTimeout.bind(view) : clearTimeout;
+      const setTimer = typeof view.setTimeout === 'function' ? view.setTimeout.bind(view) : setTimeout;
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) clearTimer(timer);
+        view.removeEventListener('yufa:cloud-sync-complete', onComplete);
+        resolvePromise(result);
+      };
+      const onComplete = event => {
+        const detail = event && event.detail || {};
+        if (view.YUFA_AUTH_SIGNED_IN !== true ||
+            String(view.YUFA_AUTH_USER_ID || '') !== String(expectedUserId || '')) {
+          finish({ ok:false, code:'ACCOUNT_CHANGED_DURING_REQUEST', message:'Sesi akun berubah sebelum cloud mengonfirmasi penyimpanan.' });
+          return;
+        }
+        if (detail.conflict === true) {
+          finish({ ok:false, code:'REVISION_CONFLICT', message:'Data cloud berubah pada sesi lain. Aksi dibatalkan dan data cloud terbaru dipertahankan; periksa kembali sebelum mencoba.' });
+          return;
+        }
+        if (detail.ok !== true) {
+          finish({ ok:false, code:String(detail.code || 'CLOUD_SAVE_FAILED'), message:'Cloud tidak mengonfirmasi penyimpanan. Perubahan yang belum terkonfirmasi dibatalkan.' });
+          return;
+        }
+        const revision = Number(detail.revision ?? view.YUFA_CLOUD_REVISION);
+        if (!Number.isInteger(revision) || revision <= previousRevision) {
+          finish({ ok:false, code:'CLOUD_REVISION_NOT_ADVANCED', message:'Cloud merespons tanpa membuktikan revisi baru. Aksi belum dianggap tersimpan.' });
+          return;
+        }
+        finish({ ok:true, revision });
+      };
+      view.addEventListener('yufa:cloud-sync-complete', onComplete);
+      timer = setTimer(() => finish({
+        ok:false, code:'CLOUD_SYNC_TIMEOUT',
+        message:'Cloud belum memberikan konfirmasi penyimpanan. Aksi belum dianggap berhasil; periksa status sinkronisasi sebelum mencoba kembali.'
+      }), 35000);
+      return { promise, cancel:() => finish({ ok:false, cancelled:true }) };
+    }
+
     async function executeSmartFinanceProposedAction(index) {
       const message=_smartFinanceChat[index];
       if(!message||!message.action||message.actionStatus!=="pending"||_smartFinanceBusy)return;
       _smartFinanceBusy=true;renderSmartPastePanel();
+      let cloudSyncBarrier=null;
       try {
         await _assertSmartFinanceActionSession(message.actionUserId);
+        if(window.YUFA_CLOUD_SYNC_PENDING===true)throw new Error("Sinkronisasi sebelumnya masih berlangsung. Tunggu sampai cloud selesai sebelum menjalankan aksi baru.");
+        if(window.YUFA_CLOUD_CONNECTED!==true)throw new Error("Koneksi cloud belum terverifikasi. Aksi tidak dijalankan.");
+        const startingCloudRevision=Number(window.YUFA_CLOUD_REVISION);
+        if(!Number.isInteger(startingCloudRevision)||startingCloudRevision<0)throw new Error("Revisi cloud belum terverifikasi. Muat ulang status akun sebelum menjalankan aksi.");
+        cloudSyncBarrier=_smartFinanceCreateCloudSyncBarrier(message.actionUserId,startingCloudRevision);
         const action=message.action,p=action.payload||{},state=getState();
         let result=null,record=null,before=null,route="";
         if(action.kind==="upsert_budget") {
@@ -9133,16 +9184,31 @@
           result={ok:true,id:record.id};route="debts";
         } else throw new Error("Jenis aksi tidak dikenali.");
         if(!result||!result.ok)throw new Error(result&&result.error||"Aksi tidak berhasil disimpan.");
+        const cloudCommit=await cloudSyncBarrier.promise;
+        cloudSyncBarrier=null;
+        if(!cloudCommit||cloudCommit.ok!==true){
+          const syncError=new Error(cloudCommit&&cloudCommit.message||"Cloud belum mengonfirmasi penyimpanan aksi.");
+          syncError.code=cloudCommit&&cloudCommit.code||"CLOUD_SAVE_FAILED";
+          throw syncError;
+        }
+        const recordId=String(record&&record.id||result.id||"");
+        const persistedRecord=recordId?_smartFinanceCurrentActionRecord(action.kind,recordId,getState()):null;
+        if(!persistedRecord||!_smartFinanceActionRecordUnchanged(action.kind,persistedRecord,record)){
+          throw new Error("Revisi cloud sudah berubah, tetapi item aksi tidak terverifikasi pada snapshot terbaru. Aksi belum ditandai berhasil.");
+        }
+        record=persistedRecord;
         message.actionStatus="done";
-        message.actionRecordId=String(record&&record.id||result.id||"");
+        message.actionRecordId=recordId;
         message.actionRoute=route;
         message.actionBefore=before;
-        message.actionAfter=record?JSON.parse(JSON.stringify(record)):null;
-        message.actionStatusText=_smartFinanceActionLabel(action.kind)+" berhasil disimpan";
-        message.content=String(message.content||"")+"\\n\\nData sudah tersimpan melalui mekanisme resmi YUFA Finance.";
+        message.actionAfter=JSON.parse(JSON.stringify(record));
+        message.actionCloudRevision=cloudCommit.revision;
+        message.actionStatusText=_smartFinanceActionLabel(action.kind)+" tersimpan dan dikonfirmasi cloud";
+        message.content=String(message.content||"")+"\\n\\nCloud mengonfirmasi penyimpanan pada revisi "+cloudCommit.revision+".";
         showToast(message.actionStatusText,"success");
         _smartFinanceRefreshCurrentPage();
       } catch(error) {
+        if(cloudSyncBarrier)cloudSyncBarrier.cancel();
         message.actionStatus="failed";
         message.content=String(message.content||"")+"\\n\\nAksi belum tersimpan: "+String(error&&error.message||"Terjadi kesalahan.");
         showToast(String(error&&error.message||"Aksi gagal disimpan."),"error");
@@ -9155,8 +9221,14 @@
       const message=_smartFinanceChat[index];
       if(!message||message.actionStatus!=="done"||!message.actionRecordId||_smartFinanceBusy)return;
       _smartFinanceBusy=true;renderSmartPastePanel();
+      let cloudSyncBarrier=null;
       try {
         await _assertSmartFinanceActionSession(message.actionUserId);
+        if(window.YUFA_CLOUD_SYNC_PENDING===true)throw new Error("Sinkronisasi sebelumnya masih berlangsung. Tunggu sampai cloud selesai sebelum membatalkan aksi.");
+        if(window.YUFA_CLOUD_CONNECTED!==true)throw new Error("Koneksi cloud belum terverifikasi. Undo tidak dijalankan.");
+        const startingCloudRevision=Number(window.YUFA_CLOUD_REVISION);
+        if(!Number.isInteger(startingCloudRevision)||startingCloudRevision<0)throw new Error("Revisi cloud belum terverifikasi. Periksa status akun sebelum Undo.");
+        cloudSyncBarrier=_smartFinanceCreateCloudSyncBarrier(message.actionUserId,startingCloudRevision);
         const id=message.actionRecordId,state=getState(),kind=message.action.kind;
         const currentRecord=_smartFinanceCurrentActionRecord(kind,id,state);
         if(!_smartFinanceActionRecordUnchanged(kind,currentRecord,message.actionAfter)) {
@@ -9177,11 +9249,25 @@
           result=changed?{ok:true}:{ok:false,error:"Catatan utang/piutang gagal dibatalkan di Cloud Sync."};
         }
         if(!result||!result.ok)throw new Error(result&&result.error||"Undo tidak berhasil.");
+        const cloudCommit=await cloudSyncBarrier.promise;
+        cloudSyncBarrier=null;
+        if(!cloudCommit||cloudCommit.ok!==true){
+          const syncError=new Error(cloudCommit&&cloudCommit.message||"Cloud belum mengonfirmasi pembatalan aksi.");
+          syncError.code=cloudCommit&&cloudCommit.code||"CLOUD_SAVE_FAILED";
+          throw syncError;
+        }
+        const restoredRecord=_smartFinanceCurrentActionRecord(kind,id,getState());
+        const undoVerified=kind==="upsert_budget"&&message.actionBefore
+          ? !!restoredRecord&&["category","limit","month","period","active","isArchived"].every(key=>String(restoredRecord[key]??"")===String(message.actionBefore[key]??""))
+          : !restoredRecord;
+        if(!undoVerified)throw new Error("Cloud belum membuktikan hasil Undo pada snapshot terbaru. Status aksi dipertahankan.");
         message.actionStatus="undone";
-        message.content=String(message.content||"")+"\\n\\nPerubahan berhasil dibatalkan.";
-        showToast("Perubahan berhasil dibatalkan.","success");
+        message.actionUndoCloudRevision=cloudCommit.revision;
+        message.content=String(message.content||"")+"\\n\\nPembatalan dikonfirmasi cloud pada revisi "+cloudCommit.revision+".";
+        showToast("Perubahan berhasil dibatalkan dan dikonfirmasi cloud.","success");
         _smartFinanceRefreshCurrentPage();
       } catch(error) {
+        if(cloudSyncBarrier)cloudSyncBarrier.cancel();
         message.content=String(message.content||"")+"\\n\\nUndo gagal: "+String(error&&error.message||"Terjadi kesalahan.");
         showToast(String(error&&error.message||"Undo gagal."),"error");
       } finally {
