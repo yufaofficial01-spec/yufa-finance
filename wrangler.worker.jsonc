@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "yufa-finance",
+  "name": "yufa-finance-sfa-staging",
   "account_id": "bb6e757d8d59eb9e54475a7243de9e2d",
   "keep_vars": true,
   "main": "./worker.js",
@@ -9,13 +9,29 @@
   "previews": {},
   "durable_objects": {
     "bindings": [
-      { "name": "AGENDA_REMINDER_CLOCK", "class_name": "AgendaReminderClock" },
-      { "name": "YUFA_AI_RATE_LIMITER", "class_name": "YufaAIRateLimiter" }
+      {
+        "name": "AGENDA_REMINDER_CLOCK",
+        "class_name": "AgendaReminderClock"
+      },
+      {
+        "name": "YUFA_AI_RATE_LIMITER",
+        "class_name": "YufaAIRateLimiter"
+      }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["AgendaReminderClock"] },
-    { "tag": "v2", "new_sqlite_classes": ["YufaAIRateLimiter"] }
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "AgendaReminderClock"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "YufaAIRateLimiter"
+      ]
+    }
   ],
   "assets": {
     "directory": "./dist-worker",
