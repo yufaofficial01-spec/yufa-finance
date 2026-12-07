@@ -405,3 +405,33 @@ test('Gemini function calling asks for clarification when an action wallet is no
     assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('Gemini Interactions normal text output is extracted from model_output content parts', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.pathname === '/v1beta/interactions') {
+      return Response.json({steps:[
+        {type:'thought',signature:'opaque'},
+        {type:'model_output',content:[{type:'text',text:'Keuangan Anda tercatat stabil.'}]}
+      ]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Bagaimana kondisi keuangan saya?'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.equal(payload.answer,'Keuangan Anda tercatat stabil.');
+  } finally { global.fetch = originalFetch; }
+});
