@@ -124,7 +124,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /Aplikasi tetap terkunci/);
   assert.match(panelSource, /Pemulihan cloud gagal pada tahap/);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(html, /function handleYufaAuthSessionChange\(signedIn\)/);
+  assert.match(html, /function handleYufaAuthSessionChange\(signedIn, session\)/);
   assert.match(html, /window\.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions\(\);\s*window\.YUFA_AUTH_SIGNED_IN = false;\s*window\.YUFA_CLOUD_CONNECTED = false;\s*window\.YUFA_CLOUD_SYNC_OPTIONS\.onSessionChange/);
   assert.match(html, /if \(!_yufaCoreInitialized\) \{ _yufaPendingSignedIn = true; return false; \}/);
   assert.match(html, /_yufaCloudSnapshotReady !== true/);
