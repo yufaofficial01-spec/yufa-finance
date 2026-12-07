@@ -9151,7 +9151,7 @@
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,date:d.date,note:d.note});
+        const result=createTransaction({type:d.type,amount:d.amount,adminFee:d.adminFee||0,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,date:d.date,note:d.note});
         if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
       });
       _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
