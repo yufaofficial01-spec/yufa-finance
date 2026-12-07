@@ -303,10 +303,10 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       const payload = JSON.parse(init.body);
-      const imagePart = payload.contents[0].parts.find(part=>part.inline_data);
+      const imagePart = payload.contents[0].parts.find(part=>part.inlineData);
       assert.ok(imagePart);
-      assert.equal(imagePart.inline_data.mime_type,'image/jpeg');
-      assert.equal(imagePart.inline_data.data,'aGVsbG8=');
+      assert.equal(imagePart.inlineData.mimeType,'image/jpeg');
+      assert.equal(imagePart.inlineData.data,'aGVsbG8=');
       return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
         type:'expense',amount:25000,date:today,merchant:'Warung Contoh',
         note:'Warung Contoh - Makan siang',category:'Makanan & Minuman',
@@ -326,7 +326,7 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.equal(payload.requiresConfirmation,true);
     assert.equal(payload.draft.amount,25000);
     assert.equal(payload.draft.walletName,'Tunai');
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.6-flash:generateContent']);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
   } finally { global.fetch = originalFetch; }
 });
 
@@ -347,7 +347,7 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     }
     if (parsed.pathname === '/v1beta/interactions') {
       const body = JSON.parse(init.body);
-      assert.equal(body.model,'gemini-3.6-flash');
+      assert.equal(body.model,'gemini-3.8-flash');\n      assert.equal(body.store,false);
       assert.ok(body.tools.some(tool=>tool.name==='propose_finance_action'));
       return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
         action:'create_agenda',title:'Rapat proyek',date:'2026-12-08',time:'14:00',note:'Diskusi progres'
@@ -433,5 +433,38 @@ test('Gemini Interactions normal text output is extracted from model_output cont
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.equal(payload.answer,'Keuangan Anda tercatat stabil.');
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Gemini Interactions falls back to another Free Tier Flash model after a temporary 429', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const attempted = [];
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.pathname === '/v1beta/interactions') {
+      const body = JSON.parse(init.body);
+      attempted.push(body.model);
+      assert.equal(body.store,false);
+      if (body.model === 'gemini-3.8-flash') return new Response(JSON.stringify({error:{message:'quota exceeded'}}),{status:429});
+      assert.equal(body.model,'gemini-3.5-flash');
+      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Silakan konfirmasi detail anggaran Anda.'}]}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong tambahkan anggaran makan Rp300.000 bulan ini'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/konfirmasi detail/i);
+    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.5-flash']);
   } finally { global.fetch = originalFetch; }
 });
