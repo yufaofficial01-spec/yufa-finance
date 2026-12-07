@@ -11,24 +11,24 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
 const wrangler = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'));
 
-test('Smart Finance Assistant preserves Smart Paste and provides transaction input plus multi-turn chat', () => {
+test('Smart Finance Assistant uses one unified chat/input surface with receipt scan and reviewable drafts', () => {
   assert.match(html, /Smart Finance Assistant/);
-  assert.match(html, /Smart Transaction Input/);
-  assert.match(html, /Tanya YUFA AI/);
-  assert.match(html, /sfa-chat-log/);
-  assert.match(html, /sfa-chat-send/);
-  assert.match(html, /sfa-chat-clear/);
-  assert.match(html, /data-sfa-quick/);
+  assert.match(html, /sfa-unified-input/);
+  assert.match(html, /sfa-unified-send/);
+  assert.match(html, /sfa-camera-file/);
+  assert.match(html, /sfa-gallery-file/);
+  assert.match(html, /scanSmartReceipt/);
+  assert.match(html, /canvas\.toDataURL\('image\/jpeg'/);
+  assert.match(html, /Membaca struk dengan Gemini/);
+  assert.match(html, /Pratinjau struk sementara/);
+  assert.match(html, /Bersihkan chat/);
   assert.match(html, /submitSmartFinanceChat/);
   assert.match(html, /_smartFinanceChatUserId/);
   assert.match(html, /onAuthStateChange/);
-  assert.match(html, /chatChanged/);
-  assert.match(html, /_smartPasteDraftUserId !== currentUserId/);
-  assert.match(html, /_smartFinanceSessionCheckFailed/);
   assert.match(html, /function saveSmartPasteTransactions/);
-  assert.match(html, /analyzeSmartFinanceTransaction/);
-  assert.match(html, /parseSmartPasteBatch\(_smartPasteInput\)/);
-  assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
+  assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,adminFee:d\.adminFee\|\|0/);
+  assert.doesNotMatch(html, /Tanya YUFA AI/);
+  assert.doesNotMatch(html, /Smart Transaction Input/);
 });
 
 test('AI Worker authenticates the Supabase user and reads only that user data under RLS', () => {
@@ -40,12 +40,18 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /env\.YUFA_AI_API_KEY/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
-  assert.match(worker, /AbortSignal\.timeout\(15000\)/);
+  assert.match(worker, /AbortSignal\.timeout\(20000\)/);
   assert.match(worker, /AI_MAX_BODY_CHARS/);
   assert.match(worker, /YUFA_AI_RATE_LIMITER/);
   assert.doesNotMatch(worker, /service_role|sb_secret_/i);
   assert.match(worker, /provider:"local"/);
-  assert.match(worker, /provider:"openai"/);
+  assert.match(worker, /providerName="openai"/);
+  assert.match(worker, /GEMINI_API_KEY/);
+  assert.match(worker, /GEMINI_MODEL/);
+  assert.match(worker, /generativelanguage\.googleapis\.com/);
+  assert.match(worker, /scan-receipt/);
+  assert.match(worker, /inlineData/);
+  assert.match(worker, /gemini-2\.5-flash-lite/);
 });
 
 test('AI Worker route is intercepted and rate limited by a per-user Durable Object', () => {
