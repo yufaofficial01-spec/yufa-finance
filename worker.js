@@ -779,7 +779,7 @@ async function handleYufaAiRequest(request, env) {
     const payload = {
       prompt:receiptPrompt,
       today:context.asOf,
-      categories:[...new Set([...(Array.isArray(authenticated.state?.customCategories)?authenticated.state.customCategories.map(item=>String(item?.name||"")):[]),...(Array.isArray(authenticated.state?.transactions)?authenticated.state.transactions.map(item=>String(item?.category||"")):[])].filter(Boolean))],
+      categories:["Makanan & Minuman","Transportasi","Belanja & Kebutuhan","Tagihan & Langganan","Hiburan & Nongkrong","Kesehatan & Lainnya","Pendidikan","Lainnya"].concat(Array.isArray(authenticated.state?.customCategories)?authenticated.state.customCategories.map(item=>String(item?.name||"")):[]),
       wallets:context.wallets.map(wallet=>({name:wallet.name,type:wallet.type})),
       image:{mimeType:image.mimeType,data:image.data}
     };
