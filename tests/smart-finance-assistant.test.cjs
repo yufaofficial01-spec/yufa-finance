@@ -253,7 +253,7 @@ test('Smart Finance Assistant requests use the official Supabase bearer session 
   assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
   assert.ok(helper.includes("credentials: 'same-origin'"));
   assert.ok(helper.includes('response.status === 401'));
-  assert.ok(helper.includes("Sesi login Anda telah berakhir."));
+  assert.ok(html.includes("Sesi login Anda telah berakhir."));
   assert.ok(helper.includes("Authorization"));
   assert.ok(html.includes("if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();"));
   assert.ok(html.includes("if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();"));
