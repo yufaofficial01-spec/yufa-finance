@@ -253,3 +253,79 @@ test('AI transaction parser rejects ambiguous type and incomplete transfers inst
     global.fetch = originalFetch;
   }
 });
+
+
+test('Gemini text assistant uses server secret and authenticated account context', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push({url:parsed.toString(),init});
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.hostname === 'generativelanguage.googleapis.com') {
+      const payload = JSON.parse(init.body);
+      assert.match(payload.contents[0].parts[0].text,/Berapa saldo/);
+      return Response.json({candidates:[{content:{parts:[{text:'Saldo dompet Tunai tercatat Rp500.000.'}]}}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo dompet saya?'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      GEMINI_MODEL:'gemini-3.8-flash',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/Rp500\.000/);
+    const geminiCall = calls.find(call=>new URL(call.url).hostname==='generativelanguage.googleapis.com');
+    assert.ok(geminiCall);
+    assert.equal(new Headers(geminiCall.init.headers).get('x-goog-api-key'),'server-only-test-key');
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Gemini receipt vision receives transient image data and returns a draft without persistence', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  global.fetch = async (url, init = {}) => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    }
+    if (parsed.hostname === 'generativelanguage.googleapis.com') {
+      const payload = JSON.parse(init.body);
+      const imagePart = payload.contents[0].parts.find(part=>part.inline_data);
+      assert.ok(imagePart);
+      assert.equal(imagePart.inline_data.mime_type,'image/jpeg');
+      assert.equal(imagePart.inline_data.data,'aGVsbG8=');
+      return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
+        type:'expense',amount:25000,date:today,merchant:'Warung Contoh',
+        note:'Warung Contoh - Makan siang',category:'Makanan & Minuman',
+        walletName:'Tunai',toWalletName:null,adminFee:0,confidence:'high',clarification:null
+      })}]}}]});
+    }
+    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.equal(payload.requiresConfirmation,true);
+    assert.equal(payload.draft.amount,25000);
+    assert.equal(payload.draft.walletName,'Tunai');
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
+  } finally { global.fetch = originalFetch; }
+});
