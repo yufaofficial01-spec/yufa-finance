@@ -9097,6 +9097,7 @@
           <label class="block text-xs">Tanggal<input id="sp-date" type="date" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.date||'')}"></label>
           <label class="block text-xs">Deskripsi<input id="sp-note" maxlength="180" required class="yufa-field px-3 mt-1" value="${escapeHTML(d.note||'')}"></label>
           <label class="block text-xs">Nominal<input id="sp-amount" inputmode="decimal" required class="yufa-field px-3 mt-1" value="${escapeHTML(String(d.amount??''))}"></label>
+          <label class="block text-xs">Biaya Admin (Rp)<input id="sp-admin-fee" type="number" min="0" step="1" class="yufa-field px-3 mt-1" value="${escapeHTML(String(d.adminFee||0))}"></label>
           <label class="block text-xs">Jenis<select id="sp-type" class="yufa-field px-3 mt-1">${options(['income','expense','transfer'],d.type)}</select></label>
           <label id="sp-category-wrap" class="block text-xs ${d.type==='transfer'?'hidden':''}">Kategori<select id="sp-category" class="yufa-field px-3 mt-1">${options(getAvailableCategories(d.type).map(c=>c.name),d.category)}</select></label>
           <fieldset class="space-y-2"><legend class="block text-xs font-semibold text-yufa-secondary mb-1">Dompet sumber</legend><div id="sp-wallet-list" class="space-y-2 max-h-56 overflow-y-auto">${walletCards}</div></fieldset>
@@ -9126,7 +9127,7 @@
         const type=document.getElementById('sp-type').value;
         const amount=parseSmartPasteAmount(document.getElementById('sp-amount').value).value;
         const selectedWallet=document.querySelector('#stage12-edit-form input[name="sp-wallet"]:checked');
-        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,type,category:type==='transfer'?'Transfer Antar Dompet':document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',toWalletId:document.getElementById('sp-target')?.value||'',warnings:[]};
+        const next={...d,date:document.getElementById('sp-date').value,note:document.getElementById('sp-note').value.trim(),amount,adminFee:type==='transfer'?Math.max(0,Number(document.getElementById('sp-admin-fee')?.value||0)):0,type,category:type==='transfer'?'Transfer Antar Dompet':document.getElementById('sp-category').value,walletId:selectedWallet?.value||'',toWalletId:document.getElementById('sp-target')?.value||'',warnings:[]};
         const errors=validateSmartPasteDraft(next);
         if(errors.length){document.getElementById('sp-error').textContent=errors.join(' ');return;}
         _smartPasteDrafts[index]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
