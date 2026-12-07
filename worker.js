@@ -965,12 +965,12 @@ function validateSmartFinanceActionProposal(value, context) {
     requireText("category","kategori anggaran");
     positive("amount","nominal anggaran");
     if(payload.month===undefined||payload.month==="")payload.month=context.month;
-    if(!/^\\d{4}-\\d{2}$/.test(String(payload.month)))missing.push("bulan anggaran");
+    if(!/^\d{4}-\d{2}$/.test(String(payload.month)))missing.push("bulan anggaran");
     if(!context.categories.some(item=>item.type==="expense"&&item.name===payload.category))missing.push("kategori pengeluaran yang tersedia");
   }else if(action==="create_agenda"){
     requireText("title","judul agenda");
     if(!dateOk(payload.date))missing.push("tanggal agenda yang pasti");
-    if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(payload.time||"")))missing.push("waktu agenda");
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(payload.time||"")))missing.push("waktu agenda");
   }else if(action==="create_bill"){
     requireText("title","nama tagihan");
     positive("amount","nominal tagihan");
