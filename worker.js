@@ -8,7 +8,7 @@ const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000"
 });
 
@@ -779,7 +779,7 @@ async function handleYufaAiRequest(request, env) {
     const payload = {
       prompt:receiptPrompt,
       today:context.asOf,
-      categories:context.categories || [],
+      categories:[...new Set([...(Array.isArray(authenticated.state?.customCategories)?authenticated.state.customCategories.map(item=>String(item?.name||"")):[]),...(Array.isArray(authenticated.state?.transactions)?authenticated.state.transactions.map(item=>String(item?.category||"")):[])].filter(Boolean))],
       wallets:context.wallets.map(wallet=>({name:wallet.name,type:wallet.type})),
       image:{mimeType:image.mimeType,data:image.data}
     };
