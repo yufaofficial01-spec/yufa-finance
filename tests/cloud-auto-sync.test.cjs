@@ -95,7 +95,7 @@ assert.doesNotMatch(source, /syncButton\('Backup data ke cloud'/, 'manual device
 assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud'/, 'manual cloud restore is not rendered');
 assert.doesNotMatch(source, /alignDeviceToCloudAutomatically|mergeAndPublishRemote|replayQueuedWrites\(localBaseline/, 'legacy conflict resolution and offline replay are removed from login sync');
 assert.match(source, /cloud-merge-revision-conflict/);
-assert.match(source, /Perangkat lokal sebagai pemenang/);
+assert.match(source, /perangkat lokal sebagai pemenang/);
 assert.doesNotMatch(source, /cloud-authoritative-conflict|Cloud menjadi acuan utama/);
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.match(adapterSource, /async function refreshCurrentSession\(expectedUserId\)/, 'adapter can explicitly refresh and verify the persisted user session');

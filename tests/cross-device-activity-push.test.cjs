@@ -43,7 +43,9 @@ assert.ok(panel.includes('subscribeMyDataChanges') && panel.includes('scheduleRe
 assert.match(panel, /async function pullRemoteSnapshot/);
 assert.doesNotMatch(panel, /async function alignDeviceToCloudAutomatically/);
 assert.doesNotMatch(panel, /buildAlignmentBackup\(local, remote\.exists/);
-assert.match(panel, /options\.replaceLocalDocument\(remote\.document/);
-assert.match(panel, /Cloud menjadi acuan utama/);
+assert.match(panel, /mergeLocalFirstSnapshot\([\s\S]*?cloud\.mergeDocuments/);
+assert.match(panel, /options\.replaceLocalDocument\(reconciliation\.document/);
+assert.match(panel, /perangkat lokal sebagai pemenang/);
+assert.doesNotMatch(panel, /cloud-rollback/);
 
 console.log('cross-device-activity-push: security and sync assertions passed');

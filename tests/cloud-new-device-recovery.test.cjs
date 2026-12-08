@@ -122,11 +122,12 @@ test('cloud hydration canonicalizes the remote schema before local commit and ve
 
 test('cloud row recovery completes restore and verification before enabling autosync', () => {
   const fetch = authSource.indexOf("hydrationStage = 'cloud-fetch'");
-  const restore = authSource.indexOf("reason: 'cloud-authoritative-login'");
+  const guard = authSource.indexOf('if (!isPristineLocalDocument(localBaseline))', fetch);
+  const restore = authSource.indexOf("reason: 'cloud-pristine-device-hydration'");
   const verify = authSource.indexOf("hydrationStage = 'cloud-verification'");
-  const enable = authSource.indexOf('await enableAutoSync(session, { requireExistingCloud: true });', verify);
-  assert.ok(fetch >= 0 && restore > fetch && verify > restore && enable > verify,
-    'cloud fetch, local restore and payload verification must precede automatic cloud writes');
+  const enable = authSource.indexOf('await enableAutoSync(session, { requireExistingCloud: true, baseDocument: remoteBaseline.document });', verify);
+  assert.ok(fetch >= 0 && guard > fetch && restore > guard && verify > restore && enable > verify,
+    'cloud fetch, pristine-device guard, safe restore and payload verification must precede automatic cloud writes');
   assert.match(authSource, /CLOUD_BASELINE_DISAPPEARED/);
   assert.match(authSource, /CLOUD_BASELINE_MISSING_LOCAL_DATA/);
   assert.ok(authSource.includes('if (!isPristineLocalDocument(localBaseline))'));
