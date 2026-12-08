@@ -8712,6 +8712,7 @@
     let _smartFinanceError = '';
     let _smartFinanceReceiptPreview = '';
     let _smartFinanceReceiptScanActive = false;
+    let _smartFinanceReceiptProgress = '';
     let _smartFinanceForceChatScroll = false;
     let _smartFinanceExpanded = true;
     let _smartFinanceInfoOpen = false;
@@ -9193,6 +9194,7 @@
         if (!userId) throw _smartFinanceSessionExpiredError();
         const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
         const body = JSON.stringify(payload);
+        const allowAutomaticRetry = payload?.mode !== 'receipt-scan';
         const send = async accessToken => {
           for (let attempt = 0; attempt < 2; attempt += 1) {
             const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -9224,14 +9226,14 @@
               if (response.status === 401) return response;
               const retryAfterMs = _smartFinanceRetryAfterMs(response.headers.get('Retry-After'));
               const retryableStatus = [408,425,429,500,502,503,504].includes(response.status);
-              const canRetry = attempt === 0 && retryableStatus &&
+              const canRetry = allowAutomaticRetry && attempt === 0 && retryableStatus &&
                 (response.status !== 429 || (retryAfterMs !== null && retryAfterMs <= 5000));
               if (!canRetry) return response;
               const delayMs = Math.max(300 + Math.random() * 250,retryAfterMs || 0);
               if (delayMs > 5000) return response;
               await _smartFinanceWait(delayMs);
             } catch (error) {
-              const retryable = !timedOut && (error?.name === 'TypeError' ||
+              const retryable = allowAutomaticRetry && !timedOut && (error?.name === 'TypeError' ||
                 /failed to fetch|load failed|networkerror|network request failed|connection reset|offline/i.test(String(error?.message || '')));
               if (!retryable || attempt >= 1) {
                 const failure = new Error(timedOut || error?.code === 'AI_TIMEOUT'
@@ -9690,7 +9692,8 @@
       }
     }
 
-    async function compressSmartReceiptImage(file) {
+    async function compressSmartReceiptImage(file, onProgress) {
+      const reportProgress = stage => { if (typeof onProgress === 'function') onProgress(stage); };
       const filename = String(file?.name || '');
       const extension = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
       const extensionTypes = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif'};
@@ -9711,6 +9714,7 @@
       let isBitmap = false;
       let objectUrl = null;
       try {
+        reportProgress('decoding');
         if (typeof createImageBitmap === 'function') {
           try { image = await createImageBitmap(file,{imageOrientation:'from-image'}); isBitmap = true; } catch (_) {}
         }
@@ -9736,6 +9740,7 @@
             sourceHeight > 20000 || sourceWidth * sourceHeight > 150000000) {
           throw new Error('Dimensi foto tidak aman untuk diproses. Pilih foto dengan ukuran lebih kecil.');
         }
+        reportProgress('compressing');
         const maximumDimension = 2000;
         const minimumDimension = Math.min(1200,Math.max(sourceWidth,sourceHeight));
         let dimensionLimit = Math.min(maximumDimension,Math.max(sourceWidth,sourceHeight));
@@ -9777,6 +9782,7 @@
         if (!selectedBlob || selectedBlob.size > maximumBytes) {
           throw new Error('Foto struk masih terlalu besar setelah optimasi. Pilih foto yang lebih kecil atau potong bagian di luar struk.');
         }
+        reportProgress('encoding');
         const dataUrl = await new Promise((resolve,reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
@@ -9804,21 +9810,35 @@
       _smartFinanceAttachOpen = false;
       _smartFinanceParsing = true;
       _smartFinanceReceiptScanActive = true;
+      _smartFinanceReceiptProgress = 'Memeriksa sesi akun…';
       _smartFinanceError = '';
       if (!retry) _smartFinanceReceiptPreview = '';
       renderSmartPastePanel();
       let receiptSucceeded = false;
+      const receiptTimingStart = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+      const receiptTiming = (stage,startedAt) => { try { console.info('[YUFA receipt timing]',{stage,durationMs:Math.max(0,Math.round((typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now())-startedAt))}); } catch (_) {} };
       try {
         const session = await _smartFinanceGetAuthenticatedSession();
         const userId = session.user?.id || null;
         _smartPasteDraftUserId = userId;
+        receiptTiming('authentication',receiptTimingStart);
+        const compressionStartedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+        _smartFinanceReceiptProgress = retry && _smartFinanceLastReceiptPayload ? 'Menyiapkan ulang permintaan…' : 'Membaca foto…';
+        renderSmartPastePanel();
         const compressed = retry && _smartFinanceLastReceiptPayload
           ? _smartFinanceLastReceiptPayload
-          : await compressSmartReceiptImage(sourceFile);
+          : await compressSmartReceiptImage(sourceFile,stage => {
+              _smartFinanceReceiptProgress = stage === 'decoding' ? 'Membaca foto…' : stage === 'compressing' ? 'Mengoptimalkan foto…' : 'Menyiapkan foto…';
+              renderSmartPastePanel();
+            });
+        receiptTiming('image_preparation',compressionStartedAt);
         _smartFinanceLastReceiptPayload = compressed;
         _smartFinanceReceiptPreview = 'data:' + compressed.mimeType + ';base64,' + compressed.data;
+        _smartFinanceReceiptProgress = 'Mengirim dan menganalisis struk…';
         renderSmartPastePanel();
+        const providerStartedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
         const response = await _fetchSmartFinanceAssistant({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}},session);
+        receiptTiming('worker_and_vision_request',providerStartedAt);
         const result = await response.json().catch(() => null);
         await _assertSmartFinanceSessionUnchanged(userId);
         if (!result || typeof result !== 'object') {
@@ -9863,6 +9883,7 @@
         if (receiptSucceeded) _smartFinanceReceiptPreview = '';
         _smartFinanceParsing=false;
         _smartFinanceReceiptScanActive=false;
+        _smartFinanceReceiptProgress='';
         renderSmartPastePanel();
       }
     }
@@ -9966,7 +9987,7 @@
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
         (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
         (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
-        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary">'+(_smartFinanceReceiptScanActive?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary" role="status" aria-live="polite">'+(_smartFinanceReceiptScanActive?escapeHTML(_smartFinanceReceiptProgress||'Membaca struk…'):'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         ((_smartFinanceError || retryControls) ? '<div class="text-[11px] text-yufa-warning" role="status">' + (_smartFinanceError ? '<p>' + escapeHTML(_smartFinanceError) + '</p>' : '') + retryControls + '</div>' : '') +
         '<div class="relative flex min-w-0 items-end gap-2 rounded-2xl border border-yufa-border bg-yufa-surface p-2 shadow-sm">' +
