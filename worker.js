@@ -2,14 +2,13 @@ import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
 import "./investment-transaction-ledger.js";
 
-const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX";
+const SUPABASE_ORIGIN = "https://vdqestrnmqsxfzluophh.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__6cOtTpP7v8T12HrXH8JQg_PjWHAsnR";
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
-  "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
-  "Content-Security-Policy": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://yufa-finance-access.pages.dev wss://yufa-finance-staging.pages.dev; manifest-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; upgrade-insecure-requests",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000"
 });
 
@@ -694,25 +693,9 @@ async function readAuthenticatedFinancialState(request, env) {
       signal:AbortSignal.timeout(6000)
     });
   } catch (_) { return {error:"AUTH_SERVICE_UNAVAILABLE",status:503}; }
-  if (!authResponse.ok) {
-    // An invalid/expired user token is distinct from an Auth provider outage.
-    // Do not turn throttling or upstream 5xx responses into a false AUTH_REQUIRED.
-    if (authResponse.status === 401) return {error:"AUTH_REQUIRED",status:401};
-    if (authResponse.status === 403) return {error:"AUTH_FORBIDDEN",status:403};
-    if (authResponse.status === 429) {
-      const parsedRetryAfter = Number(authResponse.headers.get("Retry-After") || 30);
-      const retryAfter = Number.isFinite(parsedRetryAfter)
-        ? Math.min(300,Math.max(1,Math.ceil(parsedRetryAfter)))
-        : 30;
-      return {error:"AUTH_PROVIDER_RATE_LIMITED",status:429,retryAfter};
-    }
-    if (authResponse.status >= 500) return {error:"AUTH_SERVICE_UNAVAILABLE",status:503};
-    return {error:"AUTH_PROVIDER_ERROR",status:502};
-  }
+  if (!authResponse.ok) return {error:"AUTH_REQUIRED",status:401};
   const user = await authResponse.json().catch(() => null);
-  if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) {
-    return {error:"AUTH_PROVIDER_ERROR",status:502};
-  }
+  if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) return {error:"AUTH_REQUIRED",status:401};
   const rateLimit = await checkAiRateLimit(env,user.id);
   if (!rateLimit.available) return {error:"AI_RATE_LIMIT_UNAVAILABLE",status:503};
   if (!rateLimit.allowed) return {error:"RATE_LIMITED",status:429,retryAfter:rateLimit.retryAfter || 60};

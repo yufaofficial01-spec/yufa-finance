@@ -2,7 +2,12 @@
 
 This branch is based on the exact PR #93 head commit `8394d0644b8a58510d455e405c54d7c82c219b03`.
 
-Only `cloud/supabase-config.js` is overridden to use the isolated Supabase staging publishable key. The app code, CSP headers, camera permission policy, and Worker integration remain from the PR #93 head. This branch is for preview verification only and must never be merged into `main`.
+For an isolated preview, BOTH environment-specific files are overridden:
+- `cloud/supabase-config.js`: browser publishable key points to Supabase staging project `vdqestrnmqsxfzluophh`.
+- `worker.js`: Pages bundles this file as `dist/_worker.js`; its Supabase origin and publishable key must also point to the same staging project.
+
+The app/UI code remains from PR #93. The Pages service binding `YUFA_AI_BACKEND` points to `yufa-finance-sfa-staging`, whose `GEMINI_API_KEY` secret is configured in Cloudflare. This branch is for preview verification only and must never be merged into `main`.
 
 Staging Pages project: `yufa-finance-staging`.
-Staging Worker: `yufa-finance-sfa-staging`.
+Staging Supabase project: `yufa-finance-staging` (`vdqestrnmqsxfzluophh`).
+Staging AI Worker: `yufa-finance-sfa-staging`.
