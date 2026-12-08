@@ -153,7 +153,7 @@ test('theme and balance visibility icons use fixed 1:1 rounded-square hit areas'
 
 test('PWA shell cache is incremented so installed iOS clients receive layout fixes', () => {
   const sw = read('service-worker.js');
-  assert.match(sw, /yufa-finance-shell-v59/);
+  assert.match(sw, /yufa-finance-shell-v60/);
 });
 
 test('dashboard accordion controls retain compact mobile spacing and a responsive transition', () => {
