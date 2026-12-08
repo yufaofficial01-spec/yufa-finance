@@ -1031,7 +1031,7 @@ function aiProviderFailureResponse(result,message) {
 async function callGeminiProvider(env,messages,structured,visionPayload) {
   if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
   const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
-  const candidates = [preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]
+  const candidates = [preferred,"gemini-3.7-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]
     .filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload
     ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inlineData:{mimeType:visionPayload.image.mimeType,data:visionPayload.image.data}}]
