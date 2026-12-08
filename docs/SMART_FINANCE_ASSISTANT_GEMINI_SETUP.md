@@ -27,9 +27,10 @@ Legacy compatibility remains for `YUFA_AI_API_KEY` and `YUFA_AI_MODEL`. Do not c
 
 The Worker uses the currently listed stable Gemini Flash model IDs and tries the preferred model first, then these stable fallbacks:
 1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
-2. `gemini-3.6-flash`
-3. `gemini-3.5-flash-lite`
-4. `gemini-3.1-flash-lite`
+2. `gemini-3.7-flash`
+3. `gemini-3.6-flash`
+4. `gemini-3.5-flash-lite`
+5. `gemini-3.1-flash-lite`
 
 The receipt-analysis and ordinary Smart Finance Assistant chat paths use Gemini only. For temporary model-specific 404/429/5xx responses and network/time-out failures, the Worker may try the next distinct Gemini model within a 24-second vision budget. Authentication, invalid-request, billing, and malformed-response errors are not hidden by fallback. If Gemini cannot answer, the API returns a classified error; no local or OpenAI answer is substituted for a receipt scan or ordinary chat. The separate local batch parser for explicitly structured transaction text remains unchanged. A successful receipt result is only a reviewable draft and never writes a transaction.
 
