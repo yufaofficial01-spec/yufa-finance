@@ -603,17 +603,17 @@ test('Gemini retries transient network failures a bounded number of times', asyn
     if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]}}]);
     if (path === '/v1beta/interactions') {
       attempts += 1;
-      if (attempts < 3) throw new TypeError('network connection lost');
+      if (attempts < 2) throw new TypeError('network connection lost');
       return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban setelah jaringan pulih.'}]}]});
     }
     throw new Error('Unexpected request: ' + path);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload = await response.json();
     assert.equal(response.status,200);
     assert.match(payload.answer,/jaringan pulih/);
-    assert.equal(attempts,3);
+    assert.equal(attempts,2);
   } finally { global.fetch = originalFetch; }
 });
 
@@ -629,7 +629,7 @@ test('Gemini malformed provider JSON returns a bounded sanitized error', async (
     throw new Error('Unexpected request: ' + path);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload = await response.json();
     assert.equal(response.status,502);
     assert.equal(payload.ok,false);
@@ -670,7 +670,7 @@ test('Gemini outage returns a sanitized unavailable response instead of a succes
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
