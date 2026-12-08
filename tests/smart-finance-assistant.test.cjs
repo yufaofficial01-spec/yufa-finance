@@ -742,9 +742,9 @@ test('Smart Finance Assistant request wait is bounded and timed-out requests are
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
-  assert.match(helper,/requestTimeoutMs = payload\\?\\.mode === 'receipt-scan' \\? 40000 : 22000/);
-  assert.match(helper,/\\},requestTimeoutMs\\)/);
-  assert.match(helper,/Promise\\.race\\(\\[response\\.text\\(\\),timeoutPromise\\]\\)/);
+  assert.ok(helper.includes("requestTimeoutMs = payload?.mode === 'receipt-scan' ? 40000 : 22000"));
+  assert.ok(helper.includes("},requestTimeoutMs);"));
+  assert.ok(helper.includes("Promise.race([response.text(),timeoutPromise])"));
   assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
   assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
 });
