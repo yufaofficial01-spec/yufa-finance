@@ -837,14 +837,6 @@ async function handleYufaAiRequest(request, env) {
     const userContent = JSON.stringify({text:question,today:context.asOf,availableWalletNames:context.wallets.map(wallet=>wallet.name),categories:context.categories || []});
     return callYufaAiProvider(env,[{role:"system",content:system},{role:"user",content:userContent}],true,fallback);
   }
-  if (mode === "assistant" && /^(halo|hai|hi|hello|assalamu'?alaikum|assalamualaikum|selamat pagi|selamat siang|selamat sore|selamat malam)[!.?\s]*$/i.test(question)) {
-    return secureJson({
-      ok:true,
-      provider:"local",
-      answer:"Halo! Saya siap membantu. Kamu bisa bertanya tentang saldo, pemasukan, pengeluaran, anggaran, investasi, atau riwayat transaksi."
-    },{headers:{"Cache-Control":"no-store"}});
-  }
-
   const actionContext = buildSmartFinanceActionContext(authenticated.state,context);
   const actionResult = await callYufaAiActionProvider(env,{
     question,
@@ -1157,10 +1149,82 @@ function extractGeminiInteractionText(payload) {
   return texts.join("\n").slice(0,5000);
 }
 
+async function callGeminiActionGenerateContent(env,input) {
+  if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
+  const preferred=String(env.GEMINI_MODEL||"gemini-3.8-flash").replace(/^models\//,"");
+  const models=[preferred,"gemini-3.7-flash","gemini-3.5-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  const systemInstruction=[
+    "Anda adalah Smart Finance Assistant YUFA Finance, asisten percakapan umum dan keuangan pribadi.",
+    "Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia. Anda boleh membahas percakapan umum, kabar, pengetahuan umum, ide, dan pertanyaan acak; jangan memaksa semua topik menjadi pembahasan keuangan.",
+    "Jawab matematika sederhana secara langsung dan hitung dengan teliti.",
+    "Untuk pertanyaan keuangan akun, gunakan hanya konteks akun terverifikasi yang disertakan pada pesan pengguna. Jangan mengarang saldo, transaksi, anggaran, harga, atau identitas.",
+    "Buat satu proposal tool hanya jika pengguna jelas meminta perubahan data YUFA Finance. Jangan pernah mengeksekusi atau menyimpan perubahan. Aplikasi akan meminta konfirmasi eksplisit pengguna.",
+    "Jika detail tindakan wajib belum jelas, jangan membuat proposal; ajukan satu pertanyaan klarifikasi singkat.",
+    "Jangan mengeksekusi pembayaran, memindahkan uang, atau memberi rekomendasi personal untuk membeli/menjual investasi. Jelaskan informasi dan risiko secara umum."
+  ].join("\n\n");
+  const contents=(Array.isArray(input.messages)?input.messages.slice(-6):[])
+    .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
+    .map(item=>({role:item.role==="assistant"?"model":"user",parts:[{text:item.content.slice(0,1200)}]}));
+  contents.push({role:"user",parts:[{text:JSON.stringify({
+    question:String(input.question||"").slice(0,1800),
+    verifiedFinancialContext:input.context,
+    localDateTime:new Date().toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})
+  })}]});
+  for(const model of models){
+    const startedAt=Date.now();
+    const attempt=await fetchAiProviderWithRetry(
+      "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",
+      {
+        method:"POST",
+        headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:systemInstruction}]},
+          contents,
+          tools:[{functionDeclarations:[{
+            name:YUFA_FINANCE_ACTION_TOOL.name,
+            description:YUFA_FINANCE_ACTION_TOOL.description,
+            parameters:YUFA_FINANCE_ACTION_TOOL.parameters
+          }]}],
+          toolConfig:{functionCallingConfig:{mode:"AUTO"}},
+          generationConfig:{temperature:0.35,maxOutputTokens:900}
+        })
+      },
+      {timeoutMs:7500,maxAttempts:1}
+    );
+    console.log(JSON.stringify({
+      event:"yufa_ai_provider_attempt",
+      mode:"assistant",
+      provider:"gemini",
+      api:"generateContent",
+      model,
+      elapsedMs:Date.now()-startedAt,
+      status:attempt.status||(attempt.ok?200:503),
+      ok:attempt.ok===true
+    }));
+    if(!attempt.ok){
+      if(attempt.status===404)continue;
+      return {ok:false,status:attempt.status||503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
+    }
+    const data=await attempt.response.json().catch(()=>null);
+    const parts=Array.isArray(data?.candidates?.[0]?.content?.parts)?data.candidates[0].content.parts:[];
+    const functionCall=parts.find(part=>part?.functionCall?.name===YUFA_FINANCE_ACTION_TOOL.name)?.functionCall;
+    if(functionCall){
+      try{
+        const checked=validateSmartFinanceActionProposal(functionCall.args||{},input.context);
+        return {ok:true,provider:"gemini",answer:checked.clarification||"Saya sudah menyiapkan tindakan. Periksa detailnya lalu konfirmasi sebelum disimpan.",action:checked.action||null};
+      }catch(_){return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};}
+    }
+    const answer=parts.map(part=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\n").trim();
+    if(!answer)return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};
+    return {ok:true,provider:"gemini",answer:answer.slice(0,5000)};
+  }
+  return {ok:false,status:404,errorCode:"AI_MODEL_UNAVAILABLE"};
+}
+
 async function callYufaAiActionProvider(env, input) {
   const selected=selectYufaAiProvider(env);
   const history=(Array.isArray(input.messages)?input.messages.slice(-6):[])
-    .map(item=>(item.role==="assistant"?"YUFA AI":"Pengguna")+": "+String(item.content||"").slice(0,1200)).join("\\n");
+    .map(item=>(item.role==="assistant"?"YUFA AI":"Pengguna")+": "+String(item.content||"").slice(0,1200)).join("\n");
   const prompt=[
     "Anda adalah Smart Finance Assistant YUFA Finance.",
     "Balas dalam Bahasa Indonesia yang natural dan ringkas. Gunakan konteks akun terverifikasi berikut untuk mencocokkan kategori/dompet, menghindari duplikasi, dan memahami keadaan aktual.",
@@ -1171,52 +1235,27 @@ async function callYufaAiActionProvider(env, input) {
     "KONTEKS AKUN: "+JSON.stringify(input.context),
     "RIWAYAT: "+(history||"(belum ada)"),
     "PESAN TERBARU: "+input.question
-  ].join("\\n\\n");
+  ].join("\n\n");
   if(selected==="gemini"){
-    const preferred=String(env.GEMINI_MODEL||"gemini-3.8-flash").replace(/^models\//,"");
-    const models=[preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((v,i,a)=>a.indexOf(v)===i);
-    for(const model of models){
-      const attempt=await fetchAiProviderWithRetry("https://generativelanguage.googleapis.com/v1beta/interactions",{
-        method:"POST",
-        headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({model,store:false,input:prompt,tools:[YUFA_FINANCE_ACTION_TOOL]})
-      });
-      if(!attempt.ok){
-        if(attempt.status===404)continue;
-        return {ok:false,status:attempt.status||503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
-      }
-      const data=await attempt.response.json().catch(()=>null);
-      if(!data||typeof data!=="object")return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};
-      const call=(Array.isArray(data.steps)?data.steps:[]).find(step=>step?.type==="function_call"&&step.name==="propose_finance_action");
-      if(call){
-        try{
-          const args=typeof call.arguments==="string"?JSON.parse(call.arguments):call.arguments;
-          const checked=validateSmartFinanceActionProposal(args,input.context);
-          return {ok:true,provider:"gemini",answer:checked.clarification||"Saya sudah menyiapkan tindakan. Periksa detailnya lalu konfirmasi sebelum disimpan.",action:checked.action||null};
-        }catch(_){return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};}
-      }
-      const answer=extractGeminiInteractionText(data);
-      if(!answer)return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};
-      return {ok:true,provider:"gemini",answer};
-    }
-    return {ok:false,status:404,errorCode:"AI_MODEL_UNAVAILABLE"};
+    return callGeminiActionGenerateContent(env,input);
   }
   if(selected==="openai"){
     try{
       const response=await fetch("https://api.openai.com/v1/chat/completions",{
         method:"POST",headers:{Authorization:"Bearer "+(env.OPENAI_API_KEY||env.YUFA_AI_API_KEY),"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({model:env.OPENAI_MODEL||env.YUFA_AI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:"You are Smart Finance Assistant YUFA Finance. Answer in Indonesian. Propose one create/update action only when required details are explicit. Otherwise ask one concise clarification. Never execute; client confirmation is required."},{role:"user",content:prompt}],tools:[{type:"function",function:{name:"propose_finance_action",description:YUFA_FINANCE_ACTION_TOOL.description,parameters:YUFA_FINANCE_ACTION_TOOL.parameters}}],tool_choice:"auto",temperature:0.2,max_tokens:1000}),
-        signal:AbortSignal.timeout(20000)
+        body:JSON.stringify({model:env.OPENAI_MODEL||env.YUFA_AI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:"You are Smart Finance Assistant YUFA Finance. Answer naturally in Indonesian and handle general conversation, simple math, and account-aware financial questions. Propose one create/update action only when explicitly requested. Never execute; client confirmation is required."},{role:"user",content:prompt}],tools:[{type:"function",function:{name:"propose_finance_action",description:YUFA_FINANCE_ACTION_TOOL.description,parameters:YUFA_FINANCE_ACTION_TOOL.parameters}}],tool_choice:"auto",temperature:0.35,max_tokens:1000}),
+        signal:AbortSignal.timeout(12000)
       });
-      if(!response.ok)return {ok:false};
+      if(!response.ok)return {ok:false,status:response.status};
       const data=await response.json(),message=data?.choices?.[0]?.message||{};
       const call=(message.tool_calls||[]).find(item=>item?.function?.name==="propose_finance_action");
       if(call){
         const checked=validateSmartFinanceActionProposal(JSON.parse(call.function.arguments||"{}"),input.context);
         return {ok:true,provider:"openai",answer:checked.clarification||"Saya sudah menyiapkan tindakan. Periksa detailnya lalu konfirmasi sebelum disimpan.",action:checked.action||null};
       }
-      return {ok:true,provider:"openai",answer:String(message.content||"Saya belum dapat menyusun jawaban. Silakan perjelas pertanyaan Anda.")};
-    }catch(_){return {ok:false};}
+      const answer=String(message.content||"").trim();
+      return answer?{ok:true,provider:"openai",answer}:{ok:false,status:502};
+    }catch(_){return {ok:false,status:503};}
   }
   return {ok:false};
 }

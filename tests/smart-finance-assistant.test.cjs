@@ -74,7 +74,9 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /dueDate:\{type:"string"\}/);
   assert.match(worker, /inlineData/);
   assert.match(worker, /mimeType:visionPayload.image.mimeType/);
-  assert.match(worker, /store:false/);
+  assert.match(worker, /callGeminiActionGenerateContent/);
+  assert.match(worker, /tools:\[\{functionDeclarations:/);
+  assert.match(worker, /timeoutMs:7500,maxAttempts:1/);
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
@@ -731,7 +733,7 @@ test('Smart Finance Assistant request wait is bounded and timed-out requests are
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
-  assert.match(helper,/\},40000\)/);
+  assert.match(helper,/\},22000\)/);
   assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
   assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
 });
