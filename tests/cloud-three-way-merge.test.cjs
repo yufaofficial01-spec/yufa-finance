@@ -39,17 +39,19 @@ sameFieldRemote.state.wallets[0].balance=140;
 const localWins=merge(base,sameFieldLocal,sameFieldRemote,{localTimestamp:'2026-12-04T10:05:00Z',remoteTimestamp:'2026-12-04T10:04:00Z'});
 assert.equal(localWins.document.state.wallets[0].balance,125);
 assert.equal(localWins.conflicts[0].kind,'same-field');
-const cloudWins=merge(base,sameFieldLocal,sameFieldRemote,{localTimestamp:'2026-12-04T10:03:00Z',remoteTimestamp:'2026-12-04T10:04:00Z'});
-assert.equal(cloudWins.document.state.wallets[0].balance,140);
-assert.equal(cloudWins.conflicts[0].winner,'cloud');
+// A newer cloud timestamp cannot overrule the device-local source of truth.
+const localWinsDespiteNewerCloud=merge(base,sameFieldLocal,sameFieldRemote,{localTimestamp:'2026-12-04T10:03:00Z',remoteTimestamp:'2026-12-04T10:04:00Z'});
+assert.equal(localWinsDespiteNewerCloud.document.state.wallets[0].balance,125);
+assert.equal(localWinsDespiteNewerCloud.conflicts[0].winner,'offline');
 
 const deleteLocal=JSON.parse(JSON.stringify(base));
 deleteLocal.state.wallets=[];
 const editRemote=JSON.parse(JSON.stringify(base));
 editRemote.state.wallets[0].color='purple';
 const deleteVsEdit=merge(base,deleteLocal,editRemote,{localTimestamp:'2026-12-04T10:05:00Z',remoteTimestamp:'2026-12-04T10:04:00Z'});
-assert.equal(deleteVsEdit.document.state.wallets[0].color,'purple');
+assert.deepEqual(deleteVsEdit.document.state.wallets,[]);
 assert.equal(deleteVsEdit.conflicts[0].kind,'delete-vs-update');
+assert.equal(deleteVsEdit.conflicts[0].winner,'offline');
 
 assert.throws(()=>merge(null,local,remote),e=>e.code==='MERGE_BASE_REQUIRED');
 console.log('cloud-three-way-merge: independent edits, conflict winner, deletion safety, and baseline guard passed');
