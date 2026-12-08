@@ -774,5 +774,5 @@ test('Gemini interactive retry budget remains bounded', () => {
   assert.match(source,/const AI_PROVIDER_MAX_ATTEMPTS = 2;/);
   assert.match(source,/const AI_PROVIDER_TIMEOUT_MS = 9000;/);
   assert.match(source,/const AI_PROVIDER_MAX_RETRY_AFTER_MS = 1500;/);
-  assert.match(source,/visionPayload \? \{timeoutMs:22000,maxAttempts:1\} : \{timeoutMs:9000,maxAttempts:2\}/);
+  assert.match(source,/visionPayload \? \{timeoutMs:Math.min\(22000,remainingVisionMs\),maxAttempts:1\} : \{timeoutMs:9000,maxAttempts:2\}/);
 });
