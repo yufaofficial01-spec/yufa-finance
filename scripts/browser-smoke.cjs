@@ -553,7 +553,7 @@ async function main() {
           };
 
           assistantHost?.querySelector('#sfa-info-toggle')?.click();
-          const infoDialog = assistantHost?.querySelector('[role="dialog"]');
+          const infoDialog = document.querySelector('#sfa-info-backdrop [role="dialog"]');
           const infoText = infoDialog?.innerText || '';
           const infoPanel = {
             opens: !!infoDialog,
@@ -561,7 +561,7 @@ async function main() {
             capabilities: ['anggaran', 'jadwal kalender', 'tagihan', 'impian keuangan', 'utang atau piutang']
               .every(term => infoText.toLowerCase().includes(term))
           };
-          assistantHost?.querySelector('#sfa-info-close')?.click();
+          document.querySelector('#sfa-info-close')?.click();
 
           assistantHost?.querySelector('#sfa-attach-menu')?.click();
           const attachMenu = {
