@@ -95,6 +95,11 @@ begin
        from auth.users as u
        where u.id = v_user_id
          and u.email_confirmed_at is not null
+     )
+     or not exists (
+       select 1
+       from public.yufa_user_data as d
+       where d.user_id = v_user_id
      ) then
     return false;
   end if;
