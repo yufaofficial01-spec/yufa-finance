@@ -428,12 +428,22 @@ test('Gemini receipt scan keeps an unreadable date empty for explicit user revie
   } finally { global.fetch = originalFetch; }
 });
 
-test('Gemini general conversation answers greetings and simple arithmetic through the model', async () => {
+test('Gemini general conversation answers greetings, arithmetic, and preserves multi-turn history', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
   const questions = [
     {question:'Apa kabar?',answer:'Saya baik, terima kasih sudah bertanya!'},
-    {question:'Sepuluh tambah sembilan berapa?',answer:'10 + 9 = 19.'}
+    {question:'Sepuluh tambah sembilan berapa?',answer:'10 + 9 = 19.'},
+    {
+      question:'Kenapa hasil perhitungan tadi adalah 19?',
+      answer:'Karena sepuluh ditambah sembilan sama dengan sembilan belas.',
+      messages:[
+        {role:'user',content:'Halo Queenie.'},
+        {role:'assistant',content:'Halo! Ada yang bisa saya bantu?'},
+        {role:'user',content:'Aku ingin tahu hasil sepuluh tambah sembilan.'},
+        {role:'assistant',content:'Hasilnya 19.'}
+      ]
+    }
   ];
   try {
     for (const item of questions) {
@@ -443,19 +453,24 @@ test('Gemini general conversation answers greetings and simple arithmetic throug
         calls.push(parsed.pathname);
         if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
         if (parsed.pathname === '/rest/v1/yufa_user_data') {
-          return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+          return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]} }]);
         }
-        if (parsed.pathname === '/v1beta/models/gemini-3.8-flash:generateContent') {
+        if (parsed.hostname === 'generativelanguage.googleapis.com') {
           const body=JSON.parse(init.body);
           assert.ok(body.systemInstruction.parts[0].text.includes('percakapan umum'));
           assert.ok(body.tools[0].functionDeclarations.some(tool=>tool.name==='propose_finance_action'));
           assert.equal(body.contents.at(-1).role,'user');
           assert.ok(body.contents.at(-1).parts[0].text.includes(item.question));
+          if(item.messages){
+            const history=body.contents.slice(0,item.messages.length);
+            assert.deepEqual(history.map(message=>message.role),['user','model','user','model']);
+            assert.deepEqual(history.map(message=>message.parts[0].text),item.messages.map(message=>message.content));
+          }
           return Response.json({candidates:[{content:{parts:[{text:item.answer}]}}]});
         }
         throw new Error('Unexpected outbound request: '+parsed.pathname);
       };
-      const response=await worker.fetch(request({mode:'assistant',question:item.question}),{
+      const response=await worker.fetch(request({mode:'assistant',question:item.question,messages:item.messages||[]}),{
         GEMINI_API_KEY:'server-only-test-key',
         YUFA_AI_RATE_LIMITER:limiter()
       });
