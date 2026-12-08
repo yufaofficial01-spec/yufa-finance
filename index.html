@@ -9220,7 +9220,7 @@
                     const error = new Error('Permintaan AI melewati batas waktu.');
                     error.code = 'AI_TIMEOUT';
                     reject(error);
-                  },40000);
+                  },22000);
                 })
               ]);
               if (response.status === 401) return response;
