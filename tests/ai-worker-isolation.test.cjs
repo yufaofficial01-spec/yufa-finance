@@ -739,3 +739,39 @@ test('Pages AI service binding transparently forwards multipart bodies, auth hea
   assert.equal(forwarded.contentType,'multipart/form-data; boundary=' + boundary);
   assert.equal(forwarded.body,multipartBody);
 });
+
+test('simple greetings return immediately without calling an external AI provider', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    }
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[],transactions:[]},revision:1}]);
+    }
+    throw new Error('Greeting unexpectedly called an external provider: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.ok,true);
+    assert.equal(payload.provider,'local');
+    assert.match(payload.answer,/Halo!/);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('Gemini interactive retry budget remains bounded', () => {
+  assert.match(source,/const AI_PROVIDER_MAX_ATTEMPTS = 2;/);
+  assert.match(source,/const AI_PROVIDER_TIMEOUT_MS = 9000;/);
+  assert.match(source,/const AI_PROVIDER_MAX_RETRY_AFTER_MS = 1500;/);
+});
