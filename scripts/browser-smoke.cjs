@@ -347,7 +347,12 @@ async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
       };
       const container = document.getElementById('baseline-gate-fixture');
       const api = window.YufaAuthPanel.mount(container, cloud, options);
-      window.__baselineGateFixture = { api, state, localDocument, cloud };
+      window.__baselineGateFixture = {
+        api, state, localDocument, cloud,
+        emitInitialSession: () => {
+          if (authListener) authListener({ event: 'INITIAL_SESSION', session });
+        }
+      };
       if (authListener) authListener({ event: 'INITIAL_SESSION', session });
     });
 
@@ -405,20 +410,15 @@ async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
         onSessionChange: signedIn => { fixture.state.entered = signedIn === true; },
         onError: error => fixture.state.errors.push(String(error && error.code || 'UNKNOWN'))
       });
-      if (fixture.cloud && fixture.state) {
-        // Re-emit the verified session through the newly mounted Auth Panel.
-        // The adapter fixture's current session is the same already-verified account.
-        const callback = fixture.cloud.__authCallback;
-        if (typeof callback === 'function') callback({ event: 'INITIAL_SESSION', session: {
-          user: { id: 'verified-signup-baseline-fixture', email_confirmed_at: '2026-12-08T00:00:00.000Z' },
-          access_token: 'verified-session-fixture-token'
-        }});
-      }
+      fixture.emitInitialSession();
       return true;
     });
     void nonPristine;
 
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() =>
+      window.__baselineGateFixture.state.errors.includes('CLOUD_BASELINE_MISSING_LOCAL_DATA'),
+      { timeout: 5000 }
+    );
     const protectedOutcome = await page.evaluate(() => ({
       entered: window.__baselineGateFixture.state.entered,
       saveCalls: window.__baselineGateFixture.state.saveCalls,
