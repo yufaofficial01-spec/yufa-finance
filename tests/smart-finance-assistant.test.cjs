@@ -498,7 +498,8 @@ test('receipt duplicate detection compares normalized drafts with existing activ
   const repeated = detect([sameReceipt], state)[0];
   assert.equal(repeated.duplicate, true);
   assert.equal(repeated.duplicateSource, 'saved-transaction');
-  assert.equal(detect([{ ...sameReceipt, merchant: 'Kedai Berbeda' }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt, note: 'Warung Berkah · Item berbeda · QRIS' }], state)[0].duplicate, true);
+  assert.equal(detect([{ ...sameReceipt, merchant: 'Kedai Berbeda', note: 'Kedai Berbeda · Makan siang · QRIS' }], state)[0].duplicate, false);
   assert.equal(detect([{ ...sameReceipt, amount: 26000 }], state)[0].duplicate, false);
   assert.equal(detect([{ ...sameReceipt, walletId: 'bank' }], state)[0].duplicate, false);
   assert.equal(detect([{ ...sameReceipt }, { ...sameReceipt }], { wallets: state.wallets, transactions: [] })[1].duplicate, true);
