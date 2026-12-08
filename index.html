@@ -191,6 +191,13 @@
       --yufa-overlay: rgba(15, 35, 68, 0.48);
     }
 
+    /* User-selectable accent palettes. Semantic success/warning/danger colors remain unchanged. */
+    [data-accent="blue"] { --yufa-emerald:#4f8cff; --yufa-emerald-rgb:79 140 255; --yufa-emerald-soft:rgba(79,140,255,.17); --yufa-emerald-hover:#3b82f6; --yufa-focus-ring:rgba(79,140,255,.42); }
+    [data-accent="emerald"] { --yufa-emerald:#0d9488; --yufa-emerald-rgb:13 148 136; --yufa-emerald-soft:rgba(13,148,136,.16); --yufa-emerald-hover:#0f766e; --yufa-focus-ring:rgba(13,148,136,.38); }
+    [data-accent="violet"] { --yufa-emerald:#8b5cf6; --yufa-emerald-rgb:139 92 246; --yufa-emerald-soft:rgba(139,92,246,.16); --yufa-emerald-hover:#7c3aed; --yufa-focus-ring:rgba(139,92,246,.38); }
+    [data-accent="rose"] { --yufa-emerald:#e11d48; --yufa-emerald-rgb:225 29 72; --yufa-emerald-soft:rgba(225,29,72,.13); --yufa-emerald-hover:#be123c; --yufa-focus-ring:rgba(225,29,72,.34); }
+    [data-accent="amber"] { --yufa-emerald:#d97706; --yufa-emerald-rgb:217 119 6; --yufa-emerald-soft:rgba(217,119,6,.14); --yufa-emerald-hover:#b45309; --yufa-focus-ring:rgba(217,119,6,.34); }
+
     /* =====================================================================
        BASE RESET, RESPONSIVE & SAFE-AREA
        ===================================================================== */
@@ -1299,41 +1306,35 @@
     });
 
     /**
-     * Mengembalikan tema aktif saat ini ('dark' | 'light') langsung dari DOM root.
-     * Menjadi sumber sinkronisasi tunggal bersama appState.ui.theme pada Tahap 3+.
-     * @returns {'dark' | 'light'}
+     * Tema aktif yang sudah di-resolve menjadi dark/light untuk CSS dan komponen.
+     * Preferensi "system" tetap disimpan terpisah pada appState.ui.theme.
      */
     function getActiveTheme() {
       return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     }
 
     /**
-     * Menerapkan tema ke root dokumen dan menyinkronkan meta theme-color.
-     * Dirancang agar pada Tahap 3+ cukup dipanggil dengan appState.ui.theme
-     * tanpa perlu membuat sistem tema kedua.
-     * @param {'dark' | 'light'} themeName
-     * @returns {'dark' | 'light'}
+     * Menerapkan preferensi tema dan aksen warna ke root dokumen.
+     * "system" mengikuti prefers-color-scheme tanpa mengubah preferensi tersimpan.
      */
-    function applyTheme(themeName) {
-      const target = themeName === 'light' ? THEME_CONFIG.light : THEME_CONFIG.dark;
-      document.documentElement.setAttribute('data-theme', target.name);
+    function applyTheme(themeName, paletteName) {
+      const mode = SUPPORTED_THEMES.includes(themeName) ? themeName : 'dark';
+      const systemDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+      const resolvedName = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
+      const target = THEME_CONFIG[resolvedName];
+      const palette = SUPPORTED_THEME_PALETTES.includes(paletteName) ? paletteName : 'blue';
+      const root = document.documentElement;
+      root.setAttribute('data-theme', target.name);
+      root.setAttribute('data-theme-mode', mode);
+      root.setAttribute('data-accent', palette);
 
       const metaTheme = document.getElementById('meta-theme-color');
-      if (metaTheme) {
-        metaTheme.setAttribute('content', target.metaColor);
-      }
-
+      if (metaTheme) metaTheme.setAttribute('content', target.metaColor);
       const themeLabel = document.getElementById('foundation-theme-label');
-      if (themeLabel) {
-        themeLabel.textContent = target.label;
-      }
-
+      if (themeLabel) themeLabel.textContent = mode === 'system' ? 'Sistem · ' + target.label : target.label;
       const themeIcon = document.getElementById('shell-theme-icon');
-      if (themeIcon) {
-        // ICONS.sun dan ICONS.moon merupakan konstanta SVG internal tepercaya
-        themeIcon.innerHTML = target.name === 'dark' ? ICONS.sun : ICONS.moon;
-      }
-
+      if (themeIcon) themeIcon.innerHTML = target.name === 'dark' ? ICONS.sun : ICONS.moon;
       return target.name;
     }
 
@@ -3499,7 +3500,8 @@
     const CURRENT_SCHEMA_VERSION = 1;
     const APP_VERSION = '1.4.21';
     const AUTOSAVE_DEBOUNCE_MS = 400;
-    const SUPPORTED_THEMES = Object.freeze(['dark', 'light']);
+    const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
+    const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
     const SUPPORTED_CURRENCIES = Object.freeze(['IDR']);
     const SUPPORTED_PAGES = Object.freeze([
       'dashboard',
@@ -3530,6 +3532,7 @@
       }),
       ui: Object.freeze({
         theme: 'dark',
+        themePalette: 'blue',
         currency: 'IDR',
         locale: 'id-ID',
         onboardingCompleted: false,
@@ -3900,6 +3903,9 @@
         if (candidate.ui.theme !== undefined && !SUPPORTED_THEMES.includes(candidate.ui.theme)) {
           errors.push(`Tema "${String(candidate.ui.theme)}" tidak didukung.`);
         }
+        if (candidate.ui.themePalette !== undefined && !SUPPORTED_THEME_PALETTES.includes(candidate.ui.themePalette)) {
+          errors.push(`Palet tema "${String(candidate.ui.themePalette)}" tidak didukung.`);
+        }
         if (candidate.ui.currency !== undefined && !_isSupportedCurrency(candidate.ui.currency)) {
           errors.push(`Kode mata uang ui.currency "${String(candidate.ui.currency)}" tidak valid.`);
         }
@@ -4096,6 +4102,7 @@
       const rawUi = _isPlainObject(rawState.ui) ? rawState.ui : {};
       const normUi = _deepMergeImmutable(defaults.ui, rawUi);
       normUi.theme = SUPPORTED_THEMES.includes(rawUi.theme) ? rawUi.theme : defaults.ui.theme;
+      normUi.themePalette = SUPPORTED_THEME_PALETTES.includes(rawUi.themePalette) ? rawUi.themePalette : defaults.ui.themePalette;
       normUi.currency = _isSupportedCurrency(rawUi.currency)
         ? rawUi.currency.trim().toUpperCase()
         : defaults.ui.currency;
@@ -4977,11 +4984,14 @@
      */
     function setAppTheme(themeName, options = {}) {
       const normalizedTheme = SUPPORTED_THEMES.includes(themeName) ? themeName : 'dark';
-      applyTheme(normalizedTheme);
+      const currentPalette = getState()?.ui?.themePalette || 'blue';
+      const normalizedPalette = SUPPORTED_THEME_PALETTES.includes(options.themePalette) ? options.themePalette : currentPalette;
+      applyTheme(normalizedTheme, normalizedPalette);
       return updateState(
         {
           ui: {
-            theme: normalizedTheme
+            theme: normalizedTheme,
+            themePalette: normalizedPalette
           }
         },
         {
@@ -11049,7 +11059,31 @@
             <div id="yufa-admin-tools"></div>
           </section>
           <section class="yufa-settings-section p-4">
-            <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Tampilan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Tema dan kenyamanan penggunaan.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3"><div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold text-yufa-primary">Tema aplikasi</p><p class="text-[11px] text-yufa-secondary">Pilih mode terang atau gelap.</p></div><button id="stage8-theme-toggle" type="button" class="yufa-dashboard-action">${renderIcon(state.ui.theme === 'dark' ? 'sun' : 'moon','w-3.5 h-3.5 inline mr-1')} ${state.ui.theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</button></div></div></details>
+            <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Tampilan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Tema dan kenyamanan penggunaan.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-theme-mode">Mode tampilan
+                  <select id="yufa-theme-mode" class="yufa-field mt-1 w-full px-3 py-2 text-sm" aria-label="Mode tampilan">
+                    <option value="system" ${state.ui.theme === 'system' ? 'selected' : ''}>Sistem (ikuti perangkat)</option>
+                    <option value="light" ${state.ui.theme === 'light' ? 'selected' : ''}>Terang</option>
+                    <option value="dark" ${state.ui.theme === 'dark' ? 'selected' : ''}>Gelap</option>
+                  </select>
+                </label>
+                <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-theme-palette">Warna aksen
+                  <select id="yufa-theme-palette" class="yufa-field mt-1 w-full px-3 py-2 text-sm" aria-label="Warna aksen">
+                    <option value="blue" ${(state.ui.themePalette || 'blue') === 'blue' ? 'selected' : ''}>Biru YUFA</option>
+                    <option value="emerald" ${state.ui.themePalette === 'emerald' ? 'selected' : ''}>Emerald</option>
+                    <option value="violet" ${state.ui.themePalette === 'violet' ? 'selected' : ''}>Violet</option>
+                    <option value="rose" ${state.ui.themePalette === 'rose' ? 'selected' : ''}>Rose</option>
+                    <option value="amber" ${state.ui.themePalette === 'amber' ? 'selected' : ''}>Amber</option>
+                  </select>
+                </label>
+              </div>
+              <div id="yufa-theme-preview" class="rounded-xl border border-yufa-border bg-yufa-elevated p-3" aria-live="polite">
+                <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-bold text-yufa-primary">Pratinjau tema</p><p class="text-[11px] text-yufa-secondary">Preferensi tersimpan otomatis.</p></div><span class="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style="background:var(--yufa-emerald)">YUFA</span></div>
+                <div class="mt-3 flex gap-2"><span class="h-2 flex-1 rounded-full" style="background:var(--yufa-emerald)"></span><span class="h-2 flex-1 rounded-full bg-yufa-border"></span><span class="h-2 flex-1 rounded-full bg-yufa-border"></span></div>
+              </div>
+              <button id="stage8-theme-toggle" type="button" class="yufa-dashboard-action w-full">${renderIcon(getActiveTheme() === 'dark' ? 'sun' : 'moon','w-3.5 h-3.5 inline mr-1')} Beralih cepat ke mode ${getActiveTheme() === 'dark' ? 'terang' : 'gelap'}</button>
+            </div></details>
           </section>
           <section class="yufa-settings-section p-4">
             <details><summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Notifikasi perangkat</strong><small class="block text-[11px] text-yufa-secondary mt-1">Izin notifikasi browser dan sistem operasi.</small></span><span class="yufa-chevron">⌄</span></summary><div class="pt-3">
@@ -11305,9 +11339,10 @@
       const signOutButton = document.getElementById('yufa-settings-signout');
       if (signOutButton) signOutButton.hidden = !window.YUFA_AUTH_SIGNED_IN;
       signOutButton?.addEventListener('click', async () => { try { await window.YufaCloudAccount?.signOut?.(); } catch (_) { showToast('Belum berhasil keluar dari akun.','error'); } });
+      document.getElementById('yufa-theme-mode')?.addEventListener('change', event => setAppTheme(event.target.value));
+      document.getElementById('yufa-theme-palette')?.addEventListener('change', event => setAppTheme(getState().ui.theme, { themePalette: event.target.value }));
       document.getElementById('stage8-theme-toggle')?.addEventListener('click', () => {
-        const currentTheme = getState().ui.theme;
-        setAppTheme(currentTheme === 'dark' ? 'light' : 'dark');
+        setAppTheme(getActiveTheme() === 'dark' ? 'light' : 'dark');
       });
       document.getElementById('stage8-run-tests')?.addEventListener('click', () => renderStage8TestReport(runStage8AutomatedTests()));
       document.getElementById('stage9-run-tests')?.addEventListener('click', () => renderStage9TestReport(runStage9AutomatedTests()));
@@ -12724,12 +12759,20 @@
 
       initializeSafely('tombol tema', () => {
         const themeToggleBtn = document.getElementById('shell-theme-toggle');
-        if (!themeToggleBtn) return;
-        themeToggleBtn.addEventListener('click', () => {
+        themeToggleBtn?.addEventListener('click', () => {
           triggerHapticFeedback('light');
-          const nextTheme = getState().ui.theme === 'dark' ? 'light' : 'dark';
-          setAppTheme(nextTheme);
+          setAppTheme(getActiveTheme() === 'dark' ? 'light' : 'dark');
         });
+        if (!window._yufaThemeMediaQueryBound && typeof window.matchMedia === 'function') {
+          const media = window.matchMedia('(prefers-color-scheme: dark)');
+          const refreshSystemTheme = () => {
+            const current = getState();
+            if (current?.ui?.theme === 'system') applyTheme('system', current.ui.themePalette);
+          };
+          if (media.addEventListener) media.addEventListener('change', refreshSystemTheme);
+          else if (media.addListener) media.addListener(refreshSystemTheme);
+          window._yufaThemeMediaQueryBound = true;
+        }
       });
 
       initializeSafely('sinkronisasi tampilan', () => {
@@ -12740,8 +12783,13 @@
           if (context.reason === 'theme-change' && latestState.ui.activePage === 'settings') {
             const themeButton = document.getElementById('stage8-theme-toggle');
             if (themeButton) {
-              const isDark = latestState.ui.theme === 'dark';
-              themeButton.innerHTML = renderIcon(isDark ? 'sun' : 'moon','w-3.5 h-3.5 inline mr-1') + (isDark ? 'Mode Terang' : 'Mode Gelap');
+              const isDark = getActiveTheme() === 'dark';
+              themeButton.innerHTML = renderIcon(isDark ? 'sun' : 'moon','w-3.5 h-3.5 inline mr-1') + 'Beralih cepat ke mode ' + (isDark ? 'terang' : 'gelap');
+            }
+            const modeSelect = document.getElementById('yufa-theme-mode');
+            const paletteSelect = document.getElementById('yufa-theme-palette');
+            if (modeSelect) modeSelect.value = latestState.ui.theme;
+            if (paletteSelect) paletteSelect.value = latestState.ui.themePalette || 'blue';
             }
             return;
           }
