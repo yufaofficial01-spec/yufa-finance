@@ -16,7 +16,7 @@ In Cloudflare Dashboard:
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
+| `AI_PROVIDER` | Legacy provider selection for transaction text parsing | Smart Finance Assistant chat and receipt scan always require Gemini |
 | `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
@@ -27,12 +27,12 @@ Legacy compatibility remains for `YUFA_AI_API_KEY` and `YUFA_AI_MODEL`. Do not c
 
 The Worker uses the currently listed stable Gemini Flash model IDs and tries the preferred model first, then these stable fallbacks:
 1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
-2. `gemini-3.6-flash`
-3. `gemini-3.5-flash`
+2. `gemini-3.7-flash`
+3. `gemini-3.6-flash`
 4. `gemini-3.5-flash-lite`
 5. `gemini-3.1-flash-lite`
 
-The Worker retries the next model for temporary 404/429/5xx responses or network failures. If all models are unavailable, text requests use the existing local financial analysis/parser fallback. Receipt scanning reports that Gemini is unavailable and does not create a transaction.
+The receipt-analysis and ordinary Smart Finance Assistant chat paths use Gemini only. For temporary model-specific 404/429/5xx responses and network/time-out failures, the Worker may try the next distinct Gemini model within a 24-second vision budget. Authentication, invalid-request, billing, and malformed-response errors are not hidden by fallback. If Gemini cannot answer, the API returns a classified error; no local or OpenAI answer is substituted for a receipt scan or ordinary chat. The separate local batch parser for explicitly structured transaction text remains unchanged. A successful receipt result is only a reviewable draft and never writes a transaction.
 
 ## Provider references
 
@@ -66,4 +66,4 @@ Each confirmed action produces a chat status card with **Lihat** and **Batalkan 
 
 ## Model compatibility note
 
-As checked against Google's current stable model catalogue on 7 December 2026, the model IDs used by this Worker are `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite`. These are listed as stable Gemini 3 models. Gemini 3.8 Flash is the current stable Flash model; Gemini 3.6 Flash and the Flash-Lite variants provide fallback options. the Gemini API documents image input for multimodal models. Free-tier eligibility and quota still depend on the Google AI Studio project/account and must be verified with a live request; a published model ID alone does not guarantee free-tier access.
+The model IDs in this Worker are checked against Google's current stable model catalogue: `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite`. Google lists these models in the current Gemini API catalogue. A model ID being listed does not guarantee quota or billing availability for a specific Google AI Studio project; the live API response remains authoritative.

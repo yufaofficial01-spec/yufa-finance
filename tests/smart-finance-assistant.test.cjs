@@ -23,6 +23,9 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /async function compressSmartReceiptImage\(file, onProgress\)/);
   assert.match(html, /role="status" aria-live="polite"/);
   assert.match(html, /_smartFinanceReceiptProgress/);
+  assert.match(html, /requestTimeoutMs = payload\?\.mode === 'receipt-scan' \? 40000 : 22000/);
+  assert.match(html, /Promise\.race\(\[response\.text\(\),timeoutPromise\]\)/);
+  assert.match(html, /result\.provider !== 'gemini'/);
   assert.match(html, /allowAutomaticRetry = payload\?\.mode !== 'receipt-scan'/);
   assert.match(html, /receiptTiming\('image_preparation'/);
   assert.match(html, /400\s*\*\s*1024/);
@@ -60,14 +63,17 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /env\.GEMINI_API_KEY/);
   assert.match(worker, /AI_PROVIDER/);
   assert.match(worker, /GEMINI_MODEL/);
-  assert.match(worker, /const candidates = \[preferred,"gemini-3\.7-flash","gemini-3\.5-flash-lite"\]/);
+  assert.ok(worker.includes('const candidates = [preferred,"gemini-3.7-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]'));
   assert.ok(worker.includes("gemini-3.8-flash"));
   assert.match(worker, /callYufaAiActionProvider/);
   assert.match(worker, /propose_finance_action/);
   assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
-  assert.match(worker, /const visionDeadline = visionPayload \? visionStartedAt \+ 32000 : Infinity/);
-  assert.match(worker, /Math\.min\(22000,remainingVisionMs\)/);
+  assert.match(worker, /const visionDeadline = visionPayload \? visionStartedAt \+ 24000 : Infinity/);
+  assert.match(worker, /Math\.min\(7000,remainingVisionMs\)/);
+  assert.match(worker, /Promise\.race\(\[upstreamResponse\.text\(\),timeoutPromise\]\)/);
+  assert.match(worker, /mode === "assistant" && !env\.GEMINI_API_KEY/);
+  assert.match(worker, /AI_PROVIDER:"gemini"/);
   assert.match(worker, /event:"yufa_ai_provider_attempt"/);
   assert.match(worker, /itemsSummary/);
   assert.match(worker, /paymentMethod/);
@@ -386,6 +392,9 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   assert.doesNotMatch(html, /id="sfa-scan-chip"/);
   assert.match(infoPanel, /Tentang Smart Finance Assistant/);
   assert.match(infoPanel, /Google Gemini/);
+  assert.match(html, /document\.body\.appendChild\(infoBackdrop\)/);
+  assert.match(html, /new MutationObserver/);
+  assert.match(html, /safe-area-inset-top/);
   assert.match(infoPanel, /PIN, kata sandi, CVV/);
   for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
     assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
@@ -733,7 +742,9 @@ test('Smart Finance Assistant request wait is bounded and timed-out requests are
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
-  assert.match(helper,/\},22000\)/);
+  assert.ok(helper.includes("requestTimeoutMs = payload?.mode === 'receipt-scan' ? 40000 : 22000"));
+  assert.ok(helper.includes("},requestTimeoutMs);"));
+  assert.ok(helper.includes("Promise.race([response.text(),timeoutPromise])"));
   assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
   assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
 });
@@ -755,4 +766,14 @@ test('Smart Finance Assistant header controls align with the top of the title bl
   const header = html.slice(start, end);
   assert.match(header, /id="sfa-info-toggle"/);
   assert.match(header, /id="sfa-collapse-toggle"/);
+});
+
+
+test('failed receipt attachment can be explicitly removed so another photo can be selected', () => {
+  assert.match(html, /id="sfa-receipt-remove"/);
+  assert.match(html, /aria-label="Hapus foto terlampir"/);
+  assert.match(html, /_smartFinanceLastReceiptFile=null;\s*_smartFinanceLastReceiptPayload=null;\s*_smartFinanceReceiptPreview='';\s*_smartFinanceError='';/);
+  assert.match(html, /sfa-receipt-remove[\s\S]*?renderSmartPastePanel\(\);/);
+  assert.match(html, /_smartFinanceLastReceiptFile \? '<div class="flex items-center gap-2 rounded-xl border/);
+  assert.match(html, /Foto tetap bisa dihapus atau diganti/);
 });

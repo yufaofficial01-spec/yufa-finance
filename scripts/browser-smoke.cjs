@@ -553,15 +553,28 @@ async function main() {
           };
 
           assistantHost?.querySelector('#sfa-info-toggle')?.click();
-          const infoDialog = assistantHost?.querySelector('[role="dialog"]');
+          const infoBackdrop = document.querySelector('#sfa-info-backdrop');
+          const infoDialog = infoBackdrop?.querySelector('[role="dialog"]');
           const infoText = infoDialog?.innerText || '';
+          const infoRect = infoDialog?.getBoundingClientRect();
+          const backdropStyle = infoBackdrop ? getComputedStyle(infoBackdrop) : null;
+          const dialogStyle = infoDialog ? getComputedStyle(infoDialog) : null;
+          const safeTop = backdropStyle ? (parseFloat(backdropStyle.paddingTop) || 0) : 0;
           const infoPanel = {
             opens: !!infoDialog,
+            portaledToBody: infoBackdrop?.parentElement === document.body,
+            dialogTop: infoRect?.top ?? null,
+            safeTop,
+            backdropTop: infoBackdrop?.getBoundingClientRect().top ?? null,
+            backdropPaddingTop: backdropStyle?.paddingTop ?? null,
+            alignItems: backdropStyle?.alignItems ?? null,
+            dialogMarginTop: dialogStyle?.marginTop ?? null,
+            topAlignedToSafeArea: !!infoRect && Math.abs(infoRect.top - safeTop) < 1,
             privacy: infoText.includes('Privasi dan data') && infoText.includes('Google Gemini'),
             capabilities: ['anggaran', 'jadwal kalender', 'tagihan', 'impian keuangan', 'utang atau piutang']
               .every(term => infoText.toLowerCase().includes(term))
           };
-          assistantHost?.querySelector('#sfa-info-close')?.click();
+          document.querySelector('#sfa-info-close')?.click();
 
           assistantHost?.querySelector('#sfa-attach-menu')?.click();
           const attachMenu = {
@@ -595,6 +608,7 @@ async function main() {
           !result.assistant?.retiredPanelsAbsent || !result.assistant?.legacyControlsAbsent ||
           !result.assistant?.privacyInMainCardAbsent || !result.assistant?.infoPanel?.opens ||
           !result.assistant?.infoPanel?.privacy || !result.assistant?.infoPanel?.capabilities ||
+          !result.assistant?.infoPanel?.portaledToBody || !result.assistant?.infoPanel?.topAlignedToSafeArea ||
           !result.assistant?.attachMenu?.camera || !result.assistant?.attachMenu?.gallery ||
           !result.assistant?.accordion || result.assistant?.placeholder !== 'Tulis pesan…')) {
         throw new Error('Smart Finance Assistant minimal UI or interactive controls failed: ' + JSON.stringify(result.assistant));

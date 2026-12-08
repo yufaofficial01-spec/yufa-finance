@@ -8716,6 +8716,7 @@
     let _smartFinanceForceChatScroll = false;
     let _smartFinanceExpanded = true;
     let _smartFinanceInfoOpen = false;
+    let _smartFinanceInfoObserver = null;
     let _smartFinanceAttachOpen = false;
 
     function normalizeSmartPasteInput(value) {
@@ -9148,13 +9149,19 @@
       }
       if (normalized === 'RATE_LIMITED') {
         const rateMessage = String(message || '').trim();
-        return rateMessage && !/^[A-Z][A-Z0-9_]+$/.test(rateMessage) ? rateMessage : 'Smart Finance Assistant sedang menerima banyak permintaan. Coba lagi sebentar.';
+        return rateMessage && !/^[A-Z][A-Z0-9_]+$/.test(rateMessage)
+          ? rateMessage
+          : 'Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.';
       }
       if (normalized === 'AI_TIMEOUT') return 'Permintaan AI terlalu lama. Pesan atau foto tetap tersedia; coba lagi.';
       if (normalized === 'AI_NETWORK_ERROR') return 'Koneksi ke Smart Finance Assistant terputus. Periksa jaringan lalu coba lagi.';
       if (normalized === 'AI_INVALID_RESPONSE') return 'Layanan AI mengirim respons yang tidak dapat dibaca. Coba lagi.';
       if (normalized === 'AI_REQUEST_IN_PROGRESS') return 'Permintaan sebelumnya masih berjalan. Tunggu sampai selesai.';
       if (normalized === 'GEMINI_NOT_CONFIGURED') return 'Konfigurasi Gemini pada server belum siap. Pengelola perlu memeriksa secret Worker.';
+      if (normalized === 'GEMINI_BILLING_REQUIRED') return 'Kredit atau pengaturan billing Google Gemini untuk proyek API perlu diperiksa oleh pengelola.';
+      if (normalized === 'AI_PROVIDER_MISMATCH') return 'Respons tidak dapat diverifikasi sebagai hasil Google Gemini. Hasil tidak digunakan.';
+      if (normalized === 'REQUEST_TOO_LARGE') return 'Foto terlalu besar untuk dikirim ke layanan analisis. Pilih atau potong foto lalu coba lagi.';
+      if (normalized === 'INVALID_IMAGE') return 'Format atau isi foto tidak didukung. Pilih JPEG, PNG, atau WebP.';
       if (normalized === 'GEMINI_AUTH_REJECTED') return 'Google menolak autentikasi atau izin Gemini pada server. Pengelola perlu memeriksa API key dan akses model.';
       if (normalized === 'GEMINI_REQUEST_REJECTED') return 'Format request Gemini ditolak. Pengelola perlu memeriksa konfigurasi model atau function calling.';
       if (normalized === 'GEMINI_MODEL_UNAVAILABLE') return 'Model Gemini yang dikonfigurasi tidak tersedia untuk proyek API.';
@@ -9201,12 +9208,22 @@
         const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
         const body = JSON.stringify(payload);
         const allowAutomaticRetry = payload?.mode !== 'receipt-scan';
+        const requestTimeoutMs = payload?.mode === 'receipt-scan' ? 40000 : 22000;
         const send = async accessToken => {
           for (let attempt = 0; attempt < 2; attempt += 1) {
             const controller = typeof AbortController === 'function' ? new AbortController() : null;
             let timeoutId = null;
             let timedOut = false;
             try {
+              const timeoutPromise = new Promise((_,reject) => {
+                timeoutId = setTimeout(() => {
+                  timedOut = true;
+                  if (controller) controller.abort();
+                  const error = new Error('Permintaan AI melewati batas waktu.');
+                  error.code = 'AI_TIMEOUT';
+                  reject(error);
+                },requestTimeoutMs);
+              });
               const response = await Promise.race([
                 fetch('/ai/assistant', {
                   method:'POST',
@@ -9219,15 +9236,7 @@
                   body,
                   ...(controller ? {signal:controller.signal} : {})
                 }),
-                new Promise((_,reject) => {
-                  timeoutId = setTimeout(() => {
-                    timedOut = true;
-                    if (controller) controller.abort();
-                    const error = new Error('Permintaan AI melewati batas waktu.');
-                    error.code = 'AI_TIMEOUT';
-                    reject(error);
-                  },22000);
-                })
+                timeoutPromise
               ]);
               if (response.status === 401) return response;
               const retryAfterMs = _smartFinanceRetryAfterMs(response.headers.get('Retry-After'));
@@ -9235,9 +9244,18 @@
               const retryHandled = response.headers.get('X-YUFA-AI-RETRY-HANDLED') === '1';
               const canRetry = allowAutomaticRetry && !retryHandled && attempt === 0 && retryableStatus &&
                 (response.status !== 429 || (retryAfterMs !== null && retryAfterMs <= 5000));
-              if (!canRetry) return response;
               const delayMs = Math.max(300 + Math.random() * 250,retryAfterMs || 0);
-              if (delayMs > 5000) return response;
+              if (!canRetry || delayMs > 5000) {
+                // Keep this deadline active through response-body consumption, not just headers.
+                const responseText = await Promise.race([response.text(),timeoutPromise]);
+                return new Response(responseText,{
+                  status:response.status,
+                  statusText:response.statusText,
+                  headers:response.headers
+                });
+              }
+              try { Promise.resolve(response.body?.cancel()).catch(()=>{}); } catch (_) {}
+              if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
               await _smartFinanceWait(delayMs);
             } catch (error) {
               const retryable = allowAutomaticRetry && !timedOut && (error?.name === 'TypeError' ||
@@ -9249,6 +9267,7 @@
                 failure.code = timedOut || error?.code === 'AI_TIMEOUT' ? 'AI_TIMEOUT' : 'AI_NETWORK_ERROR';
                 throw failure;
               }
+              if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
               await _smartFinanceWait(300 + Math.random() * 250);
             } finally {
               if (timeoutId !== null) clearTimeout(timeoutId);
@@ -9574,7 +9593,12 @@
           error.code = result.code || (response.status >= 500 ? 'AI_UNAVAILABLE' : 'AI_INVALID_RESPONSE');
           throw error;
         }
-        _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || '',action:result.action||null,actionStatus:result.action?'pending':null,actionUserId:currentUserId});
+        if (result.provider !== 'gemini') {
+          const mismatch = new Error('Respons chat tidak terverifikasi berasal dari Google Gemini.');
+          mismatch.code = 'AI_PROVIDER_MISMATCH';
+          throw mismatch;
+        }
+        _smartFinanceChat.push({role:'assistant',content:result.answer,provider:'gemini',notice:result.notice || '',action:result.action||null,actionStatus:result.action?'pending':null,actionUserId:currentUserId});
         _smartFinanceLastFailedChatMessage = '';
         _smartFinanceLastFailedChatUserId = null;
       } catch (error) {
@@ -9853,6 +9877,11 @@
           invalid.code = 'AI_INVALID_RESPONSE';
           throw invalid;
         }
+        if (response.ok && result.ok && result.provider !== 'gemini') {
+          const mismatch = new Error('Respons scan tidak terverifikasi berasal dari Google Gemini.');
+          mismatch.code = 'AI_PROVIDER_MISMATCH';
+          throw mismatch;
+        }
         if (!response.ok || !result.ok || !result.draft) {
           const error = new Error(_smartFinanceFriendlyError(result.code,result.message,'Foto struk belum dapat diproses. Periksa foto dan coba lagi.'));
           error.code = result.code || (response.status >= 500 ? 'AI_UNAVAILABLE' : 'RECEIPT_SCAN_FAILED');
@@ -9906,7 +9935,13 @@
     }
 
     function renderSmartPastePanel() {
-      const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      if (_smartFinanceInfoObserver) {
+        _smartFinanceInfoObserver.disconnect();
+        _smartFinanceInfoObserver = null;
+      }
+      document.getElementById('sfa-info-backdrop')?.remove();
+      const host=document.getElementById('stage12-smart-paste');
+      if(!host) { _smartFinanceInfoOpen=false; return; }
       const previousChatLog=host.querySelector('#sfa-chat-log');
       const previousChatScrollTop=previousChatLog?previousChatLog.scrollTop:0;
       const previousChatWasAtBottom=!previousChatLog ||
@@ -9993,7 +10028,7 @@
         '</div>' +
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
         (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
-        (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
+        (_smartFinanceLastReceiptFile ? '<div class="flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-elevated p-2"><div class="min-w-0 flex-1 flex items-center gap-2">' + (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau foto struk" class="h-16 w-16 shrink-0 rounded-lg border border-yufa-border object-contain">' : '<span class="text-xs text-yufa-secondary">Foto terlampir dan siap diproses</span>') + '<span class="text-[11px] text-yufa-secondary">Foto struk</span></div><button type="button" id="sfa-receipt-remove" aria-label="Hapus foto terlampir" title="Hapus foto" class="min-h-9 shrink-0 rounded-lg border border-yufa-border px-3 text-xs font-semibold text-yufa-primary" ' + (_smartFinanceParsing ? 'disabled' : '') + '>Hapus foto</button></div>' : '') +
         (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary" role="status" aria-live="polite">'+(_smartFinanceReceiptScanActive?escapeHTML(_smartFinanceReceiptProgress||'Membaca struk…'):'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         ((_smartFinanceError || retryControls) ? '<div class="text-[11px] text-yufa-warning" role="status">' + (_smartFinanceError ? '<p>' + escapeHTML(_smartFinanceError) + '</p>' : '') + retryControls + '</div>' : '') +
@@ -10024,6 +10059,40 @@
         ${infoPanel}
         ${expandedPanel}
       </section>`);
+      // Portal the dialog to body to escape transformed/animated mobile page ancestors.
+      const infoBackdrop=host.querySelector('#sfa-info-backdrop');
+      if(infoBackdrop) {
+        // Apply critical viewport geometry inline: this dialog must not inherit
+        // page-level transforms or depend on utility CSS being present.
+        Object.assign(infoBackdrop.style,{
+          position:'fixed',
+          inset:'0',
+          display:'flex',
+          alignItems:'flex-start',
+          justifyContent:'center',
+          boxSizing:'border-box',
+          paddingTop:'env(safe-area-inset-top, 0px)',
+          paddingBottom:'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+          zIndex:'12000'
+        });
+        document.body.appendChild(infoBackdrop);
+        const closeInfo=()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();};
+        infoBackdrop.querySelector('#sfa-info-close')?.addEventListener('click',closeInfo);
+        infoBackdrop.addEventListener('click',event=>{if(event.target===infoBackdrop)closeInfo();});
+        infoBackdrop.addEventListener('keydown',event=>{if(event.key==='Escape')closeInfo();});
+        try { infoBackdrop.querySelector('#sfa-info-close')?.focus({preventScroll:true}); } catch (_) {}
+        if(typeof MutationObserver==='function') {
+          _smartFinanceInfoObserver=new MutationObserver(()=>{
+            if(!host.isConnected) {
+              _smartFinanceInfoObserver?.disconnect();
+              _smartFinanceInfoObserver=null;
+              infoBackdrop.remove();
+              _smartFinanceInfoOpen=false;
+            }
+          });
+          _smartFinanceInfoObserver.observe(document.body,{childList:true,subtree:true});
+        }
+      }
       const nextChatLog=host.querySelector('#sfa-chat-log');
       if(nextChatLog) {
         if(forceChatScroll || previousChatWasAtBottom) {
@@ -10055,9 +10124,16 @@
       host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceLastFailedChatMessage='';_smartFinanceLastFailedChatUserId=null;_smartFinanceError='';_smartPasteInput='';renderSmartPastePanel();});
       host.querySelector('#sfa-chat-retry')?.addEventListener('click',()=>{const message=_smartFinanceLastFailedChatMessage;if(message)submitSmartFinanceChat(message,{retry:true});});
       host.querySelector('#sfa-receipt-retry')?.addEventListener('click',()=>{const file=_smartFinanceLastReceiptFile;if(file)scanSmartFinanceReceipt(file,{retry:true});});
+      host.querySelector('#sfa-receipt-remove')?.addEventListener('click',()=>{
+        if(_smartFinanceParsing)return;
+        _smartFinanceLastReceiptFile=null;
+        _smartFinanceLastReceiptPayload=null;
+        _smartFinanceReceiptPreview='';
+        _smartFinanceError='';
+        ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>{const input=host.querySelector(selector);if(input)input.value='';});
+        renderSmartPastePanel();
+      });
       host.querySelector('#sfa-info-toggle')?.addEventListener('click',()=>{_smartFinanceInfoOpen=true;_smartFinanceAttachOpen=false;renderSmartPastePanel();});
-      host.querySelector('#sfa-info-close')?.addEventListener('click',()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();});
-      host.querySelector('#sfa-info-backdrop')?.addEventListener('click',event=>{if(event.target===event.currentTarget){_smartFinanceInfoOpen=false;renderSmartPastePanel();}});
       host.querySelector('#sfa-collapse-toggle')?.addEventListener('click',()=>{_smartFinanceExpanded=!_smartFinanceExpanded;_smartFinanceInfoOpen=false;renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-action-confirm]').forEach(button=>button.addEventListener('click',()=>executeSmartFinanceProposedAction(Number(button.dataset.sfaActionConfirm))));
       host.querySelectorAll('[data-sfa-action-cancel]').forEach(button=>button.addEventListener('click',()=>{const message=_smartFinanceChat[Number(button.dataset.sfaActionCancel)];if(message&&message.actionStatus==='pending'){message.actionStatus='cancelled';renderSmartPastePanel();}}));
