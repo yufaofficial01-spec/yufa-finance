@@ -9907,7 +9907,13 @@
     }
 
     function renderSmartPastePanel() {
-      const host=document.getElementById('stage12-smart-paste'); if(!host)return;
+      if (_smartFinanceInfoObserver) {
+        _smartFinanceInfoObserver.disconnect();
+        _smartFinanceInfoObserver = null;
+      }
+      document.getElementById('sfa-info-backdrop')?.remove();
+      const host=document.getElementById('stage12-smart-paste');
+      if(!host) { _smartFinanceInfoOpen=false; return; }
       const previousChatLog=host.querySelector('#sfa-chat-log');
       const previousChatScrollTop=previousChatLog?previousChatLog.scrollTop:0;
       const previousChatWasAtBottom=!previousChatLog ||
@@ -10025,6 +10031,27 @@
         ${infoPanel}
         ${expandedPanel}
       </section>`);
+      // Portal the dialog to body to escape transformed/animated mobile page ancestors.
+      const infoBackdrop=host.querySelector('#sfa-info-backdrop');
+      if(infoBackdrop) {
+        document.body.appendChild(infoBackdrop);
+        const closeInfo=()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();};
+        infoBackdrop.querySelector('#sfa-info-close')?.addEventListener('click',closeInfo);
+        infoBackdrop.addEventListener('click',event=>{if(event.target===infoBackdrop)closeInfo();});
+        infoBackdrop.addEventListener('keydown',event=>{if(event.key==='Escape')closeInfo();});
+        try { infoBackdrop.querySelector('#sfa-info-close')?.focus({preventScroll:true}); } catch (_) {}
+        if(typeof MutationObserver==='function') {
+          _smartFinanceInfoObserver=new MutationObserver(()=>{
+            if(!host.isConnected) {
+              _smartFinanceInfoObserver?.disconnect();
+              _smartFinanceInfoObserver=null;
+              infoBackdrop.remove();
+              _smartFinanceInfoOpen=false;
+            }
+          });
+          _smartFinanceInfoObserver.observe(document.body,{childList:true,subtree:true});
+        }
+      }
       const nextChatLog=host.querySelector('#sfa-chat-log');
       if(nextChatLog) {
         if(forceChatScroll || previousChatWasAtBottom) {
@@ -10057,8 +10084,6 @@
       host.querySelector('#sfa-chat-retry')?.addEventListener('click',()=>{const message=_smartFinanceLastFailedChatMessage;if(message)submitSmartFinanceChat(message,{retry:true});});
       host.querySelector('#sfa-receipt-retry')?.addEventListener('click',()=>{const file=_smartFinanceLastReceiptFile;if(file)scanSmartFinanceReceipt(file,{retry:true});});
       host.querySelector('#sfa-info-toggle')?.addEventListener('click',()=>{_smartFinanceInfoOpen=true;_smartFinanceAttachOpen=false;renderSmartPastePanel();});
-      host.querySelector('#sfa-info-close')?.addEventListener('click',()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();});
-      host.querySelector('#sfa-info-backdrop')?.addEventListener('click',event=>{if(event.target===event.currentTarget){_smartFinanceInfoOpen=false;renderSmartPastePanel();}});
       host.querySelector('#sfa-collapse-toggle')?.addEventListener('click',()=>{_smartFinanceExpanded=!_smartFinanceExpanded;_smartFinanceInfoOpen=false;renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-action-confirm]').forEach(button=>button.addEventListener('click',()=>executeSmartFinanceProposedAction(Number(button.dataset.sfaActionConfirm))));
       host.querySelectorAll('[data-sfa-action-cancel]').forEach(button=>button.addEventListener('click',()=>{const message=_smartFinanceChat[Number(button.dataset.sfaActionCancel)];if(message&&message.actionStatus==='pending'){message.actionStatus='cancelled';renderSmartPastePanel();}}));
