@@ -172,12 +172,12 @@ test('a pristine login initializes an empty baseline only with verified database
     'local finance data must be rejected before the empty template can be applied or written');
   assert.match(authSource, /CLOUD_BASELINE_MISSING_LOCAL_DATA/);
   const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208010000_yufa_verified_signup_baseline_bootstrap.sql'), 'utf8');
-  assert.match(migration, /after insert on auth\\.users/i);
+  assert.match(migration, /after insert on auth\.users/i);
   assert.match(migration, /email_confirmed_at is not null/i);
-  assert.match(migration, /private\\.yufa_initial_baseline_authorized\\(\\)/i);
+  assert.match(migration, /private\.yufa_initial_baseline_authorized\(\)/i);
   assert.match(migration, /INITIAL_BASELINE_NOT_AUTHORIZED/);
   assert.match(migration, /INITIAL_BASELINE_MUST_BE_EMPTY/);
-  assert.match(migration, /on conflict \\(user_id\\) do nothing/i);
+  assert.match(migration, /on conflict \(user_id\) do nothing/i);
 });
 
 test('cloud document normalization aligns legacy nested onboarding flag with authoritative document flag', () => {
