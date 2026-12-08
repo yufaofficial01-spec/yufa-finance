@@ -347,6 +347,109 @@ test('Gemini text assistant uses server secret and authenticated account context
   } finally { global.fetch = originalFetch; }
 });
 
+test('Smart Finance Assistant chat does not silently use OpenAI when Gemini is not configured', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  let providerCalls=0;
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(parsed.hostname==='api.openai.com'||parsed.hostname==='generativelanguage.googleapis.com'){providerCalls+=1;throw new Error('No model provider request should occur');}
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      OPENAI_API_KEY:'legacy-test-key',AI_PROVIDER:'openai',YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,503);
+    assert.equal(payload.code,'GEMINI_NOT_CONFIGURED');
+    assert.equal(providerCalls,0);
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini receipt scan fails over to a distinct Gemini model after a model-specific 429', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  global.fetch=async (url,init={})=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      if(model==='gemini-3.8-flash')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Model quota reached.'}},{status:429,headers:{'Retry-After':'0.01'}});
+      assert.equal(model,'gemini-3.6-flash');
+      const requestBody=JSON.parse(init.body);
+      assert.ok(requestBody.contents[0].parts.some(part=>part.inlineData));
+      return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
+        type:'expense',amount:42000,date:today,merchant:'Toko Contoh',itemsSummary:'Barang',note:'Belanja',
+        paymentMethod:'Tunai',category:'Belanja & Kebutuhan',walletName:'Tunai',toWalletName:null,
+        adminFee:0,confidence:'high',clarification:null
+      })}]}}]});
+    }
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.ok,true);
+    assert.equal(payload.provider,'gemini');
+    assert.equal(payload.draft.amount,42000);
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash']);
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini receipt scan does not conceal non-retryable credential errors behind another model', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      attemptedModels.push(decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]));
+      return Response.json({error:{code:403,status:'PERMISSION_DENIED',message:'API key denied.'}},{status:403});
+    }
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,502);
+    assert.equal(payload.code,'GEMINI_AUTH_REJECTED');
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash']);
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini depleted prepaid credits use a billing error rather than a false model-rate-limit message', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(parsed.hostname==='generativelanguage.googleapis.com')return Response.json({error:{code:402,status:'PAYMENT_REQUIRED',message:'Prepaid credits exhausted.'}},{status:402});
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,503);
+    assert.equal(payload.code,'GEMINI_BILLING_REQUIRED');
+  }finally{global.fetch=originalFetch;}
+});
 test('Gemini receipt vision receives transient image data and returns a draft without persistence', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
