@@ -23,3 +23,5 @@ assert.match(auth, /3–4 kata yang tidak berkaitan/);
 assert.match(auth, /mode === 'signup'/);
 assert.match(sw, /\.\/cloud\/auth-panel\.css/);
 console.log('auth-theme-contrast-and-signup-guidance: 15 assertions passed');
+
+assert.match(css, /\.yufa-auth-panel form\s*>\s*button\s*\{[^}]*color:\s*var\(--yufa-primary-foreground/i);\nassert.match(css, /\.yufa-auth-session-primary\s*\{[^}]*color:\s*var\(--yufa-primary-foreground/i);\nassert.match(css, /\.yufa-auth-panel input:focus-visible,[\s\S]*outline:\s*3px solid var\(--yufa-ring/i);\nassert.match(css, /\.yufa-auth-panel \.yufa-auth-status\[data-state="error"\]\s*\{[^}]*color:\s*var\(--yufa-danger/i);\n
