@@ -70,7 +70,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
-  assert.match(worker, /AI_PROVIDER_TIMEOUT_MS = 15000/);
+  assert.match(worker, /AI_PROVIDER_TIMEOUT_MS = 9000/);
   assert.match(worker, /new AbortController\(\)/);
   assert.match(worker, /Retry-After/);
   assert.match(worker, /AI_MAX_BODY_CHARS/);
