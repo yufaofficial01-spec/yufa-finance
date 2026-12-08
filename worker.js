@@ -2,8 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
 import "./investment-transaction-ledger.js";
 
-const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX";
+const SUPABASE_ORIGIN = "https://vdqestrnmqsxfzluophh.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__6cOtTpP7v8T12HrXH8JQg_PjWHAsnR";
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
