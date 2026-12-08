@@ -526,7 +526,7 @@ test('Gemini Interactions normal text output is extracted from model_output cont
   } finally { global.fetch = originalFetch; }
 });
 
-test('Gemini Interactions falls back to another Free Tier Flash model after a temporary 429', async () => {
+test('Gemini Interactions retries a short 429 on the same configured model', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
   const attempted = [];
@@ -540,8 +540,8 @@ test('Gemini Interactions falls back to another Free Tier Flash model after a te
       const body = JSON.parse(init.body);
       attempted.push(body.model);
       assert.equal(body.store,false);
-      if (body.model === 'gemini-3.8-flash') return new Response(JSON.stringify({error:{message:'quota exceeded'}}),{status:429});
-      assert.equal(body.model,'gemini-3.6-flash');
+      if (body.model === 'gemini-3.8-flash' && attempted.length === 1) return new Response(JSON.stringify({error:{message:'temporary rate limit'}}),{status:429,headers:{'Retry-After':'0'}});
+      assert.equal(body.model,'gemini-3.8-flash');
       return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Silakan konfirmasi detail anggaran Anda.'}]}]});
     }
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
@@ -555,12 +555,12 @@ test('Gemini Interactions falls back to another Free Tier Flash model after a te
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.match(payload.answer,/konfirmasi detail/i);
-    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
+    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.8-flash']);
   } finally { global.fetch = originalFetch; }
 });
 
 
-test('Gemini Interactions retries a transient 504 on the next configured model', async () => {
+test('Gemini Interactions retries a transient 504 on the same configured model', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
   const attempted = [];
@@ -573,8 +573,8 @@ test('Gemini Interactions retries a transient 504 on the next configured model',
     if (parsed.pathname === '/v1beta/interactions') {
       const body = JSON.parse(init.body);
       attempted.push(body.model);
-      if (body.model === 'gemini-3.8-flash') return new Response(JSON.stringify({error:{message:'temporary upstream outage'}}),{status:504});
-      assert.equal(body.model,'gemini-3.6-flash');
+      if (body.model === 'gemini-3.8-flash' && attempted.length === 1) return new Response(JSON.stringify({error:{message:'temporary upstream outage'}}),{status:504});
+      assert.equal(body.model,'gemini-3.8-flash');
       return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban tersedia setelah fallback.'}]}]});
     }
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
@@ -587,11 +587,56 @@ test('Gemini Interactions retries a transient 504 on the next configured model',
     const payload = await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
-    assert.match(payload.answer,/fallback/);
-    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.6-flash']);
+    assert.match(payload.answer,/fallback|retry/);
+    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.8-flash']);
   } finally { global.fetch = originalFetch; }
 });
 
+
+test('Gemini retries transient network failures a bounded number of times', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  let attempts = 0;
+  global.fetch = async url => {
+    const path = new URL(typeof url === 'string' ? url : url.url).pathname;
+    if (path === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if (path === '/v1beta/interactions') {
+      attempts += 1;
+      if (attempts < 3) throw new TypeError('network connection lost');
+      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban setelah jaringan pulih.'}]}]});
+    }
+    throw new Error('Unexpected request: ' + path);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.match(payload.answer,/jaringan pulih/);
+    assert.equal(attempts,3);
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Gemini malformed provider JSON returns a bounded sanitized error', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  let attempts = 0;
+  global.fetch = async url => {
+    const path = new URL(typeof url === 'string' ? url : url.url).pathname;
+    if (path === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if (path === '/v1beta/interactions') { attempts += 1; return new Response('{invalid-json',{status:200}); }
+    throw new Error('Unexpected request: ' + path);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload = await response.json();
+    assert.equal(response.status,502);
+    assert.equal(payload.ok,false);
+    assert.equal(payload.code,'AI_UNAVAILABLE');
+    assert.equal(attempts,1);
+  } finally { global.fetch = originalFetch; }
+});
 
 test('Pages AI requests are forwarded through the secret-bearing production Worker service binding', async () => {
   const worker = await loadWorker();
