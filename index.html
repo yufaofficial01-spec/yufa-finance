@@ -9252,7 +9252,7 @@
                   headers:response.headers
                 });
               }
-              try { response.body?.cancel(); } catch (_) {}
+              try { Promise.resolve(response.body?.cancel()).catch(()=>{}); } catch (_) {}
               if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
               await _smartFinanceWait(delayMs);
             } catch (error) {
