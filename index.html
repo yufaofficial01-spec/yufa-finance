@@ -3498,6 +3498,7 @@
 
     // --- 2.1 CONSTANTS & KONFIGURASI STATE ---
     const STORAGE_KEY = 'yufa_finance_state_v1';
+    const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
     const APP_VERSION = '1.4.21';
     const AUTOSAVE_DEBOUNCE_MS = 400;
@@ -3521,6 +3522,46 @@
       'settings'
     ]);
     const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+
+    // Appearance is a device-local preference, deliberately separate from the
+    // cloud-authoritative financial snapshot and safe to read before login.
+    function loadUiPreferences() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null;
+        const raw = window.localStorage.getItem(UI_PREFERENCES_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!_isPlainObject(parsed)) return null;
+        return {
+          theme: SUPPORTED_THEMES.includes(parsed.theme) ? parsed.theme : 'dark',
+          themePalette: SUPPORTED_THEME_PALETTES.includes(parsed.themePalette) ? parsed.themePalette : 'blue'
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function persistUiPreferences(preferences) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return false;
+        const payload = {
+          version: 1,
+          theme: SUPPORTED_THEMES.includes(preferences?.theme) ? preferences.theme : 'dark',
+          themePalette: SUPPORTED_THEME_PALETTES.includes(preferences?.themePalette) ? preferences.themePalette : 'blue'
+        };
+        window.localStorage.setItem(UI_PREFERENCES_STORAGE_KEY, JSON.stringify(payload));
+        return true;
+      } catch (error) {
+        console.warn('[YUFA Finance] Preferensi tampilan tidak dapat disimpan pada perangkat ini:', error);
+        return false;
+      }
+    }
+
+    function clearUiPreferences() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.removeItem(UI_PREFERENCES_STORAGE_KEY);
+      } catch (_) {}
+    }
 
     const DEFAULT_APP_STATE = Object.freeze({
       meta: Object.freeze({
@@ -3810,6 +3851,11 @@
       fresh.meta.updatedAt = nowIso;
       fresh.meta.lastSavedAt = null;
       fresh.meta.lastOpenedAt = nowIso;
+      const localUiPreferences = loadUiPreferences();
+      if (localUiPreferences) {
+        fresh.ui.theme = localUiPreferences.theme;
+        fresh.ui.themePalette = localUiPreferences.themePalette;
+      }
       return fresh;
     }
 
@@ -4102,8 +4148,13 @@
       // 2. Normalisasi ui
       const rawUi = _isPlainObject(rawState.ui) ? rawState.ui : {};
       const normUi = _deepMergeImmutable(defaults.ui, rawUi);
-      normUi.theme = SUPPORTED_THEMES.includes(rawUi.theme) ? rawUi.theme : defaults.ui.theme;
-      normUi.themePalette = SUPPORTED_THEME_PALETTES.includes(rawUi.themePalette) ? rawUi.themePalette : defaults.ui.themePalette;
+      const localUiPreferences = loadUiPreferences();
+      normUi.theme = localUiPreferences
+        ? localUiPreferences.theme
+        : (SUPPORTED_THEMES.includes(rawUi.theme) ? rawUi.theme : defaults.ui.theme);
+      normUi.themePalette = localUiPreferences
+        ? localUiPreferences.themePalette
+        : (SUPPORTED_THEME_PALETTES.includes(rawUi.themePalette) ? rawUi.themePalette : defaults.ui.themePalette);
       normUi.currency = _isSupportedCurrency(rawUi.currency)
         ? rawUi.currency.trim().toUpperCase()
         : defaults.ui.currency;
@@ -4652,6 +4703,7 @@
         delete copy.ui.activePage;
         delete copy.ui.sidebarCollapsed;
         delete copy.ui.theme;
+        delete copy.ui.themePalette;
       }
       if (copy && copy.meta && typeof copy.meta === 'object') {
         delete copy.meta.updatedAt;
@@ -4987,6 +5039,7 @@
       const normalizedTheme = SUPPORTED_THEMES.includes(themeName) ? themeName : 'dark';
       const currentPalette = getState()?.ui?.themePalette || 'blue';
       const normalizedPalette = SUPPORTED_THEME_PALETTES.includes(options.themePalette) ? options.themePalette : currentPalette;
+      persistUiPreferences({ theme: normalizedTheme, themePalette: normalizedPalette });
       applyTheme(normalizedTheme, normalizedPalette);
       return updateState(
         {
@@ -4997,7 +5050,7 @@
         },
         {
           reason: 'theme-change',
-          immediate: Boolean(options.immediate)
+          persist: false
         }
       );
     }
@@ -5026,6 +5079,7 @@
       const prevState = getState();
       scheduleAutosave.cancel();
       clearStoredState();
+      clearUiPreferences();
 
       const freshState = createDefaultState();
       appState = freshState;

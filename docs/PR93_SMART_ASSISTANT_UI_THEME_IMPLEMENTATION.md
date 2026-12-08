@@ -21,7 +21,7 @@ This change set is deliberately limited to the two requested product outcomes:
 - Supported modes: `dark`, `light`, and `system`.
 - System mode resolves from `prefers-color-scheme` and responds to operating-system appearance changes while preserving the stored `system` preference.
 - Supported accent palettes: `blue`, `emerald`, `violet`, `rose`, and `amber`.
-- Theme mode and accent palette are stored under `appState.ui.theme` and `appState.ui.themePalette`; legacy state is normalized to the default blue palette.
+- Theme mode and accent palette are reflected in `appState.ui.theme` and `appState.ui.themePalette`, but persisted separately under `yufa_finance_ui_preferences_v1` in device-local storage. They are deliberately excluded from the cloud financial-state fingerprint and are overlaid after cloud hydration.
 - Settings exposes accessible selectors and a live preview. Theme-only changes update the open settings controls without rebuilding the settings page or collapsing its accordion.
 - Financial semantic colors (income/expense/warning/status) remain separate from the user-selectable accent palette.
 - The existing quick-toggle remains available and switches between the currently resolved light/dark modes.
