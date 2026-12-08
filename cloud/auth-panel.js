@@ -77,6 +77,25 @@
     return JSON.stringify({ format: 'yufa-finance-sync-alignment-backup', version: 1, createdAt: new Date().toISOString(), sourceOfTruth: authority, local: localDocument, cloud: cloudDocument || null, pendingOffline: pendingDocument || null }, null, 2);
   }
 
+  function mergeLocalFirstSnapshot(baseDocument, localDocument, remoteDocument, mergeDocuments) {
+    if (!localDocument || !remoteDocument) throw new TypeError('Device and cloud snapshots are required.');
+    if (syncFingerprint(localDocument) === syncFingerprint(remoteDocument)) {
+      return { document: remoteDocument, conflicts: [], winner: 'same' };
+    }
+    if (!baseDocument || typeof mergeDocuments !== 'function') {
+      const error = new Error('Perangkat belum memiliki baseline bersama untuk konflik ini. Snapshot lokal dipertahankan dan tidak ditimpa.');
+      error.code = 'SYNC_BASELINE_REQUIRED';
+      throw error;
+    }
+    const result = mergeDocuments(baseDocument, localDocument, remoteDocument);
+    if (!result || !result.document) {
+      const error = new Error('Penggabungan tiga arah gagal. Snapshot lokal dipertahankan.');
+      error.code = 'SYNC_MERGE_FAILED';
+      throw error;
+    }
+    return result;
+  }
+
   function mount(container, cloud, options) {
     options = options || {};
     const doc = options.document || (container && container.ownerDocument) || (typeof document !== 'undefined' ? document : null);
@@ -552,8 +571,12 @@
       if (!autoSyncEnabled || !sessionActive || remotePullBusy) return false;
       // Use the authenticated cloud read as the connectivity probe. navigator.onLine
       // is advisory only and unreliable in some Safari/iOS PWA states.
-      if (autoSyncBusy || autoSyncPending) {
+      if (autoSyncBusy) {
         scheduleRemotePull(900);
+        return false;
+      }
+      if (autoSyncPending) {
+        if (!autoSyncTimer) autoSyncTimer = setTimeout(runAutoSync, 100);
         return false;
       }
       remotePullBusy = true;
@@ -563,26 +586,30 @@
         if (!remote.exists || !remote.document) return false;
         const remoteRevision = Number(remote.document.revision) || 0;
         if (remoteRevision <= Number(autoSyncRevision || 0)) { setCloudConnectionState(true); return true; }
-        if (!samePayload(localPayload(), remote.document)) {
-          if (autoSyncTimer) clearTimeout(autoSyncTimer);
-          autoSyncTimer = null;
-          autoSyncPending = false;
+        const localBeforeMerge = localPayload();
+        const reconciliation = mergeLocalFirstSnapshot(
+          lastSyncedDocument, localBeforeMerge, remote.document, cloud.mergeDocuments
+        );
+        if (!samePayload(localBeforeMerge, reconciliation.document)) {
           if (typeof options.replaceLocalDocument !== 'function' ||
-              !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-realtime' })) {
-            throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan ke tampilan perangkat.'), { code: 'REMOTE_APPLY_FAILED' });
+              !options.replaceLocalDocument(reconciliation.document, { reason: 'cloud-merge-realtime' })) {
+            throw Object.assign(new Error('Hasil penggabungan lokal-cloud gagal diterapkan ke perangkat.'), { code: 'REMOTE_MERGE_APPLY_FAILED' });
           }
         }
         const applied = localPayload();
-        if (!samePayload(applied, remote.document)) {
-          throw Object.assign(new Error('Verifikasi penerapan snapshot cloud gagal.'), { code: 'REMOTE_VERIFY_FAILED' });
+        if (!samePayload(applied, reconciliation.document)) {
+          throw Object.assign(new Error('Verifikasi hasil penggabungan lokal-cloud gagal.'), { code: 'REMOTE_MERGE_VERIFY_FAILED' });
         }
         autoSyncRevision = remoteRevision;
         publishCloudSyncMetadata();
         lastSyncedDocument = remote.document;
         lastObservedSignature = syncFingerprint(applied);
-        autoSyncPending = false;
-        syncStatus.textContent = 'Data cloud terbaru berhasil diterapkan. Revisi: ' + remoteRevision + '.';
+        autoSyncPending = !samePayload(applied, remote.document);
+        syncStatus.textContent = autoSyncPending
+          ? 'Perubahan lokal dipertahankan saat menerima revisi cloud ' + remoteRevision + '. Perubahan gabungan sedang disinkronkan.'
+          : 'Data perangkat dan cloud cocok pada revisi ' + remoteRevision + '.';
         setCloudConnectionState(true);
+        if (autoSyncPending && !autoSyncTimer) autoSyncTimer = setTimeout(runAutoSync, 100);
         return true;
       } catch (error) {
         if (isConfirmedCloudNetworkFailure(error)) {
@@ -657,14 +684,28 @@
       }
       let local = localPayload();
       if (remote.exists && !samePayload(local, remote.document)) {
-        if (typeof options.replaceLocalDocument !== 'function' ||
-            !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-session-race' })) {
-          throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_REQUIRED' });
+        const baseDocument = requirements.baseDocument || lastSyncedDocument;
+        let reconciliation = null;
+        if (baseDocument) {
+          reconciliation = mergeLocalFirstSnapshot(baseDocument, local, remote.document, cloud.mergeDocuments);
+        } else if (isPristineLocalDocument(local)) {
+          reconciliation = { document: remote.document };
+        } else {
+          const error = new Error('Perangkat ini berisi data keuangan lokal yang berbeda dari cloud dan belum memiliki baseline bersama. Data lokal dipertahankan; sinkronisasi ditahan.');
+          error.code = 'SYNC_BASELINE_REQUIRED';
+          throw error;
+        }
+        if (!samePayload(local, reconciliation.document)) {
+          if (typeof options.replaceLocalDocument !== 'function' ||
+              !options.replaceLocalDocument(reconciliation.document, { reason: 'cloud-merge-session-race' })) {
+            throw Object.assign(new Error('Hasil rekonsiliasi gagal diterapkan ke perangkat.'), { code: 'CLOUD_HYDRATION_REQUIRED' });
+          }
         }
         local = localPayload();
-        if (!samePayload(local, remote.document)) {
-          throw Object.assign(new Error('Verifikasi snapshot cloud terbaru gagal sebelum sinkronisasi diaktifkan.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
+        if (!samePayload(local, reconciliation.document)) {
+          throw Object.assign(new Error('Verifikasi rekonsiliasi gagal; data lokal tidak dianggap tersinkron.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
         }
+        autoSyncPending = !samePayload(local, remote.document);
       }
       autoSyncRevision = remote.exists ? remote.document.revision : 0;
       publishCloudSyncMetadata();
@@ -707,24 +748,37 @@
           throw Object.assign(new Error('Baseline awal akun belum berhasil disimpan dan diverifikasi di cloud.'), { code: 'CLOUD_BOOTSTRAP_FAILED' });
         }
       }
-      syncStatus.textContent = 'Terhubung ke cloud. Semua perubahan dikirim langsung ke server; penyimpanan offline dinonaktifkan.';
+      if (autoSyncPending) {
+        autoSyncTimer = setTimeout(runAutoSync, 100);
+        syncStatus.textContent = 'Data lokal dipertahankan. Perubahan gabungan menunggu konfirmasi penyimpanan cloud.';
+      } else {
+        syncStatus.textContent = 'Terhubung ke cloud. Perubahan yang dikonfirmasi disinkronkan ke akun ini.';
+      }
     }
     async function reconcileAutoSyncRevisionConflict() {
-      const remote = await cloud.fetchMyData();
+      const remote = await cloud.fetchMyData(activeSession || undefined);
       if (!remote.exists || !remote.document) return false;
-      if (typeof options.replaceLocalDocument !== 'function' ||
-          !options.replaceLocalDocument(remote.document, { reason: 'cloud-authoritative-conflict' })) {
-        throw Object.assign(new Error('Snapshot cloud terbaru gagal diterapkan setelah konflik revisi.'), { code: 'CLOUD_CONFLICT_APPLY_FAILED' });
+      const localBeforeMerge = localPayload();
+      const reconciliation = mergeLocalFirstSnapshot(
+        lastSyncedDocument, localBeforeMerge, remote.document, cloud.mergeDocuments
+      );
+      if (!samePayload(localBeforeMerge, reconciliation.document)) {
+        if (typeof options.replaceLocalDocument !== 'function' ||
+            !options.replaceLocalDocument(reconciliation.document, { reason: 'cloud-merge-revision-conflict' })) {
+          throw Object.assign(new Error('Hasil penggabungan konflik gagal diterapkan; perubahan lokal tetap dipertahankan.'), { code: 'CLOUD_CONFLICT_MERGE_APPLY_FAILED' });
+        }
       }
       const applied = localPayload();
-      if (!samePayload(applied, remote.document)) throw Object.assign(new Error('Verifikasi snapshot cloud setelah konflik gagal.'), { code: 'CLOUD_CONFLICT_VERIFY_FAILED' });
+      if (!samePayload(applied, reconciliation.document)) throw Object.assign(new Error('Verifikasi penggabungan konflik gagal; snapshot lokal tidak diganti dengan cloud.'), { code: 'CLOUD_CONFLICT_MERGE_VERIFY_FAILED' });
       autoSyncRevision = Number(remote.document.revision) || 0;
       publishCloudSyncMetadata();
       lastSyncedDocument = remote.document;
       lastObservedSignature = syncFingerprint(applied);
-      autoSyncPending = false;
+      autoSyncPending = !samePayload(applied, remote.document);
       autoSyncRetryAttempt = 0;
-      syncStatus.textContent = 'Cloud menjadi acuan utama. Snapshot sesi ini diperbarui ke revisi ' + autoSyncRevision + '.';
+      syncStatus.textContent = autoSyncPending
+        ? 'Konflik revisi diselesaikan dengan perangkat lokal sebagai pemenang. Perubahan gabungan menunggu konfirmasi cloud.'
+        : 'Revisi cloud ' + autoSyncRevision + ' sudah cocok dengan perangkat.';
       return true;
     }
     async function runAutoSync() {
@@ -747,8 +801,35 @@
         if (!result.ok || result.queued) {
           if (result.conflict) {
             const reconciled = await reconcileAutoSyncRevisionConflict();
-            syncOutcome = { ok: reconciled === true, conflict: true, code: 'REVISION_CONFLICT' };
-            return reconciled;
+            if (!reconciled) {
+              syncOutcome = { ok: false, conflict: true, code: 'REVISION_CONFLICT' };
+              return false;
+            }
+            if (autoSyncPending) {
+              const mergedLocal = localPayload();
+              const retry = await cloud.saveMyData({
+                state: mergedLocal.state, reports: mergedLocal.reports,
+                onboardingComplete: mergedLocal.onboardingComplete,
+                expectedRevision: autoSyncRevision,
+                baseDocument: lastSyncedDocument
+              });
+              if (!retry.ok || retry.queued) {
+                autoSyncPending = true;
+                throw Object.assign(new Error('Perubahan lokal hasil penggabungan belum dikonfirmasi cloud; data perangkat tetap dipertahankan.'), {
+                  code: retry.code || 'REVISION_CONFLICT_RETRY_FAILED'
+                });
+              }
+              autoSyncRevision = Number(retry.revision);
+              lastSyncedDocument = {
+                state: mergedLocal.state, reports: mergedLocal.reports,
+                onboardingComplete: mergedLocal.onboardingComplete,
+                revision: autoSyncRevision, updatedAt: retry.updatedAt || null
+              };
+              lastObservedSignature = syncFingerprint(mergedLocal);
+              autoSyncPending = !samePayload(localPayload(), mergedLocal);
+            }
+            syncOutcome = { ok: !autoSyncPending, conflict: true, code: 'REVISION_CONFLICT_RECONCILED' };
+            return !autoSyncPending;
           }
           throw Object.assign(new Error('Cloud menolak penyimpanan. Perubahan perangkat dibatalkan.'), { code: result.code || 'CLOUD_SAVE_FAILED' });
         }
@@ -766,20 +847,18 @@
         syncOutcome = { ok: true };
         return true;
       } catch (error) {
-        if (lastSyncedDocument && typeof options.replaceLocalDocument === 'function') {
-          options.replaceLocalDocument(lastSyncedDocument, { reason: 'cloud-rollback' });
-          lastObservedSignature = syncFingerprint(localPayload());
-        }
-        autoSyncPending = false;
-        autoSyncRetryAttempt = 0;
+        const localAfterFailure = localPayload();
+        autoSyncPending = !!(autoSyncEnabled && sessionActive &&
+          (!lastSyncedDocument || !samePayload(localAfterFailure, lastSyncedDocument)));
+        autoSyncRetryAttempt = Math.min(10, autoSyncRetryAttempt + 1);
         publishCloudSyncMetadata();
         syncOutcome = { ok: false, code: String(error && error.code || 'CLOUD_SAVE_FAILED') };
         if (isConfirmedCloudNetworkFailure(error)) {
           setCloudConnectionState(false);
-          syncStatus.textContent = 'Penyimpanan cloud gagal karena request jaringan tidak dapat dijangkau. Perubahan yang belum dikonfirmasi dibatalkan.';
+          syncStatus.textContent = 'Cloud belum dapat dijangkau. Perubahan lokal tetap dipertahankan dan menunggu sinkronisasi ulang saat koneksi pulih.';
         } else {
           if (autoSyncEnabled && sessionActive) setCloudConnectionState(true);
-          syncStatus.textContent = 'Penyimpanan cloud ditolak atau belum terkonfirmasi. Perubahan yang belum dikonfirmasi dibatalkan; status sesi dan koneksi terakhir tetap dipertahankan.';
+          syncStatus.textContent = 'Cloud belum mengonfirmasi penyimpanan. Perubahan lokal tetap dipertahankan; sinkronisasi akan mencoba kembali.';
         }
         if (options.onError) options.onError(error);
         return false;
@@ -787,6 +866,10 @@
         autoSyncBusy = false;
         publishCloudSyncMetadata();
         dispatchAutoSyncCompletion(syncOutcome);
+        if (autoSyncEnabled && sessionActive && autoSyncPending && !autoSyncTimer) {
+          const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(autoSyncRetryAttempt, 5)));
+          autoSyncTimer = setTimeout(runAutoSync, delay);
+        }
       }
     }
     function clearAlignmentRetry() {
@@ -961,10 +1044,15 @@
               const localBaseline = localPayload();
               if (remoteBaseline.exists) {
                 if (!samePayload(localBaseline, remoteBaseline.document)) {
+                  if (!isPristineLocalDocument(localBaseline)) {
+                    throw Object.assign(new Error('Perangkat ini berisi data keuangan lokal yang berbeda dari cloud dan belum memiliki baseline sinkronisasi yang dapat diverifikasi. Data lokal tidak ditimpa otomatis.'), {
+                      code: 'SYNC_BASELINE_REQUIRED'
+                    });
+                  }
                   hydrationStage = 'cloud-restore';
                   if (typeof options.replaceLocalDocument !== 'function' ||
-                      !options.replaceLocalDocument(remoteBaseline.document, { reason: 'cloud-authoritative-login' })) {
-                    throw Object.assign(new Error('Data cloud gagal diterapkan ke perangkat baru.'), { code: 'CLOUD_HYDRATION_APPLY_FAILED' });
+                      !options.replaceLocalDocument(remoteBaseline.document, { reason: 'cloud-pristine-device-hydration' })) {
+                    throw Object.assign(new Error('Data cloud gagal diterapkan ke perangkat baru yang belum memiliki data keuangan lokal.'), { code: 'CLOUD_HYDRATION_APPLY_FAILED' });
                   }
                 }
                 hydrationStage = 'cloud-verification';
@@ -972,7 +1060,7 @@
                   throw Object.assign(new Error('Verifikasi data cloud setelah normalisasi dan pemulihan gagal.'), { code: 'CLOUD_HYDRATION_VERIFY_FAILED' });
                 }
                 hydrationStage = 'sync-activation';
-                await enableAutoSync(session, { requireExistingCloud: true });
+                await enableAutoSync(session, { requireExistingCloud: true, baseDocument: remoteBaseline.document });
                 syncStatus.textContent = 'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.';
                           cloudBaselineReady = true;
               } else {
@@ -1513,5 +1601,5 @@
       destroy() { stopDeviceSessionCheck(); stopAutoSync(''); clearAlignmentRetry(); if (typeof unsubscribe === 'function') unsubscribe(); container.replaceChildren(); }
     });
   }
-  return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup, isPristineLocalDocument });
+  return Object.freeze({ mount, syncFingerprint, buildAlignmentBackup, isPristineLocalDocument, mergeLocalFirstSnapshot });
 });
