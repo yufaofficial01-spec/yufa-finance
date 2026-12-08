@@ -603,17 +603,17 @@ test('Gemini retries transient network failures a bounded number of times', asyn
     if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]}}]);
     if (path === '/v1beta/interactions') {
       attempts += 1;
-      if (attempts < 3) throw new TypeError('network connection lost');
+      if (attempts < 2) throw new TypeError('network connection lost');
       return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban setelah jaringan pulih.'}]}]});
     }
     throw new Error('Unexpected request: ' + path);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload = await response.json();
     assert.equal(response.status,200);
     assert.match(payload.answer,/jaringan pulih/);
-    assert.equal(attempts,3);
+    assert.equal(attempts,2);
   } finally { global.fetch = originalFetch; }
 });
 
@@ -629,7 +629,7 @@ test('Gemini malformed provider JSON returns a bounded sanitized error', async (
     throw new Error('Unexpected request: ' + path);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload = await response.json();
     assert.equal(response.status,502);
     assert.equal(payload.ok,false);
@@ -670,7 +670,7 @@ test('Gemini outage returns a sanitized unavailable response instead of a succes
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -738,4 +738,41 @@ test('Pages AI service binding transparently forwards multipart bodies, auth hea
   assert.equal(forwarded.cookie,'sb-yufa-auth-session=opaque-test-cookie');
   assert.equal(forwarded.contentType,'multipart/form-data; boundary=' + boundary);
   assert.equal(forwarded.body,multipartBody);
+});
+
+test('simple greetings return immediately without calling an external AI provider', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(typeof url === 'string' ? url : url.url);
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/auth/v1/user') {
+      return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    }
+    if (parsed.pathname === '/rest/v1/yufa_user_data') {
+      return Response.json([{state:{wallets:[],transactions:[]},revision:1}]);
+    }
+    throw new Error('Greeting unexpectedly called an external provider: ' + parsed.pathname);
+  };
+  try {
+    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload = await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.ok,true);
+    assert.equal(payload.provider,'local');
+    assert.match(payload.answer,/Halo!/);
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('Gemini interactive retry budget remains bounded', () => {
+  assert.match(source,/const AI_PROVIDER_MAX_ATTEMPTS = 2;/);
+  assert.match(source,/const AI_PROVIDER_TIMEOUT_MS = 9000;/);
+  assert.match(source,/const AI_PROVIDER_MAX_RETRY_AFTER_MS = 1500;/);
+  assert.match(source,/visionPayload \? \{timeoutMs:Math.min\(22000,remainingVisionMs\),maxAttempts:1\} : \{timeoutMs:9000,maxAttempts:2\}/);
 });

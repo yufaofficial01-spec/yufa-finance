@@ -8712,6 +8712,7 @@
     let _smartFinanceError = '';
     let _smartFinanceReceiptPreview = '';
     let _smartFinanceReceiptScanActive = false;
+    let _smartFinanceReceiptProgress = '';
     let _smartFinanceForceChatScroll = false;
     let _smartFinanceExpanded = true;
     let _smartFinanceInfoOpen = false;
@@ -9193,6 +9194,7 @@
         if (!userId) throw _smartFinanceSessionExpiredError();
         const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
         const body = JSON.stringify(payload);
+        const allowAutomaticRetry = payload?.mode !== 'receipt-scan';
         const send = async accessToken => {
           for (let attempt = 0; attempt < 2; attempt += 1) {
             const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -9218,21 +9220,20 @@
                     const error = new Error('Permintaan AI melewati batas waktu.');
                     error.code = 'AI_TIMEOUT';
                     reject(error);
-                  },55000);
+                  },40000);
                 })
               ]);
               if (response.status === 401) return response;
               const retryAfterMs = _smartFinanceRetryAfterMs(response.headers.get('Retry-After'));
               const retryableStatus = [408,425,429,500,502,503,504].includes(response.status);
-              const canRetry = attempt === 0 && retryableStatus &&
+              const canRetry = allowAutomaticRetry && attempt === 0 && retryableStatus &&
                 (response.status !== 429 || (retryAfterMs !== null && retryAfterMs <= 5000));
               if (!canRetry) return response;
               const delayMs = Math.max(300 + Math.random() * 250,retryAfterMs || 0);
               if (delayMs > 5000) return response;
               await _smartFinanceWait(delayMs);
             } catch (error) {
-              const retryable = (!timedOut || !!controller) && (timedOut || error?.code === 'AI_TIMEOUT' ||
-                error?.name === 'AbortError' || error?.name === 'TypeError' ||
+              const retryable = allowAutomaticRetry && !timedOut && (error?.name === 'TypeError' ||
                 /failed to fetch|load failed|networkerror|network request failed|connection reset|offline/i.test(String(error?.message || '')));
               if (!retryable || attempt >= 1) {
                 const failure = new Error(timedOut || error?.code === 'AI_TIMEOUT'
@@ -9691,7 +9692,8 @@
       }
     }
 
-    async function compressSmartReceiptImage(file) {
+    async function compressSmartReceiptImage(file, onProgress) {
+      const reportProgress = stage => { if (typeof onProgress === 'function') onProgress(stage); };
       const filename = String(file?.name || '');
       const extension = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
       const extensionTypes = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif'};
@@ -9712,6 +9714,7 @@
       let isBitmap = false;
       let objectUrl = null;
       try {
+        reportProgress('decoding');
         if (typeof createImageBitmap === 'function') {
           try { image = await createImageBitmap(file,{imageOrientation:'from-image'}); isBitmap = true; } catch (_) {}
         }
@@ -9737,6 +9740,7 @@
             sourceHeight > 20000 || sourceWidth * sourceHeight > 150000000) {
           throw new Error('Dimensi foto tidak aman untuk diproses. Pilih foto dengan ukuran lebih kecil.');
         }
+        reportProgress('compressing');
         const maximumDimension = 2000;
         const minimumDimension = Math.min(1200,Math.max(sourceWidth,sourceHeight));
         let dimensionLimit = Math.min(maximumDimension,Math.max(sourceWidth,sourceHeight));
@@ -9778,6 +9782,7 @@
         if (!selectedBlob || selectedBlob.size > maximumBytes) {
           throw new Error('Foto struk masih terlalu besar setelah optimasi. Pilih foto yang lebih kecil atau potong bagian di luar struk.');
         }
+        reportProgress('encoding');
         const dataUrl = await new Promise((resolve,reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
@@ -9805,21 +9810,35 @@
       _smartFinanceAttachOpen = false;
       _smartFinanceParsing = true;
       _smartFinanceReceiptScanActive = true;
+      _smartFinanceReceiptProgress = 'Memeriksa sesi akun…';
       _smartFinanceError = '';
       if (!retry) _smartFinanceReceiptPreview = '';
       renderSmartPastePanel();
       let receiptSucceeded = false;
+      const receiptTimingStart = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+      const receiptTiming = (stage,startedAt) => { try { console.info('[YUFA receipt timing]',{stage,durationMs:Math.max(0,Math.round((typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now())-startedAt))}); } catch (_) {} };
       try {
         const session = await _smartFinanceGetAuthenticatedSession();
         const userId = session.user?.id || null;
         _smartPasteDraftUserId = userId;
+        receiptTiming('authentication',receiptTimingStart);
+        const compressionStartedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+        _smartFinanceReceiptProgress = retry && _smartFinanceLastReceiptPayload ? 'Menyiapkan ulang permintaan…' : 'Membaca foto…';
+        renderSmartPastePanel();
         const compressed = retry && _smartFinanceLastReceiptPayload
           ? _smartFinanceLastReceiptPayload
-          : await compressSmartReceiptImage(sourceFile);
+          : await compressSmartReceiptImage(sourceFile,stage => {
+              _smartFinanceReceiptProgress = stage === 'decoding' ? 'Membaca foto…' : stage === 'compressing' ? 'Mengoptimalkan foto…' : 'Menyiapkan foto…';
+              renderSmartPastePanel();
+            });
+        receiptTiming('image_preparation',compressionStartedAt);
         _smartFinanceLastReceiptPayload = compressed;
         _smartFinanceReceiptPreview = 'data:' + compressed.mimeType + ';base64,' + compressed.data;
+        _smartFinanceReceiptProgress = 'Mengirim dan menganalisis struk…';
         renderSmartPastePanel();
+        const providerStartedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
         const response = await _fetchSmartFinanceAssistant({mode:"receipt-scan",image:{mimeType:compressed.mimeType,data:compressed.data}},session);
+        receiptTiming('worker_and_vision_request',providerStartedAt);
         const result = await response.json().catch(() => null);
         await _assertSmartFinanceSessionUnchanged(userId);
         if (!result || typeof result !== 'object') {
@@ -9864,6 +9883,7 @@
         if (receiptSucceeded) _smartFinanceReceiptPreview = '';
         _smartFinanceParsing=false;
         _smartFinanceReceiptScanActive=false;
+        _smartFinanceReceiptProgress='';
         renderSmartPastePanel();
       }
     }
@@ -9967,7 +9987,7 @@
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
         (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
         (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
-        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary">'+(_smartFinanceReceiptScanActive?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary" role="status" aria-live="polite">'+(_smartFinanceReceiptScanActive?escapeHTML(_smartFinanceReceiptProgress||'Membaca struk…'):'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         ((_smartFinanceError || retryControls) ? '<div class="text-[11px] text-yufa-warning" role="status">' + (_smartFinanceError ? '<p>' + escapeHTML(_smartFinanceError) + '</p>' : '') + retryControls + '</div>' : '') +
         '<div class="relative flex min-w-0 items-end gap-2 rounded-2xl border border-yufa-border bg-yufa-surface p-2 shadow-sm">' +
@@ -9985,9 +10005,9 @@
       const expandedPanel = _smartFinanceExpanded
         ? '<div class="pt-3 space-y-3"><div id="stage12-results" class="space-y-2">' + rows + '</div>' + draftPanel + chatSection + '</div>'
         : '';
-      const infoPanel = _smartFinanceInfoOpen ? `<div id="sfa-info-backdrop" class="fixed inset-0 z-[12000] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="sfa-info-title" class="w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-yufa-border bg-yufa-elevated p-4 shadow-2xl"><div class="flex items-center justify-between gap-3"><h3 id="sfa-info-title" class="text-sm font-bold">Tentang Smart Finance Assistant</h3><button type="button" id="sfa-info-close" aria-label="Tutup informasi" class="w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary">×</button></div><div class="mt-3 space-y-4 text-xs leading-relaxed text-yufa-secondary"><p>Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.</p><div><p class="mb-2 font-bold text-yufa-primary">Yang bisa dilakukan</p><ul class="space-y-2"><li><strong class="text-yufa-primary">Konsultasi dan evaluasi keuangan</strong> — “Cek kondisi keuanganku.”</li><li><strong class="text-yufa-primary">Catat transaksi dari teks</strong> — “Catat makan siang Rp35.000 hari ini.”</li><li><strong class="text-yufa-primary">Scan foto struk</strong> — pilih kamera atau galeri; hasilnya masuk ke Draft Transaksi untuk diperiksa.</li><li><strong class="text-yufa-primary">Tambah atau perbarui anggaran</strong> — “Tambah anggaran makan Rp800.000 bulan ini.”</li><li><strong class="text-yufa-primary">Buat jadwal kalender</strong> — “Buat jadwal bayar listrik besok pukul 19.00.”</li><li><strong class="text-yufa-primary">Tambah tagihan</strong> — “Tambah tagihan internet Rp250.000 setiap tanggal 10.”</li><li><strong class="text-yufa-primary">Buat impian keuangan</strong> — “Buat impian laptop target Rp8.000.000.”</li><li><strong class="text-yufa-primary">Catat utang atau piutang</strong> — “Catat utang Andi Rp150.000 jatuh tempo 20 Desember.”</li></ul></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="font-bold text-yufa-primary">Privasi dan data</p><p class="mt-1">Foto struk dan konteks keuangan yang relevan dikirim melalui server YUFA ke Google Gemini untuk diproses. YUFA tidak menyimpan foto ke akun, localStorage, atau Cloud. Google menyatakan konten Gemini Free Tier dapat digunakan untuk peningkatan produk. Jangan kirim PIN, kata sandi, CVV, atau nomor rekening lengkap.</p></div></div></section></div>` : '';
+      const infoPanel = _smartFinanceInfoOpen ? `<div id="sfa-info-backdrop" class="fixed inset-0 z-[12000] flex items-end justify-center bg-black/50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="sfa-info-title" class="w-full max-w-lg max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto rounded-2xl border border-yufa-border bg-yufa-elevated p-4 shadow-2xl"><div class="flex items-center justify-between gap-3"><h3 id="sfa-info-title" class="text-sm font-bold">Tentang Smart Finance Assistant</h3><button type="button" id="sfa-info-close" aria-label="Tutup informasi" class="w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary">×</button></div><div class="mt-3 space-y-4 text-xs leading-relaxed text-yufa-secondary"><p>Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.</p><div><p class="mb-2 font-bold text-yufa-primary">Yang bisa dilakukan</p><ul class="space-y-2"><li><strong class="text-yufa-primary">Konsultasi dan evaluasi keuangan</strong> — “Cek kondisi keuanganku.”</li><li><strong class="text-yufa-primary">Catat transaksi dari teks</strong> — “Catat makan siang Rp35.000 hari ini.”</li><li><strong class="text-yufa-primary">Scan foto struk</strong> — pilih kamera atau galeri; hasilnya masuk ke Draft Transaksi untuk diperiksa.</li><li><strong class="text-yufa-primary">Tambah atau perbarui anggaran</strong> — “Tambah anggaran makan Rp800.000 bulan ini.”</li><li><strong class="text-yufa-primary">Buat jadwal kalender</strong> — “Buat jadwal bayar listrik besok pukul 19.00.”</li><li><strong class="text-yufa-primary">Tambah tagihan</strong> — “Tambah tagihan internet Rp250.000 setiap tanggal 10.”</li><li><strong class="text-yufa-primary">Buat impian keuangan</strong> — “Buat impian laptop target Rp8.000.000.”</li><li><strong class="text-yufa-primary">Catat utang atau piutang</strong> — “Catat utang Andi Rp150.000 jatuh tempo 20 Desember.”</li></ul></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="font-bold text-yufa-primary">Privasi dan data</p><p class="mt-1">Foto struk dan konteks keuangan yang relevan dikirim melalui server YUFA ke Google Gemini untuk diproses. YUFA tidak menyimpan foto ke akun, localStorage, atau Cloud. Google menyatakan konten Gemini Free Tier dapat digunakan untuk peningkatan produk. Jangan kirim PIN, kata sandi, CVV, atau nomor rekening lengkap.</p></div></div></section></div>` : '';
       setSanitizedHTML(host, `<section class="yufa-dashboard-card p-4 space-y-3">
-        <header class="flex items-center justify-between gap-3">
+        <header class="flex items-start justify-between gap-3">
           <div class="min-w-0"><h3 class="text-sm font-bold">Smart Finance Assistant</h3><p class="mt-1 text-xs text-yufa-secondary">Asisten keuangan dalam satu percakapan.</p></div>
           <div class="flex shrink-0 items-center gap-1.5">
             <button type="button" id="sfa-info-toggle" aria-label="Informasi Smart Finance Assistant" aria-expanded="${_smartFinanceInfoOpen ? 'true' : 'false'}" class="w-9 h-9 rounded-full border border-yufa-border text-sm font-semibold text-yufa-secondary flex items-center justify-center">i</button>

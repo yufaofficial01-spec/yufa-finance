@@ -20,6 +20,11 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /sfa-gallery-file/);
   assert.match(html, /capture="environment"/);
   assert.match(html, /compressSmartReceiptImage/);
+  assert.match(html, /async function compressSmartReceiptImage\(file, onProgress\)/);
+  assert.match(html, /role="status" aria-live="polite"/);
+  assert.match(html, /_smartFinanceReceiptProgress/);
+  assert.match(html, /allowAutomaticRetry = payload\?\.mode !== 'receipt-scan'/);
+  assert.match(html, /receiptTiming\('image_preparation'/);
   assert.match(html, /400\s*\*\s*1024/);
   assert.match(html, /mode:"receipt-scan"/);
   assert.match(html, /receiptDetailsNote/);
@@ -55,15 +60,15 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /env\.GEMINI_API_KEY/);
   assert.match(worker, /AI_PROVIDER/);
   assert.match(worker, /GEMINI_MODEL/);
+  assert.match(worker, /const candidates = \[preferred,"gemini-3\.7-flash","gemini-3\.5-flash-lite"\]/);
   assert.ok(worker.includes("gemini-3.8-flash"));
-  assert.ok(worker.includes("gemini-3.6-flash"));
-  assert.ok(worker.includes("gemini-3.5-flash"));
-  assert.ok(worker.includes("gemini-3.5-flash-lite"));
-  assert.ok(worker.includes("gemini-3.1-flash-lite"));
   assert.match(worker, /callYufaAiActionProvider/);
   assert.match(worker, /propose_finance_action/);
   assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
+  assert.match(worker, /const visionDeadline = visionPayload \? visionStartedAt \+ 32000 : Infinity/);
+  assert.match(worker, /Math\.min\(22000,remainingVisionMs\)/);
+  assert.match(worker, /event:"yufa_ai_provider_attempt"/);
   assert.match(worker, /itemsSummary/);
   assert.match(worker, /paymentMethod/);
   assert.match(worker, /dueDate:\{type:"string"\}/);
@@ -73,7 +78,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
-  assert.match(worker, /AI_PROVIDER_TIMEOUT_MS = 15000/);
+  assert.match(worker, /AI_PROVIDER_TIMEOUT_MS = 9000/);
   assert.match(worker, /new AbortController\(\)/);
   assert.match(worker, /Retry-After/);
   assert.match(worker, /AI_MAX_BODY_CHARS/);
@@ -385,7 +390,7 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   }
   assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*true/);
   assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*false/);
-  assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
+  assert.match(html, /_smartFinanceReceiptProgress\|\|'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
 
@@ -653,7 +658,7 @@ test('Smart Finance Assistant blocks duplicate in-flight submissions at the requ
 });
 
 test('receipt preprocessing preserves aspect ratio and alpha while adapting quality and dimensions', async () => {
-  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const start = html.indexOf('async function compressSmartReceiptImage(file, onProgress)');
   const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start,end);
@@ -695,7 +700,7 @@ test('receipt preprocessing preserves aspect ratio and alpha while adapting qual
 });
 
 test('unsupported HEIC decoding gives a safe format fallback and releases the object URL', async () => {
-  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const start = html.indexOf('async function compressSmartReceiptImage(file, onProgress)');
   const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
   const source = html.slice(start,end);
   let revoked = false;
@@ -719,4 +724,33 @@ test('failed Smart Finance inputs remain available through explicit manual retry
   assert.match(html,/scanSmartFinanceReceipt\(file,\{retry:true\}\)/);
   assert.match(html,/_smartFinanceLastReceiptPayload = compressed/);
   assert.match(html,/_smartFinanceLastFailedChatMessage = message/);
+});
+
+test('Smart Finance Assistant request wait is bounded and timed-out requests are not retried automatically', () => {
+  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const end = html.indexOf('function _smartFinanceActionLabel(', start);
+  assert.ok(start >= 0 && end > start);
+  const helper = html.slice(start, end);
+  assert.match(helper,/\},40000\)/);
+  assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
+  assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
+});
+
+test('Smart Finance Assistant information sheet respects iOS top and bottom safe areas', () => {
+  const start = html.indexOf('const infoPanel = _smartFinanceInfoOpen');
+  const end = html.indexOf('setSanitizedHTML(host',start);
+  assert.ok(start >= 0 && end > start);
+  const panel = html.slice(start,end);
+  assert.match(panel,/pt-\[max\(0\.75rem,env\(safe-area-inset-top\)\)\]/);
+  assert.match(panel,/pb-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(panel,/max-h-\[calc\(100dvh-env\(safe-area-inset-top\)-env\(safe-area-inset-bottom\)-1\.5rem\)\]/);
+  assert.match(panel,/id="sfa-info-close"/);
+});
+test('Smart Finance Assistant header controls align with the top of the title block', () => {
+  const start = html.indexOf('<header class="flex items-start justify-between gap-3">');
+  const end = html.indexOf('</header>', start);
+  assert.ok(start >= 0 && end > start);
+  const header = html.slice(start, end);
+  assert.match(header, /id="sfa-info-toggle"/);
+  assert.match(header, /id="sfa-collapse-toggle"/);
 });

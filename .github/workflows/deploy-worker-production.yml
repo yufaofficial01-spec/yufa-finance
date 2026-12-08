@@ -1,9 +1,16 @@
 name: Deploy YUFA Finance Worker production
 
 on:
-  push:
-    branches: [main]
+  # The gated deployment in test.yml is the only automatic production path.
+  # Keep this separate workflow manual-only to prevent a second, ungated Worker
+  # deployment racing the verified release.
   workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: 'Confirm this emergency Worker deployment is intentional.'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +21,7 @@ concurrency:
 
 jobs:
   deploy-worker:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production_deploy == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

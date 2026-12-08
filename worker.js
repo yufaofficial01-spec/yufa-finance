@@ -837,6 +837,14 @@ async function handleYufaAiRequest(request, env) {
     const userContent = JSON.stringify({text:question,today:context.asOf,availableWalletNames:context.wallets.map(wallet=>wallet.name),categories:context.categories || []});
     return callYufaAiProvider(env,[{role:"system",content:system},{role:"user",content:userContent}],true,fallback);
   }
+  if (mode === "assistant" && /^(halo|hai|hi|hello|assalamu'?alaikum|assalamualaikum|selamat pagi|selamat siang|selamat sore|selamat malam)[!.?\s]*$/i.test(question)) {
+    return secureJson({
+      ok:true,
+      provider:"local",
+      answer:"Halo! Saya siap membantu. Kamu bisa bertanya tentang saldo, pemasukan, pengeluaran, anggaran, investasi, atau riwayat transaksi."
+    },{headers:{"Cache-Control":"no-store"}});
+  }
+
   const actionContext = buildSmartFinanceActionContext(authenticated.state,context);
   const actionResult = await callYufaAiActionProvider(env,{
     question,
@@ -870,9 +878,9 @@ function selectYufaAiProvider(env) {
   return null;
 }
 
-const AI_PROVIDER_MAX_ATTEMPTS = 3;
-const AI_PROVIDER_TIMEOUT_MS = 15000;
-const AI_PROVIDER_MAX_RETRY_AFTER_MS = 10000;
+const AI_PROVIDER_MAX_ATTEMPTS = 2;
+const AI_PROVIDER_TIMEOUT_MS = 9000;
+const AI_PROVIDER_MAX_RETRY_AFTER_MS = 1500;
 const AI_PROVIDER_RETRYABLE_STATUSES = new Set([408,425,429,500,502,503,504]);
 
 function parseAiRetryAfterMs(value) {
@@ -957,13 +965,21 @@ function aiProviderFailureResponse(result,message) {
 async function callGeminiProvider(env,messages,structured,visionPayload) {
   if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
   const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
-  const candidates = [preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  const candidates = [preferred,"gemini-3.7-flash","gemini-3.5-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload
     ? [{text:visionPayload.prompt + "\n\nKonteks akun: " + JSON.stringify({today:visionPayload.today,categories:visionPayload.categories,wallets:visionPayload.wallets})},{inlineData:{mimeType:visionPayload.image.mimeType,data:visionPayload.image.data}}]
     : [{text:String(messages[messages.length-1]?.content || "")}];
   const systemInstruction = visionPayload ? undefined : String(messages[0]?.content || "");
   const textPrompt = visionPayload ? "" : messages.slice(1).map(item=>item.role + ": " + item.content).join("\n");
+  const visionStartedAt = Date.now();
+  const visionDeadline = visionPayload ? visionStartedAt + 32000 : Infinity;
   for (const model of candidates) {
+    const remainingVisionMs = visionPayload ? visionDeadline - Date.now() : Infinity;
+    if (visionPayload && remainingVisionMs <= 0) {
+      console.warn(JSON.stringify({event:"yufa_ai_provider_budget_exhausted",mode:"receipt-scan",elapsedMs:Date.now()-visionStartedAt}));
+      return {ok:false,status:504,errorCode:"AI_TIMEOUT"};
+    }
+    const providerAttemptStartedAt = Date.now();
     const attempt = await fetchAiProviderWithRetry(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
       {
@@ -974,8 +990,21 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
           contents:[{role:"user",parts:visionPayload ? userParts : [{text:textPrompt}]}],
           generationConfig:{temperature:0.2,maxOutputTokens:structured ? 700 : 1100,...(structured ? {responseMimeType:"application/json"} : {})}
         })
-      }
+      },
+      visionPayload ? {timeoutMs:Math.min(22000,remainingVisionMs),maxAttempts:1} : {timeoutMs:9000,maxAttempts:2}
     );
+    if (visionPayload) {
+      console.log(JSON.stringify({
+        event:"yufa_ai_provider_attempt",
+        mode:"receipt-scan",
+        provider:"gemini",
+        model,
+        elapsedMs:Date.now()-providerAttemptStartedAt,
+        totalElapsedMs:Date.now()-visionStartedAt,
+        status:attempt.status || (attempt.ok ? 200 : 503),
+        ok:attempt.ok === true
+      }));
+    }
     if (!attempt.ok) {
       if (attempt.status === 404) continue;
       return {ok:false,status:attempt.status || 503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
