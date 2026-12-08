@@ -522,32 +522,140 @@ test('Gemini function calling asks for clarification when an action wallet is no
   }finally{global.fetch=originalFetch;}
 });
 
-test('Gemini provider failure is bounded and never presented as a successful local chat response', async () => {
+test('Gemini assistant fails over to an independent Gemini model after a transient 503', async () => {
   const worker=await loadWorker();
   const originalFetch=global.fetch;
-  let attempts=0;
+  const originalLog=console.log;
+  const attemptedModels=[];
+  const capturedLogs=[];
+  global.fetch=async (url,init={})=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      if(model==='gemini-3.8-flash'){
+        return Response.json({error:{code:503,status:'UNAVAILABLE',message:'The model is temporarily overloaded.'}},{status:503,headers:{'Retry-After':'0.1'}});
+      }
+      if(model==='gemini-3.6-flash'){
+        return Response.json({
+          responseId:'gemini-response-test-123',
+          modelVersion:'gemini-3.6-flash',
+          usageMetadata:{promptTokenCount:12,candidatesTokenCount:6,totalTokenCount:18,thoughtsTokenCount:0},
+          candidates:[{content:{parts:[{text:'Halo! Ada yang bisa saya bantu?'}]}}]
+        });
+      }
+    }
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  console.log=(...args)=>capturedLogs.push(args.join(' '));
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Kalimat uji yang tidak boleh masuk log.'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.ok,true);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/Halo/);
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash']);
+    const events=capturedLogs.map(line=>JSON.parse(line)).filter(item=>item.event==='yufa_ai_provider_attempt');
+    assert.equal(events.length,2);
+    assert.equal(events[0].status,503);
+    assert.equal(events[0].providerErrorCode,'UNAVAILABLE');
+    assert.equal(events[1].modelVersion,'gemini-3.6-flash');
+    assert.equal(events[1].responseId,'gemini-response-test-123');
+    assert.equal(events[1].usageMetadata.totalTokenCount,18);
+    assert.ok(events.every(item=>typeof item.timestampUtc==='string'&&Date.parse(item.timestampUtc)>0));
+    assert.doesNotMatch(capturedLogs.join(' '),/Kalimat uji yang tidak boleh masuk log|server-only-test-key/);
+  }finally{
+    global.fetch=originalFetch;
+    console.log=originalLog;
+  }
+});
+
+test('Gemini provider outage exhausts only bounded distinct Gemini models and reports its true status', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
   global.fetch=async url=>{
-    const path=new URL(typeof url==='string'?url:url.url).pathname;
-    if(path==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if(path==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
-    if(path==='/v1beta/models/gemini-3.8-flash:generateContent'){attempts++;return new Response('upstream unavailable',{status:503});}
-    throw new Error('Unexpected request: '+path);
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      return Response.json({error:{code:503,status:'UNAVAILABLE',message:'The model is temporarily overloaded.'}},{status:503});
+    }
+    throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
     const payload=await response.json();
     assert.equal(response.status,503);
     assert.equal(payload.ok,false);
-    assert.equal(payload.code,'AI_UNAVAILABLE');
+    assert.equal(payload.code,'GEMINI_OVERLOADED');
+    assert.equal(payload.providerStatus,503);
+    assert.equal(payload.providerCode,'UNAVAILABLE');
+    assert.equal(response.headers.get('X-YUFA-AI-RETRY-HANDLED'),'1');
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite']);
     assert.notEqual(payload.provider,'local');
-    assert.equal(attempts,1);
   }finally{global.fetch=originalFetch;}
 });
 
-test('Gemini assistant uses a short bounded provider attempt to avoid prolonged loading',()=>{
-  assert.match(source,/timeoutMs:14000,maxAttempts:1/);
-  assert.match(source,/event:"yufa_ai_provider_attempt"/);
-  assert.match(source,/api:"generateContent"/);
+test('Gemini authentication failures are surfaced distinctly and are not retried against other models', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      return Response.json({error:{code:403,status:'PERMISSION_DENIED',message:'The API key has insufficient permissions.'}},{status:403});
+    }
+    throw new Error('Unexpected request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,502);
+    assert.equal(payload.code,'GEMINI_AUTH_REJECTED');
+    assert.equal(payload.providerStatus,403);
+    assert.equal(payload.providerCode,'PERMISSION_DENIED');
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash']);
+    assert.doesNotMatch(JSON.stringify(payload),/insufficient permissions|server-only-test-key/);
+  }finally{global.fetch=originalFetch;}
+});
+
+
+test('Gemini server retry completion is not retried again by the browser',()=>{
+  assert.ok(source.includes('"X-YUFA-AI-RETRY-HANDLED":"1"'));
+  const frontend=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.ok(frontend.includes("response.headers.get('X-YUFA-AI-RETRY-HANDLED') === '1'"));
+  assert.ok(frontend.includes('!retryHandled'));
+});
+
+test('Gemini assistant uses a bounded multi-model provider budget and records sanitized diagnostics',()=>{
+  assert.ok(source.includes('const models=[preferred,"gemini-3.6-flash","gemini-3.5-flash-lite"]'));
+  assert.ok(source.includes('const providerDeadline=providerStartedAt+16000'));
+  assert.ok(source.includes('{timeoutMs:Math.min(9000,remainingProviderMs),maxAttempts:1}'));
+  assert.ok(source.includes('event:"yufa_ai_provider_attempt"'));
+  assert.ok(source.includes('timestampUtc:new Date().toISOString()'));
+  assert.ok(source.includes('providerErrorCode'));
+  assert.ok(source.includes('providerMessage'));
+  assert.ok(source.includes('responseId'));
+  assert.ok(source.includes('usageMetadata'));
 });
 
 test('Pages AI requests are forwarded through the secret-bearing production Worker service binding', async () => {
@@ -589,8 +697,10 @@ test('Gemini outage returns a sanitized unavailable response instead of a succes
     const payload = await response.json();
     assert.equal(response.status,503);
     assert.equal(payload.ok,false);
-    assert.equal(payload.code,'AI_UNAVAILABLE');
-    assert.match(payload.message,/Gemini belum dapat merespons/i);
+    assert.equal(payload.code,'GEMINI_OVERLOADED');
+    assert.equal(payload.providerStatus,503);
+    assert.equal(response.headers.get('X-YUFA-AI-RETRY-HANDLED'),'1');
+    assert.match(payload.message,/beban tinggi/i);
     assert.notEqual(payload.provider,'local');
     assert.doesNotMatch(JSON.stringify(payload),/INTERNAL_ERROR|AUTH_REQUIRED|server-only-test-key/);
   } finally { global.fetch = originalFetch; }
