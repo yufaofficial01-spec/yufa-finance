@@ -720,3 +720,24 @@ test('failed Smart Finance inputs remain available through explicit manual retry
   assert.match(html,/_smartFinanceLastReceiptPayload = compressed/);
   assert.match(html,/_smartFinanceLastFailedChatMessage = message/);
 });
+
+test('Smart Finance Assistant request wait is bounded and timed-out requests are not retried automatically', () => {
+  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const end = html.indexOf('function _smartFinanceActionLabel(', start);
+  assert.ok(start >= 0 && end > start);
+  const helper = html.slice(start, end);
+  assert.match(helper,/\},40000\)/);
+  assert.match(helper,/const retryable = !timedOut/);
+  assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
+});
+
+test('Smart Finance Assistant information sheet respects iOS top and bottom safe areas', () => {
+  const start = html.indexOf('const infoPanel = _smartFinanceInfoOpen');
+  const end = html.indexOf('setSanitizedHTML(host',start);
+  assert.ok(start >= 0 && end > start);
+  const panel = html.slice(start,end);
+  assert.match(panel,/pt-\[max\(0\.75rem,env\(safe-area-inset-top\)\)\]/);
+  assert.match(panel,/pb-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(panel,/max-h-\[calc\(100dvh-env\(safe-area-inset-top\)-env\(safe-area-inset-bottom\)-1\.5rem\)\]/);
+  assert.match(panel,/id="sfa-info-close"/);
+});
