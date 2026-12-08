@@ -66,6 +66,26 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
 
+  // Verified signup must not depend on ephemeral browser state surviving an email-confirmation round trip.
+  assert.doesNotMatch(panelSource, /allowEmptyCloudBootstrap/);
+  assert.match(panelSource, /if \(!isPristineLocalDocument\(localBaseline\)\)/);
+  assert.match(panelSource, /cloud\.fetchMyData\(session\)/);
+  assert.match(panelSource, /await enableAutoSync\(session\)/);
+  const baselineMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208010000_yufa_verified_signup_baseline_bootstrap.sql'), 'utf8');
+  assert.match(baselineMigration, /after insert on auth\.users/i);
+  assert.match(baselineMigration, /on conflict \(user_id\) do nothing/i);
+  assert.match(baselineMigration, /email_confirmed_at is not null/i);
+  assert.match(baselineMigration, /private\.yufa_initial_baseline_authorized\(\)/i);
+  assert.match(baselineMigration, /private\.yufa_consume_initial_baseline_authorization\(\)/i);
+  assert.match(baselineMigration, /'INITIAL_BASELINE_NOT_AUTHORIZED'/);
+  assert.match(baselineMigration, /'INITIAL_BASELINE_MUST_BE_EMPTY'/);
+  assert.match(baselineMigration, /p_reports is distinct from '[]'::jsonb/i);
+  for (const collection of ['wallets','transactions','budgets','bills','debts','dreams','customCategories']) {
+    assert.match(baselineMigration, new RegExp("p_state -> '" + collection + "' is distinct from '\\[\\]'::jsonb", 'i'));
+  }
+  assert.match(baselineMigration, /p_expected_revision = 0/i);
+  assert.match(baselineMigration, /revision = d\.revision \+ 1/i);
+
   let readAttempts = 0;
   let refreshAttempts = 0;
   const refreshClient = {
