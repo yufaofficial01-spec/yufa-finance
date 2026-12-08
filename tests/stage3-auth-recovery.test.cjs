@@ -79,7 +79,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(baselineMigration, /private\.yufa_consume_initial_baseline_authorization\(\)/i);
   assert.match(baselineMigration, /'INITIAL_BASELINE_NOT_AUTHORIZED'/);
   assert.match(baselineMigration, /'INITIAL_BASELINE_MUST_BE_EMPTY'/);
-  assert.match(baselineMigration, /p_reports is distinct from '\\[\\]'::jsonb/i);
+  assert.match(baselineMigration, /p_reports is distinct from '\[\]'::jsonb/i);
   for (const collection of ['wallets','transactions','budgets','bills','debts','dreams','customCategories']) {
     assert.match(baselineMigration, new RegExp("p_state -> '" + collection + "' is distinct from '\\[\\]'::jsonb", 'i'));
   }
