@@ -162,11 +162,22 @@ test('bottom tab navigation soft-refreshes and resets document plus nested app s
   assert.ok(html.includes("updateState({ ui: { activePage: target } }, { reason: 'navigation' });\n      scrollAllAppContainersToTop();"));
 });
 
-test('a normal login never seeds an empty cloud row on a pristine device', () => {
-  assert.match(authSource, /let allowEmptyCloudBootstrap = false/);
-  assert.match(authSource, /if \(!allowEmptyCloudBootstrap\)[\s\S]*?CLOUD_BASELINE_MISSING_ON_LOGIN/);
-  assert.match(authSource, /mode === 'signup'[\s\S]*?allowEmptyCloudBootstrap = true[\s\S]*?cloud\.signUp/);
-  assert.match(authSource, /allowEmptyCloudBootstrap = false;[\s\S]*?cloudBaselineReady = true/);
+test('a pristine login initializes an empty baseline only with verified database entitlement', () => {
+  assert.doesNotMatch(authSource, /allowEmptyCloudBootstrap/,
+    'the browser must not rely on a signup-only flag that is lost during email confirmation');
+  const pristineGuard = authSource.indexOf('if (!isPristineLocalDocument(localBaseline))');
+  const emptyTemplate = authSource.indexOf('const emptyDocument = options.getEmptyDocument()', pristineGuard);
+  const activate = authSource.indexOf('await enableAutoSync(session)', emptyTemplate);
+  assert.ok(pristineGuard >= 0 && emptyTemplate > pristineGuard && activate > emptyTemplate,
+    'local finance data must be rejected before the empty template can be applied or written');
+  assert.match(authSource, /CLOUD_BASELINE_MISSING_LOCAL_DATA/);
+  const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208010000_yufa_verified_signup_baseline_bootstrap.sql'), 'utf8');
+  assert.match(migration, /after insert on auth\\.users/i);
+  assert.match(migration, /email_confirmed_at is not null/i);
+  assert.match(migration, /private\\.yufa_initial_baseline_authorized\\(\\)/i);
+  assert.match(migration, /INITIAL_BASELINE_NOT_AUTHORIZED/);
+  assert.match(migration, /INITIAL_BASELINE_MUST_BE_EMPTY/);
+  assert.match(migration, /on conflict \\(user_id\\) do nothing/i);
 });
 
 test('cloud document normalization aligns legacy nested onboarding flag with authoritative document flag', () => {
