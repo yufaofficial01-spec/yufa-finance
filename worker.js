@@ -940,7 +940,8 @@ function aiProviderFailureResponse(result,message) {
   const status = upstreamStatus === 429 ? 429 : upstreamStatus === 408 ? 504 :
     upstreamStatus >= 500 ? 503 : 502;
   const headers = {"Cache-Control":"no-store"};
-  const retryAfterMs = Number(result && result.retryAfterMs);
+  const rawRetryAfterMs = result && result.retryAfterMs;
+  const retryAfterMs = rawRetryAfterMs === null || rawRetryAfterMs === undefined ? NaN : Number(rawRetryAfterMs);
   if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) {
     headers["Retry-After"] = String(Math.max(1,Math.ceil(retryAfterMs / 1000)));
   }
@@ -954,6 +955,7 @@ function aiProviderFailureResponse(result,message) {
 }
 
 async function callGeminiProvider(env,messages,structured,visionPayload) {
+  if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
   const preferred = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/^models\//,"");
   const candidates = [preferred,"gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const userParts = visionPayload

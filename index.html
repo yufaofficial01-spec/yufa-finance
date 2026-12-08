@@ -9231,9 +9231,9 @@
               if (delayMs > 5000) return response;
               await _smartFinanceWait(delayMs);
             } catch (error) {
-              const retryable = timedOut || error?.code === 'AI_TIMEOUT' ||
+              const retryable = (!timedOut || !!controller) && (timedOut || error?.code === 'AI_TIMEOUT' ||
                 error?.name === 'AbortError' || error?.name === 'TypeError' ||
-                /failed to fetch|load failed|networkerror|network request failed|connection reset|offline/i.test(String(error?.message || ''));
+                /failed to fetch|load failed|networkerror|network request failed|connection reset|offline/i.test(String(error?.message || '')));
               if (!retryable || attempt >= 1) {
                 const failure = new Error(timedOut || error?.code === 'AI_TIMEOUT'
                   ? 'Permintaan AI terlalu lama. Pesan atau foto tetap tersedia; coba lagi.'
