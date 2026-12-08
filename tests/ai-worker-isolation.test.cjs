@@ -418,224 +418,126 @@ test('Gemini receipt scan keeps an unreadable date empty for explicit user revie
   } finally { global.fetch = originalFetch; }
 });
 
-test('Gemini function calling returns a validated agenda proposal and does not write account data', async () => {
+test('Gemini general conversation answers greetings and simple arithmetic through the model', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
-  const calls = [];
-  global.fetch = async (url, init = {}) => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    calls.push(parsed.pathname);
-    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{
-        wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],
-        transactions:[],customCategories:[]
-      }}]);
-    }
-    if (parsed.pathname === '/v1beta/interactions') {
-      const body = JSON.parse(init.body);
-      assert.equal(body.model,'gemini-3.8-flash');
-      assert.equal(body.store,false);
-      const actionTool=body.tools.find(tool=>tool.name==='propose_finance_action');
-      assert.ok(actionTool);
-      assert.equal(actionTool.parameters.properties.dueDate.type,'string');
-      return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
-        action:'create_agenda',title:'Rapat proyek',date:'2026-12-08',time:'14:00',note:'Diskusi progres'
-      }}]});
-    }
-    throw new Error('Unexpected outbound request: ' + parsed.pathname);
-  };
+  const questions = [
+    {question:'Apa kabar?',answer:'Saya baik, terima kasih sudah bertanya!'},
+    {question:'Sepuluh tambah sembilan berapa?',answer:'10 + 9 = 19.'}
+  ];
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tambahkan jadwal besok jam 14.00 untuk rapat proyek'}),{
-      GEMINI_API_KEY:'server-only-test-key',
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
+    for (const item of questions) {
+      const calls = [];
+      global.fetch = async (url, init = {}) => {
+        const parsed = new URL(typeof url === 'string' ? url : url.url);
+        calls.push(parsed.pathname);
+        if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+        if (parsed.pathname === '/rest/v1/yufa_user_data') {
+          return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
+        }
+        if (parsed.pathname === '/v1beta/models/gemini-3.8-flash:generateContent') {
+          const body=JSON.parse(init.body);
+          assert.ok(body.systemInstruction.parts[0].text.includes('percakapan umum'));
+          assert.ok(body.tools[0].functionDeclarations.some(tool=>tool.name==='propose_finance_action'));
+          assert.equal(body.contents.at(-1).role,'user');
+          assert.ok(body.contents.at(-1).parts[0].text.includes(item.question));
+          return Response.json({candidates:[{content:{parts:[{text:item.answer}]}}]});
+        }
+        throw new Error('Unexpected outbound request: '+parsed.pathname);
+      };
+      const response=await worker.fetch(request({mode:'assistant',question:item.question}),{
+        GEMINI_API_KEY:'server-only-test-key',
+        YUFA_AI_RATE_LIMITER:limiter()
+      });
+      const payload=await response.json();
+      assert.equal(response.status,200);
+      assert.equal(payload.ok,true);
+      assert.equal(payload.provider,'gemini');
+      assert.equal(payload.answer,item.answer);
+      assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
+    }
+  } finally { global.fetch=originalFetch; }
+});
+
+test('Gemini function calling returns a validated agenda proposal and does not write account data', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const calls=[];
+  global.fetch=async (url,init={})=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    calls.push(parsed.pathname);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[],customCategories:[]}}]);
+    if(parsed.pathname==='/v1beta/models/gemini-3.8-flash:generateContent'){
+      const body=JSON.parse(init.body);
+      assert.ok(body.tools[0].functionDeclarations.some(tool=>tool.parameters.properties.dueDate.type==='string'));
+      return Response.json({candidates:[{content:{parts:[{functionCall:{name:'propose_finance_action',args:{
+        action:'create_agenda',title:'Rapat proyek',date:'2026-12-09',time:'14:00',note:'Diskusi progres'
+      }}}]}}]});
+    }
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Tambahkan jadwal besok jam 14.00 untuk rapat proyek'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload=await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.equal(payload.action.kind,'create_agenda');
-    assert.equal(payload.action.payload.date,'2026-12-08');
+    assert.equal(payload.action.payload.date,'2026-12-09');
     assert.equal(payload.action.payload.time,'14:00');
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
-  } finally { global.fetch = originalFetch; }
+    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/models/gemini-3.8-flash:generateContent']);
+  }finally{global.fetch=originalFetch;}
 });
 
 test('Gemini function calling asks for clarification when an action wallet is not in the authenticated account', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  const calls = [];
-  global.fetch = async (url, init = {}) => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    calls.push(parsed.pathname);
-    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{
-        wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],
-        transactions:[],customCategories:[]
-      }}]);
-    }
-    if (parsed.pathname === '/v1beta/interactions') {
-      return Response.json({steps:[{type:'function_call',name:'propose_finance_action',arguments:{
-        action:'create_bill',title:'WiFi',amount:250000,category:'Tagihan & Langganan',
-        walletName:'BCA Utama',frequency:'monthly',startDate:'2026-12-20',nextDueDate:'2026-12-20'
-      }}]});
-    }
-    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  global.fetch=async (url,init={})=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[],customCategories:[]}}]);
+    if(parsed.pathname==='/v1beta/models/gemini-3.8-flash:generateContent')return Response.json({candidates:[{content:{parts:[{functionCall:{name:'propose_finance_action',args:{
+      action:'create_bill',title:'WiFi',amount:250000,category:'Tagihan & Langganan',walletName:'BCA Utama',
+      frequency:'monthly',startDate:'2026-12-20',nextDueDate:'2026-12-20'
+    }}}]}}]});
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tambahkan tagihan WiFi 250 ribu'}),{
-      GEMINI_API_KEY:'server-only-test-key',
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Tambahkan tagihan WiFi 250 ribu'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload=await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.equal(payload.action,undefined);
     assert.match(payload.answer,/dompet yang tersedia/i);
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/v1beta/interactions']);
-  } finally { global.fetch = originalFetch; }
+  }finally{global.fetch=originalFetch;}
 });
 
-
-test('Gemini Interactions normal text output is extracted from model_output content parts', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  global.fetch = async (url, init = {}) => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
-    }
-    if (parsed.pathname === '/v1beta/interactions') {
-      return Response.json({steps:[
-        {type:'thought',signature:'opaque'},
-        {type:'model_output',content:[{type:'text',text:'Keuangan Anda tercatat stabil.'}]}
-      ]});
-    }
-    throw new Error('Unexpected outbound request: ' + parsed.pathname);
+test('Gemini provider failure is bounded and never presented as a successful local chat response', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  let attempts=0;
+  global.fetch=async url=>{
+    const path=new URL(typeof url==='string'?url:url.url).pathname;
+    if(path==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(path==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(path==='/v1beta/models/gemini-3.8-flash:generateContent'){attempts++;return new Response('upstream unavailable',{status:503});}
+    throw new Error('Unexpected request: '+path);
   };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Bagaimana kondisi keuangan saya?'}),{
-      GEMINI_API_KEY:'server-only-test-key',
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
-    assert.equal(response.status,200);
-    assert.equal(payload.provider,'gemini');
-    assert.equal(payload.answer,'Keuangan Anda tercatat stabil.');
-  } finally { global.fetch = originalFetch; }
-});
-
-test('Gemini Interactions retries a short 429 on the same configured model', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  const attempted = [];
-  global.fetch = async (url, init = {}) => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
-    }
-    if (parsed.pathname === '/v1beta/interactions') {
-      const body = JSON.parse(init.body);
-      attempted.push(body.model);
-      assert.equal(body.store,false);
-      if (body.model === 'gemini-3.8-flash' && attempted.length === 1) return new Response(JSON.stringify({error:{message:'temporary rate limit'}}),{status:429,headers:{'Retry-After':'0'}});
-      assert.equal(body.model,'gemini-3.8-flash');
-      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Silakan konfirmasi detail anggaran Anda.'}]}]});
-    }
-    throw new Error('Unexpected outbound request: ' + parsed.pathname);
-  };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tolong tambahkan anggaran makan Rp300.000 bulan ini'}),{
-      GEMINI_API_KEY:'server-only-test-key',
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
-    assert.equal(response.status,200);
-    assert.equal(payload.provider,'gemini');
-    assert.match(payload.answer,/konfirmasi detail/i);
-    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.8-flash']);
-  } finally { global.fetch = originalFetch; }
-});
-
-
-test('Gemini Interactions retries a transient 504 on the same configured model', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  const attempted = [];
-  global.fetch = async (url, init = {}) => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    if (parsed.pathname === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[]}}]);
-    }
-    if (parsed.pathname === '/v1beta/interactions') {
-      const body = JSON.parse(init.body);
-      attempted.push(body.model);
-      if (body.model === 'gemini-3.8-flash' && attempted.length === 1) return new Response(JSON.stringify({error:{message:'temporary upstream outage'}}),{status:504});
-      assert.equal(body.model,'gemini-3.8-flash');
-      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban tersedia setelah fallback.'}]}]});
-    }
-    throw new Error('Unexpected outbound request: ' + parsed.pathname);
-  };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Apa ringkasan keuangan saya?'}),{
-      GEMINI_API_KEY:'server-only-test-key',
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
-    assert.equal(response.status,200);
-    assert.equal(payload.provider,'gemini');
-    assert.match(payload.answer,/fallback|retry/);
-    assert.deepEqual(attempted,['gemini-3.8-flash','gemini-3.8-flash']);
-  } finally { global.fetch = originalFetch; }
-});
-
-
-test('Gemini retries transient network failures a bounded number of times', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  let attempts = 0;
-  global.fetch = async url => {
-    const path = new URL(typeof url === 'string' ? url : url.url).pathname;
-    if (path === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]}}]);
-    if (path === '/v1beta/interactions') {
-      attempts += 1;
-      if (attempts < 2) throw new TypeError('network connection lost');
-      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Jawaban setelah jaringan pulih.'}]}]});
-    }
-    throw new Error('Unexpected request: ' + path);
-  };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
-    const payload = await response.json();
-    assert.equal(response.status,200);
-    assert.match(payload.answer,/jaringan pulih/);
-    assert.equal(attempts,2);
-  } finally { global.fetch = originalFetch; }
-});
-
-test('Gemini malformed provider JSON returns a bounded sanitized error', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  let attempts = 0;
-  global.fetch = async url => {
-    const path = new URL(typeof url === 'string' ? url : url.url).pathname;
-    if (path === '/auth/v1/user') return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    if (path === '/rest/v1/yufa_user_data') return Response.json([{state:{wallets:[],transactions:[]} }]);
-    if (path === '/v1beta/interactions') { attempts += 1; return new Response('{invalid-json',{status:200}); }
-    throw new Error('Unexpected request: ' + path);
-  };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
-    const payload = await response.json();
-    assert.equal(response.status,502);
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload=await response.json();
+    assert.equal(response.status,503);
     assert.equal(payload.ok,false);
     assert.equal(payload.code,'AI_UNAVAILABLE');
+    assert.notEqual(payload.provider,'local');
     assert.equal(attempts,1);
-  } finally { global.fetch = originalFetch; }
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini assistant uses a short bounded provider attempt to avoid prolonged loading',()=>{
+  assert.match(source,/timeoutMs:7500,maxAttempts:1/);
+  assert.match(source,/event:"yufa_ai_provider_attempt"/);
+  assert.match(source,/api:"generateContent"/);
 });
 
 test('Pages AI requests are forwarded through the secret-bearing production Worker service binding', async () => {
@@ -740,34 +642,23 @@ test('Pages AI service binding transparently forwards multipart bodies, auth hea
   assert.equal(forwarded.body,multipartBody);
 });
 
-test('simple greetings return immediately without calling an external AI provider', async () => {
-  const worker = await loadWorker();
-  const originalFetch = global.fetch;
-  const calls = [];
-  global.fetch = async url => {
-    const parsed = new URL(typeof url === 'string' ? url : url.url);
-    calls.push(parsed.pathname);
-    if (parsed.pathname === '/auth/v1/user') {
-      return Response.json({id:'11111111-2222-4333-8444-555555555555'});
-    }
-    if (parsed.pathname === '/rest/v1/yufa_user_data') {
-      return Response.json([{state:{wallets:[],transactions:[]},revision:1}]);
-    }
-    throw new Error('Greeting unexpectedly called an external provider: ' + parsed.pathname);
+test('simple greetings are answered by Gemini instead of a local canned response', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  global.fetch=async (url,init={})=>{
+    const path=new URL(typeof url==='string'?url:url.url).pathname;
+    if(path==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(path==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(path==='/v1beta/models/gemini-3.8-flash:generateContent')return Response.json({candidates:[{content:{parts:[{text:'Halo! Senang bertemu denganmu. Ada yang ingin kamu ceritakan?'}]}}]});
+    throw new Error('Unexpected outbound request: '+path);
   };
-  try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Halo'}),{
-      YUFA_AI_RATE_LIMITER:limiter()
-    });
-    const payload = await response.json();
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const payload=await response.json();
     assert.equal(response.status,200);
-    assert.equal(payload.ok,true);
-    assert.equal(payload.provider,'local');
-    assert.match(payload.answer,/Halo!/);
-    assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data']);
-  } finally {
-    global.fetch = originalFetch;
-  }
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/Senang bertemu/);
+  }finally{global.fetch=originalFetch;}
 });
 
 test('Gemini interactive retry budget remains bounded', () => {
