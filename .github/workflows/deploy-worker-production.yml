@@ -30,7 +30,12 @@ jobs:
           node-version: 22
 
       - name: Build Worker static assets
-        run: bash scripts/build-pages.sh
+        run: |
+          set -euo pipefail
+          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
+          test -s wrangler.worker.jsonc
+          test -s dist-worker/index.html
 
       - name: Verify Cloudflare deployment credential exists
         env:
@@ -46,4 +51,4 @@ jobs:
       - name: Deploy production Worker from main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 deploy --config wrangler.toml
+        run: npx --yes wrangler@4 deploy --config wrangler.worker.jsonc
