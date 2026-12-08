@@ -31,8 +31,10 @@ test('custom accent palettes retain semantic financial status colors', () => {
   for (const palette of ['blue', 'emerald', 'violet', 'rose', 'amber']) {
     assert.match(html, new RegExp('data-accent="' + palette + '"'));
   }
-  assert.match(html, /--yufa-danger: #f43f5e/);
-  assert.match(html, /--yufa-warning: #f59e0b/);
+  assert.match(html, /--yufa-danger: #fb7185/);
+  assert.match(html, /--yufa-warning: #fbbf24/);
+  assert.match(html, /--yufa-danger: #be123c/);
+  assert.match(html, /--yufa-warning: #92400e/);
 });
 
 test('settings expose accessible mode and palette controls with a live preview', () => {

@@ -47,6 +47,27 @@
               border: 'rgb(var(--yufa-border-rgb) / <alpha-value>)',
               emerald: 'rgb(var(--yufa-emerald-rgb) / <alpha-value>)',
               'emerald-soft': 'var(--yufa-emerald-soft)',
+              'primary-action': 'rgb(var(--yufa-emerald-rgb) / <alpha-value>)',
+              'primary-foreground': 'rgb(var(--yufa-primary-foreground-rgb) / <alpha-value>)',
+              background: 'rgb(var(--yufa-bg-rgb) / <alpha-value>)',
+              foreground: 'rgb(var(--yufa-text-primary-rgb) / <alpha-value>)',
+              'surface-elevated': 'rgb(var(--yufa-elevated-rgb) / <alpha-value>)',
+              card: 'rgb(var(--yufa-surface-rgb) / <alpha-value>)',
+              'card-foreground': 'rgb(var(--yufa-text-primary-rgb) / <alpha-value>)',
+              muted: 'rgb(var(--yufa-elevated-rgb) / <alpha-value>)',
+              'muted-foreground': 'rgb(var(--yufa-text-secondary-rgb) / <alpha-value>)',
+              input: 'rgb(var(--yufa-input-rgb) / <alpha-value>)',
+              ring: 'rgb(var(--yufa-emerald-rgb) / <alpha-value>)',
+              'secondary-surface': 'rgb(var(--yufa-elevated-rgb) / <alpha-value>)',
+              'secondary-foreground': 'rgb(var(--yufa-text-primary-rgb) / <alpha-value>)',
+              accent: 'var(--yufa-emerald-soft)',
+              'accent-foreground': 'rgb(var(--yufa-text-primary-rgb) / <alpha-value>)',
+              success: 'rgb(var(--yufa-success-rgb) / <alpha-value>)',
+              'success-foreground': 'rgb(var(--yufa-success-foreground-rgb) / <alpha-value>)',
+              'warning-foreground': 'rgb(var(--yufa-warning-foreground-rgb) / <alpha-value>)',
+              'danger-foreground': 'rgb(var(--yufa-danger-foreground-rgb) / <alpha-value>)',
+              destructive: 'rgb(var(--yufa-danger-rgb) / <alpha-value>)',
+              'destructive-foreground': 'rgb(var(--yufa-danger-foreground-rgb) / <alpha-value>)',
               primary: 'rgb(var(--yufa-text-primary-rgb) / <alpha-value>)',
               secondary: 'rgb(var(--yufa-text-secondary-rgb) / <alpha-value>)',
               danger: 'rgb(var(--yufa-danger-rgb) / <alpha-value>)',
@@ -101,102 +122,86 @@
     :root,
     [data-theme="dark"] {
       color-scheme: dark;
-
-      /* CSS Variables Utama (Tahap 1 — Dipertahankan) */
-      --yufa-bg: #071426;
-      --yufa-surface: #0d1d33;
-      --yufa-elevated: #142946;
-      --yufa-border: #234467;
-      --yufa-emerald: #4f8cff;
-      --yufa-emerald-soft: rgba(79, 140, 255, 0.17);
-      --yufa-text-primary: #f8fafc;
-      --yufa-text-secondary: #a9bdd8;
-
-      /* Kanal RGB untuk Dukungan Modifier Opacity Tailwind Valid */
-      --yufa-bg-rgb: 7 20 38;
-      --yufa-surface-rgb: 13 29 51;
-      --yufa-elevated-rgb: 20 41 70;
-      --yufa-border-rgb: 35 68 103;
-      --yufa-emerald-rgb: 79 140 255;
-      --yufa-text-primary-rgb: 248 250 252;
-      --yufa-text-secondary-rgb: 169 189 216;
-
-      /* Warna Semantik Finansial */
-      --yufa-danger: #f43f5e;
-      --yufa-danger-rgb: 244 63 94;
-      --yufa-danger-soft: rgba(244, 63, 94, 0.14);
-      --yufa-warning: #f59e0b;
-      --yufa-warning-rgb: 245 158 11;
-      --yufa-warning-soft: rgba(245, 158, 11, 0.14);
-      --yufa-info: #3b82f6;
-      --yufa-info-rgb: 59 130 246;
-      --yufa-info-soft: rgba(59, 130, 246, 0.14);
-
-      /* Token RGBA Permukaan & Interaksi */
-      --yufa-header-bg: rgba(7, 20, 38, 0.88);
-      --yufa-nav-bg: rgba(13, 29, 51, 0.94);
-      --yufa-emerald-hover: #3b82f6;
-      --yufa-danger-hover: #e11d48;
-      --yufa-focus-ring: rgba(79, 140, 255, 0.42);
-
-      /* Kedalaman Halus */
-      --yufa-shadow-card: 0 8px 24px rgba(0, 8, 24, 0.28);
-      --yufa-shadow-nav: 0 -5px 24px rgba(0, 8, 24, 0.38);
+      --yufa-bg: #071426; --yufa-surface: #0d1d33; --yufa-elevated: #142946; --yufa-border: #64748b;
+      --yufa-emerald: #4f8cff; --yufa-emerald-soft: rgba(79, 140, 255, 0.17);
+      --yufa-text-primary: #f8fafc; --yufa-text-secondary: #a9bdd8;
+      --yufa-bg-rgb: 7 20 38; --yufa-surface-rgb: 13 29 51; --yufa-elevated-rgb: 20 41 70;
+      --yufa-border-rgb: 100 116 139; --yufa-emerald-rgb: 79 140 255;
+      --yufa-text-primary-rgb: 248 250 252; --yufa-text-secondary-rgb: 169 189 216;
+      --yufa-primary-foreground: #071426; --yufa-primary-foreground-rgb: 7 20 38;
+      --yufa-input: #64748b; --yufa-input-rgb: 100 116 139;
+      --yufa-success: #4ade80; --yufa-success-rgb: 74 222 128;
+      --yufa-success-foreground: #071426; --yufa-success-foreground-rgb: 7 20 38;
+      --yufa-danger: #fb7185; --yufa-danger-rgb: 251 113 133; --yufa-danger-soft: rgba(251, 113, 133, 0.14);
+      --yufa-danger-foreground: #071426; --yufa-danger-foreground-rgb: 7 20 38;
+      --yufa-warning: #fbbf24; --yufa-warning-rgb: 251 191 36; --yufa-warning-soft: rgba(251, 191, 36, 0.14);
+      --yufa-warning-foreground: #071426; --yufa-warning-foreground-rgb: 7 20 38;
+      --yufa-info: #60a5fa; --yufa-info-rgb: 96 165 250; --yufa-info-soft: rgba(96, 165, 250, 0.14);
+      --yufa-header-bg: rgba(7, 20, 38, 0.88); --yufa-nav-bg: rgba(13, 29, 51, 0.94);
+      --yufa-emerald-hover: #60a5fa; --yufa-danger-hover: #fda4af; --yufa-focus-ring: #4f8cff;
+      --yufa-ring: var(--yufa-emerald); --yufa-secondary: var(--yufa-elevated);
+      --yufa-secondary-foreground: var(--yufa-text-primary); --yufa-accent: var(--yufa-emerald-soft);
+      --yufa-accent-foreground: var(--yufa-text-primary);
+      --yufa-background-glow-primary: rgba(79, 140, 255, 0.13);
+      --yufa-background-glow-secondary: rgba(79, 140, 255, 0.09);
+      --yufa-background-glow-tertiary: rgba(79, 140, 255, 0.035);
+      --yufa-shadow-card: 0 8px 24px rgba(0, 8, 24, 0.28); --yufa-shadow-nav: 0 -5px 24px rgba(0, 8, 24, 0.38);
       --yufa-overlay: rgba(3, 12, 27, 0.76);
+      --yufa-primary: var(--yufa-emerald); --yufa-background: var(--yufa-bg); --yufa-foreground: var(--yufa-text-primary);
+      --yufa-surface-elevated: var(--yufa-elevated); --yufa-card: var(--yufa-surface);
+      --yufa-muted: var(--yufa-elevated); --yufa-muted-foreground: var(--yufa-text-secondary);
+      --yufa-destructive: var(--yufa-danger); --yufa-destructive-foreground: var(--yufa-danger-foreground);
+      --yufa-interactive-hover: var(--yufa-emerald-hover); --yufa-interactive-active: var(--yufa-emerald);
+      --yufa-interactive-disabled-opacity: 0.48; --yufa-ring-rgb: var(--yufa-emerald-rgb);
     }
 
     [data-theme="light"] {
       color-scheme: light;
-
-      /* CSS Variables Utama (Tahap 1 — Dipertahankan) */
-      --yufa-bg: #eff6ff;
-      --yufa-surface: #ffffff;
-      --yufa-elevated: #e8f2ff;
-      --yufa-border: #d3e4fa;
-      --yufa-emerald: #2563eb;
-      --yufa-emerald-soft: rgba(37, 99, 235, 0.11);
-      --yufa-text-primary: #0f172a;
-      --yufa-text-secondary: #526985;
-
-      /* Kanal RGB untuk Dukungan Modifier Opacity Tailwind Valid */
-      --yufa-bg-rgb: 239 246 255;
-      --yufa-surface-rgb: 255 255 255;
-      --yufa-elevated-rgb: 232 242 255;
-      --yufa-border-rgb: 211 228 250;
-      --yufa-emerald-rgb: 37 99 235;
-      --yufa-text-primary-rgb: 15 23 42;
-      --yufa-text-secondary-rgb: 82 105 133;
-
-      /* Warna Semantik Finansial */
-      --yufa-danger: #e11d48;
-      --yufa-danger-rgb: 225 29 72;
-      --yufa-danger-soft: rgba(225, 29, 72, 0.1);
-      --yufa-warning: #d97706;
-      --yufa-warning-rgb: 217 119 6;
-      --yufa-warning-soft: rgba(217 119 6, 0.12);
-      --yufa-info: #2563eb;
-      --yufa-info-rgb: 37 99 235;
-      --yufa-info-soft: rgba(37, 99, 235, 0.1);
-
-      /* Token RGBA Permukaan & Interaksi */
-      --yufa-header-bg: rgba(239, 246, 255, 0.88);
-      --yufa-nav-bg: rgba(255, 255, 255, 0.92);
-      --yufa-emerald-hover: #1d4ed8;
-      --yufa-danger-hover: #be123c;
-      --yufa-focus-ring: rgba(37, 99, 235, 0.28);
-
-      /* Kedalaman Halus */
-      --yufa-shadow-card: 0 6px 18px rgba(37, 99, 235, 0.07);
-      --yufa-shadow-nav: 0 -5px 20px rgba(37, 99, 235, 0.08);
+      --yufa-bg: #eff6ff; --yufa-surface: #ffffff; --yufa-elevated: #e8f2ff; --yufa-border: #7b93b2;
+      --yufa-emerald: #1d4ed8; --yufa-emerald-soft: rgba(29, 78, 216, 0.11);
+      --yufa-text-primary: #0f172a; --yufa-text-secondary: #526985;
+      --yufa-bg-rgb: 239 246 255; --yufa-surface-rgb: 255 255 255; --yufa-elevated-rgb: 232 242 255;
+      --yufa-border-rgb: 123 147 178; --yufa-emerald-rgb: 29 78 216;
+      --yufa-text-primary-rgb: 15 23 42; --yufa-text-secondary-rgb: 82 105 133;
+      --yufa-primary-foreground: #ffffff; --yufa-primary-foreground-rgb: 255 255 255;
+      --yufa-input: #7b93b2; --yufa-input-rgb: 123 147 178;
+      --yufa-success: #15803d; --yufa-success-rgb: 21 128 61;
+      --yufa-success-foreground: #ffffff; --yufa-success-foreground-rgb: 255 255 255;
+      --yufa-danger: #be123c; --yufa-danger-rgb: 190 18 60; --yufa-danger-soft: rgba(190, 18, 60, 0.1);
+      --yufa-danger-foreground: #ffffff; --yufa-danger-foreground-rgb: 255 255 255;
+      --yufa-warning: #92400e; --yufa-warning-rgb: 146 64 14; --yufa-warning-soft: rgba(146, 64, 14, 0.12);
+      --yufa-warning-foreground: #ffffff; --yufa-warning-foreground-rgb: 255 255 255;
+      --yufa-info: #1d4ed8; --yufa-info-rgb: 29 78 216; --yufa-info-soft: rgba(29, 78, 216, 0.1);
+      --yufa-header-bg: rgba(239, 246, 255, 0.88); --yufa-nav-bg: rgba(255, 255, 255, 0.92);
+      --yufa-emerald-hover: #1e40af; --yufa-danger-hover: #9f1239; --yufa-focus-ring: #1d4ed8;
+      --yufa-ring: var(--yufa-emerald); --yufa-secondary: var(--yufa-elevated);
+      --yufa-secondary-foreground: var(--yufa-text-primary); --yufa-accent: var(--yufa-emerald-soft);
+      --yufa-accent-foreground: var(--yufa-text-primary);
+      --yufa-background-glow-primary: rgba(29, 78, 216, 0.10);
+      --yufa-background-glow-secondary: rgba(29, 78, 216, 0.07);
+      --yufa-background-glow-tertiary: rgba(29, 78, 216, 0.025);
+      --yufa-shadow-card: 0 6px 18px rgba(37, 99, 235, 0.07); --yufa-shadow-nav: 0 -5px 20px rgba(37, 99, 235, 0.08);
       --yufa-overlay: rgba(15, 35, 68, 0.48);
+      --yufa-primary: var(--yufa-emerald); --yufa-background: var(--yufa-bg); --yufa-foreground: var(--yufa-text-primary);
+      --yufa-surface-elevated: var(--yufa-elevated); --yufa-card: var(--yufa-surface);
+      --yufa-muted: var(--yufa-elevated); --yufa-muted-foreground: var(--yufa-text-secondary);
+      --yufa-destructive: var(--yufa-danger); --yufa-destructive-foreground: var(--yufa-danger-foreground);
+      --yufa-interactive-hover: var(--yufa-emerald-hover); --yufa-interactive-active: var(--yufa-emerald);
+      --yufa-interactive-disabled-opacity: 0.48; --yufa-ring-rgb: var(--yufa-emerald-rgb);
     }
 
-    /* User-selectable accent palettes. Semantic success/warning/danger colors remain unchanged. */
-    [data-accent="blue"] { --yufa-emerald:#4f8cff; --yufa-emerald-rgb:79 140 255; --yufa-emerald-soft:rgba(79,140,255,.17); --yufa-emerald-hover:#3b82f6; --yufa-focus-ring:rgba(79,140,255,.42); }
-    [data-accent="emerald"] { --yufa-emerald:#0d9488; --yufa-emerald-rgb:13 148 136; --yufa-emerald-soft:rgba(13,148,136,.16); --yufa-emerald-hover:#0f766e; --yufa-focus-ring:rgba(13,148,136,.38); }
-    [data-accent="violet"] { --yufa-emerald:#8b5cf6; --yufa-emerald-rgb:139 92 246; --yufa-emerald-soft:rgba(139,92,246,.16); --yufa-emerald-hover:#7c3aed; --yufa-focus-ring:rgba(139,92,246,.38); }
-    [data-accent="rose"] { --yufa-emerald:#e11d48; --yufa-emerald-rgb:225 29 72; --yufa-emerald-soft:rgba(225,29,72,.13); --yufa-emerald-hover:#be123c; --yufa-focus-ring:rgba(225,29,72,.34); }
-    [data-accent="amber"] { --yufa-emerald:#d97706; --yufa-emerald-rgb:217 119 6; --yufa-emerald-soft:rgba(217,119,6,.14); --yufa-emerald-hover:#b45309; --yufa-focus-ring:rgba(217,119,6,.34); }
+    /* Five palette maps keep primary text and interactive contrast accessible in both modes. */
+    [data-theme="dark"][data-accent="blue"] { --yufa-emerald:#4f8cff; --yufa-emerald-rgb:79 140 255; --yufa-emerald-soft:rgba(79,140,255,.17); --yufa-emerald-hover:#60a5fa; --yufa-primary-foreground:#071426; --yufa-primary-foreground-rgb:7 20 38; --yufa-focus-ring:#4f8cff; --yufa-background-glow-primary:rgba(79,140,255,.13); --yufa-background-glow-secondary:rgba(79,140,255,.09); --yufa-background-glow-tertiary:rgba(79,140,255,.035); }
+    [data-theme="dark"][data-accent="emerald"] { --yufa-emerald:#34d399; --yufa-emerald-rgb:52 211 153; --yufa-emerald-soft:rgba(52,211,153,.16); --yufa-emerald-hover:#6ee7b7; --yufa-primary-foreground:#071426; --yufa-primary-foreground-rgb:7 20 38; --yufa-focus-ring:#34d399; --yufa-background-glow-primary:rgba(52,211,153,.13); --yufa-background-glow-secondary:rgba(52,211,153,.09); --yufa-background-glow-tertiary:rgba(52,211,153,.035); }
+    [data-theme="dark"][data-accent="violet"] { --yufa-emerald:#a78bfa; --yufa-emerald-rgb:167 139 250; --yufa-emerald-soft:rgba(167,139,250,.16); --yufa-emerald-hover:#c4b5fd; --yufa-primary-foreground:#071426; --yufa-primary-foreground-rgb:7 20 38; --yufa-focus-ring:#a78bfa; --yufa-background-glow-primary:rgba(167,139,250,.13); --yufa-background-glow-secondary:rgba(167,139,250,.09); --yufa-background-glow-tertiary:rgba(167,139,250,.035); }
+    [data-theme="dark"][data-accent="rose"] { --yufa-emerald:#fb7185; --yufa-emerald-rgb:251 113 133; --yufa-emerald-soft:rgba(251,113,133,.14); --yufa-emerald-hover:#fda4af; --yufa-primary-foreground:#071426; --yufa-primary-foreground-rgb:7 20 38; --yufa-focus-ring:#fb7185; --yufa-background-glow-primary:rgba(251,113,133,.12); --yufa-background-glow-secondary:rgba(251,113,133,.08); --yufa-background-glow-tertiary:rgba(251,113,133,.03); }
+    [data-theme="dark"][data-accent="amber"] { --yufa-emerald:#fbbf24; --yufa-emerald-rgb:251 191 36; --yufa-emerald-soft:rgba(251,191,36,.14); --yufa-emerald-hover:#fde68a; --yufa-primary-foreground:#071426; --yufa-primary-foreground-rgb:7 20 38; --yufa-focus-ring:#fbbf24; --yufa-background-glow-primary:rgba(251,191,36,.12); --yufa-background-glow-secondary:rgba(251,191,36,.08); --yufa-background-glow-tertiary:rgba(251,191,36,.03); }
+
+    [data-theme="light"][data-accent="blue"] { --yufa-emerald:#1d4ed8; --yufa-emerald-rgb:29 78 216; --yufa-emerald-soft:rgba(29,78,216,.11); --yufa-emerald-hover:#1e40af; --yufa-primary-foreground:#ffffff; --yufa-primary-foreground-rgb:255 255 255; --yufa-focus-ring:#1d4ed8; --yufa-background-glow-primary:rgba(29,78,216,.10); --yufa-background-glow-secondary:rgba(29,78,216,.07); --yufa-background-glow-tertiary:rgba(29,78,216,.025); }
+    [data-theme="light"][data-accent="emerald"] { --yufa-emerald:#0f766e; --yufa-emerald-rgb:15 118 110; --yufa-emerald-soft:rgba(15,118,110,.11); --yufa-emerald-hover:#115e59; --yufa-primary-foreground:#ffffff; --yufa-primary-foreground-rgb:255 255 255; --yufa-focus-ring:#0f766e; --yufa-background-glow-primary:rgba(15,118,110,.10); --yufa-background-glow-secondary:rgba(15,118,110,.07); --yufa-background-glow-tertiary:rgba(15,118,110,.025); }
+    [data-theme="light"][data-accent="violet"] { --yufa-emerald:#6d28d9; --yufa-emerald-rgb:109 40 217; --yufa-emerald-soft:rgba(109,40,217,.11); --yufa-emerald-hover:#5b21b6; --yufa-primary-foreground:#ffffff; --yufa-primary-foreground-rgb:255 255 255; --yufa-focus-ring:#6d28d9; --yufa-background-glow-primary:rgba(109,40,217,.10); --yufa-background-glow-secondary:rgba(109,40,217,.07); --yufa-background-glow-tertiary:rgba(109,40,217,.025); }
+    [data-theme="light"][data-accent="rose"] { --yufa-emerald:#be123c; --yufa-emerald-rgb:190 18 60; --yufa-emerald-soft:rgba(190,18,60,.10); --yufa-emerald-hover:#9f1239; --yufa-primary-foreground:#ffffff; --yufa-primary-foreground-rgb:255 255 255; --yufa-focus-ring:#be123c; --yufa-background-glow-primary:rgba(190,18,60,.09); --yufa-background-glow-secondary:rgba(190,18,60,.06); --yufa-background-glow-tertiary:rgba(190,18,60,.02); }
+    [data-theme="light"][data-accent="amber"] { --yufa-emerald:#92400e; --yufa-emerald-rgb:146 64 14; --yufa-emerald-soft:rgba(146,64,14,.10); --yufa-emerald-hover:#78350f; --yufa-primary-foreground:#ffffff; --yufa-primary-foreground-rgb:255 255 255; --yufa-focus-ring:#92400e; --yufa-background-glow-primary:rgba(146,64,14,.09); --yufa-background-glow-secondary:rgba(146,64,14,.06); --yufa-background-glow-tertiary:rgba(146,64,14,.02); }
 
     /* =====================================================================
        BASE RESET, RESPONSIVE & SAFE-AREA
@@ -224,9 +229,9 @@
 
     body {
       background-image:
-        radial-gradient(ellipse at 8% 0%, rgba(59, 130, 246, 0.13), transparent 34%),
-        radial-gradient(ellipse at 92% 18%, rgba(34, 211, 238, 0.09), transparent 30%),
-        linear-gradient(180deg, rgba(37, 99, 235, 0.035), transparent 42%);
+        radial-gradient(ellipse at 8% 0%, var(--yufa-background-glow-primary), transparent 34%),
+        radial-gradient(ellipse at 92% 18%, var(--yufa-background-glow-secondary), transparent 30%),
+        linear-gradient(180deg, var(--yufa-background-glow-tertiary), transparent 42%);
       background-attachment: fixed;
       margin: 0;
       min-height: 100vh;
@@ -400,8 +405,12 @@
     }
 
     .yufa-btn-primary {
-      background-color: var(--yufa-emerald);
-      color: #ffffff;
+      background-color: var(--yufa-primary);
+      color: var(--yufa-primary-foreground) !important;
+    }
+
+    .bg-yufa-emerald.text-white {
+      color: var(--yufa-primary-foreground) !important;
     }
 
     .yufa-btn-primary:hover:not(:disabled) {
@@ -410,7 +419,7 @@
 
     .yufa-btn-danger {
       background-color: var(--yufa-danger);
-      color: #ffffff;
+      color: var(--yufa-danger-foreground) !important;
     }
 
     .yufa-btn-danger:hover:not(:disabled) {

@@ -16,7 +16,7 @@ check('Dark surfaces use blue navy', /--yufa-surface: #0d1d33/.test(html));
 check('Dark accent uses electric blue', /--yufa-emerald: #4f8cff/.test(html));
 check('Dark secondary text remains defined', /--yufa-text-secondary: #a9bdd8/.test(html));
 check('Light background uses sky blue tint', /--yufa-bg: #eff6ff/.test(html));
-check('Light accent uses accessible blue', /--yufa-emerald: #2563eb/.test(html));
+check('Light accent uses accessible blue', /--yufa-emerald: #1d4ed8/.test(html));
 check('Dark mode setting remains supported', /\[data-theme="dark"\]/.test(html));
 check('Light mode setting remains supported', /\[data-theme="light"\]/.test(html));
 check('Existing theme toggle remains present', /id="shell-theme-toggle"/.test(html));
