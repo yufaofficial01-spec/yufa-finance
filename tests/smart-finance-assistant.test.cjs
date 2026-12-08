@@ -76,7 +76,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /mimeType:visionPayload.image.mimeType/);
   assert.match(worker, /callGeminiActionGenerateContent/);
   assert.match(worker, /tools:\[\{functionDeclarations:/);
-  assert.match(worker, /timeoutMs:7500,maxAttempts:1/);
+  assert.match(worker, /timeoutMs:14000,maxAttempts:1/);
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
@@ -743,7 +743,7 @@ test('Smart Finance Assistant information sheet respects iOS top and bottom safe
   const end = html.indexOf('setSanitizedHTML(host',start);
   assert.ok(start >= 0 && end > start);
   const panel = html.slice(start,end);
-  assert.match(panel,/pt-\[max\(0\.75rem,env\(safe-area-inset-top\)\)\]/);
+  assert.match(panel,/pt-\[env\(safe-area-inset-top\)\]/);
   assert.match(panel,/pb-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\]/);
   assert.match(panel,/max-h-\[calc\(100dvh-env\(safe-area-inset-top\)-env\(safe-area-inset-bottom\)-1\.5rem\)\]/);
   assert.match(panel,/id="sfa-info-close"/);
