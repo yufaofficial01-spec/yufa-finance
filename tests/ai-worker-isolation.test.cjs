@@ -382,7 +382,7 @@ test('Gemini receipt scan fails over to a distinct Gemini model after a model-sp
       const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
       attemptedModels.push(model);
       if(model==='gemini-3.8-flash')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Model quota reached.'}},{status:429,headers:{'Retry-After':'60'}});
-      assert.equal(model,'gemini-3.6-flash');
+      assert.equal(model,'gemini-3.7-flash');
       const requestBody=JSON.parse(init.body);
       assert.ok(requestBody.contents[0].parts.some(part=>part.inlineData));
       return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({
@@ -402,7 +402,7 @@ test('Gemini receipt scan fails over to a distinct Gemini model after a model-sp
     assert.equal(payload.ok,true);
     assert.equal(payload.provider,'gemini');
     assert.equal(payload.draft.amount,42000);
-    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash']);
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.7-flash']);
   }finally{global.fetch=originalFetch;}
 });
 
