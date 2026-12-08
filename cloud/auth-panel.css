@@ -7,12 +7,12 @@
 .yufa-auth-panel .yufa-auth-field{display:grid;gap:7px;font-size:.94rem;font-weight:600}
 .yufa-auth-panel input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--yufa-border,#c8d0dc);border-radius:10px;background:transparent;color:inherit;font:inherit}
 .yufa-auth-panel button{min-height:42px;padding:9px 14px;border:1px solid var(--yufa-border,#c8d0dc);border-radius:10px;background:var(--yufa-button-bg,#f3f5f8);color:inherit;font:inherit;font-weight:600;cursor:pointer}
-.yufa-auth-panel form>button{width:100%;background:var(--yufa-primary,#2563eb);border-color:var(--yufa-primary,#2563eb);color:white}
+.yufa-auth-panel form>button{width:100%;background:var(--yufa-primary,#2563eb);border-color:var(--yufa-primary,#2563eb);color:var(--yufa-primary-foreground,#071426)}
 .yufa-auth-panel button:disabled{opacity:.55;cursor:not-allowed}
 .yufa-auth-panel .yufa-auth-status{min-height:1.5em;margin:12px 0;font-size:.92rem}
-.yufa-auth-panel .yufa-auth-status[data-state="error"]{color:#b42318}
+.yufa-auth-panel .yufa-auth-status[data-state="error"]{color:var(--yufa-danger,#b42318)}
 .yufa-auth-panel [hidden]{display:none!important}
-@media(prefers-color-scheme:dark){.yufa-auth-panel{--yufa-surface:#171b22;--yufa-text:#edf1f7;--yufa-border:#394252;--yufa-button-bg:#242b36;--yufa-primary:#3b82f6}}
+@media(prefers-color-scheme:dark){html:not([data-theme]) .yufa-auth-panel{--yufa-surface:#171b22;--yufa-text:#edf1f7;--yufa-border:#394252;--yufa-button-bg:#242b36;--yufa-primary:#3b82f6}}
 
 .yufa-auth-session-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin-top:1rem}.yufa-auth-session-actions button{display:block;width:100%;min-width:0;min-height:46px}
 .yufa-cloud-sync-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.yufa-cloud-sync-actions button{border:1px solid var(--yufa-border,#475569);border-radius:.65rem;padding:.65rem .85rem;font:inherit;font-weight:600;cursor:pointer}.yufa-cloud-sync-actions button:disabled{opacity:.55;cursor:not-allowed}
@@ -82,20 +82,20 @@ html:not([data-theme="dark"]) .yufa-auth-panel {
 }
 .yufa-auth-panel form > button {
   background: var(--yufa-primary, #2563eb);
-  color: #ffffff;
+  color: var(--yufa-primary-foreground,#071426);
   border-color: var(--yufa-primary, #2563eb);
 }
 .yufa-auth-panel input:focus-visible,
 .yufa-auth-panel button:focus-visible {
-  outline: 3px solid #6b9cff;
+  outline: 3px solid var(--yufa-ring, #6b9cff);
   outline-offset: 2px;
 }
 .yufa-auth-panel .yufa-auth-status[data-state="error"] {
-  color: #f87171;
+  color: var(--yufa-danger, #f87171);
 }
 html[data-theme="light"] .yufa-auth-panel .yufa-auth-status[data-state="error"],
 html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="error"] {
-  color: #b42318;
+  color: var(--yufa-danger, #b42318);
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .yufa-auth-panel {
@@ -156,7 +156,7 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
   width: 100%;
   background: var(--yufa-primary, #2563eb);
   border-color: var(--yufa-primary, #2563eb);
-  color: #fff;
+  color: var(--yufa-primary-foreground,#071426);
 }
 .yufa-auth-panel .yufa-auth-session-secondary {
   width: 100%;
