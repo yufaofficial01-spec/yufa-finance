@@ -1091,10 +1091,11 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
         AI_PROVIDER_RETRYABLE_STATUSES.has(attempt.status) ||
         ["AI_TIMEOUT","AI_NETWORK_ERROR"].includes(attempt.errorCode);
       if (!retryableVisionFailure) return failure;
-      if (attempt.retryAfterMs !== null && attempt.retryAfterMs !== undefined &&
+      if (attempt.status !== 429 && attempt.retryAfterMs !== null && attempt.retryAfterMs !== undefined &&
           Number(attempt.retryAfterMs) > AI_PROVIDER_MAX_RETRY_AFTER_MS) return failure;
       if (remainingVisionMs <= 350) return lastVisionFailure;
-      const retryDelay = Number(attempt.retryAfterMs) > 0
+      // Retry-After for 429 applies to the exhausted model; the next candidate is a different model.
+      const retryDelay = attempt.status !== 429 && Number(attempt.retryAfterMs) > 0
         ? Number(attempt.retryAfterMs)
         : 250 + Math.random() * 200;
       await waitForAiRetry(Math.min(retryDelay,Math.max(0,remainingVisionMs-250)));
