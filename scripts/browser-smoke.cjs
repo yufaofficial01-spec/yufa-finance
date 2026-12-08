@@ -371,8 +371,8 @@ async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
         deviceRegistrations: fixture.state.deviceRegistrations,
         signOutCalls: fixture.state.signOutCalls,
         revision: fixture.state.saveCalls ? 1 : 0,
-        savedWallets: fixture.state.saveCalls ? fixture.state.localDocument.state.wallets.length : -1,
-        localReports: fixture.state.localDocument.reports.length,
+        savedWallets: fixture.state.saveCalls ? fixture.localDocument.state.wallets.length : -1,
+        localReports: fixture.localDocument.reports.length,
         statusText: status ? status.textContent : '',
         errors: fixture.state.errors
       };
