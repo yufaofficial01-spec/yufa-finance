@@ -1224,7 +1224,7 @@ function sanitizeGeminiDiagnosticMessage(value) {
   return String(value || "")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED_API_KEY]")
     .replace(/\bBearer\s+[^\s,;]+/gi,"Bearer [REDACTED]")
-    .replace(/\\beyJ[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\b/g,"[REDACTED_TOKEN]")
+    .replace(/\beyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b/g,"[REDACTED_TOKEN]")
     .replace(/[\r\n\t]+/g," ")
     .replace(/\s{2,}/g," ")
     .slice(0,240);
