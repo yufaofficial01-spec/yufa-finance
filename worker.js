@@ -982,8 +982,9 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
           contents:[{role:"user",parts:visionPayload ? userParts : [{text:textPrompt}]}],
           generationConfig:{temperature:0.2,maxOutputTokens:structured ? 700 : 1100,...(structured ? {responseMimeType:"application/json"} : {})}
         })
-      }
-    },visionPayload ? {timeoutMs:22000,maxAttempts:1} : {timeoutMs:9000,maxAttempts:2});
+      },
+      visionPayload ? {timeoutMs:22000,maxAttempts:1} : {timeoutMs:9000,maxAttempts:2}
+    );
     if (!attempt.ok) {
       if (attempt.status === 404) continue;
       return {ok:false,status:attempt.status || 503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
