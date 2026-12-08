@@ -49,15 +49,19 @@ test('AI endpoint derives account identity from verified Supabase session, not f
     if (parsed.pathname === '/rest/v1/yufa_user_data') {
       return Response.json([{state:{wallets:[{id:'cash-a',name:'Tunai A',type:'cash',balance:1000000}],transactions:[]},revision:7}]);
     }
+    if (parsed.hostname === 'generativelanguage.googleapis.com') {
+      return Response.json({candidates:[{content:{parts:[{text:'Saldo dompet Tunai A tercatat Rp1.000.000.'}]}}]});
+    }
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
     const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?',userId:'99999999-9999-4999-8999-999999999999'}),{
+      GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload = await response.json();
     assert.equal(response.status,200);
-    assert.equal(payload.provider,'local');
+    assert.equal(payload.provider,'gemini');
     assert.match(payload.answer,/Tunai A/);
     const dataRequest = seen.find(item=>new URL(item.url).pathname === '/rest/v1/yufa_user_data');
     assert.ok(dataRequest);
@@ -476,7 +480,7 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[{id:'cash',name:'Tunai',type:'cash',balance:500000}],transactions:[],customCategories:[]}}]);
     if(parsed.pathname==='/v1beta/models/gemini-3.8-flash:generateContent'){
       const body=JSON.parse(init.body);
-      assert.ok(body.tools[0].functionDeclarations.some(tool=>tool.parameters.properties.dueDate.type==='string'));
+      assert.ok(body.tools[0].functionDeclarations.some(tool=>tool.parameters.properties.dueDate.type==='STRING'));
       return Response.json({candidates:[{content:{parts:[{functionCall:{name:'propose_finance_action',args:{
         action:'create_agenda',title:'Rapat proyek',date:'2026-12-09',time:'14:00',note:'Diskusi progres'
       }}}]}}]});
@@ -541,7 +545,7 @@ test('Gemini provider failure is bounded and never presented as a successful loc
 });
 
 test('Gemini assistant uses a short bounded provider attempt to avoid prolonged loading',()=>{
-  assert.match(source,/timeoutMs:7500,maxAttempts:1/);
+  assert.match(source,/timeoutMs:14000,maxAttempts:1/);
   assert.match(source,/event:"yufa_ai_provider_attempt"/);
   assert.match(source,/api:"generateContent"/);
 });
