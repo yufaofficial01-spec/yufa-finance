@@ -32,6 +32,15 @@ jobs:
       - name: Build Worker static assets
         run: bash scripts/build-pages.sh
 
+      - name: Exclude Pages-only Worker entrypoint from standalone assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/_worker.js
+          rm -f dist/_worker.js
+          test ! -e dist/_worker.js
+
       - name: Verify Cloudflare deployment credential exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
