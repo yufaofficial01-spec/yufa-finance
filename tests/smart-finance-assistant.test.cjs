@@ -20,7 +20,7 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /sfa-gallery-file/);
   assert.match(html, /capture="environment"/);
   assert.match(html, /compressSmartReceiptImage/);
-  assert.match(html, /400\*1024/);
+  assert.match(html, /400\s*\*\s*1024/);
   assert.match(html, /mode:"receipt-scan"/);
   assert.match(html, /receiptDetailsNote/);
   assert.match(html, /date:draft\.date\|\|""/);
@@ -73,7 +73,9 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
-  assert.match(worker, /AbortSignal\.timeout\(15000\)/);
+  assert.match(worker, /AI_PROVIDER_TIMEOUT_MS = 15000/);
+  assert.match(worker, /new AbortController\(\)/);
+  assert.match(worker, /Retry-After/);
   assert.match(worker, /AI_MAX_BODY_CHARS/);
   assert.match(worker, /YUFA_AI_RATE_LIMITER/);
   assert.doesNotMatch(worker, /service_role|sb_secret_/i);
@@ -312,7 +314,7 @@ test('Smart Finance Assistant uses the active Supabase session adapter and refre
   const helper = html.slice(start, end);
   assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
   assert.ok(helper.includes('await _smartFinanceGetAuthenticatedSession(userId)'));
-  assert.ok(helper.includes("credentials: 'same-origin'"));
+  assert.match(helper,/credentials:\s*'same-origin'/);
   assert.ok(helper.includes('response.status === 401'));
   assert.ok(helper.includes("Authorization"));
   assert.match(html, /async function _smartFinanceGetAuthenticatedSession/);
@@ -381,8 +383,8 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
     assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
   }
-  assert.match(html, /_smartFinanceReceiptScanActive=true/);
-  assert.match(html, /_smartFinanceReceiptScanActive=false/);
+  assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*true/);
+  assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*false/);
   assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
@@ -420,7 +422,7 @@ test('Smart Finance Assistant refreshes an expired Supabase session before retur
 });
 
 test('Smart Finance Assistant sends the active Bearer token and retries one expired-token 401 safely', async () => {
-  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const start = html.indexOf('function _smartFinanceRetryAfterMs(');
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
@@ -439,6 +441,10 @@ test('Smart Finance Assistant sends the active Bearer token and retries one expi
     },
     _smartFinanceAuthRefreshFailure: error => error,
     _smartFinanceSessionExpiredError: () => Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    _smartFinanceRequestInFlight: false,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     fetch: async (url,init) => {
       calls.push({url,method:init.method,credentials:init.credentials,cache:init.cache,authorization:init.headers.Authorization,body:init.body});
       return calls.length===1 ? new Response('',{status:401}) : Response.json({ok:true,provider:'gemini',answer:'Siap'});
@@ -565,4 +571,152 @@ test('receipt fingerprint and merchant are forwarded into the normal transaction
   assert.ok(html.includes('..._normalizeSmartReceiptMetadata(input,existing)'));
   assert.ok(html.includes('merchant:d.merchant,receiptFingerprint:d.receiptFingerprint'));
   assert.ok(html.includes('receiptFingerprint=await _fingerprintSmartReceiptFile(file)'));
+});
+
+
+test('Smart Finance Assistant retries a transient HTTP failure once with the same payload', async () => {
+  const start = html.indexOf('function _smartFinanceRetryAfterMs(');
+  const end = html.indexOf('function _smartFinanceActionLabel(',start);
+  const source = html.slice(start,end);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  const calls = [];
+  const context = {
+    window:{YufaSupabaseCloudSessionAdapter:{}},
+    _smartFinanceRequestInFlight:false,
+    _smartFinanceGetAuthenticatedSession:async expected=>({user:{id:expected||userId},access_token:'current-token'}),
+    _smartFinanceSessionExpiredError:()=>Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    _smartFinanceAuthRefreshFailure:error=>error,
+    AbortController,setTimeout,clearTimeout,Response,JSON,String,
+    fetch:async(url,init)=>{
+      calls.push({url,body:init.body,signal:init.signal});
+      return calls.length===1
+        ? new Response(JSON.stringify({ok:false,code:'AI_UNAVAILABLE'}),{status:503})
+        : Response.json({ok:true,provider:'gemini',answer:'Berhasil setelah retry'});
+    }
+  };
+  vm.runInNewContext(source + '\nthis.fetchAssistant = _fetchSmartFinanceAssistant;',context);
+  const response = await context.fetchAssistant({mode:'assistant',question:'Cek saldo'},{user:{id:userId},access_token:'old'});
+  assert.equal(response.status,200);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].body,calls[1].body);
+  assert.ok(calls[0].signal && typeof calls[0].signal.aborted==='boolean');
+  assert.equal(context._smartFinanceRequestInFlight,false);
+});
+
+test('Smart Finance Assistant respects a long Retry-After and does not retry 429 early', async () => {
+  const start = html.indexOf('function _smartFinanceRetryAfterMs(');
+  const end = html.indexOf('function _smartFinanceActionLabel(',start);
+  const source = html.slice(start,end);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  let calls = 0;
+  const context = {
+    window:{YufaSupabaseCloudSessionAdapter:{}},
+    _smartFinanceRequestInFlight:false,
+    _smartFinanceGetAuthenticatedSession:async expected=>({user:{id:expected||userId},access_token:'current-token'}),
+    _smartFinanceSessionExpiredError:()=>Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    _smartFinanceAuthRefreshFailure:error=>error,
+    AbortController,setTimeout,clearTimeout,Response,JSON,String,
+    fetch:async()=>{calls+=1;return new Response(JSON.stringify({ok:false,code:'RATE_LIMITED'}),{status:429,headers:{'Retry-After':'30'}});}
+  };
+  vm.runInNewContext(source + '\nthis.fetchAssistant = _fetchSmartFinanceAssistant;',context);
+  const response = await context.fetchAssistant({mode:'assistant',question:'Cek saldo'},{user:{id:userId},access_token:'old'});
+  assert.equal(response.status,429);
+  assert.equal(response.headers.get('Retry-After'),'30');
+  assert.equal(calls,1);
+});
+
+test('Smart Finance Assistant blocks duplicate in-flight submissions at the request boundary', async () => {
+  const start = html.indexOf('function _smartFinanceRetryAfterMs(');
+  const end = html.indexOf('function _smartFinanceActionLabel(',start);
+  const source = html.slice(start,end);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  let resolveFetch;
+  let started = false;
+  const context = {
+    window:{YufaSupabaseCloudSessionAdapter:{}},
+    _smartFinanceRequestInFlight:false,
+    _smartFinanceGetAuthenticatedSession:async expected=>({user:{id:expected||userId},access_token:'current-token'}),
+    _smartFinanceSessionExpiredError:()=>Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    _smartFinanceAuthRefreshFailure:error=>error,
+    AbortController,setTimeout,clearTimeout,Response,JSON,String,
+    fetch:async()=>{started=true;return new Promise(resolve=>{resolveFetch=resolve;});}
+  };
+  vm.runInNewContext(source + '\nthis.fetchAssistant = _fetchSmartFinanceAssistant;',context);
+  const first = context.fetchAssistant({mode:'assistant',question:'Cek saldo'},{user:{id:userId},access_token:'old'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(started,true);
+  await assert.rejects(context.fetchAssistant({mode:'assistant',question:'Cek saldo'},{user:{id:userId},access_token:'old'}),
+    error=>error && error.code==='AI_REQUEST_IN_PROGRESS');
+  resolveFetch(Response.json({ok:true,provider:'gemini',answer:'Selesai'}));
+  await first;
+  assert.equal(context._smartFinanceRequestInFlight,false);
+});
+
+test('receipt preprocessing preserves aspect ratio and alpha while adapting quality and dimensions', async () => {
+  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start,end);
+  const file = {name:'receipt.png',type:'image/png',size:8*1024*1024};
+  let bitmapOptions = null;
+  let closed = false;
+  let alpha = false;
+  const canvas = {
+    width:0,height:0,
+    getContext(type,options){alpha=options.alpha;return {clearRect(){},drawImage(){}};},
+    toBlob(callback,type,quality){
+      const ratio=(this.width*this.height)/(2000*1500);
+      const size=Math.round(600000*quality*ratio);
+      callback(new Blob([new Uint8Array(size)],{type:'image/webp'}));
+    }
+  };
+  class FakeReader {
+    readAsDataURL(blob){this.result='data:'+blob.type+';base64,'+'a'.repeat(Math.ceil(blob.size*4/3));this.onload();}
+  }
+  const context = {
+    createImageBitmap:async(input,options)=>{bitmapOptions=options;return {width:4000,height:3000,close(){closed=true;}};},
+    document:{createElement:()=>canvas},
+    FileReader:FakeReader,Blob,Uint8Array,
+    _fingerprintSmartReceiptFile:async()=> 'sha256-local-fingerprint'
+  };
+  vm.runInNewContext(source + '\nthis.compress = compressSmartReceiptImage;',context);
+  const result = await context.compress(file);
+  assert.equal(result.mimeType,'image/webp');
+  assert.equal(result.width,1700);
+  assert.equal(result.height,1275);
+  assert.equal(result.width/result.height,4/3);
+  assert.equal(alpha,true);
+  assert.equal(bitmapOptions.imageOrientation,'from-image');
+  assert.equal(closed,true);
+  assert.ok(result.size<=400*1024);
+  assert.ok(result.data.length<=560000);
+  assert.equal(result.receiptFingerprint,'sha256-local-fingerprint');
+  assert.equal(file.size,8*1024*1024);
+});
+
+test('unsupported HEIC decoding gives a safe format fallback and releases the object URL', async () => {
+  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
+  const source = html.slice(start,end);
+  let revoked = false;
+  class FakeImage {
+    set src(value){if(this.onerror)this.onerror(new Error('unsupported'));}
+  }
+  const context = {
+    createImageBitmap:async()=>{throw new Error('decoder unavailable');},
+    URL:{createObjectURL:()=> 'blob:heic',revokeObjectURL:()=>{revoked=true;}},
+    Image:FakeImage
+  };
+  vm.runInNewContext(source + '\nthis.compress = compressSmartReceiptImage;',context);
+  await assert.rejects(context.compress({name:'receipt.heic',type:'image/heic',size:1024}),/HEIC\/HEIF/);
+  assert.equal(revoked,true);
+});
+
+test('failed Smart Finance inputs remain available through explicit manual retry controls', () => {
+  assert.match(html,/id="sfa-chat-retry"/);
+  assert.match(html,/id="sfa-receipt-retry"/);
+  assert.match(html,/submitSmartFinanceChat\(message,\{retry:true\}\)/);
+  assert.match(html,/scanSmartFinanceReceipt\(file,\{retry:true\}\)/);
+  assert.match(html,/_smartFinanceLastReceiptPayload = compressed/);
+  assert.match(html,/_smartFinanceLastFailedChatMessage = message/);
 });
