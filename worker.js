@@ -971,7 +971,15 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
     : [{text:String(messages[messages.length-1]?.content || "")}];
   const systemInstruction = visionPayload ? undefined : String(messages[0]?.content || "");
   const textPrompt = visionPayload ? "" : messages.slice(1).map(item=>item.role + ": " + item.content).join("\n");
+  const visionStartedAt = Date.now();
+  const visionDeadline = visionPayload ? visionStartedAt + 32000 : Infinity;
   for (const model of candidates) {
+    const remainingVisionMs = visionPayload ? visionDeadline - Date.now() : Infinity;
+    if (visionPayload && remainingVisionMs <= 0) {
+      console.warn(JSON.stringify({event:"yufa_ai_provider_budget_exhausted",mode:"receipt-scan",elapsedMs:Date.now()-visionStartedAt}));
+      return {ok:false,status:504,errorCode:"AI_TIMEOUT"};
+    }
+    const providerAttemptStartedAt = Date.now();
     const attempt = await fetchAiProviderWithRetry(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
       {
@@ -983,8 +991,20 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
           generationConfig:{temperature:0.2,maxOutputTokens:structured ? 700 : 1100,...(structured ? {responseMimeType:"application/json"} : {})}
         })
       },
-      visionPayload ? {timeoutMs:22000,maxAttempts:1} : {timeoutMs:9000,maxAttempts:2}
+      visionPayload ? {timeoutMs:Math.min(22000,remainingVisionMs),maxAttempts:1} : {timeoutMs:9000,maxAttempts:2}
     );
+    if (visionPayload) {
+      console.log(JSON.stringify({
+        event:"yufa_ai_provider_attempt",
+        mode:"receipt-scan",
+        provider:"gemini",
+        model,
+        elapsedMs:Date.now()-providerAttemptStartedAt,
+        totalElapsedMs:Date.now()-visionStartedAt,
+        status:attempt.status || (attempt.ok ? 200 : 503),
+        ok:attempt.ok === true
+      }));
+    }
     if (!attempt.ok) {
       if (attempt.status === 404) continue;
       return {ok:false,status:attempt.status || 503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
