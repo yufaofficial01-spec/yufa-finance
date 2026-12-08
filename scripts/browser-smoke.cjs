@@ -553,10 +553,15 @@ async function main() {
           };
 
           assistantHost?.querySelector('#sfa-info-toggle')?.click();
-          const infoDialog = document.querySelector('#sfa-info-backdrop [role="dialog"]');
+          const infoBackdrop = document.querySelector('#sfa-info-backdrop');
+          const infoDialog = infoBackdrop?.querySelector('[role="dialog"]');
           const infoText = infoDialog?.innerText || '';
+          const infoRect = infoDialog?.getBoundingClientRect();
+          const safeTop = infoBackdrop ? (parseFloat(getComputedStyle(infoBackdrop).paddingTop) || 0) : 0;
           const infoPanel = {
             opens: !!infoDialog,
+            portaledToBody: infoBackdrop?.parentElement === document.body,
+            topAlignedToSafeArea: !!infoRect && Math.abs(infoRect.top - safeTop) < 1,
             privacy: infoText.includes('Privasi dan data') && infoText.includes('Google Gemini'),
             capabilities: ['anggaran', 'jadwal kalender', 'tagihan', 'impian keuangan', 'utang atau piutang']
               .every(term => infoText.toLowerCase().includes(term))
@@ -595,6 +600,7 @@ async function main() {
           !result.assistant?.retiredPanelsAbsent || !result.assistant?.legacyControlsAbsent ||
           !result.assistant?.privacyInMainCardAbsent || !result.assistant?.infoPanel?.opens ||
           !result.assistant?.infoPanel?.privacy || !result.assistant?.infoPanel?.capabilities ||
+          !result.assistant?.infoPanel?.portaledToBody || !result.assistant?.infoPanel?.topAlignedToSafeArea ||
           !result.assistant?.attachMenu?.camera || !result.assistant?.attachMenu?.gallery ||
           !result.assistant?.accordion || result.assistant?.placeholder !== 'Tulis pesan…')) {
         throw new Error('Smart Finance Assistant minimal UI or interactive controls failed: ' + JSON.stringify(result.assistant));
