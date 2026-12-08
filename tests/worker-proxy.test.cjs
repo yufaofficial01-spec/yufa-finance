@@ -303,7 +303,7 @@ test('Worker API and static asset responses include baseline security headers', 
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.equal(response.headers.get('x-frame-options'), 'DENY');
-    assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+    assert.equal(response.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
     assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
   };
   const health = await worker.fetch(new Request('https://app.example/healthz'), { ASSETS: { fetch: () => new Response('asset') } });
