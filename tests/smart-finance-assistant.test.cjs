@@ -76,7 +76,7 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /mimeType:visionPayload.image.mimeType/);
   assert.match(worker, /callGeminiActionGenerateContent/);
   assert.match(worker, /tools:\[\{functionDeclarations:/);
-  assert.match(worker, /timeoutMs:7500,maxAttempts:1/);
+  assert.match(worker, /timeoutMs:14000,maxAttempts:1/);
   assert.match(worker, /GEMINI_NOT_CONFIGURED/);
   assert.doesNotMatch(html, /YUFA_AI_API_KEY|OPENAI_API_KEY/);
   assert.match(worker, /api\.openai\.com\/v1\/chat\/completions/);
