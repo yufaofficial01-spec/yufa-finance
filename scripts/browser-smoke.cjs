@@ -824,7 +824,10 @@ async function main() {
     console.log('PASS dark/light theme: toggle switches theme and restores the original theme');
 
     await page.click('#app-bottom-nav [data-nav-page="settings"]');
-    await page.waitForSelector('#yufa-theme-mode', { timeout: 10000 });
+    await page.evaluate(() => {
+      document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
+    });
+    await page.waitForSelector('#yufa-theme-mode', { state: 'visible', timeout: 10000 });
     const themePreference = await page.evaluate(() => {
       const mode = document.getElementById('yufa-theme-mode');
       const palette = document.getElementById('yufa-theme-palette');
