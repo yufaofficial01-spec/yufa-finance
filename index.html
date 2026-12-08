@@ -1135,9 +1135,12 @@
     /* Smart Finance Assistant: iOS placeholder visibility and bounded chat scrolling. */
     #stage12-smart-paste #sfa-unified-input {
       box-sizing: border-box;
-      min-height: 4.75rem;
-      padding: .65rem .75rem;
-      font-size: .8125rem;
+      min-height: 2.75rem;
+      max-height: 7rem;
+      padding: .55rem .65rem;
+      resize: none;
+      overflow-y: auto;
+      font-size: .875rem;
       line-height: 1.4;
     }
     #stage12-smart-paste #sfa-chat-log {
@@ -4652,10 +4655,8 @@
     function _yufaCanMutateCloudState(previous, next, reason) {
       if (String(reason || '').startsWith('cloud-')) return true;
       if (_yufaCloudOnlyFingerprint(previous) === _yufaCloudOnlyFingerprint(next)) return true;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        showToast('Koneksi internet diperlukan. Data keuangan hanya dapat dilihat saat offline.', 'warning');
-        return false;
-      }
+      // Cloud reachability is established by authenticated Cloud requests, not the
+      // browser's advisory online flag (which can be stale on Safari/iOS PWAs).
       if (window.YUFA_CLOUD_CONNECTED !== true) {
         showToast('Koneksi cloud belum terverifikasi. Data keuangan hanya dapat dilihat sampai cloud tersambung.', 'warning');
         return false;
@@ -6513,6 +6514,7 @@
         ...(type === 'transfer' ? { toWalletId } : {}),
         adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
         ...(investmentAsset ? { investmentWalletId, investmentAsset } : {}),
+        ..._normalizeSmartReceiptMetadata(input,existing),
         date, note
       };
       const candidate = { ...state, transactions: rows.concat([{ id: '__candidate__', ...normalized, status: 'completed' }]) };
@@ -8630,7 +8632,11 @@
     let _smartFinanceParsing = false;
     let _smartFinanceError = '';
     let _smartFinanceReceiptPreview = '';
+    let _smartFinanceReceiptScanActive = false;
     let _smartFinanceForceChatScroll = false;
+    let _smartFinanceExpanded = true;
+    let _smartFinanceInfoOpen = false;
+    let _smartFinanceAttachOpen = false;
 
     function normalizeSmartPasteInput(value) {
       return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
@@ -8808,10 +8814,94 @@
       if(draft?.type==='transfer' && (!(state.wallets||[]).some(w=>String(w.id)===String(draft?.toWalletId)) || String(draft?.toWalletId)===String(draft?.walletId))) errors.push('Pilih dompet tujuan transfer yang berbeda.');
       return errors;
     }
-    function detectSmartPasteDuplicates(drafts) {
-      const key=d=>[d.date,Number(d.amount),String(d.note||'').toLowerCase().replace(/\s+/g,' ').trim(),d.type,d.walletId,d.toWalletId||''].join('|');
-      const seen=new Set();
-      return drafts.map(d=>{const k=key(d), duplicate=seen.has(k);seen.add(k);return {...d,duplicate};});
+    function _normalizeSmartReceiptMetadata(input,existing=null) {
+      const merchant=String(input?.merchant||existing?.merchant||'')
+        .normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,120);
+      const fingerprint=String(input?.receiptFingerprint||existing?.receiptFingerprint||'')
+        .trim().toLowerCase();
+      return {
+        ...(merchant?{merchant}:{}),
+        ...( /^[a-f0-9]{64}$/.test(fingerprint)?{receiptFingerprint:fingerprint}:{} )
+      };
+    }
+
+    async function _fingerprintSmartReceiptFile(file) {
+      try {
+        const cryptoApi=typeof window!=='undefined'?window.crypto:null;
+        if(!cryptoApi?.subtle?.digest||typeof file?.arrayBuffer!=='function')return '';
+        const digest=await cryptoApi.subtle.digest('SHA-256',await file.arrayBuffer());
+        return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      } catch (_) {
+        // Fingerprinting is best-effort; scan and user confirmation must still work.
+        return '';
+      }
+    }
+
+    function detectSmartPasteDuplicates(drafts,state=getState()) {
+      const normalizeText=value=>String(value||'').normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g,'')
+        .toLocaleLowerCase('id-ID')
+        .replace(/&/g,' and ')
+        .replace(/[^\p{L}\p{N}]+/gu,' ')
+        .trim();
+      const normalizeDate=value=>{
+        const date=_engineDateString(value);
+        return date||'';
+      };
+      const merchantFor=entry=>{
+        const explicit=normalizeText(entry?.merchant);
+        if(explicit)return explicit;
+        const noteParts=String(entry?.note||'').split(/\s*[·|•]\s*/);
+        return noteParts.length>1?normalizeText(noteParts[0]):'';
+      };
+      const sameReceipt=(candidate,existing)=>{
+        const candidateFingerprint=String(candidate?.receiptFingerprint||candidate?.fingerprint||'').trim();
+        const existingFingerprint=String(existing?.receiptFingerprint||existing?.fingerprint||'').trim();
+        if(candidateFingerprint&&existingFingerprint&&candidateFingerprint===existingFingerprint)return true;
+
+        const candidateDate=normalizeDate(candidate?.date);
+        const existingDate=normalizeDate(existing?.date);
+        const candidateAmount=Number(candidate?.amount);
+        const existingAmount=Number(existing?.amount);
+        if(!candidateDate||candidateDate!==existingDate||
+           !Number.isFinite(candidateAmount)||candidateAmount<=0||
+           candidateAmount!==existingAmount||
+           candidate?.type!==existing?.type)return false;
+
+        const candidateWallet=String(candidate?.walletId||'').trim();
+        const existingWallet=String(existing?.walletId||'').trim();
+        if(candidateWallet&&existingWallet&&candidateWallet!==existingWallet)return false;
+
+        const candidateMerchant=merchantFor(candidate);
+        const existingMerchant=merchantFor(existing);
+        if(candidateMerchant&&existingMerchant&&candidateMerchant!==existingMerchant)return false;
+        const sameMerchant=!!candidateMerchant&&candidateMerchant===existingMerchant;
+        const candidateNote=normalizeText(candidate?.note);
+        const existingNote=normalizeText(existing?.note);
+        const sameNote=!!candidateNote&&candidateNote===existingNote;
+        const sameWallet=!!candidateWallet&&!!existingWallet&&candidateWallet===existingWallet;
+
+        // Merchant/date/amount/type plus the same wallet is a strong match.
+        // When wallet metadata is missing, require the complete normalized
+        // description to match as well; never guess from amount alone.
+        return (sameMerchant&&sameWallet)||sameNote;
+      };
+
+      // Reuse the financial engine's canonical inclusion gate. Pending,
+      // cancelled, voided, rejected, deleted, malformed and orphaned records
+      // are not treated as completed historical transactions.
+      const savedTransactions=_engineTransactions(state);
+      const seen=[];
+      return (Array.isArray(drafts)?drafts:[]).map(draft=>{
+        const savedMatch=savedTransactions.some(transaction=>sameReceipt(draft,transaction));
+        const batchMatch=!savedMatch&&seen.some(previous=>sameReceipt(draft,previous));
+        seen.push(draft);
+        return {
+          ...draft,
+          duplicate:savedMatch||batchMatch,
+          duplicateSource:savedMatch?'saved-transaction':batchMatch?'draft-batch':null
+        };
+      });
     }
     function parseSmartPasteBatch(input,state=getState()) {
       const lines=splitSmartPasteLines(input),drafts=[]; let inherited=null;
@@ -8824,7 +8914,7 @@
         if(draft.date)inherited=draft.date;
         if(draft.amount!==null||draft.note)drafts.push(draft);
       }
-      return detectSmartPasteDuplicates(drafts);
+      return detectSmartPasteDuplicates(drafts,state);
     }
     function getSmartPasteSummary(drafts) {
       const selected=drafts.filter(d=>d.selected);
@@ -8879,16 +8969,79 @@
       return 'Analisis lokal YUFA dapat merangkum saldo, arus kas bulan berjalan, investasi, anggaran, dan histori transaksi. Untuk percakapan yang lebih mendalam, layanan AI eksternal perlu diaktifkan.';
     }
 
-    async function _assertSmartFinanceSessionUnchanged(expectedUserId) {
-      const adapter = window.YufaSupabaseCloudAdapter;
-      let latestSession = null;
+    function _smartFinanceAuthRefreshFailure(error) {
+      const code = String(error && error.code || '').toUpperCase();
+      if (code === 'AUTH_SESSION_USER_MISMATCH') {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        return changed;
+      }
+      const message = String(error && error.message || '').toLowerCase();
+      const name = String(error && error.name || '');
+      if (/NETWORK|FETCH_FAILED|TIMEOUT|CONNECTION_FAILED/.test(code) ||
+          name === 'TimeoutError' || name === 'AbortError' ||
+          /failed to fetch|load failed|networkerror|network request failed|connection reset|connection refused|timed? out|timeout|offline/.test(message)) {
+        const unavailable = new Error('Layanan autentikasi belum dapat dijangkau. Periksa koneksi cloud dan coba lagi.');
+        unavailable.code = 'AUTH_SERVICE_UNAVAILABLE';
+        return unavailable;
+      }
+      return _smartFinanceSessionExpiredError();
+    }
+
+    async function _smartFinanceGetAuthenticatedSession(expectedUserId) {
+      const adapter = window.YufaSupabaseCloudSessionAdapter;
+      if (!adapter || typeof adapter.currentSession !== 'function') {
+        const unavailable = new Error('Adapter sesi akun belum siap.');
+        unavailable.code = 'AUTH_SERVICE_UNAVAILABLE';
+        throw unavailable;
+      }
+
+      let session = null;
+      let readError = null;
       try {
-        latestSession = adapter && typeof adapter.currentSession === 'function'
-          ? await adapter.currentSession()
-          : null;
-      } catch (_) {}
-      if (!latestSession?.access_token || !expectedUserId ||
-          String(latestSession.user?.id || '') !== String(expectedUserId)) {
+        session = await adapter.currentSession();
+      } catch (error) {
+        readError = error;
+      }
+
+      const hintedUserId = String(expectedUserId || window.YUFA_AUTH_USER_ID || session?.user?.id || '');
+      if (session?.user?.id && hintedUserId && String(session.user.id) !== hintedUserId) {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw changed;
+      }
+
+      const expiresAtMs = Number(session?.expires_at || 0) * 1000;
+      const refreshBeforeUse = !session?.access_token ||
+        (expiresAtMs > 0 && expiresAtMs <= Date.now() + 60000);
+      if (refreshBeforeUse) {
+        if (typeof adapter.refreshCurrentSession !== 'function' ||
+            (!hintedUserId && window.YUFA_AUTH_SIGNED_IN !== true)) {
+          if (readError) throw _smartFinanceAuthRefreshFailure(readError);
+          throw _smartFinanceSessionExpiredError();
+        }
+        try {
+          session = await adapter.refreshCurrentSession(hintedUserId || undefined);
+        } catch (error) {
+          throw _smartFinanceAuthRefreshFailure(error);
+        }
+      }
+
+      if (!session?.access_token || !session?.user?.id) {
+        if (readError) throw _smartFinanceAuthRefreshFailure(readError);
+        throw _smartFinanceSessionExpiredError();
+      }
+      if (hintedUserId && String(session.user.id) !== hintedUserId) {
+        const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
+        changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
+        throw changed;
+      }
+      return session;
+    }
+
+    async function _assertSmartFinanceSessionUnchanged(expectedUserId) {
+      const latestSession = await _smartFinanceGetAuthenticatedSession(expectedUserId);
+      if (!expectedUserId || String(latestSession.user?.id || '') !== String(expectedUserId)) {
         const error = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
         error.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
         throw error;
@@ -8904,8 +9057,11 @@
 
     function _smartFinanceFriendlyError(code, message, fallback) {
       const normalized = String(code || '').toUpperCase();
-      if (['AUTH_REQUIRED','SESSION_EXPIRED','AUTH_SESSION_REFRESH_FAILED','AUTH_SERVICE_UNAVAILABLE'].includes(normalized)) {
+      if (['AUTH_REQUIRED','SESSION_EXPIRED','AUTH_SESSION_REFRESH_FAILED'].includes(normalized)) {
         return 'Sesi login Anda telah berakhir. Silakan login kembali untuk menggunakan Smart Finance Assistant.';
+      }
+      if (normalized === 'AUTH_SERVICE_UNAVAILABLE') {
+        return 'Layanan autentikasi belum dapat dijangkau. Periksa koneksi cloud dan coba lagi.';
       }
       if (normalized === 'ACCOUNT_CHANGED_DURING_REQUEST') {
         return 'Sesi akun berubah. Hasil yang sedang diproses dibuang demi menjaga privasi.';
@@ -8926,9 +9082,13 @@
     }
 
     async function _fetchSmartFinanceAssistant(payload, session) {
-      const adapter = window.YufaSupabaseCloudAdapter;
+      const adapter = window.YufaSupabaseCloudSessionAdapter;
       const userId = String(session?.user?.id || '');
-      if (!session?.access_token || !userId) throw _smartFinanceSessionExpiredError();
+      if (!userId) throw _smartFinanceSessionExpiredError();
+
+      // Re-read the persisted session before each request and rotate a token
+      // that is missing or close to expiry before it reaches the production Worker.
+      const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
       const body = JSON.stringify(payload);
       const send = accessToken => fetch('/ai/assistant', {
         method: 'POST',
@@ -8941,22 +9101,17 @@
         body
       });
 
-      let response = await send(session.access_token);
+      let response = await send(freshSession.access_token);
       if (response.status !== 401) return response;
 
-      // Supabase Auth owns token rotation and persistence. Refresh once, then retry
-      // the exact same JSON request with the refreshed access token for this user.
+      // The token can expire between preflight and request. Rotate once, then
+      // retry the identical payload only for the same authenticated user.
       if (!adapter || typeof adapter.refreshCurrentSession !== 'function') throw _smartFinanceSessionExpiredError();
       let refreshed;
       try {
         refreshed = await adapter.refreshCurrentSession(userId);
       } catch (error) {
-        if (error?.code === 'AUTH_SESSION_USER_MISMATCH') {
-          const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
-          changed.code = 'ACCOUNT_CHANGED_DURING_REQUEST';
-          throw changed;
-        }
-        throw _smartFinanceSessionExpiredError();
+        throw _smartFinanceAuthRefreshFailure(error);
       }
       if (!refreshed?.access_token || String(refreshed.user?.id || '') !== userId) {
         const changed = new Error('ACCOUNT_CHANGED_DURING_REQUEST');
@@ -8996,10 +9151,8 @@
       } catch(error) { console.error("[YUFA Finance] Smart Finance UI refresh failed:",error); }
     }
     async function _assertSmartFinanceActionSession(userId) {
-      const adapter=window.YufaSupabaseCloudAdapter;
-      if(!adapter||typeof adapter.currentSession!=="function")throw new Error("Sesi akun tidak tersedia.");
-      const session=await adapter.currentSession();
-      if(!session||!session.access_token||String(session.user&&session.user.id||"")!==String(userId||"")) {
+      const session=await _smartFinanceGetAuthenticatedSession(userId);
+      if(String(session.user&&session.user.id||"")!==String(userId||"")) {
         const error=new Error("Sesi akun berubah. Aksi dibatalkan demi menjaga privasi.");
         error.code="ACCOUNT_CHANGED_DURING_REQUEST";
         throw error;
@@ -9032,12 +9185,63 @@
       if(kind==="create_dream")return ["title","targetAmount","currentAmount","monthlyPlan","deadline"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
       return false;
     }
+    function _smartFinanceCreateCloudSyncBarrier(expectedUserId, previousRevision) {
+      const view = window;
+      let settled = false;
+      let timer = null;
+      let resolvePromise;
+      const promise = new Promise(resolve => { resolvePromise = resolve; });
+      const clearTimer = typeof view.clearTimeout === 'function' ? view.clearTimeout.bind(view) : clearTimeout;
+      const setTimer = typeof view.setTimeout === 'function' ? view.setTimeout.bind(view) : setTimeout;
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) clearTimer(timer);
+        view.removeEventListener('yufa:cloud-sync-complete', onComplete);
+        resolvePromise(result);
+      };
+      const onComplete = event => {
+        const detail = event && event.detail || {};
+        if (view.YUFA_AUTH_SIGNED_IN !== true ||
+            String(view.YUFA_AUTH_USER_ID || '') !== String(expectedUserId || '')) {
+          finish({ ok:false, code:'ACCOUNT_CHANGED_DURING_REQUEST', message:'Sesi akun berubah sebelum cloud mengonfirmasi penyimpanan.' });
+          return;
+        }
+        if (detail.conflict === true) {
+          finish({ ok:false, code:'REVISION_CONFLICT', message:'Data cloud berubah pada sesi lain. Aksi dibatalkan dan data cloud terbaru dipertahankan; periksa kembali sebelum mencoba.' });
+          return;
+        }
+        if (detail.ok !== true) {
+          finish({ ok:false, code:String(detail.code || 'CLOUD_SAVE_FAILED'), message:'Cloud tidak mengonfirmasi penyimpanan. Perubahan yang belum terkonfirmasi dibatalkan.' });
+          return;
+        }
+        const revision = Number(detail.revision ?? view.YUFA_CLOUD_REVISION);
+        if (!Number.isInteger(revision) || revision <= previousRevision) {
+          finish({ ok:false, code:'CLOUD_REVISION_NOT_ADVANCED', message:'Cloud merespons tanpa membuktikan revisi baru. Aksi belum dianggap tersimpan.' });
+          return;
+        }
+        finish({ ok:true, revision });
+      };
+      view.addEventListener('yufa:cloud-sync-complete', onComplete);
+      timer = setTimer(() => finish({
+        ok:false, code:'CLOUD_SYNC_TIMEOUT',
+        message:'Cloud belum memberikan konfirmasi penyimpanan. Aksi belum dianggap berhasil; periksa status sinkronisasi sebelum mencoba kembali.'
+      }), 35000);
+      return { promise, cancel:() => finish({ ok:false, cancelled:true }) };
+    }
+
     async function executeSmartFinanceProposedAction(index) {
       const message=_smartFinanceChat[index];
       if(!message||!message.action||message.actionStatus!=="pending"||_smartFinanceBusy)return;
       _smartFinanceBusy=true;renderSmartPastePanel();
+      let cloudSyncBarrier=null;
       try {
         await _assertSmartFinanceActionSession(message.actionUserId);
+        if(window.YUFA_CLOUD_SYNC_PENDING===true)throw new Error("Sinkronisasi sebelumnya masih berlangsung. Tunggu sampai cloud selesai sebelum menjalankan aksi baru.");
+        if(window.YUFA_CLOUD_CONNECTED!==true)throw new Error("Koneksi cloud belum terverifikasi. Aksi tidak dijalankan.");
+        const startingCloudRevision=Number(window.YUFA_CLOUD_REVISION);
+        if(!Number.isInteger(startingCloudRevision)||startingCloudRevision<0)throw new Error("Revisi cloud belum terverifikasi. Muat ulang status akun sebelum menjalankan aksi.");
+        cloudSyncBarrier=_smartFinanceCreateCloudSyncBarrier(message.actionUserId,startingCloudRevision);
         const action=message.action,p=action.payload||{},state=getState();
         let result=null,record=null,before=null,route="";
         if(action.kind==="upsert_budget") {
@@ -9065,16 +9269,31 @@
           result={ok:true,id:record.id};route="debts";
         } else throw new Error("Jenis aksi tidak dikenali.");
         if(!result||!result.ok)throw new Error(result&&result.error||"Aksi tidak berhasil disimpan.");
+        const cloudCommit=await cloudSyncBarrier.promise;
+        cloudSyncBarrier=null;
+        if(!cloudCommit||cloudCommit.ok!==true){
+          const syncError=new Error(cloudCommit&&cloudCommit.message||"Cloud belum mengonfirmasi penyimpanan aksi.");
+          syncError.code=cloudCommit&&cloudCommit.code||"CLOUD_SAVE_FAILED";
+          throw syncError;
+        }
+        const recordId=String(record&&record.id||result.id||"");
+        const persistedRecord=recordId?_smartFinanceCurrentActionRecord(action.kind,recordId,getState()):null;
+        if(!persistedRecord||!_smartFinanceActionRecordUnchanged(action.kind,persistedRecord,record)){
+          throw new Error("Revisi cloud sudah berubah, tetapi item aksi tidak terverifikasi pada snapshot terbaru. Aksi belum ditandai berhasil.");
+        }
+        record=persistedRecord;
         message.actionStatus="done";
-        message.actionRecordId=String(record&&record.id||result.id||"");
+        message.actionRecordId=recordId;
         message.actionRoute=route;
         message.actionBefore=before;
-        message.actionAfter=record?JSON.parse(JSON.stringify(record)):null;
-        message.actionStatusText=_smartFinanceActionLabel(action.kind)+" berhasil disimpan";
-        message.content=String(message.content||"")+"\\n\\nData sudah tersimpan melalui mekanisme resmi YUFA Finance.";
+        message.actionAfter=JSON.parse(JSON.stringify(record));
+        message.actionCloudRevision=cloudCommit.revision;
+        message.actionStatusText=_smartFinanceActionLabel(action.kind)+" tersimpan dan dikonfirmasi cloud";
+        message.content=String(message.content||"")+"\\n\\nCloud mengonfirmasi penyimpanan pada revisi "+cloudCommit.revision+".";
         showToast(message.actionStatusText,"success");
         _smartFinanceRefreshCurrentPage();
       } catch(error) {
+        if(cloudSyncBarrier)cloudSyncBarrier.cancel();
         message.actionStatus="failed";
         message.content=String(message.content||"")+"\\n\\nAksi belum tersimpan: "+String(error&&error.message||"Terjadi kesalahan.");
         showToast(String(error&&error.message||"Aksi gagal disimpan."),"error");
@@ -9087,8 +9306,14 @@
       const message=_smartFinanceChat[index];
       if(!message||message.actionStatus!=="done"||!message.actionRecordId||_smartFinanceBusy)return;
       _smartFinanceBusy=true;renderSmartPastePanel();
+      let cloudSyncBarrier=null;
       try {
         await _assertSmartFinanceActionSession(message.actionUserId);
+        if(window.YUFA_CLOUD_SYNC_PENDING===true)throw new Error("Sinkronisasi sebelumnya masih berlangsung. Tunggu sampai cloud selesai sebelum membatalkan aksi.");
+        if(window.YUFA_CLOUD_CONNECTED!==true)throw new Error("Koneksi cloud belum terverifikasi. Undo tidak dijalankan.");
+        const startingCloudRevision=Number(window.YUFA_CLOUD_REVISION);
+        if(!Number.isInteger(startingCloudRevision)||startingCloudRevision<0)throw new Error("Revisi cloud belum terverifikasi. Periksa status akun sebelum Undo.");
+        cloudSyncBarrier=_smartFinanceCreateCloudSyncBarrier(message.actionUserId,startingCloudRevision);
         const id=message.actionRecordId,state=getState(),kind=message.action.kind;
         const currentRecord=_smartFinanceCurrentActionRecord(kind,id,state);
         if(!_smartFinanceActionRecordUnchanged(kind,currentRecord,message.actionAfter)) {
@@ -9109,11 +9334,25 @@
           result=changed?{ok:true}:{ok:false,error:"Catatan utang/piutang gagal dibatalkan di Cloud Sync."};
         }
         if(!result||!result.ok)throw new Error(result&&result.error||"Undo tidak berhasil.");
+        const cloudCommit=await cloudSyncBarrier.promise;
+        cloudSyncBarrier=null;
+        if(!cloudCommit||cloudCommit.ok!==true){
+          const syncError=new Error(cloudCommit&&cloudCommit.message||"Cloud belum mengonfirmasi pembatalan aksi.");
+          syncError.code=cloudCommit&&cloudCommit.code||"CLOUD_SAVE_FAILED";
+          throw syncError;
+        }
+        const restoredRecord=_smartFinanceCurrentActionRecord(kind,id,getState());
+        const undoVerified=kind==="upsert_budget"&&message.actionBefore
+          ? !!restoredRecord&&["category","limit","month","period","active","isArchived"].every(key=>String(restoredRecord[key]??"")===String(message.actionBefore[key]??""))
+          : !restoredRecord;
+        if(!undoVerified)throw new Error("Cloud belum membuktikan hasil Undo pada snapshot terbaru. Status aksi dipertahankan.");
         message.actionStatus="undone";
-        message.content=String(message.content||"")+"\\n\\nPerubahan berhasil dibatalkan.";
-        showToast("Perubahan berhasil dibatalkan.","success");
+        message.actionUndoCloudRevision=cloudCommit.revision;
+        message.content=String(message.content||"")+"\\n\\nPembatalan dikonfirmasi cloud pada revisi "+cloudCommit.revision+".";
+        showToast("Perubahan berhasil dibatalkan dan dikonfirmasi cloud.","success");
         _smartFinanceRefreshCurrentPage();
       } catch(error) {
+        if(cloudSyncBarrier)cloudSyncBarrier.cancel();
         message.content=String(message.content||"")+"\\n\\nUndo gagal: "+String(error&&error.message||"Terjadi kesalahan.");
         showToast(String(error&&error.message||"Undo gagal."),"error");
       } finally {
@@ -9131,15 +9370,14 @@
       if (message.length > 1800) return showToast('Pertanyaan maksimal 1.800 karakter.', 'warning');
       _smartFinanceForceChatScroll = true;
       _smartFinanceChat.push({role:'user',content:message});
+      _smartPasteInput = '';
       _smartFinanceBusy = true;
       _smartFinanceError = '';
       renderSmartPastePanel();
       let hasAuthenticatedSession = false;
       let authenticatedUserId = null;
       try {
-        const adapter = window.YufaSupabaseCloudAdapter;
-        const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-        if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
+        const session = await _smartFinanceGetAuthenticatedSession();
         hasAuthenticatedSession = true;
         authenticatedUserId = session.user?.id || null;
         const currentUserId = authenticatedUserId;
@@ -9196,9 +9434,8 @@
       if (_smartPasteInput.length > SMART_PASTE_LIMIT) return showToast('Input terlalu panjang.', 'warning');
       if (_smartPasteInput.includes('\n')) {
         try {
-          const adapter = window.YufaSupabaseCloudAdapter;
-          const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
-          _smartPasteDraftUserId = session?.user?.id || null;
+          const session = await _smartFinanceGetAuthenticatedSession();
+          _smartPasteDraftUserId = session.user.id;
         } catch (_) { _smartPasteDraftUserId = null; }
         _smartPasteDrafts = parseSmartPasteBatch(_smartPasteInput);
         renderSmartPastePanel();
@@ -9210,7 +9447,7 @@
       renderSmartPastePanel();
       let authenticatedDraftUserId = null;
       try {
-        const adapter = window.YufaSupabaseCloudAdapter;
+        const adapter = window.YufaSupabaseCloudSessionAdapter;
         const session = adapter && typeof adapter.currentSession === 'function' ? await adapter.currentSession() : null;
         if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();
         authenticatedDraftUserId = session.user?.id || null;
@@ -9251,7 +9488,7 @@
           try { await _assertSmartFinanceSessionUnchanged(authenticatedDraftUserId); }
           catch (sessionError) { error = sessionError; }
         }
-        if (['SESSION_EXPIRED','AUTH_REQUIRED','AUTH_SESSION_REFRESH_FAILED'].includes(String(error?.code || '').toUpperCase())) {
+        if (['SESSION_EXPIRED','AUTH_REQUIRED','AUTH_SESSION_REFRESH_FAILED','AUTH_SERVICE_UNAVAILABLE'].includes(String(error?.code || '').toUpperCase())) {
           _smartPasteDraftUserId = null;
           _smartPasteDrafts = [];
           showToast(_smartFinanceFriendlyError(error.code,error.message), 'warning');
@@ -9294,18 +9531,18 @@
         for(let quality=0.66;blob.size>400*1024&&quality>=0.42;quality-=0.08){blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));if(!blob)throw new Error("Foto gagal dikompresi.");}
         if(blob.size>400*1024)throw new Error("Foto masih terlalu besar setelah kompresi. Pilih foto yang lebih kecil.");
         const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(new Error("Foto gagal dibaca."));reader.readAsDataURL(blob);});
-        return {data,mimeType:"image/jpeg",size:blob.size};
+        const receiptFingerprint=await _fingerprintSmartReceiptFile(file);
+        return {data,mimeType:"image/jpeg",size:blob.size,receiptFingerprint};
       } finally {URL.revokeObjectURL(objectUrl);}
     }
 
     async function scanSmartFinanceReceipt(file) {
       if(_smartFinanceParsing||_smartFinanceBusy)return;
       _smartFinanceForceChatScroll = true;
-      _smartFinanceParsing=true;_smartFinanceError="";renderSmartPastePanel();
+      _smartFinanceAttachOpen=false;
+      _smartFinanceParsing=true;_smartFinanceReceiptScanActive=true;_smartFinanceError="";renderSmartPastePanel();
       try {
-        const adapter=window.YufaSupabaseCloudAdapter;
-        const session=adapter&&typeof adapter.currentSession==="function"?await adapter.currentSession():null;
-        if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();
+        const session=await _smartFinanceGetAuthenticatedSession();
         const userId=session.user?.id||null;_smartPasteDraftUserId=userId;
         const compressed=await compressSmartReceiptImage(file);
         _smartFinanceReceiptPreview='data:image/jpeg;base64,'+compressed.data;
@@ -9325,7 +9562,9 @@
         const receiptWarnings=["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."];
         if(!draft.date)receiptWarnings.push("Tanggal tidak terbaca. Isi tanggal berdasarkan struk sebelum menyimpan.");
         if(draft.clarification)receiptWarnings.push(String(draft.clarification).slice(0,240));
-        _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false}]);
+        const receiptDraft={id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",merchant:String(draft.merchant||""),receiptFingerprint:String(compressed.receiptFingerprint||draft.receiptFingerprint||draft.fingerprint||""),note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false};
+        _smartPasteDrafts=detectSmartPasteDuplicates([receiptDraft],state);
+        if(_smartPasteDrafts[0]?.duplicate)receiptWarnings.push("Kemungkinan duplikat: transaksi dengan merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.");
         _smartFinanceForceChatScroll = true;
         _smartFinanceChat.push({role:"assistant",content:"Struk berhasil dibaca dan dimasukkan ke Draft Transaksi. Periksa kembali semua detail sebelum menyimpan.",provider:"gemini",notice:"Foto diproses sementara dan tidak disimpan ke data akun."});
         showToast("Struk berhasil dibaca. Periksa Draft Transaksi sebelum menyimpan.","success");
@@ -9337,7 +9576,7 @@
           _smartFinanceError=_smartFinanceFriendlyError(error?.code || error?.message,error?.message,
             "Foto struk belum dapat diproses. Periksa koneksi dan coba lagi.");
         }
-      } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;renderSmartPastePanel();}
+      } finally {_smartFinanceReceiptPreview='';_smartFinanceParsing=false;_smartFinanceReceiptScanActive=false;renderSmartPastePanel();}
     }
 
     function submitUnifiedSmartFinanceInput(rawMessage) {
@@ -9358,7 +9597,7 @@
         previousChatLog.scrollHeight-previousChatLog.scrollTop-previousChatLog.clientHeight<=64;
       const forceChatScroll=_smartFinanceForceChatScroll;
       _smartFinanceForceChatScroll=false;
-      const authAdapter = window.YufaSupabaseCloudAdapter;
+      const authAdapter = window.YufaSupabaseCloudSessionAdapter;
       if (!_smartFinanceAuthListenerRegistered && authAdapter && typeof authAdapter.onAuthStateChange === 'function') {
         _smartFinanceAuthListenerRegistered = true;
         _smartFinanceAuthUnsubscribe = authAdapter.onAuthStateChange(({session}) => {
@@ -9376,9 +9615,9 @@
         });
       }
       if (!_smartFinanceBusy && !_smartFinanceParsing && !_smartFinanceSessionCheck &&
-          window.YufaSupabaseCloudAdapter && typeof window.YufaSupabaseCloudAdapter.currentSession === 'function') {
+          window.YufaSupabaseCloudSessionAdapter && typeof window.YufaSupabaseCloudSessionAdapter.currentSession === 'function') {
         _smartFinanceSessionCheck = true;
-        window.YufaSupabaseCloudAdapter.currentSession().then(session => {
+        window.YufaSupabaseCloudSessionAdapter.currentSession().then(session => {
           _smartFinanceSessionCheckFailed = false;
           const currentUserId = session?.user?.id || null;
           const chatChanged = _smartFinanceChatUserId !== currentUserId;
@@ -9409,7 +9648,7 @@
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
           <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
           <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}${d.type==='transfer'?' → '+escapeHTML(targetWallet?.name||'Tujuan belum dipilih'):''}</p>
-          ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
+          ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?(d.duplicateSource==='saved-transaction'?'Kemungkinan duplikat: transaksi dengan detail merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.':'Duplikat di dalam kumpulan draft. Periksa kembali sebelum menyimpan.'):''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
       }).join('');
       const chatRows = _smartFinanceChat.map(message =>
@@ -9424,41 +9663,42 @@
       ).join('');
       const chatSection =
         '<section class="space-y-3">' +
-        '<div id="sfa-chat-log" class="max-h-60 overflow-y-auto space-y-2 rounded-xl bg-yufa-surface p-2" role="log" aria-live="polite">' +
-        (chatRows || '<p class="p-3 text-xs text-yufa-secondary">Tanyakan kondisi keuangan, tempel transaksi, atau berikan instruksi sederhana.</p>') +
+        '<div class="flex items-center justify-between gap-2">' +
+        '<p class="text-[11px] font-semibold text-yufa-secondary">' + (_smartFinanceChat.length ? 'Percakapan' : 'Mulai percakapan') + '</p>' +
+        (_smartFinanceChat.length ? '<button type="button" id="sfa-chat-clear" aria-label="Bersihkan chat" title="Bersihkan chat" class="w-8 h-8 rounded-full border border-yufa-border text-yufa-secondary flex items-center justify-center"><svg viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>' : '') +
+        '</div>' +
+        '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
+        (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
         (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
-        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="p-3 text-xs text-yufa-secondary">'+(_smartFinanceReceiptPreview?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
+        (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary">'+(_smartFinanceReceiptScanActive?'Membaca struk…':'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         (_smartFinanceError ? '<p class="text-[11px] text-yufa-warning" role="status">' + escapeHTML(_smartFinanceError) + '</p>' : '') +
-        '<div class="flex flex-wrap gap-2">' +
-        '<button type="button" data-sfa-quick="Evaluasi kondisi keuanganku berdasarkan data akun saat ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi keuanganku</button>' +
-        '<button type="button" data-sfa-quick="Ringkas pemasukan dan pengeluaran bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Ringkasan bulan ini</button>' +
-        '<button type="button" data-sfa-quick="Bantu evaluasi anggaran saya bulan ini." class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Evaluasi anggaran</button>' +
-        '<button type="button" id="sfa-scan-chip" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px]">Scan struk</button>' +
+        '<div class="relative flex min-w-0 items-end gap-2 rounded-2xl border border-yufa-border bg-yufa-surface p-2 shadow-sm">' +
+        '<div class="relative shrink-0">' +
+        '<button type="button" id="sfa-attach-menu" aria-label="Lampirkan foto struk" aria-expanded="' + (_smartFinanceAttachOpen ? 'true' : 'false') + '" class="w-10 h-10 rounded-xl border border-yufa-border flex items-center justify-center text-xl text-yufa-primary" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>+</button>' +
+        (_smartFinanceAttachOpen ? '<div class="absolute bottom-full left-0 z-30 mb-2 w-52 overflow-hidden rounded-xl border border-yufa-border bg-yufa-elevated p-1 shadow-xl"><button type="button" id="sfa-attach-camera" class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-xs text-yufa-primary hover:bg-yufa-surface"><span class="text-base">📷</span><span>Ambil Foto (Kamera)</span></button><button type="button" id="sfa-attach-gallery" class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-xs text-yufa-primary hover:bg-yufa-surface"><span class="text-base">🖼️</span><span>Pilih Foto (Galeri)</span></button></div>' : '') +
         '</div>' +
-        '<div class="flex items-end gap-2 min-w-0">' +
-        '<button type="button" id="sfa-camera" aria-label="Ambil foto struk dengan kamera" class="shrink-0 w-12 h-12 rounded-xl border border-yufa-border flex items-center justify-center" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>' + renderIcon('camera','w-5 h-5') + '</button>' +
-        '<button type="button" id="sfa-gallery" aria-label="Pilih foto struk dari galeri" class="shrink-0 w-12 h-12 rounded-xl border border-yufa-border flex items-center justify-center" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>' + renderIcon('image','w-5 h-5') + '</button>' +
-        '<textarea id="sfa-unified-input" maxlength="3000" rows="2" class="yufa-field min-w-0 flex-1 p-3 text-sm" placeholder="Tanya keuangan, catat transaksi, atau tempel beberapa baris…"></textarea>' +
-        '<button type="button" id="sfa-unified-send" class="shrink-0 min-h-[48px] rounded-xl yufa-btn-primary px-4 text-xs font-bold" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>Kirim</button>' +
+        '<textarea id="sfa-unified-input" maxlength="3000" rows="1" class="yufa-field min-w-0 min-h-[44px] max-h-[112px] flex-1 resize-none px-3 py-2.5 text-sm leading-5" placeholder="Tulis pesan…" aria-label="Pesan untuk Smart Finance Assistant">' + escapeHTML(_smartPasteInput) + '</textarea>' +
+        '<button type="button" id="sfa-unified-send" aria-label="Kirim pesan" title="Kirim" class="shrink-0 w-10 h-10 rounded-xl yufa-btn-primary flex items-center justify-center text-lg" ' + (_smartFinanceBusy||_smartFinanceParsing?'disabled':'') + '>↑</button>' +
         '</div>' +
         '<input id="sfa-camera-file" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Ambil foto struk">' +
         '<input id="sfa-gallery-file" type="file" accept="image/*" class="hidden" aria-label="Pilih foto struk dari galeri">' +
-        '<p class="text-[10px] text-yufa-secondary">Foto dan konteks keuangan relevan dikirim melalui server YUFA ke Google Gemini. YUFA tidak menyimpan foto ke akun, localStorage, atau Cloud. Google menyatakan konten Gemini Free Tier dapat digunakan untuk peningkatan produk; jangan masukkan PIN, kata sandi, CVV, atau nomor rekening lengkap.</p>' +
-        '<div class="flex justify-end"><button type="button" id="sfa-chat-clear" class="min-h-[40px] rounded-lg border border-yufa-border px-3 text-xs font-semibold">Bersihkan chat</button></div>' +
         '</section>';
+      const draftPanel = _smartPasteDrafts.length ? `<div class="space-y-2 border-y border-yufa-border py-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>` : '';
+      const expandedPanel = _smartFinanceExpanded
+        ? '<div class="pt-3 space-y-3"><div id="stage12-results" class="space-y-2">' + rows + '</div>' + draftPanel + chatSection + '</div>'
+        : '';
+      const infoPanel = _smartFinanceInfoOpen ? `<div id="sfa-info-backdrop" class="fixed inset-0 z-[12000] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="sfa-info-title" class="w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-yufa-border bg-yufa-elevated p-4 shadow-2xl"><div class="flex items-center justify-between gap-3"><h3 id="sfa-info-title" class="text-sm font-bold">Tentang Smart Finance Assistant</h3><button type="button" id="sfa-info-close" aria-label="Tutup informasi" class="w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary">×</button></div><div class="mt-3 space-y-4 text-xs leading-relaxed text-yufa-secondary"><p>Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.</p><div><p class="mb-2 font-bold text-yufa-primary">Yang bisa dilakukan</p><ul class="space-y-2"><li><strong class="text-yufa-primary">Konsultasi dan evaluasi keuangan</strong> — “Cek kondisi keuanganku.”</li><li><strong class="text-yufa-primary">Catat transaksi dari teks</strong> — “Catat makan siang Rp35.000 hari ini.”</li><li><strong class="text-yufa-primary">Scan foto struk</strong> — pilih kamera atau galeri; hasilnya masuk ke Draft Transaksi untuk diperiksa.</li><li><strong class="text-yufa-primary">Tambah atau perbarui anggaran</strong> — “Tambah anggaran makan Rp800.000 bulan ini.”</li><li><strong class="text-yufa-primary">Buat jadwal kalender</strong> — “Buat jadwal bayar listrik besok pukul 19.00.”</li><li><strong class="text-yufa-primary">Tambah tagihan</strong> — “Tambah tagihan internet Rp250.000 setiap tanggal 10.”</li><li><strong class="text-yufa-primary">Buat impian keuangan</strong> — “Buat impian laptop target Rp8.000.000.”</li><li><strong class="text-yufa-primary">Catat utang atau piutang</strong> — “Catat utang Andi Rp150.000 jatuh tempo 20 Desember.”</li></ul></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="font-bold text-yufa-primary">Privasi dan data</p><p class="mt-1">Foto struk dan konteks keuangan yang relevan dikirim melalui server YUFA ke Google Gemini untuk diproses. YUFA tidak menyimpan foto ke akun, localStorage, atau Cloud. Google menyatakan konten Gemini Free Tier dapat digunakan untuk peningkatan produk. Jangan kirim PIN, kata sandi, CVV, atau nomor rekening lengkap.</p></div></div></section></div>` : '';
       setSanitizedHTML(host, `<section class="yufa-dashboard-card p-4 space-y-3">
-        <details open class="min-w-0">
-          <summary class="cursor-pointer list-none flex items-center justify-between gap-3">
-            <span class="min-w-0"><span class="block text-sm font-bold">Smart Finance Assistant</span><span class="block text-xs text-yufa-secondary mt-1">Satu asisten untuk konsultasi, transaksi, dan scan struk.</span></span>
-            <span class="shrink-0 text-[10px] text-yufa-secondary">${_smartFinanceBusy||_smartFinanceParsing?'Memproses…':'Buka / tutup'}⌄</span>
-          </summary>
-          <div class="pt-3 space-y-3">
-            <div id="stage12-results" class="space-y-2">${rows}</div>
-            ${_smartPasteDrafts.length?`<div class="space-y-2 border-y border-yufa-border py-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>`:''}
-            ${chatSection}
+        <header class="flex items-center justify-between gap-3">
+          <div class="min-w-0"><h3 class="text-sm font-bold">Smart Finance Assistant</h3><p class="mt-1 text-xs text-yufa-secondary">Asisten keuangan dalam satu percakapan.</p></div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button type="button" id="sfa-info-toggle" aria-label="Informasi Smart Finance Assistant" aria-expanded="${_smartFinanceInfoOpen ? 'true' : 'false'}" class="w-9 h-9 rounded-full border border-yufa-border text-sm font-semibold text-yufa-secondary flex items-center justify-center">i</button>
+            <button type="button" id="sfa-collapse-toggle" aria-label="${_smartFinanceExpanded ? 'Ciutkan' : 'Buka'} Smart Finance Assistant" aria-expanded="${_smartFinanceExpanded ? 'true' : 'false'}" class="w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary flex items-center justify-center">${_smartFinanceExpanded ? '⌃' : '⌄'}</button>
           </div>
-        </details>
+        </header>
+        ${infoPanel}
+        ${expandedPanel}
       </section>`);
       const nextChatLog=host.querySelector('#sfa-chat-log');
       if(nextChatLog) {
@@ -9475,19 +9715,28 @@
           nextChatLog.scrollTop=Math.min(previousChatScrollTop,nextChatLog.scrollHeight);
         }
       }
-      host.querySelector('#sfa-unified-input')?.addEventListener('input',event=>{_smartPasteInput=event.currentTarget.value;});
-      host.querySelector('#sfa-unified-send')?.addEventListener('click',()=>submitUnifiedSmartFinanceInput(host.querySelector('#sfa-unified-input')?.value||''));
-      host.querySelector('#sfa-unified-input')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitUnifiedSmartFinanceInput(event.currentTarget.value);}});
-      host.querySelector('#sfa-camera')?.addEventListener('click',()=>host.querySelector('#sfa-camera-file')?.click());
-      host.querySelector('#sfa-gallery')?.addEventListener('click',()=>host.querySelector('#sfa-gallery-file')?.click());
-      host.querySelector('#sfa-scan-chip')?.addEventListener('click',()=>host.querySelector('#sfa-gallery-file')?.click());
-      ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>host.querySelector(selector)?.addEventListener('change',event=>{const file=event.currentTarget.files?.[0];if(file)scanSmartFinanceReceipt(file);event.currentTarget.value='';}));
-      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';renderSmartPastePanel();});
+      const chatInput=host.querySelector('#sfa-unified-input');
+      if(chatInput) {
+        chatInput.value=_smartPasteInput;
+        const resizeInput=()=>{chatInput.style.height='auto';chatInput.style.height=Math.min(chatInput.scrollHeight,112)+'px';};
+        resizeInput();
+        chatInput.addEventListener('input',event=>{_smartPasteInput=event.currentTarget.value;resizeInput();});
+        chatInput.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitUnifiedSmartFinanceInput(event.currentTarget.value);}});
+      }
+      host.querySelector('#sfa-unified-send')?.addEventListener('click',()=>submitUnifiedSmartFinanceInput(chatInput?.value||''));
+      host.querySelector('#sfa-attach-menu')?.addEventListener('click',()=>{_smartFinanceAttachOpen=!_smartFinanceAttachOpen;renderSmartPastePanel();});
+      host.querySelector('#sfa-attach-camera')?.addEventListener('click',()=>{_smartFinanceAttachOpen=false;host.querySelector('#sfa-camera-file')?.click();});
+      host.querySelector('#sfa-attach-gallery')?.addEventListener('click',()=>{_smartFinanceAttachOpen=false;host.querySelector('#sfa-gallery-file')?.click();});
+      ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>host.querySelector(selector)?.addEventListener('change',event=>{const selectedFile=event.currentTarget.files?.[0];if(selectedFile)scanSmartFinanceReceipt(selectedFile);event.currentTarget.value='';}));
+      host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceError='';_smartPasteInput='';renderSmartPastePanel();});
+      host.querySelector('#sfa-info-toggle')?.addEventListener('click',()=>{_smartFinanceInfoOpen=true;_smartFinanceAttachOpen=false;renderSmartPastePanel();});
+      host.querySelector('#sfa-info-close')?.addEventListener('click',()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();});
+      host.querySelector('#sfa-info-backdrop')?.addEventListener('click',event=>{if(event.target===event.currentTarget){_smartFinanceInfoOpen=false;renderSmartPastePanel();}});
+      host.querySelector('#sfa-collapse-toggle')?.addEventListener('click',()=>{_smartFinanceExpanded=!_smartFinanceExpanded;_smartFinanceInfoOpen=false;renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-action-confirm]').forEach(button=>button.addEventListener('click',()=>executeSmartFinanceProposedAction(Number(button.dataset.sfaActionConfirm))));
       host.querySelectorAll('[data-sfa-action-cancel]').forEach(button=>button.addEventListener('click',()=>{const message=_smartFinanceChat[Number(button.dataset.sfaActionCancel)];if(message&&message.actionStatus==='pending'){message.actionStatus='cancelled';renderSmartPastePanel();}}));
       host.querySelectorAll('[data-sfa-action-undo]').forEach(button=>button.addEventListener('click',()=>undoSmartFinanceAction(Number(button.dataset.sfaActionUndo))));
       host.querySelectorAll('[data-sfa-action-view]').forEach(button=>button.addEventListener('click',()=>viewSmartFinanceAction(Number(button.dataset.sfaActionView))));
-      host.querySelectorAll('[data-sfa-quick]').forEach(button=>button.addEventListener('click',()=>submitUnifiedSmartFinanceInput(button.getAttribute('data-sfa-quick'))));
       host.querySelectorAll('[data-smart-select]').forEach(el=>el.addEventListener('change',()=>{_smartPasteDrafts[+el.dataset.smartSelect].selected=el.checked;renderSmartPastePanel();}));
       host.querySelectorAll('[data-smart-edit]').forEach(el=>el.addEventListener('click',()=>openSmartPasteEditor(+el.dataset.smartEdit)));
       host.querySelector('#stage12-save')?.addEventListener('click',saveSmartPasteTransactions);
@@ -9569,7 +9818,7 @@
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note});
+        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note,merchant:d.merchant,receiptFingerprint:d.receiptFingerprint});
         if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
       });
       _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
@@ -9736,8 +9985,18 @@
       check('42 tanggal invalid ditolak',validateSmartPasteDraft({...valid,date:'2026-02-31'},state).length>0);
       check('43 deskripsi kosong ditolak',validateSmartPasteDraft({...valid,note:''},state).length>0);
       check('44 wallet invalid ditolak',validateSmartPasteDraft({...valid,walletId:'missing'},state).length>0);
-      check('45 duplikat batch dikenali',detectSmartPasteDuplicates([{...valid},{...valid}])[1].duplicate);
-      check('46 transaksi mirip beda nominal bukan duplikat',!detectSmartPasteDuplicates([{...valid},{...valid,amount:26000}])[1].duplicate);
+      check('45 duplikat batch dikenali',detectSmartPasteDuplicates([{...valid},{...valid}],state)[1].duplicate);
+      check('46 transaksi mirip beda nominal bukan duplikat',!detectSmartPasteDuplicates([{...valid},{...valid,amount:26000}],state)[1].duplicate);
+      const savedReceiptState={wallets:state.wallets,transactions:[{id:'saved-receipt',date:valid.date,type:'expense',amount:25000,category:valid.category,walletId:'cash',note:'Warung Berkah · Makan siang · QRIS',status:'completed'}]};
+      const savedReceiptDraft={...valid,merchant:'WARUNG BÉRKAH',note:'Warung Berkah · Makan siang · QRIS'};
+      const savedReceiptMatch=detectSmartPasteDuplicates([savedReceiptDraft],savedReceiptState)[0];
+      check('47 scan struk yang sama dengan transaksi tersimpan dikenali setelah normalisasi merchant',savedReceiptMatch.duplicate&&savedReceiptMatch.duplicateSource==='saved-transaction');
+      check('48 merchant berbeda dengan nominal dan tanggal sama bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,merchant:'Kedai Berbeda'}],savedReceiptState)[0].duplicate);
+      check('49 merchant dan tanggal sama dengan nominal berbeda bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,amount:26000}],savedReceiptState)[0].duplicate);
+      const twoWalletState={wallets:[...state.wallets,{id:'bank',name:'Bank',type:'bank',balance:0}],transactions:savedReceiptState.transactions};
+      check('50 merchant sama tetapi dompet berbeda bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,walletId:'bank'}],twoWalletState)[0].duplicate);
+      const inactiveReceiptState={wallets:state.wallets,transactions:savedReceiptState.transactions.map((tx,i)=>({...tx,id:'inactive-'+i,status:['pending','cancelled','void','deleted'][i]}))};
+      check('51 transaksi pending cancelled void dan deleted tidak menjadi kandidat duplikat',!detectSmartPasteDuplicates([savedReceiptDraft],inactiveReceiptState)[0].duplicate);
       check('47 analisis tidak mutasi state',state.transactions.length===0);
       check('48 draft tidak mengubah saldo dasar',state.wallets[0].balance===500000);
       check('49 transaksi valid via API resmi',_buildTransactionMutation(state,'create',null,valid).ok);
@@ -10194,9 +10453,8 @@
     }
     function _stage13WriteReports(reports, options = {}){
       if(!Array.isArray(reports)||reports.length>24||reports.some(report=>!report||typeof report!=='object'||Array.isArray(report)||typeof report.id!=='string'))return false;
-      if (!options.cloudRestore &&
-          ((typeof navigator !== 'undefined' && navigator.onLine === false) || window.YUFA_CLOUD_CONNECTED !== true)) {
-        showToast('Koneksi internet dan cloud diperlukan untuk memperbarui data.', 'warning');
+      if (!options.cloudRestore && window.YUFA_CLOUD_CONNECTED !== true) {
+        showToast('Koneksi cloud belum terverifikasi. Laporan belum dapat diperbarui.', 'warning');
         return false;
       }
       _stage13CloudReportsCache = _deepClone(reports);
@@ -13970,11 +14228,10 @@
 
     let _yufaCloudOnlyNetworkGuardStarted = false;
     function updateYufaCloudOnlyNetworkGuard() {
-      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
       const signedIn = window.YUFA_AUTH_SIGNED_IN === true;
-      const locked = signedIn && (!online || window.YUFA_CLOUD_CONNECTED !== true);
+      const locked = signedIn && window.YUFA_CLOUD_CONNECTED !== true;
       const shell = document.getElementById('app-shell');
-      if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'offline' : 'online';
+      if (document.body) document.body.dataset.yufaCloudNetwork = locked ? 'unverified' : 'online';
       let banner = document.getElementById('yufa-cloud-only-offline-banner');
       if (locked && !banner) {
         banner = document.createElement('div');
@@ -13982,9 +14239,7 @@
         banner.setAttribute('role', 'alert');
         banner.setAttribute('aria-live', 'assertive');
         banner.className = 'fixed top-0 inset-x-0 z-[10000] px-4 py-3 text-center text-xs font-semibold text-white bg-amber-700 shadow-lg';
-        banner.textContent = online
-          ? 'Koneksi cloud belum terverifikasi. Data hanya dapat dilihat; input dan perubahan dikunci.'
-          : 'Koneksi internet diperlukan untuk mengakses dan memperbarui data. Mode hanya-baca aktif; input dan perubahan dikunci.';
+        banner.textContent = 'Koneksi cloud belum terverifikasi. Data hanya dapat dilihat; input dan perubahan dikunci.';
         document.body.appendChild(banner);
       } else if (!locked && banner) {
         banner.remove();
@@ -14030,8 +14285,9 @@
       updateYufaCloudOnlyNetworkGuard();
     }
 
-    function handleYufaAuthSessionChange(signedIn) {
+    function handleYufaAuthSessionChange(signedIn, session) {
       window.YUFA_AUTH_SIGNED_IN = !!signedIn;
+      window.YUFA_AUTH_USER_ID = signedIn && session?.user?.id ? String(session.user.id) : null;
       // Auth panel emits true only after device validation and cloud snapshot read/apply/verify.
       _yufaCloudSnapshotReady = !!signedIn;
       if (!signedIn) window.YUFA_CLOUD_CONNECTED = false;
@@ -14059,7 +14315,7 @@
       window.YUFA_CLOUD_SYNC_OPTIONS = createYufaCloudSyncOptions();
       window.YUFA_AUTH_SIGNED_IN = false;
       window.YUFA_CLOUD_CONNECTED = false;
-      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn) => handleYufaAuthSessionChange(signedIn);
+      window.YUFA_CLOUD_SYNC_OPTIONS.onSessionChange = (signedIn, session) => handleYufaAuthSessionChange(signedIn, session);
       window.addEventListener('yufa:supabase-sdk-ready', mountYufaAuthPanel);
       // The local SDK can finish loading before initApp registers its listener.
       // Check readiness explicitly to avoid leaving Android on the welcome screen.

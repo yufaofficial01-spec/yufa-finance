@@ -129,6 +129,54 @@ test('AI endpoint rejects an invalid Supabase access token before reading accoun
   }
 });
 
+test('AI endpoint distinguishes invalid sessions from Supabase Auth provider failures', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const scenarios = [
+    { status: 401, body: JSON.stringify({ message: 'invalid token' }), expectedStatus: 401, code: 'AUTH_REQUIRED' },
+    { status: 403, body: JSON.stringify({ message: 'forbidden' }), expectedStatus: 403, code: 'AUTH_FORBIDDEN' },
+    { status: 429, body: JSON.stringify({ message: 'rate limited' }), retryAfter: '17', expectedStatus: 429, code: 'AUTH_PROVIDER_RATE_LIMITED' },
+    { status: 500, body: JSON.stringify({ message: 'upstream error' }), expectedStatus: 503, code: 'AUTH_SERVICE_UNAVAILABLE' },
+    { status: 502, body: JSON.stringify({ message: 'upstream error' }), expectedStatus: 503, code: 'AUTH_SERVICE_UNAVAILABLE' },
+    { status: 404, body: JSON.stringify({ message: 'unexpected endpoint response' }), expectedStatus: 502, code: 'AUTH_PROVIDER_ERROR' },
+    { status: 200, body: 'not-json', expectedStatus: 502, code: 'AUTH_PROVIDER_ERROR' }
+  ];
+  try {
+    for (const scenario of scenarios) {
+      const calls = [];
+      global.fetch = async url => {
+        calls.push(new URL(typeof url === 'string' ? url : url.url).pathname);
+        return new Response(scenario.body, {
+          status: scenario.status,
+          headers: {
+            'content-type': 'application/json',
+            ...(scenario.retryAfter ? { 'retry-after': scenario.retryAfter } : {})
+          }
+        });
+      };
+      const response = await worker.fetch(
+        request({ mode: 'assistant', question: 'Berapa saldo saya?' }),
+        { YUFA_AI_RATE_LIMITER: limiter() }
+      );
+      const payload = await response.json();
+      assert.equal(response.status, scenario.expectedStatus, 'unexpected HTTP mapping for upstream ' + scenario.status);
+      assert.equal(payload.code, scenario.code, 'unexpected error code for upstream ' + scenario.status);
+      assert.deepEqual(calls, ['/auth/v1/user'], 'account data must not be read when Auth verification fails');
+      if (scenario.retryAfter) assert.equal(response.headers.get('Retry-After'), '17');
+    }
+
+    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    const networkResponse = await worker.fetch(
+      request({ mode: 'assistant', question: 'Berapa saldo saya?' }),
+      { YUFA_AI_RATE_LIMITER: limiter() }
+    );
+    assert.equal(networkResponse.status, 503);
+    assert.equal((await networkResponse.json()).code, 'AUTH_SERVICE_UNAVAILABLE');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('AI transaction parsing returns a local reviewable draft and never persists a transaction', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;

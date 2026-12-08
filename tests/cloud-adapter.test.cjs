@@ -8,8 +8,10 @@ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:false}
 const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}}};}},from(){return{select(){return{maybeSingle:async()=>({data:revision?{state:remoteState,reports:[],onboarding_complete:false,revision,updated_at:'now'}:null,error:null})};}};},async rpc(name,args){rpcCalls++;revision=args.p_expected_revision+1;return{data:{ok:true,revision,updated_at:'now'},error:null};},channel(name){realtimeChannelName=name;return{on(type,filter,callback){assert.equal(type,'postgres_changes');realtimeFilter=filter;realtimeCallback=callback;return this;},subscribe(callback){callback('SUBSCRIBED');return this;}};},async removeChannel(){removedChannels++;return'ok';}};
 (async()=>{
  const cloud=Adapter.create(client),doc={state:{a:1},reports:[],onboardingComplete:false,expectedRevision:0};
- await assert.rejects(()=>cloud.saveMyData(doc),error=>error.code==='NETWORK_OFFLINE');
- assert.equal(rpcCalls,0,'offline writes must never reach the cloud RPC');
+ const staleOfflineHintSave=await cloud.saveMyData(doc);
+ assert.equal(staleOfflineHintSave.ok,true,'a reachable authenticated cloud RPC must succeed even when navigator.onLine is stale');
+ assert.equal(staleOfflineHintSave.revision,1);
+ assert.equal(rpcCalls,1,'connectivity is determined by the actual cloud request, not navigator.onLine');
  assert.equal(await cloud.pendingWriteStatus(),null,'legacy local outbox is not an active sync source');
  const realtimeEvents=[];
  const stopRealtime=await cloud.subscribeMyDataChanges((event)=>realtimeEvents.push(event));
@@ -20,10 +22,33 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  assert.equal(realtimeEvents[1].type,'CHANGE');
  await stopRealtime();assert.equal(removedChannels,1);
  Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true}});
+ doc.expectedRevision=revision;
  const saved=await cloud.saveMyData(doc);
  assert.equal(saved.ok,true);
- assert.equal(saved.revision,1);
- assert.equal(rpcCalls,1,'online writes go directly to the Supabase RPC');
+ assert.equal(saved.revision,2);
+ assert.equal(rpcCalls,2,'subsequent cloud writes still use the Supabase RPC after connectivity was verified');
+
+ // A database rejection of an unentitled first baseline is surfaced, never retried as an ordinary write.
+ const noBootstrapGrantClient = {
+  auth: client.auth,
+  from(){ return { select(){ return { maybeSingle: async()=>({data:null,error:null}) }; } }; },
+  async rpc(){ return { data: [{ ok:false, code:'INITIAL_BASELINE_NOT_AUTHORIZED', revision:null, updated_at:null }], error:null }; }
+ };
+ const noBootstrapGrantCloud = Adapter.create(noBootstrapGrantClient);
+ await assert.rejects(
+  () => noBootstrapGrantCloud.saveMyData({...doc, expectedRevision:0}),
+  error => error.code === 'INITIAL_BASELINE_NOT_AUTHORIZED'
+ );
+ const unreachableClient={
+  auth:client.auth,
+  from(){return{select(){return{maybeSingle:async()=>({data:null,error:{message:'Failed to fetch'}})};}};},
+  async rpc(){throw new TypeError('Failed to fetch');}
+ };
+ const unreachableCloud=Adapter.create(unreachableClient);
+ await assert.rejects(
+  ()=>unreachableCloud.saveMyData({...doc,expectedRevision:0}),
+  error=>error.code==='CLOUD_SAVE_NETWORK_FAILED'
+ );
  queued={userId:'user-1',document:doc,status:'pending'};
  await assert.rejects(()=>cloud.replayQueuedWrites(),error=>error.code==='CLOUD_ONLY_MODE');
  assert.equal(await cloud.pendingWriteStatus(),null);
@@ -125,5 +150,58 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
   error => error.code === 'DEVICE_METADATA_INVALID' && /Informasi browser atau perangkat/.test(error.message)
  );
 
+
+ // Device-local financial data is the source of truth. A newer cloud timestamp
+ // must never win a same-field conflict against a local device edit.
+ const mergeBase = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Dompet awal', balance: 1000 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T00:00:00.000Z'
+ };
+ const mergeLocal = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Nama perangkat', balance: 900 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T00:00:00.000Z'
+ };
+ const mergeCloud = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Nama cloud', balance: 800 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T01:00:00.000Z'
+ };
+ const localAuthorityMerge = cloud.mergeDocuments(mergeBase, mergeLocal, mergeCloud);
+ assert.equal(localAuthorityMerge.document.state.wallets[0].name, 'Nama perangkat');
+ assert.equal(localAuthorityMerge.document.state.wallets[0].balance, 900);
+ assert.equal(localAuthorityMerge.winner, 'offline');
+ assert.ok(localAuthorityMerge.conflicts.every(conflict => conflict.winner === 'offline'));
+
+ // Device-side delete beats a concurrent cloud-side edit of the same entity.
+ const localDeleteWins = cloud.mergeDocuments(
+  { state: { transactions: [{ id: 'tx-delete', amount: 100, note: 'awal' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [{ id: 'tx-delete', amount: 110, note: 'cloud edit' }] }, reports: [], onboardingComplete: false }
+ );
+ assert.deepEqual(localDeleteWins.document.state.transactions, []);
+ assert.equal(localDeleteWins.conflicts[0].winner, 'offline');
+
+ // Device-side edit beats a concurrent cloud-side deletion of the same entity.
+ const localEditWins = cloud.mergeDocuments(
+  { state: { transactions: [{ id: 'tx-edit', amount: 100, note: 'awal' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [{ id: 'tx-edit', amount: 120, note: 'edit perangkat' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [] }, reports: [], onboardingComplete: false }
+ );
+ assert.deepEqual(localEditWins.document.state.transactions, [{ id: 'tx-edit', amount: 120, note: 'edit perangkat' }]);
+ assert.equal(localEditWins.conflicts[0].winner, 'offline');
+
+ // Non-conflicting edits from the cloud remain mergeable alongside local edits.
+ const independentMerge = cloud.mergeDocuments(
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Awal', balance: 1000 }] }, reports: [], onboardingComplete: false },
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Nama lokal', balance: 1000 }] }, reports: [], onboardingComplete: false },
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Awal', balance: 1200 }] }, reports: [], onboardingComplete: false }
+ );
+ assert.equal(independentMerge.document.state.wallets[0].name, 'Nama lokal');
+ assert.equal(independentMerge.document.state.wallets[0].balance, 1200);
  console.log('cloud-adapter: session refresh, single-flight device enrollment, and fail-closed tests passed');
 })().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});

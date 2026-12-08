@@ -12,6 +12,10 @@ const end = html.indexOf('    function _validateInvestmentLedgerMutation(', star
 assert.ok(start >= 0 && end > start, 'transaction validator exists');
 
 function loadValidator() {
+  const metadataStart = html.indexOf('    function _normalizeSmartReceiptMetadata(');
+  const metadataEnd = html.indexOf('    async function _fingerprintSmartReceiptFile(', metadataStart);
+  assert.ok(metadataStart >= 0 && metadataEnd > metadataStart, 'receipt metadata normalizer exists');
+  const metadataSource = html.slice(metadataStart, metadataEnd);
   const context = {
     _isPlainObject: value => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
     validateFinancialAmount: (value, options = {}) => {
@@ -31,7 +35,7 @@ function loadValidator() {
     calculateNetWorth: () => ({wallets:[]}),
     formatRupiah: value => String(value)
   };
-  vm.runInNewContext(html.slice(start,end) + '\nthis.validate = _validateTransactionInput;', context);
+  vm.runInNewContext(metadataSource + '\n' + html.slice(start,end) + '\nthis.validate = _validateTransactionInput;', context);
   return context.validate;
 }
 

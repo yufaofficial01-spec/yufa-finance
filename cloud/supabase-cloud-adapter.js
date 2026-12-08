@@ -91,20 +91,17 @@
     return stableJson(a) === stableJson(b);
   }
 
-  // Three-way merge for whole-account snapshots. Entity arrays merge by stable
-  // id; primitive arrays merge as sets; independent object fields merge
-  // recursively. Same-field conflicts use timestamp-based last-writer-wins,
-  // with cloud winning ties. Conflicting source snapshots are archived before
-  // the merged snapshot is committed.
-  function mergeDocuments(baseDocument, localDocument, remoteDocument, options) {
-    options = options || {};
+  // Three-way merge for whole-account snapshots. Device-local financial data
+  // is authoritative: when both sides changed the same field, the device wins
+  // regardless of timestamps. Independent cloud-only changes still merge.
+  // This preserves the device-as-source-of-truth policy across clock skew,
+  // upload timestamps and concurrent offline edits.
+  function mergeDocuments(baseDocument, localDocument, remoteDocument) {
     if (!baseDocument || !localDocument || !remoteDocument) {
       throw cloudError('MERGE_BASE_REQUIRED', 'A verified common baseline is required for automatic offline merge.');
     }
     const conflicts = [];
-    const localTime = Date.parse(options.localTimestamp || localDocument.updatedAt || localDocument.state?.meta?.updatedAt || '') || 0;
-    const remoteTime = Date.parse(options.remoteTimestamp || remoteDocument.updatedAt || '') || 0;
-    const localWins = localTime > remoteTime;
+    const localWins = true;
 
     function mergeValue(base, local, remote, path) {
       if (sameJson(local, base)) return cloneJson(remote);
@@ -113,9 +110,11 @@
 
       if (local === undefined || remote === undefined) {
         if (base === undefined) return cloneJson(local === undefined ? remote : local);
-        const surviving = local === undefined ? remote : local;
-        conflicts.push({ path, kind: 'delete-vs-update', winner: local === undefined ? 'cloud' : 'offline' });
-        return cloneJson(surviving);
+        // A local deletion is an intentional device-side change. Likewise,
+        // preserve a local update when the cloud deleted the same entity.
+        // Returning undefined preserves the local deletion in the parent array.
+        conflicts.push({ path, kind: 'delete-vs-update', winner: 'offline' });
+        return cloneJson(local);
       }
 
       if (Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)) {
@@ -701,7 +700,8 @@
       validateDocument(document);
       const session = await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before saving cloud data.');
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw cloudError('NETWORK_OFFLINE', 'Koneksi internet diperlukan. Perubahan offline tidak disimpan.');
+      // Browser online flags can be stale in Safari/iOS PWAs. Let the bounded
+      // RPC and readback verification below decide whether Cloud is reachable.
       const rpcArgs = {
         p_state: document.state,
         p_reports: document.reports,
@@ -711,11 +711,6 @@
       let result = null;
       let lastError = null;
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-        const online = await waitForOnline(ONLINE_WAIT_LIMIT_MS);
-        if (!online) {
-          lastError = cloudError('NETWORK_OFFLINE', 'Connection did not return before the retry limit.');
-          break;
-        }
         try {
           result = await client.rpc(RPC, rpcArgs);
           if (!result.error) { lastError = null; break; }

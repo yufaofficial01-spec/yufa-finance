@@ -4,6 +4,7 @@ const panel = require('../cloud/auth-panel.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const authSource = fs.readFileSync(path.join(__dirname, '..', 'cloud', 'auth-panel.js'), 'utf8');
 
 const base = {
   state: {
@@ -78,18 +79,24 @@ onboardingChange.onboardingComplete = false;
 assert.notEqual(fp(base), fp(onboardingChange), 'onboarding completion changes must be detected');
 
 const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'auth-panel.js'), 'utf8');
-assert.match(source, /if \(typeof navigator !== 'undefined' && navigator\.onLine === false\)/, 'cloud-only hydration and writes require an active network connection');
-assert.match(source, /options\.replaceLocalDocument\(remoteBaseline\.document, \{ reason: 'cloud-authoritative-login' \}\)/, 'every existing account snapshot replaces the device view during login');
+assert.doesNotMatch(source, /navigator\.onLine\s*===\s*false/, 'a stale browser online hint must not block a reachable authenticated Cloud read');
+assert.match(source, /isConfirmedCloudNetworkFailure/, 'only confirmed request/network failures may mark Cloud disconnected');
+assert.match(source, /cloud\.fetchMyData\(activeSession \|\| undefined\)/, 'background verification uses the active authenticated session');
+assert.match(source, /cloud-pristine-device-hydration/);
+assert.match(source, /if \(!isPristineLocalDocument\(localBaseline\)\)[\s\S]*?SYNC_BASELINE_REQUIRED/, 'a non-pristine device is never overwritten without a shared baseline');
 assert.match(source, /cloud\.refreshCurrentSession\(retrySession\.user\.id\)/, 'a cloud retry refreshes the persisted auth token before hydrating again');
 assert.match(source, /hydrationStage \+ ' \[' \+ code \+ '\]/, 'cloud failures identify their phase and technical code');
 assert.match(source, /if \(!isPristineLocalDocument\(localBaseline\)\)/, 'an absent cloud row cannot replace non-pristine local finance data');
-assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?options\.replaceLocalDocument\(remote\.document/, 'Realtime updates apply the latest cloud snapshot to every device');
+assert.match(source, /async function pullRemoteSnapshot\(\)[\s\S]*?mergeLocalFirstSnapshot\([\s\S]*?cloud\.mergeDocuments/);
+assert.match(source, /cloud-merge-realtime/);
 assert.match(source, /setTimeout\(runAutoSync, 100\)/, 'local UI state changes are submitted to cloud with a short debounce');
 assert.match(source, /cloud\.saveMyData\(/, 'all finance writes use the Supabase cloud adapter');
 assert.doesNotMatch(source, /syncButton\('Backup data ke cloud'/, 'manual device-to-cloud backup is not rendered');
 assert.doesNotMatch(source, /syncButton\('Pulihkan data dari cloud'/, 'manual cloud restore is not rendered');
 assert.doesNotMatch(source, /alignDeviceToCloudAutomatically|mergeAndPublishRemote|replayQueuedWrites\(localBaseline/, 'legacy conflict resolution and offline replay are removed from login sync');
-assert.match(source, /Data cloud menjadi acuan utama|Cloud menjadi acuan utama/, 'cloud is explicitly authoritative during revision reconciliation');
+assert.match(source, /cloud-merge-revision-conflict/);
+assert.match(source, /perangkat lokal sebagai pemenang/);
+assert.doesNotMatch(source, /cloud-authoritative-conflict|Cloud menjadi acuan utama/);
 const adapterSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'cloud', 'supabase-cloud-adapter.js'), 'utf8');
 assert.match(adapterSource, /async function refreshCurrentSession\(expectedUserId\)/, 'adapter can explicitly refresh and verify the persisted user session');
 assert.match(adapterSource, /AUTH_SESSION_PERSISTENCE_FAILED/);
@@ -109,5 +116,38 @@ assert.doesNotMatch(source, /syncButton\('Backup data ke cloud|syncButton\('Puli
   assert.equal(typeof cloud.signIn, 'function');
   assert.equal(typeof cloud.signUp, 'function');
   assert.equal(typeof cloud.signInWithGoogle, 'undefined');
-  console.log('cloud-auto-sync: cloud-authoritative hydration and cloud-only write assertions passed');
+  console.log('cloud-auto-sync: local-first reconciliation and verified cloud writes passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+
+assert.match(authSource, /function dispatchAutoSyncCompletion\(outcome\)/, 'auto-sync publishes a completion event for callers that must await the cloud write');
+assert.match(authSource, /dispatchAutoSyncCompletion\(syncOutcome\)/, 'every completed save attempt reports its verified outcome');
+assert.match(authSource, /syncOutcome = \{ ok: true \}/, 'only a successful RPC/readback path reports cloud-save success');
+assert.match(authSource, /syncOutcome = \{ ok: false, code:/, 'failed saves report an unconfirmed outcome');
+assert.doesNotMatch(authSource, /cloud-rollback/, 'failed cloud writes never overwrite local changes with an earlier cloud snapshot');
+assert.match(authSource, /Perubahan lokal tetap dipertahankan/);
+
+
+{
+  const base = {
+    state: {
+      wallets: [{ id: 'w1', name: 'Tunai', balance: 100 }],
+      transactions: [{ id: 'tx-1', amount: 10, note: 'base' }]
+    },
+    reports: [], onboardingComplete: true, revision: 4
+  };
+  const local = JSON.parse(JSON.stringify(base));
+  const remote = JSON.parse(JSON.stringify(base));
+  local.state.wallets[0].balance = 125;
+  local.state.transactions.push({ id: 'offline-tx', amount: 25 });
+  remote.state.wallets[0].balance = 140;
+  remote.state.transactions.push({ id: 'remote-tx', amount: 50 });
+  remote.revision = 5;
+  const client = { auth: { getSession: async () => ({ data: { session: null }, error: null }) }, from: () => ({}), rpc: async () => ({ data: null, error: null }) };
+  const merge = adapter.create(client).mergeDocuments;
+  const result = panel.mergeLocalFirstSnapshot(base, local, remote, merge);
+  assert.equal(result.document.state.wallets[0].balance, 125, 'same-field conflict keeps the device value');
+  assert.deepEqual(result.document.state.transactions.map(x => x.id).sort(), ['offline-tx', 'remote-tx', 'tx-1']);
+  assert.equal(result.document.revision, remote.revision, 'merged document adopts the latest remote revision');
+  assert.throws(() => panel.mergeLocalFirstSnapshot(null, local, remote, merge), error => error.code === 'SYNC_BASELINE_REQUIRED');
+}

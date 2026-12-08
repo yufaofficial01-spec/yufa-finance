@@ -27,7 +27,12 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /sfa-chat-log/);
   assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
-  assert.match(html, /data-sfa-quick/);
+  assert.doesNotMatch(html, /data-sfa-quick/);
+  assert.match(html, /sfa-info-toggle/);
+  assert.match(html, /sfa-collapse-toggle/);
+  assert.match(html, /sfa-attach-menu/);
+  assert.match(html, /Pilih Foto \(Galeri\)/);
+  assert.match(html, /Ambil Foto \(Kamera\)/);
   assert.match(html, /submitSmartFinanceChat/);
   assert.match(html, /_smartFinanceChatUserId/);
   assert.match(html, /onAuthStateChange/);
@@ -174,8 +179,9 @@ test('in-flight AI chat and parsing responses are discarded if the authenticated
   const helper = html.slice(helperStart, chatStart);
   const chat = html.slice(chatStart, parserStart);
   const parser = html.slice(parserStart, panelStart);
-  assert.match(helper, /await adapter\.currentSession\(\)/);
-  assert.match(helper, /latestSession\.user\?\.id/);
+  assert.match(helper, /await _smartFinanceGetAuthenticatedSession\(expectedUserId\)/);
+  assert.match(html, /const adapter = window\.YufaSupabaseCloudSessionAdapter/);
+  assert.match(html, /latestSession\.user\?\.id/);
   assert.match(helper, /ACCOUNT_CHANGED_DURING_REQUEST/);
   assert.match(chat, /await _assertSmartFinanceSessionUnchanged\(currentUserId\)/);
   assert.match(chat, /_smartFinanceChat = \[\]/);
@@ -214,6 +220,60 @@ test('Smart Finance Assistant does not convert an ambiguous server parse error i
   assert.ok(catchStart >= 0 && ambiguousGuard > catchStart && localFallback > ambiguousGuard);
 });
 
+
+test('Smart Finance Assistant marks confirmed actions and Undo only after cloud revision confirmation', () => {
+  const actionStart = html.indexOf('async function executeSmartFinanceProposedAction');
+  const undoStart = html.indexOf('async function undoSmartFinanceAction', actionStart);
+  const undoEnd = html.indexOf('function viewSmartFinanceAction', undoStart);
+  assert.ok(actionStart >= 0 && undoStart > actionStart && undoEnd > undoStart);
+  const actionSource = html.slice(actionStart, undoStart);
+  const undoSource = html.slice(undoStart, undoEnd);
+  assert.match(actionSource, /await cloudSyncBarrier\.promise/);
+  assert.match(actionSource, /message\.actionCloudRevision=cloudCommit\.revision/);
+  assert.match(actionSource, /_smartFinanceActionRecordUnchanged\(action\.kind,persistedRecord,record\)/);
+  assert.match(undoSource, /await cloudSyncBarrier\.promise/);
+  assert.match(undoSource, /message\.actionUndoCloudRevision=cloudCommit\.revision/);
+  assert.match(undoSource, /const undoVerified=/);
+});
+
+test('Smart Finance Assistant waits for a verified cloud revision before confirming an action', async () => {
+  const start = html.indexOf('function _smartFinanceCreateCloudSyncBarrier(');
+  const end = html.indexOf('async function executeSmartFinanceProposedAction', start);
+  assert.ok(start >= 0 && end > start, 'cloud confirmation barrier is defined before the action executor');
+  const helperSource = html.slice(start, end);
+  const listeners = new Map();
+  const view = {
+    YUFA_AUTH_SIGNED_IN: true,
+    YUFA_AUTH_USER_ID: 'user-staging-a',
+    YUFA_CLOUD_REVISION: 4,
+    addEventListener: (name, callback) => listeners.set(name, callback),
+    removeEventListener: name => listeners.delete(name),
+    setTimeout,
+    clearTimeout
+  };
+  const sandbox = { window: view, setTimeout, clearTimeout };
+  vm.runInNewContext(helperSource + '\nthis.createBarrier = _smartFinanceCreateCloudSyncBarrier;', sandbox);
+
+  const success = sandbox.createBarrier('user-staging-a', 4);
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, revision: 5 } });
+  const saved = await success.promise;
+  assert.equal(saved.ok, true);
+  assert.equal(saved.revision, 5);
+
+  const conflict = sandbox.createBarrier('user-staging-a', 5);
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, conflict: true, revision: 6 } });
+  const conflicted = await conflict.promise;
+  assert.equal(conflicted.ok, false);
+  assert.equal(conflicted.code, 'REVISION_CONFLICT');
+
+  const changedAccount = sandbox.createBarrier('user-staging-a', 5);
+  view.YUFA_AUTH_USER_ID = 'user-staging-b';
+  listeners.get('yufa:cloud-sync-complete')({ detail: { ok: true, revision: 7 } });
+  const rejected = await changedAccount.promise;
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.code, 'ACCOUNT_CHANGED_DURING_REQUEST');
+});
+
 test('Smart Finance Assistant action cards require explicit confirmation and use the existing state mutation APIs', () => {
   for (const pattern of [
     /function renderSmartFinanceActionCard/,
@@ -245,18 +305,21 @@ test('unified input routes explicit budget, agenda, bill, dream and debt intents
 
 
 
-test('Smart Finance Assistant requests use the official Supabase bearer session and refresh once after HTTP 401', () => {
+test('Smart Finance Assistant uses the active Supabase session adapter and refreshes tokens before AI requests', () => {
   const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
   assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
+  assert.ok(helper.includes('await _smartFinanceGetAuthenticatedSession(userId)'));
   assert.ok(helper.includes("credentials: 'same-origin'"));
   assert.ok(helper.includes('response.status === 401'));
-  assert.ok(html.includes("Sesi login Anda telah berakhir."));
   assert.ok(helper.includes("Authorization"));
-  assert.ok(html.includes("if (!session || !session.access_token) throw _smartFinanceSessionExpiredError();"));
-  assert.ok(html.includes("if(!session||!session.access_token)throw _smartFinanceSessionExpiredError();"));
+  assert.match(html, /async function _smartFinanceGetAuthenticatedSession/);
+  assert.match(html, /expiresAtMs <= Date\.now\(\) \+ 60000/);
+  assert.match(html, /window\.YufaSupabaseCloudSessionAdapter/);
+  assert.doesNotMatch(html, /window\.YufaSupabaseCloudAdapter\.(?:currentSession|refreshCurrentSession)/);
+  assert.ok(html.includes("Sesi login Anda telah berakhir."));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'assistant'"));
   assert.ok(html.includes("_fetchSmartFinanceAssistant({mode:'parse-transaction'"));
   assert.ok(html.includes('_fetchSmartFinanceAssistant({mode:"receipt-scan"'));
@@ -271,16 +334,21 @@ test('Smart Finance Assistant does not disguise Gemini chat errors as local AI a
   assert.equal(chat.includes("provider:'local'"), false);
 });
 
-test('Smart Finance Assistant camera and gallery use distinct registered SVG icons', () => {
-  assert.ok(html.includes("camera: '<path"));
-  assert.ok(html.includes("image: '<rect"));
-  assert.ok(html.includes("renderIcon('camera'"));
-  assert.ok(html.includes("renderIcon('image'"));
+test('Smart Finance Assistant camera and gallery are available from one plus menu', () => {
+  assert.match(html, /id="sfa-attach-menu"/);
+  assert.match(html, /id="sfa-attach-camera"/);
+  assert.match(html, /id="sfa-attach-gallery"/);
+  assert.match(html, /id="sfa-camera-file"[^>]*capture="environment"/);
+  assert.match(html, /id="sfa-gallery-file"[^>]*accept="image\/\*"/);
+  assert.doesNotMatch(html, /id="sfa-camera"/);
+  assert.doesNotMatch(html, /id="sfa-gallery"/);
+  assert.doesNotMatch(html, /id="sfa-scan-chip"/);
 });
 
 test('Smart Finance Assistant input has iOS-safe placeholder sizing and chat scrolling preserves reading position', () => {
   assert.ok(html.includes('#stage12-smart-paste #sfa-unified-input'));
-  assert.ok(html.includes('min-height: 4.75rem'));
+  assert.ok(html.includes('min-height: 2.75rem'));
+  assert.ok(html.includes('max-height: 7rem'));
   assert.ok(html.includes('line-height: 1.4'));
   assert.ok(html.includes('previousChatWasAtBottom'));
   assert.ok(html.includes('forceChatScroll || previousChatWasAtBottom'));
@@ -295,4 +363,206 @@ test('Smart Finance Assistant displays receipt errors inline once and does not e
   assert.ok(scan.includes('_smartFinanceFriendlyError'));
   assert.equal(scan.includes('showToast(_smartFinanceError'), false);
   assert.equal(scan.includes('AUTH_REQUIRED|UNAUTHORIZED|INTERNAL_ERROR'), false);
+});
+
+test('Smart Finance Assistant UI keeps information and privacy in the info panel and removes legacy clutter', () => {
+  const panelStart = html.indexOf('const infoPanel = _smartFinanceInfoOpen');
+  const panelEnd = html.indexOf('setSanitizedHTML(host', panelStart);
+  assert.ok(panelStart >= 0 && panelEnd > panelStart);
+  const infoPanel = html.slice(panelStart, panelEnd);
+  assert.match(html, /id="sfa-info-toggle"/);
+  assert.match(html, /id="sfa-collapse-toggle"/);
+  assert.doesNotMatch(html, /Buka \/ tutup/);
+  assert.doesNotMatch(html, /data-sfa-quick/);
+  assert.doesNotMatch(html, /id="sfa-scan-chip"/);
+  assert.match(infoPanel, /Tentang Smart Finance Assistant/);
+  assert.match(infoPanel, /Google Gemini/);
+  assert.match(infoPanel, /PIN, kata sandi, CVV/);
+  for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
+    assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
+  }
+  assert.match(html, /_smartFinanceReceiptScanActive=true/);
+  assert.match(html, /_smartFinanceReceiptScanActive=false/);
+  assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
+  assert.match(html, /Tulis pesan…/);
+});
+
+
+test('Smart Finance Assistant refreshes an expired Supabase session before returning an AI request token', async () => {
+  const start = html.indexOf('async function _smartFinanceGetAuthenticatedSession(');
+  const end = html.indexOf('async function _assertSmartFinanceSessionUnchanged(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const context = {
+    window: {
+      YUFA_AUTH_USER_ID: '11111111-2222-4333-8444-555555555555',
+      YUFA_AUTH_SIGNED_IN: true,
+      YufaSupabaseCloudSessionAdapter: null
+    },
+    Date,
+    _smartFinanceAuthRefreshFailure: error => error,
+    _smartFinanceSessionExpiredError: () => Object.assign(new Error('expired'), {code:'SESSION_EXPIRED'})
+  };
+  vm.runInNewContext(source + '\nthis.getSession = _smartFinanceGetAuthenticatedSession;', context);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  let refreshCalls = 0;
+  context.window.YufaSupabaseCloudSessionAdapter = {
+    currentSession: async () => ({user:{id:userId},access_token:'old-token',expires_at:1}),
+    refreshCurrentSession: async expected => {
+      refreshCalls += 1;
+      assert.equal(expected,userId);
+      return {user:{id:userId},access_token:'fresh-token',expires_at:Math.floor(Date.now()/1000)+3600};
+    }
+  };
+  const session = await context.getSession(userId);
+  assert.equal(session.access_token,'fresh-token');
+  assert.equal(refreshCalls,1);
+});
+
+test('Smart Finance Assistant sends the active Bearer token and retries one expired-token 401 safely', async () => {
+  const start = html.indexOf('async function _fetchSmartFinanceAssistant(');
+  const end = html.indexOf('function _smartFinanceActionLabel(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const userId = '11111111-2222-4333-8444-555555555555';
+  const calls = [];
+  const context = {
+    window: {YufaSupabaseCloudSessionAdapter: {
+      refreshCurrentSession: async expected => {
+        assert.equal(expected,userId);
+        return {user:{id:userId},access_token:'rotated-session-token'};
+      }
+    }},
+    _smartFinanceGetAuthenticatedSession: async expected => {
+      assert.equal(expected,userId);
+      return {user:{id:userId},access_token:'current-session-token'};
+    },
+    _smartFinanceAuthRefreshFailure: error => error,
+    _smartFinanceSessionExpiredError: () => Object.assign(new Error('expired'),{code:'SESSION_EXPIRED'}),
+    fetch: async (url,init) => {
+      calls.push({url,method:init.method,credentials:init.credentials,cache:init.cache,authorization:init.headers.Authorization,body:init.body});
+      return calls.length===1 ? new Response('',{status:401}) : Response.json({ok:true,provider:'gemini',answer:'Siap'});
+    },
+    Response,
+    JSON,
+    String
+  };
+  vm.runInNewContext(source + '\nthis.fetchAssistant = _fetchSmartFinanceAssistant;',context);
+  const payload={mode:'assistant',question:'Cek'};
+  const response=await context.fetchAssistant(payload,{user:{id:userId},access_token:'stale-token'});
+  assert.equal(response.status,200);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url,'/ai/assistant');
+  assert.equal(calls[0].credentials,'same-origin');
+  assert.equal(calls[0].cache,'no-store');
+  assert.equal(calls[0].authorization,'Bearer current-session-token');
+  assert.equal(calls[1].authorization,'Bearer rotated-session-token');
+  assert.equal(calls[0].body,calls[1].body);
+});
+
+
+test('receipt duplicate detection compares normalized drafts with existing active transactions without blocking nonduplicates', () => {
+  const start = html.indexOf('function detectSmartPasteDuplicates(');
+  const end = html.indexOf('function parseSmartPasteBatch(', start);
+  assert.ok(start >= 0 && end > start, 'duplicate detector source must exist');
+  const detectorSource = html.slice(start, end);
+  const state = {
+    wallets: [{ id: 'cash', name: 'Cash' }, { id: 'bank', name: 'Bank' }],
+    transactions: [{
+      id: 'saved-receipt', date: '2026-12-08', type: 'expense', amount: 25000,
+      walletId: 'cash', note: 'Warung Berkah · Makan siang · QRIS', status: 'completed'
+    }]
+  };
+  const context = {
+    _engineDateString(value) {
+      const date = String(value || '').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '';
+    },
+    _engineTransactions(input) {
+      const excluded = new Set(['void', 'voided', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending']);
+      const walletIds = new Set((input.wallets || []).map(wallet => String(wallet.id)));
+      return (input.transactions || []).filter(tx =>
+        !excluded.has(String(tx.status || '').toLowerCase()) &&
+        tx.deleted !== true && tx.voided !== true && tx.isDeleted !== true &&
+        walletIds.has(String(tx.walletId))
+      );
+    },
+    getState: () => state
+  };
+  vm.runInNewContext(detectorSource + '\nglobalThis.detector = detectSmartPasteDuplicates;', context);
+  const detect = context.detector;
+  const sameReceipt = {
+    date: '2026-12-08', type: 'expense', amount: 25000, walletId: 'cash',
+    merchant: 'WARUNG BÉRKAH', note: 'Warung Berkah · Makan siang · QRIS'
+  };
+  const repeated = detect([sameReceipt], state)[0];
+  assert.equal(repeated.duplicate, true);
+  assert.equal(repeated.duplicateSource, 'saved-transaction');
+  assert.equal(detect([{ ...sameReceipt, note: 'Warung Berkah · Item berbeda · QRIS' }], state)[0].duplicate, true);
+  assert.equal(detect([{ ...sameReceipt, merchant: 'Kedai Berbeda', note: 'Kedai Berbeda · Makan siang · QRIS' }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt, amount: 26000 }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt, walletId: 'bank' }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt }, { ...sameReceipt }], { wallets: state.wallets, transactions: [] })[1].duplicate, true);
+  const inactiveState = {
+    wallets: state.wallets,
+    transactions: ['pending', 'cancelled', 'void', 'deleted'].map((status, index) => ({
+      ...state.transactions[0], id: 'inactive-' + index, status
+    }))
+  };
+  assert.equal(detect([sameReceipt], inactiveState)[0].duplicate, false);
+  const fingerprintState = {
+    wallets: state.wallets,
+    transactions: [{ ...state.transactions[0], receiptFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }]
+  };
+  assert.equal(detect([{ ...sameReceipt, receiptFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }], fingerprintState)[0].duplicate, true);
+});
+
+
+test('receipt metadata is bounded, validated, and retained across transaction edits', () => {
+  const start = html.indexOf('function _normalizeSmartReceiptMetadata(');
+  const end = html.indexOf('async function _fingerprintSmartReceiptFile(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const context = {};
+  vm.runInNewContext(source + '\nglobalThis.normalizeMetadata = _normalizeSmartReceiptMetadata;', context);
+  const fingerprint = 'a'.repeat(64);
+  const created = context.normalizeMetadata({
+    merchant: '  Warung   Berkah  ',
+    receiptFingerprint: fingerprint.toUpperCase()
+  });
+  assert.equal(created.merchant, 'Warung Berkah');
+  assert.equal(created.receiptFingerprint, fingerprint);
+  const edited = context.normalizeMetadata({ merchant: '', receiptFingerprint: '' }, created);
+  assert.equal(edited.merchant, 'Warung Berkah');
+  assert.equal(edited.receiptFingerprint, fingerprint);
+  const invalid = context.normalizeMetadata({
+    merchant: 'x'.repeat(160),
+    receiptFingerprint: 'not-a-sha256'
+  });
+  assert.equal(invalid.merchant.length, 120);
+  assert.equal(Object.hasOwn(invalid, 'receiptFingerprint'), false);
+});
+
+test('receipt file fingerprint is computed locally with SHA-256 and fails open when unavailable', async () => {
+  const start = html.indexOf('async function _fingerprintSmartReceiptFile(');
+  const end = html.indexOf('function detectSmartPasteDuplicates(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const { webcrypto } = require('node:crypto');
+  const context = { window: { crypto: webcrypto }, Uint8Array, Array, String };
+  vm.runInNewContext(source + '\nglobalThis.fingerprintFile = _fingerprintSmartReceiptFile;', context);
+  const bytes = Buffer.from('same original receipt bytes');
+  const file = { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+  const fingerprint = await context.fingerprintFile(file);
+  assert.match(fingerprint, /^[a-f0-9]{64}$/);
+  assert.equal(await context.fingerprintFile({ arrayBuffer: async () => { throw new Error('unavailable'); } }), '');
+  const unavailable = { window: {}, Uint8Array, Array, String };
+  vm.runInNewContext(source + '\nglobalThis.fingerprintFile = _fingerprintSmartReceiptFile;', unavailable);
+  assert.equal(await unavailable.fingerprintFile(file), '');
+});
+
+test('receipt fingerprint and merchant are forwarded into the normal transaction mutation path', () => {
+  assert.ok(html.includes('..._normalizeSmartReceiptMetadata(input,existing)'));
+  assert.ok(html.includes('merchant:d.merchant,receiptFingerprint:d.receiptFingerprint'));
+  assert.ok(html.includes('receiptFingerprint=await _fingerprintSmartReceiptFile(file)'));
 });
