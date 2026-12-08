@@ -849,8 +849,8 @@ async function main() {
     });
     await page.waitForTimeout(700);
     const persistedTheme = await page.evaluate(() => {
-      const state = JSON.parse(localStorage.getItem('yufa_finance_state_v1') || '{}');
-      return { mode: state.ui?.theme, palette: state.ui?.themePalette };
+      const prefs = JSON.parse(localStorage.getItem('yufa_finance_ui_preferences_v1') || '{}');
+      return { mode: prefs.theme, palette: prefs.themePalette };
     });
     if (themePreference.mode !== 'system' || !['dark', 'light'].includes(themePreference.resolved) ||
         themePreference.accent !== 'violet' || !themePreference.previewAccent ||
