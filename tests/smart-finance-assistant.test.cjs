@@ -733,7 +733,7 @@ test('Smart Finance Assistant request wait is bounded and timed-out requests are
   const end = html.indexOf('function _smartFinanceActionLabel(', start);
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
-  assert.match(helper,/\},40000\)/);
+  assert.match(helper,/\},22000\)/);
   assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
   assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
 });
