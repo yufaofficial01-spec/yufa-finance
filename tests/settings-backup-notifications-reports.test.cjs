@@ -13,7 +13,7 @@ assert.match(h,/registration\.showNotification/);assert.match(h,/Notification\.r
 assert.match(h,/normSettings\.dateFormat = 'DD MMM YYYY'/);assert.match(h,/normSettings\.firstDayOfWeek = 1/);
 assert.match(sw,/yufa-finance-shell-v60/);
 assert.match(h,/context\.reason === 'theme-change'[\s\S]*?latestState\.ui\.activePage === 'settings'[\s\S]*?return;/);
-assert.match(h,/const currentTheme = getState\(\)\.ui\.theme/);
+assert.match(h,/setAppTheme\(getActiveTheme\(\) === 'dark' \? 'light' : 'dark'\)/);
 assert.match(h,/themeButton\.innerHTML = renderIcon/);
 console.log('settings-backup-notifications-reports: all assertions passed');
 assert.match(h,/stage13-export-transfer-json/);assert.match(h,/YUFA_Finance_Transfer_[\s\S]*?application\/json/);assert.match(h,/onboardingComplete: state\?\.ui\?\.onboardingCompleted/);
