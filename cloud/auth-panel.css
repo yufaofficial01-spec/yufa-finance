@@ -10,7 +10,7 @@
 .yufa-auth-panel form>button{width:100%;background:var(--yufa-primary,#2563eb);border-color:var(--yufa-primary,#2563eb);color:var(--yufa-primary-foreground,#071426)}
 .yufa-auth-panel button:disabled{opacity:.55;cursor:not-allowed}
 .yufa-auth-panel .yufa-auth-status{min-height:1.5em;margin:12px 0;font-size:.92rem}
-.yufa-auth-panel .yufa-auth-status[data-state="error"]{color:#b42318}
+.yufa-auth-panel .yufa-auth-status[data-state="error"]{color:var(--yufa-danger,#b42318)}
 .yufa-auth-panel [hidden]{display:none!important}
 @media(prefers-color-scheme:dark){html:not([data-theme]) .yufa-auth-panel{--yufa-surface:#171b22;--yufa-text:#edf1f7;--yufa-border:#394252;--yufa-button-bg:#242b36;--yufa-primary:#3b82f6}}
 
