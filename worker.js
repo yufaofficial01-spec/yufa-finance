@@ -997,7 +997,11 @@ function aiProviderFailureResponse(result,message) {
   } else if (sourceStatus === 429) {
     code = "RATE_LIMITED";
     status = 429;
-    responseMessage = "Gemini sedang membatasi permintaan atau kuota untuk model ini. Silakan coba lagi setelah jeda.";
+    const retryAfterMs = Number(result?.retryAfterMs);
+    const retryAfterSeconds = Number.isFinite(retryAfterMs) && retryAfterMs > 0 ? Math.max(1,Math.ceil(retryAfterMs / 1000)) : null;
+    responseMessage = retryAfterSeconds
+      ? "Gemini sedang membatasi permintaan atau kuota untuk model ini. Coba lagi setelah " + retryAfterSeconds + " detik."
+      : "Gemini sedang membatasi permintaan atau kuota untuk model ini. Silakan coba lagi setelah jeda.";
   } else if (sourceStatus === 503) {
     code = "GEMINI_OVERLOADED";
     status = 503;
