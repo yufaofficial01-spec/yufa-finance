@@ -381,7 +381,7 @@ test('Gemini receipt scan fails over to a distinct Gemini model after a model-sp
     if(parsed.hostname==='generativelanguage.googleapis.com'){
       const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
       attemptedModels.push(model);
-      if(model==='gemini-3.8-flash')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Model quota reached.'}},{status:429,headers:{'Retry-After':'0.01'}});
+      if(model==='gemini-3.8-flash')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Model quota reached.'}},{status:429,headers:{'Retry-After':'60'}});
       assert.equal(model,'gemini-3.6-flash');
       const requestBody=JSON.parse(init.body);
       assert.ok(requestBody.contents[0].parts.some(part=>part.inlineData));
