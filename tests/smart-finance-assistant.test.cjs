@@ -66,6 +66,9 @@ test('AI Worker authenticates the Supabase user and reads only that user data un
   assert.match(worker, /propose_finance_action/);
   assert.match(worker, /validateSmartFinanceActionProposal/);
   assert.match(worker, /mode === "receipt-scan"/);
+  assert.match(worker, /const visionDeadline = visionPayload \? visionStartedAt \+ 32000 : Infinity/);
+  assert.match(worker, /Math\.min\(22000,remainingVisionMs\)/);
+  assert.match(worker, /event:"yufa_ai_provider_attempt"/);
   assert.match(worker, /itemsSummary/);
   assert.match(worker, /paymentMethod/);
   assert.match(worker, /dueDate:\{type:"string"\}/);
