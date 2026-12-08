@@ -390,7 +390,7 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   }
   assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*true/);
   assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*false/);
-  assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
+  assert.match(html, /_smartFinanceReceiptProgress\|\|'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
 
@@ -658,7 +658,7 @@ test('Smart Finance Assistant blocks duplicate in-flight submissions at the requ
 });
 
 test('receipt preprocessing preserves aspect ratio and alpha while adapting quality and dimensions', async () => {
-  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const start = html.indexOf('async function compressSmartReceiptImage(file, onProgress)');
   const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start,end);
@@ -700,7 +700,7 @@ test('receipt preprocessing preserves aspect ratio and alpha while adapting qual
 });
 
 test('unsupported HEIC decoding gives a safe format fallback and releases the object URL', async () => {
-  const start = html.indexOf('async function compressSmartReceiptImage(file)');
+  const start = html.indexOf('async function compressSmartReceiptImage(file, onProgress)');
   const end = html.indexOf('async function scanSmartFinanceReceipt(',start);
   const source = html.slice(start,end);
   let revoked = false;
@@ -732,7 +732,7 @@ test('Smart Finance Assistant request wait is bounded and timed-out requests are
   assert.ok(start >= 0 && end > start);
   const helper = html.slice(start, end);
   assert.match(helper,/\},40000\)/);
-  assert.match(helper,/const retryable = !timedOut/);
+  assert.match(helper,/const retryable = allowAutomaticRetry && !timedOut/);
   assert.doesNotMatch(helper,/const retryable = \(!timedOut \|\| !!controller\)/);
 });
 
