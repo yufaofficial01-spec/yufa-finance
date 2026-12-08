@@ -738,3 +738,11 @@ test('Smart Finance Assistant information sheet respects iOS top and bottom safe
   assert.match(panel,/max-h-\[calc\(100dvh-env\(safe-area-inset-top\)-env\(safe-area-inset-bottom\)-1\.5rem\)\]/);
   assert.match(panel,/id="sfa-info-close"/);
 });
+test('Smart Finance Assistant header controls align with the top of the title block', () => {
+  const start = html.indexOf('<header class="flex items-start justify-between gap-3">');
+  const end = html.indexOf('</header>', start);
+  assert.ok(start >= 0 && end > start);
+  const header = html.slice(start, end);
+  assert.match(header, /id="sfa-info-toggle"/);
+  assert.match(header, /id="sfa-collapse-toggle"/);
+});
