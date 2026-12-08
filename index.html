@@ -9154,7 +9154,13 @@
       if (normalized === 'AI_NETWORK_ERROR') return 'Koneksi ke Smart Finance Assistant terputus. Periksa jaringan lalu coba lagi.';
       if (normalized === 'AI_INVALID_RESPONSE') return 'Layanan AI mengirim respons yang tidak dapat dibaca. Coba lagi.';
       if (normalized === 'AI_REQUEST_IN_PROGRESS') return 'Permintaan sebelumnya masih berjalan. Tunggu sampai selesai.';
-      if (normalized === 'GEMINI_NOT_CONFIGURED') return 'Layanan AI belum siap. Silakan coba lagi nanti.';
+      if (normalized === 'GEMINI_NOT_CONFIGURED') return 'Konfigurasi Gemini pada server belum siap. Pengelola perlu memeriksa secret Worker.';
+      if (normalized === 'GEMINI_AUTH_REJECTED') return 'Google menolak autentikasi atau izin Gemini pada server. Pengelola perlu memeriksa API key dan akses model.';
+      if (normalized === 'GEMINI_REQUEST_REJECTED') return 'Format request Gemini ditolak. Pengelola perlu memeriksa konfigurasi model atau function calling.';
+      if (normalized === 'GEMINI_MODEL_UNAVAILABLE') return 'Model Gemini yang dikonfigurasi tidak tersedia untuk proyek API.';
+      if (normalized === 'GEMINI_OVERLOADED') return 'Gemini sedang mengalami beban tinggi. Model cadangan juga belum tersedia; coba lagi beberapa saat.';
+      if (normalized === 'GEMINI_BLOCKED_RESPONSE') return 'Gemini tidak dapat memberikan respons untuk permintaan ini.';
+      if (normalized === 'GEMINI_PROVIDER_ERROR') return 'Google Gemini mengalami gangguan layanan. Coba lagi beberapa saat.';
       if (normalized === 'AI_UNAVAILABLE') return 'Gemini belum dapat merespons saat ini. Coba lagi beberapa saat.';
       if (normalized === 'RECEIPT_NEEDS_REVIEW') {
         const reviewMessage = String(message || '').trim();
@@ -9226,7 +9232,8 @@
               if (response.status === 401) return response;
               const retryAfterMs = _smartFinanceRetryAfterMs(response.headers.get('Retry-After'));
               const retryableStatus = [408,425,429,500,502,503,504].includes(response.status);
-              const canRetry = allowAutomaticRetry && attempt === 0 && retryableStatus &&
+              const retryHandled = response.headers.get('X-YUFA-AI-RETRY-HANDLED') === '1';
+              const canRetry = allowAutomaticRetry && !retryHandled && attempt === 0 && retryableStatus &&
                 (response.status !== 429 || (retryAfterMs !== null && retryAfterMs <= 5000));
               if (!canRetry) return response;
               const delayMs = Math.max(300 + Math.random() * 250,retryAfterMs || 0);
