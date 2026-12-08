@@ -937,7 +937,7 @@ async function fetchAiProviderWithRetry(url, init = {}, options = {}) {
 
 function aiProviderFailureResponse(result,message) {
   const upstreamStatus = Number(result && result.status) || 503;
-  const status = upstreamStatus === 429 ? 429 : upstreamStatus === 408 ? 504 :
+  const status = upstreamStatus === 429 ? 429 : upstreamStatus === 408 ? 504 : upstreamStatus === 502 ? 502 :
     upstreamStatus >= 500 ? 503 : 502;
   const headers = {"Cache-Control":"no-store"};
   const rawRetryAfterMs = result && result.retryAfterMs;

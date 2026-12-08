@@ -314,7 +314,7 @@ test('Smart Finance Assistant uses the active Supabase session adapter and refre
   const helper = html.slice(start, end);
   assert.ok(helper.includes('adapter.refreshCurrentSession(userId)'));
   assert.ok(helper.includes('await _smartFinanceGetAuthenticatedSession(userId)'));
-  assert.ok(helper.includes("credentials: 'same-origin'"));
+  assert.match(helper,/credentials:\s*'same-origin'/);
   assert.ok(helper.includes('response.status === 401'));
   assert.ok(helper.includes("Authorization"));
   assert.match(html, /async function _smartFinanceGetAuthenticatedSession/);
@@ -383,8 +383,8 @@ test('Smart Finance Assistant UI keeps information and privacy in the info panel
   for (const capability of ['Tambah atau perbarui anggaran','Buat jadwal kalender','Tambah tagihan','Buat impian keuangan','Catat utang atau piutang']) {
     assert.ok(infoPanel.includes(capability), capability + ' must be documented in the info panel');
   }
-  assert.match(html, /_smartFinanceReceiptScanActive=true/);
-  assert.match(html, /_smartFinanceReceiptScanActive=false/);
+  assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*true/);
+  assert.match(html, /_smartFinanceReceiptScanActive\s*=\s*false/);
   assert.match(html, /_smartFinanceReceiptScanActive\?'Membaca struk…'/);
   assert.match(html, /Tulis pesan…/);
 });
