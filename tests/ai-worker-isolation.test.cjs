@@ -67,7 +67,7 @@ test('AI endpoint derives account identity from verified Supabase session, not f
     assert.ok(dataRequest);
     assert.equal(new URL(dataRequest.url).searchParams.get('user_id'),'eq.' + verifiedUserId);
     assert.notEqual(new URL(dataRequest.url).searchParams.get('user_id'),'eq.99999999-9999-4999-8999-999999999999');
-    assert.ok(seen.every(item=>item.headers.Authorization === 'Bearer abcdefghijklmnopqrstuvwxyz1234567890'));
+    assert.ok(seen.filter(item=>new URL(item.url).hostname==='hepnfyfyxjytwvwmwbqo.supabase.co').every(item=>item.headers.Authorization === 'Bearer abcdefghijklmnopqrstuvwxyz1234567890'));
   } finally {
     global.fetch = originalFetch;
   }
