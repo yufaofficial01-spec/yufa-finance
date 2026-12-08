@@ -6514,6 +6514,7 @@
         ...(type === 'transfer' ? { toWalletId } : {}),
         adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
         ...(investmentAsset ? { investmentWalletId, investmentAsset } : {}),
+        ..._normalizeSmartReceiptMetadata(input,existing),
         date, note
       };
       const candidate = { ...state, transactions: rows.concat([{ id: '__candidate__', ...normalized, status: 'completed' }]) };
@@ -8813,6 +8814,29 @@
       if(draft?.type==='transfer' && (!(state.wallets||[]).some(w=>String(w.id)===String(draft?.toWalletId)) || String(draft?.toWalletId)===String(draft?.walletId))) errors.push('Pilih dompet tujuan transfer yang berbeda.');
       return errors;
     }
+    function _normalizeSmartReceiptMetadata(input,existing=null) {
+      const merchant=String(input?.merchant||existing?.merchant||'')
+        .normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,120);
+      const fingerprint=String(input?.receiptFingerprint||existing?.receiptFingerprint||'')
+        .trim().toLowerCase();
+      return {
+        ...(merchant?{merchant}:{}),
+        ...( /^[a-f0-9]{64}$/.test(fingerprint)?{receiptFingerprint:fingerprint}:{} )
+      };
+    }
+
+    async function _fingerprintSmartReceiptFile(file) {
+      try {
+        const cryptoApi=typeof window!=='undefined'?window.crypto:null;
+        if(!cryptoApi?.subtle?.digest||typeof file?.arrayBuffer!=='function')return '';
+        const digest=await cryptoApi.subtle.digest('SHA-256',await file.arrayBuffer());
+        return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      } catch (_) {
+        // Fingerprinting is best-effort; scan and user confirmation must still work.
+        return '';
+      }
+    }
+
     function detectSmartPasteDuplicates(drafts,state=getState()) {
       const normalizeText=value=>String(value||'').normalize('NFKD')
         .replace(/[\u0300-\u036f]/g,'')
@@ -8850,6 +8874,7 @@
 
         const candidateMerchant=merchantFor(candidate);
         const existingMerchant=merchantFor(existing);
+        if(candidateMerchant&&existingMerchant&&candidateMerchant!==existingMerchant)return false;
         const sameMerchant=!!candidateMerchant&&candidateMerchant===existingMerchant;
         const candidateNote=normalizeText(candidate?.note);
         const existingNote=normalizeText(existing?.note);
@@ -9506,7 +9531,8 @@
         for(let quality=0.66;blob.size>400*1024&&quality>=0.42;quality-=0.08){blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));if(!blob)throw new Error("Foto gagal dikompresi.");}
         if(blob.size>400*1024)throw new Error("Foto masih terlalu besar setelah kompresi. Pilih foto yang lebih kecil.");
         const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(new Error("Foto gagal dibaca."));reader.readAsDataURL(blob);});
-        return {data,mimeType:"image/jpeg",size:blob.size};
+        const receiptFingerprint=await _fingerprintSmartReceiptFile(file);
+        return {data,mimeType:"image/jpeg",size:blob.size,receiptFingerprint};
       } finally {URL.revokeObjectURL(objectUrl);}
     }
 
@@ -9536,7 +9562,7 @@
         const receiptWarnings=["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."];
         if(!draft.date)receiptWarnings.push("Tanggal tidak terbaca. Isi tanggal berdasarkan struk sebelum menyimpan.");
         if(draft.clarification)receiptWarnings.push(String(draft.clarification).slice(0,240));
-        const receiptDraft={id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",merchant:String(draft.merchant||""),receiptFingerprint:String(draft.receiptFingerprint||draft.fingerprint||""),note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false};
+        const receiptDraft={id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",merchant:String(draft.merchant||""),receiptFingerprint:String(compressed.receiptFingerprint||draft.receiptFingerprint||draft.fingerprint||""),note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false};
         _smartPasteDrafts=detectSmartPasteDuplicates([receiptDraft],state);
         if(_smartPasteDrafts[0]?.duplicate)receiptWarnings.push("Kemungkinan duplikat: transaksi dengan merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.");
         _smartFinanceForceChatScroll = true;
@@ -9792,7 +9818,7 @@
       if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
       const savedIds=new Set(), failures=[];
       chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note});
+        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note,merchant:d.merchant,receiptFingerprint:d.receiptFingerprint});
         if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
       });
       _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));

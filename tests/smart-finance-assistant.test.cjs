@@ -512,7 +512,57 @@ test('receipt duplicate detection compares normalized drafts with existing activ
   assert.equal(detect([sameReceipt], inactiveState)[0].duplicate, false);
   const fingerprintState = {
     wallets: state.wallets,
-    transactions: [{ ...state.transactions[0], receiptFingerprint: 'receipt-sha256-example' }]
+    transactions: [{ ...state.transactions[0], receiptFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }]
   };
-  assert.equal(detect([{ ...sameReceipt, receiptFingerprint: 'receipt-sha256-example' }], fingerprintState)[0].duplicate, true);
+  assert.equal(detect([{ ...sameReceipt, receiptFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }], fingerprintState)[0].duplicate, true);
+});
+
+
+test('receipt metadata is bounded, validated, and retained across transaction edits', () => {
+  const start = html.indexOf('function _normalizeSmartReceiptMetadata(');
+  const end = html.indexOf('async function _fingerprintSmartReceiptFile(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const context = {};
+  vm.runInNewContext(source + '\nglobalThis.normalizeMetadata = _normalizeSmartReceiptMetadata;', context);
+  const fingerprint = 'a'.repeat(64);
+  const created = context.normalizeMetadata({
+    merchant: '  Warung   Berkah  ',
+    receiptFingerprint: fingerprint.toUpperCase()
+  });
+  assert.equal(created.merchant, 'Warung Berkah');
+  assert.equal(created.receiptFingerprint, fingerprint);
+  const edited = context.normalizeMetadata({ merchant: '', receiptFingerprint: '' }, created);
+  assert.equal(edited.merchant, 'Warung Berkah');
+  assert.equal(edited.receiptFingerprint, fingerprint);
+  const invalid = context.normalizeMetadata({
+    merchant: 'x'.repeat(160),
+    receiptFingerprint: 'not-a-sha256'
+  });
+  assert.equal(invalid.merchant.length, 120);
+  assert.equal(Object.hasOwn(invalid, 'receiptFingerprint'), false);
+});
+
+test('receipt file fingerprint is computed locally with SHA-256 and fails open when unavailable', async () => {
+  const start = html.indexOf('async function _fingerprintSmartReceiptFile(');
+  const end = html.indexOf('function detectSmartPasteDuplicates(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const { webcrypto } = require('node:crypto');
+  const context = { window: { crypto: webcrypto }, Uint8Array, Array, String };
+  vm.runInNewContext(source + '\nglobalThis.fingerprintFile = _fingerprintSmartReceiptFile;', context);
+  const bytes = Buffer.from('same original receipt bytes');
+  const file = { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+  const fingerprint = await context.fingerprintFile(file);
+  assert.match(fingerprint, /^[a-f0-9]{64}$/);
+  assert.equal(await context.fingerprintFile({ arrayBuffer: async () => { throw new Error('unavailable'); } }), '');
+  const unavailable = { window: {}, Uint8Array, Array, String };
+  vm.runInNewContext(source + '\nglobalThis.fingerprintFile = _fingerprintSmartReceiptFile;', unavailable);
+  assert.equal(await unavailable.fingerprintFile(file), '');
+});
+
+test('receipt fingerprint and merchant are forwarded into the normal transaction mutation path', () => {
+  assert.match(html, /\\.\\.\\._normalizeSmartReceiptMetadata\\(input,existing\\)/);
+  assert.match(html, /merchant:d\\.merchant,receiptFingerprint:d\\.receiptFingerprint/);
+  assert.match(html, /receiptFingerprint=await _fingerprintSmartReceiptFile\\(file\\)/);
 });
