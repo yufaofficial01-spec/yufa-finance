@@ -459,3 +459,59 @@ test('Smart Finance Assistant sends the active Bearer token and retries one expi
   assert.equal(calls[1].authorization,'Bearer rotated-session-token');
   assert.equal(calls[0].body,calls[1].body);
 });
+
+
+test('receipt duplicate detection compares normalized drafts with existing active transactions without blocking nonduplicates', () => {
+  const start = html.indexOf('function detectSmartPasteDuplicates(');
+  const end = html.indexOf('function parseSmartPasteBatch(', start);
+  assert.ok(start >= 0 && end > start, 'duplicate detector source must exist');
+  const detectorSource = html.slice(start, end);
+  const state = {
+    wallets: [{ id: 'cash', name: 'Cash' }, { id: 'bank', name: 'Bank' }],
+    transactions: [{
+      id: 'saved-receipt', date: '2026-12-08', type: 'expense', amount: 25000,
+      walletId: 'cash', note: 'Warung Berkah · Makan siang · QRIS', status: 'completed'
+    }]
+  };
+  const context = {
+    _engineDateString(value) {
+      const date = String(value || '').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '';
+    },
+    _engineTransactions(input) {
+      const excluded = new Set(['void', 'voided', 'cancelled', 'canceled', 'deleted', 'rejected', 'pending']);
+      const walletIds = new Set((input.wallets || []).map(wallet => String(wallet.id)));
+      return (input.transactions || []).filter(tx =>
+        !excluded.has(String(tx.status || '').toLowerCase()) &&
+        tx.deleted !== true && tx.voided !== true && tx.isDeleted !== true &&
+        walletIds.has(String(tx.walletId))
+      );
+    },
+    getState: () => state
+  };
+  vm.runInNewContext(detectorSource + '\nglobalThis.detector = detectSmartPasteDuplicates;', context);
+  const detect = context.detector;
+  const sameReceipt = {
+    date: '2026-12-08', type: 'expense', amount: 25000, walletId: 'cash',
+    merchant: 'WARUNG BÉRKAH', note: 'Warung Berkah · Makan siang · QRIS'
+  };
+  const repeated = detect([sameReceipt], state)[0];
+  assert.equal(repeated.duplicate, true);
+  assert.equal(repeated.duplicateSource, 'saved-transaction');
+  assert.equal(detect([{ ...sameReceipt, merchant: 'Kedai Berbeda' }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt, amount: 26000 }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt, walletId: 'bank' }], state)[0].duplicate, false);
+  assert.equal(detect([{ ...sameReceipt }, { ...sameReceipt }], { wallets: state.wallets, transactions: [] })[1].duplicate, true);
+  const inactiveState = {
+    wallets: state.wallets,
+    transactions: ['pending', 'cancelled', 'void', 'deleted'].map((status, index) => ({
+      ...state.transactions[0], id: 'inactive-' + index, status
+    }))
+  };
+  assert.equal(detect([sameReceipt], inactiveState)[0].duplicate, false);
+  const fingerprintState = {
+    wallets: state.wallets,
+    transactions: [{ ...state.transactions[0], receiptFingerprint: 'receipt-sha256-example' }]
+  };
+  assert.equal(detect([{ ...sameReceipt, receiptFingerprint: 'receipt-sha256-example' }], fingerprintState)[0].duplicate, true);
+});

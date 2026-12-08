@@ -8813,10 +8813,70 @@
       if(draft?.type==='transfer' && (!(state.wallets||[]).some(w=>String(w.id)===String(draft?.toWalletId)) || String(draft?.toWalletId)===String(draft?.walletId))) errors.push('Pilih dompet tujuan transfer yang berbeda.');
       return errors;
     }
-    function detectSmartPasteDuplicates(drafts) {
-      const key=d=>[d.date,Number(d.amount),String(d.note||'').toLowerCase().replace(/\s+/g,' ').trim(),d.type,d.walletId,d.toWalletId||''].join('|');
-      const seen=new Set();
-      return drafts.map(d=>{const k=key(d), duplicate=seen.has(k);seen.add(k);return {...d,duplicate};});
+    function detectSmartPasteDuplicates(drafts,state=getState()) {
+      const normalizeText=value=>String(value||'').normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g,'')
+        .toLocaleLowerCase('id-ID')
+        .replace(/&/g,' and ')
+        .replace(/[^\p{L}\p{N}]+/gu,' ')
+        .trim();
+      const normalizeDate=value=>{
+        const date=_engineDateString(value);
+        return date||'';
+      };
+      const merchantFor=entry=>{
+        const explicit=normalizeText(entry?.merchant);
+        if(explicit)return explicit;
+        const noteParts=String(entry?.note||'').split(/\s*[·|•]\s*/);
+        return noteParts.length>1?normalizeText(noteParts[0]):'';
+      };
+      const sameReceipt=(candidate,existing)=>{
+        const candidateFingerprint=String(candidate?.receiptFingerprint||candidate?.fingerprint||'').trim();
+        const existingFingerprint=String(existing?.receiptFingerprint||existing?.fingerprint||'').trim();
+        if(candidateFingerprint&&existingFingerprint&&candidateFingerprint===existingFingerprint)return true;
+
+        const candidateDate=normalizeDate(candidate?.date);
+        const existingDate=normalizeDate(existing?.date);
+        const candidateAmount=Number(candidate?.amount);
+        const existingAmount=Number(existing?.amount);
+        if(!candidateDate||candidateDate!==existingDate||
+           !Number.isFinite(candidateAmount)||candidateAmount<=0||
+           candidateAmount!==existingAmount||
+           candidate?.type!==existing?.type)return false;
+
+        const candidateWallet=String(candidate?.walletId||'').trim();
+        const existingWallet=String(existing?.walletId||'').trim();
+        if(candidateWallet&&existingWallet&&candidateWallet!==existingWallet)return false;
+
+        const candidateMerchant=merchantFor(candidate);
+        const existingMerchant=merchantFor(existing);
+        const sameMerchant=!!candidateMerchant&&candidateMerchant===existingMerchant;
+        const candidateNote=normalizeText(candidate?.note);
+        const existingNote=normalizeText(existing?.note);
+        const sameNote=!!candidateNote&&candidateNote===existingNote;
+        const sameWallet=!!candidateWallet&&!!existingWallet&&candidateWallet===existingWallet;
+
+        // Merchant/date/amount/type plus the same wallet is a strong match.
+        // When wallet metadata is missing, require the complete normalized
+        // description to match as well; never guess from amount alone.
+        return (sameMerchant&&sameWallet)||sameNote;
+      };
+
+      // Reuse the financial engine's canonical inclusion gate. Pending,
+      // cancelled, voided, rejected, deleted, malformed and orphaned records
+      // are not treated as completed historical transactions.
+      const savedTransactions=_engineTransactions(state);
+      const seen=[];
+      return (Array.isArray(drafts)?drafts:[]).map(draft=>{
+        const savedMatch=savedTransactions.some(transaction=>sameReceipt(draft,transaction));
+        const batchMatch=!savedMatch&&seen.some(previous=>sameReceipt(draft,previous));
+        seen.push(draft);
+        return {
+          ...draft,
+          duplicate:savedMatch||batchMatch,
+          duplicateSource:savedMatch?'saved-transaction':batchMatch?'draft-batch':null
+        };
+      });
     }
     function parseSmartPasteBatch(input,state=getState()) {
       const lines=splitSmartPasteLines(input),drafts=[]; let inherited=null;
@@ -8829,7 +8889,7 @@
         if(draft.date)inherited=draft.date;
         if(draft.amount!==null||draft.note)drafts.push(draft);
       }
-      return detectSmartPasteDuplicates(drafts);
+      return detectSmartPasteDuplicates(drafts,state);
     }
     function getSmartPasteSummary(drafts) {
       const selected=drafts.filter(d=>d.selected);
@@ -9476,7 +9536,9 @@
         const receiptWarnings=["Draft hasil scan Gemini. Cocokkan nominal, tanggal, dompet, biaya admin, dan kategori dengan foto asli."];
         if(!draft.date)receiptWarnings.push("Tanggal tidak terbaca. Isi tanggal berdasarkan struk sebelum menyimpan.");
         if(draft.clarification)receiptWarnings.push(String(draft.clarification).slice(0,240));
-        _smartPasteDrafts=detectSmartPasteDuplicates([{id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false}]);
+        const receiptDraft={id:_stage9UniqueId(state,"sfa-receipt-draft"),date:draft.date||"",merchant:String(draft.merchant||""),receiptFingerprint:String(draft.receiptFingerprint||draft.fingerprint||""),note:[...new Set(receiptDetailsNote)].join(" · ").slice(0,180)||"Transaksi dari struk",amount:Number(draft.amount),type,category,walletId:wallet?String(wallet.id):"",toWalletId:target?String(target.id):"",adminFee:Math.max(0,Number(draft.adminFee)||0),selected:true,warnings:receiptWarnings,duplicate:false};
+        _smartPasteDrafts=detectSmartPasteDuplicates([receiptDraft],state);
+        if(_smartPasteDrafts[0]?.duplicate)receiptWarnings.push("Kemungkinan duplikat: transaksi dengan merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.");
         _smartFinanceForceChatScroll = true;
         _smartFinanceChat.push({role:"assistant",content:"Struk berhasil dibaca dan dimasukkan ke Draft Transaksi. Periksa kembali semua detail sebelum menyimpan.",provider:"gemini",notice:"Foto diproses sementara dan tidak disimpan ke data akun."});
         showToast("Struk berhasil dibaca. Periksa Draft Transaksi sebelum menyimpan.","success");
@@ -9560,7 +9622,7 @@
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
           <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
           <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}${d.type==='transfer'?' → '+escapeHTML(targetWallet?.name||'Tujuan belum dipilih'):''}</p>
-          ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?'Mirip/duplikat dalam batch.':''].filter(Boolean).join(' '))}</p>`:''}</div>
+          ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?(d.duplicateSource==='saved-transaction'?'Kemungkinan duplikat: transaksi dengan detail merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.':'Duplikat di dalam kumpulan draft. Periksa kembali sebelum menyimpan.'):''].filter(Boolean).join(' '))}</p>`:''}</div>
           <button type="button" data-smart-edit="${i}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button></div></article>`;
       }).join('');
       const chatRows = _smartFinanceChat.map(message =>
@@ -9897,8 +9959,18 @@
       check('42 tanggal invalid ditolak',validateSmartPasteDraft({...valid,date:'2026-02-31'},state).length>0);
       check('43 deskripsi kosong ditolak',validateSmartPasteDraft({...valid,note:''},state).length>0);
       check('44 wallet invalid ditolak',validateSmartPasteDraft({...valid,walletId:'missing'},state).length>0);
-      check('45 duplikat batch dikenali',detectSmartPasteDuplicates([{...valid},{...valid}])[1].duplicate);
-      check('46 transaksi mirip beda nominal bukan duplikat',!detectSmartPasteDuplicates([{...valid},{...valid,amount:26000}])[1].duplicate);
+      check('45 duplikat batch dikenali',detectSmartPasteDuplicates([{...valid},{...valid}],state)[1].duplicate);
+      check('46 transaksi mirip beda nominal bukan duplikat',!detectSmartPasteDuplicates([{...valid},{...valid,amount:26000}],state)[1].duplicate);
+      const savedReceiptState={wallets:state.wallets,transactions:[{id:'saved-receipt',date:valid.date,type:'expense',amount:25000,category:valid.category,walletId:'cash',note:'Warung Berkah · Makan siang · QRIS',status:'completed'}]};
+      const savedReceiptDraft={...valid,merchant:'WARUNG BÉRKAH',note:'Warung Berkah · Makan siang · QRIS'};
+      const savedReceiptMatch=detectSmartPasteDuplicates([savedReceiptDraft],savedReceiptState)[0];
+      check('47 scan struk yang sama dengan transaksi tersimpan dikenali setelah normalisasi merchant',savedReceiptMatch.duplicate&&savedReceiptMatch.duplicateSource==='saved-transaction');
+      check('48 merchant berbeda dengan nominal dan tanggal sama bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,merchant:'Kedai Berbeda'}],savedReceiptState)[0].duplicate);
+      check('49 merchant dan tanggal sama dengan nominal berbeda bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,amount:26000}],savedReceiptState)[0].duplicate);
+      const twoWalletState={wallets:[...state.wallets,{id:'bank',name:'Bank',type:'bank',balance:0}],transactions:savedReceiptState.transactions};
+      check('50 merchant sama tetapi dompet berbeda bukan duplikat',!detectSmartPasteDuplicates([{...savedReceiptDraft,walletId:'bank'}],twoWalletState)[0].duplicate);
+      const inactiveReceiptState={wallets:state.wallets,transactions:savedReceiptState.transactions.map((tx,i)=>({...tx,id:'inactive-'+i,status:['pending','cancelled','void','deleted'][i]}))};
+      check('51 transaksi pending cancelled void dan deleted tidak menjadi kandidat duplikat',!detectSmartPasteDuplicates([savedReceiptDraft],inactiveReceiptState)[0].duplicate);
       check('47 analisis tidak mutasi state',state.transactions.length===0);
       check('48 draft tidak mengubah saldo dasar',state.wallets[0].balance===500000);
       check('49 transaksi valid via API resmi',_buildTransactionMutation(state,'create',null,valid).ok);
