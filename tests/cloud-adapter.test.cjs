@@ -27,6 +27,18 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
  assert.equal(saved.ok,true);
  assert.equal(saved.revision,2);
  assert.equal(rpcCalls,2,'subsequent cloud writes still use the Supabase RPC after connectivity was verified');
+
+ // A database rejection of an unentitled first baseline is surfaced, never retried as an ordinary write.
+ const noBootstrapGrantClient = {
+  auth: client.auth,
+  from(){ return { select(){ return { maybeSingle: async()=>({data:null,error:null}) }; } }; },
+  async rpc(){ return { data: [{ ok:false, code:'INITIAL_BASELINE_NOT_AUTHORIZED', revision:null, updated_at:null }], error:null }; }
+ };
+ const noBootstrapGrantCloud = Adapter.create(noBootstrapGrantClient);
+ await assert.rejects(
+  () => noBootstrapGrantCloud.saveMyData({...doc, expectedRevision:0}),
+  error => error.code === 'INITIAL_BASELINE_NOT_AUTHORIZED'
+ );
  const unreachableClient={
   auth:client.auth,
   from(){return{select(){return{maybeSingle:async()=>({data:null,error:{message:'Failed to fetch'}})};}};},
