@@ -9202,12 +9202,22 @@
         const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
         const body = JSON.stringify(payload);
         const allowAutomaticRetry = payload?.mode !== 'receipt-scan';
+        const requestTimeoutMs = payload?.mode === 'receipt-scan' ? 40000 : 22000;
         const send = async accessToken => {
           for (let attempt = 0; attempt < 2; attempt += 1) {
             const controller = typeof AbortController === 'function' ? new AbortController() : null;
             let timeoutId = null;
             let timedOut = false;
             try {
+              const timeoutPromise = new Promise((_,reject) => {
+                timeoutId = setTimeout(() => {
+                  timedOut = true;
+                  if (controller) controller.abort();
+                  const error = new Error('Permintaan AI melewati batas waktu.');
+                  error.code = 'AI_TIMEOUT';
+                  reject(error);
+                },requestTimeoutMs);
+              });
               const response = await Promise.race([
                 fetch('/ai/assistant', {
                   method:'POST',
@@ -9220,15 +9230,7 @@
                   body,
                   ...(controller ? {signal:controller.signal} : {})
                 }),
-                new Promise((_,reject) => {
-                  timeoutId = setTimeout(() => {
-                    timedOut = true;
-                    if (controller) controller.abort();
-                    const error = new Error('Permintaan AI melewati batas waktu.');
-                    error.code = 'AI_TIMEOUT';
-                    reject(error);
-                  },22000);
-                })
+                timeoutPromise
               ]);
               if (response.status === 401) return response;
               const retryAfterMs = _smartFinanceRetryAfterMs(response.headers.get('Retry-After'));
@@ -9236,9 +9238,18 @@
               const retryHandled = response.headers.get('X-YUFA-AI-RETRY-HANDLED') === '1';
               const canRetry = allowAutomaticRetry && !retryHandled && attempt === 0 && retryableStatus &&
                 (response.status !== 429 || (retryAfterMs !== null && retryAfterMs <= 5000));
-              if (!canRetry) return response;
               const delayMs = Math.max(300 + Math.random() * 250,retryAfterMs || 0);
-              if (delayMs > 5000) return response;
+              if (!canRetry || delayMs > 5000) {
+                // Keep this deadline active through response-body consumption, not just headers.
+                const responseText = await Promise.race([response.text(),timeoutPromise]);
+                return new Response(responseText,{
+                  status:response.status,
+                  statusText:response.statusText,
+                  headers:response.headers
+                });
+              }
+              try { response.body?.cancel(); } catch (_) {}
+              if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
               await _smartFinanceWait(delayMs);
             } catch (error) {
               const retryable = allowAutomaticRetry && !timedOut && (error?.name === 'TypeError' ||
@@ -9250,6 +9261,7 @@
                 failure.code = timedOut || error?.code === 'AI_TIMEOUT' ? 'AI_TIMEOUT' : 'AI_NETWORK_ERROR';
                 throw failure;
               }
+              if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
               await _smartFinanceWait(300 + Math.random() * 250);
             } finally {
               if (timeoutId !== null) clearTimeout(timeoutId);
