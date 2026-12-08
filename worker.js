@@ -1223,10 +1223,10 @@ function toGeminiGenerateContentSchema(value) {
 function sanitizeGeminiDiagnosticMessage(value) {
   return String(value || "")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED_API_KEY]")
-    .replace(/\\bBearer\\s+[^\\s,;]+/gi,"Bearer [REDACTED]")
+    .replace(/\bBearer\s+[^\s,;]+/gi,"Bearer [REDACTED]")
     .replace(/\\beyJ[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\b/g,"[REDACTED_TOKEN]")
-    .replace(/[\\r\\n\\t]+/g," ")
-    .replace(/\\s{2,}/g," ")
+    .replace(/[\r\n\t]+/g," ")
+    .replace(/\s{2,}/g," ")
     .slice(0,240);
 }
 
@@ -1243,7 +1243,7 @@ async function callGeminiActionGenerateContent(env,input) {
     "Buat satu proposal tool hanya jika pengguna jelas meminta perubahan data YUFA Finance. Jangan pernah mengeksekusi atau menyimpan perubahan. Aplikasi akan meminta konfirmasi eksplisit pengguna.",
     "Jika detail tindakan wajib belum jelas, jangan membuat proposal; ajukan satu pertanyaan klarifikasi singkat.",
     "Jangan mengeksekusi pembayaran, memindahkan uang, atau memberi rekomendasi personal untuk membeli/menjual investasi. Jelaskan informasi dan risiko secara umum."
-  ].join("\\n\\n");
+  ].join("\n\n");
   const contents=(Array.isArray(input.messages)?input.messages.slice(-6):[])
     .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
     .map(item=>({role:item.role==="assistant"?"model":"user",parts:[{text:item.content.slice(0,1200)}]}));
@@ -1382,7 +1382,7 @@ async function callGeminiActionGenerateContent(env,input) {
         return {ok:true,provider:"gemini",answer:checked.clarification||"Saya sudah menyiapkan tindakan. Periksa detailnya lalu konfirmasi sebelum disimpan.",action:checked.action||null};
       }catch(_){return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE",providerStatus:200};}
     }
-    const answer=parts.map(part=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\\n").trim();
+    const answer=parts.map(part=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\n").trim();
     if(!answer)return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE",providerStatus:200};
     return {ok:true,provider:"gemini",answer:answer.slice(0,5000)};
   }
