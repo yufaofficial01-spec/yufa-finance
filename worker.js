@@ -2,14 +2,13 @@ import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
 import "./investment-transaction-ledger.js";
 
-const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX";
+const SUPABASE_ORIGIN = "https://vdqestrnmqsxfzluophh.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__6cOtTpP7v8T12HrXH8JQg_PjWHAsnR";
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
-  "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
-  "Content-Security-Policy": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://yufa-finance-access.pages.dev wss://yufa-finance-staging.pages.dev; manifest-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; upgrade-insecure-requests",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000"
 });
 
