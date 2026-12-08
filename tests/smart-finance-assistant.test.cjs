@@ -743,7 +743,7 @@ test('Smart Finance Assistant information sheet respects iOS top and bottom safe
   const end = html.indexOf('setSanitizedHTML(host',start);
   assert.ok(start >= 0 && end > start);
   const panel = html.slice(start,end);
-  assert.match(panel,/pt-\\[env\\(safe-area-inset-top\\)\\]/);
+  assert.match(panel,/pt-\[env\(safe-area-inset-top\)\]/);
   assert.match(panel,/pb-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\]/);
   assert.match(panel,/max-h-\[calc\(100dvh-env\(safe-area-inset-top\)-env\(safe-area-inset-bottom\)-1\.5rem\)\]/);
   assert.match(panel,/id="sfa-info-close"/);
