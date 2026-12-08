@@ -693,9 +693,25 @@ async function readAuthenticatedFinancialState(request, env) {
       signal:AbortSignal.timeout(6000)
     });
   } catch (_) { return {error:"AUTH_SERVICE_UNAVAILABLE",status:503}; }
-  if (!authResponse.ok) return {error:"AUTH_REQUIRED",status:401};
+  if (!authResponse.ok) {
+    // An invalid/expired user token is distinct from an Auth provider outage.
+    // Do not turn throttling or upstream 5xx responses into a false AUTH_REQUIRED.
+    if (authResponse.status === 401) return {error:"AUTH_REQUIRED",status:401};
+    if (authResponse.status === 403) return {error:"AUTH_FORBIDDEN",status:403};
+    if (authResponse.status === 429) {
+      const parsedRetryAfter = Number(authResponse.headers.get("Retry-After") || 30);
+      const retryAfter = Number.isFinite(parsedRetryAfter)
+        ? Math.min(300,Math.max(1,Math.ceil(parsedRetryAfter)))
+        : 30;
+      return {error:"AUTH_PROVIDER_RATE_LIMITED",status:429,retryAfter};
+    }
+    if (authResponse.status >= 500) return {error:"AUTH_SERVICE_UNAVAILABLE",status:503};
+    return {error:"AUTH_PROVIDER_ERROR",status:502};
+  }
   const user = await authResponse.json().catch(() => null);
-  if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) return {error:"AUTH_REQUIRED",status:401};
+  if (!user || typeof user.id !== "string" || !/^[0-9a-f-]{36}$/i.test(user.id)) {
+    return {error:"AUTH_PROVIDER_ERROR",status:502};
+  }
   const rateLimit = await checkAiRateLimit(env,user.id);
   if (!rateLimit.available) return {error:"AI_RATE_LIMIT_UNAVAILABLE",status:503};
   if (!rateLimit.allowed) return {error:"RATE_LIMITED",status:429,retryAfter:rateLimit.retryAfter || 60};
