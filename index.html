@@ -9218,7 +9218,7 @@
                     const error = new Error('Permintaan AI melewati batas waktu.');
                     error.code = 'AI_TIMEOUT';
                     reject(error);
-                  },55000);
+                  },40000);
                 })
               ]);
               if (response.status === 401) return response;
@@ -9231,8 +9231,7 @@
               if (delayMs > 5000) return response;
               await _smartFinanceWait(delayMs);
             } catch (error) {
-              const retryable = (!timedOut || !!controller) && (timedOut || error?.code === 'AI_TIMEOUT' ||
-                error?.name === 'AbortError' || error?.name === 'TypeError' ||
+              const retryable = !timedOut && (error?.name === 'TypeError' ||
                 /failed to fetch|load failed|networkerror|network request failed|connection reset|offline/i.test(String(error?.message || '')));
               if (!retryable || attempt >= 1) {
                 const failure = new Error(timedOut || error?.code === 'AI_TIMEOUT'
@@ -9990,8 +9989,8 @@
         <header class="flex items-center justify-between gap-3">
           <div class="min-w-0"><h3 class="text-sm font-bold">Smart Finance Assistant</h3><p class="mt-1 text-xs text-yufa-secondary">Asisten keuangan dalam satu percakapan.</p></div>
           <div class="flex shrink-0 items-center gap-1.5">
-            <button type="button" id="sfa-info-toggle" aria-label="Informasi Smart Finance Assistant" aria-expanded="${_smartFinanceInfoOpen ? 'true' : 'false'}" class="w-9 h-9 rounded-full border border-yufa-border text-sm font-semibold text-yufa-secondary flex items-center justify-center">i</button>
-            <button type="button" id="sfa-collapse-toggle" aria-label="${_smartFinanceExpanded ? 'Ciutkan' : 'Buka'} Smart Finance Assistant" aria-expanded="${_smartFinanceExpanded ? 'true' : 'false'}" class="w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary flex items-center justify-center">${_smartFinanceExpanded ? '⌃' : '⌄'}</button>
+            <button type="button" id="sfa-info-toggle" aria-label="Informasi Smart Finance Assistant" aria-expanded="${_smartFinanceInfoOpen ? 'true' : 'false'}" class="mt-0.5 w-9 h-9 rounded-full border border-yufa-border text-sm font-semibold text-yufa-secondary flex items-center justify-center">i</button>
+            <button type="button" id="sfa-collapse-toggle" aria-label="${_smartFinanceExpanded ? 'Ciutkan' : 'Buka'} Smart Finance Assistant" aria-expanded="${_smartFinanceExpanded ? 'true' : 'false'}" class="mt-0.5 w-9 h-9 rounded-full border border-yufa-border text-lg text-yufa-secondary flex items-center justify-center">${_smartFinanceExpanded ? '⌃' : '⌄'}</button>
           </div>
         </header>
         ${infoPanel}
