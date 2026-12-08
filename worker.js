@@ -937,19 +937,78 @@ async function fetchAiProviderWithRetry(url, init = {}, options = {}) {
 
 function aiProviderFailureResponse(result,message) {
   const upstreamStatus = Number(result && result.status) || 503;
-  const status = upstreamStatus === 429 ? 429 : upstreamStatus === 408 ? 504 : upstreamStatus === 502 ? 502 :
-    upstreamStatus >= 500 ? 503 : 502;
-  const headers = {"Cache-Control":"no-store"};
+  const providerStatusValue = Number(result && result.providerStatus);
+  const providerStatus = Number.isFinite(providerStatusValue) && providerStatusValue > 0
+    ? providerStatusValue
+    : null;
+  const sourceStatus = providerStatus || upstreamStatus;
+  const errorCode = String(result && result.errorCode || "");
+  const providerCode = String(result && result.providerErrorCode || "").replace(/[^A-Z0-9_.-]/gi,"").slice(0,80);
+  let code = "AI_UNAVAILABLE";
+  let status = 503;
+  let responseMessage = message || "Gemini belum dapat merespons saat ini. Coba lagi beberapa saat.";
+
+  if (errorCode === "GEMINI_NOT_CONFIGURED") {
+    code = "GEMINI_NOT_CONFIGURED";
+    responseMessage = "Secret Gemini belum tersedia pada konfigurasi Worker. Pengelola perlu memeriksa binding server.";
+  } else if (errorCode === "AI_TIMEOUT" || sourceStatus === 408 || upstreamStatus === 504) {
+    code = "AI_TIMEOUT";
+    status = 504;
+    responseMessage = "Gemini melewati batas waktu pemrosesan. Silakan coba lagi.";
+  } else if (errorCode === "AI_NETWORK_ERROR") {
+    code = "AI_NETWORK_ERROR";
+    status = 503;
+    responseMessage = "Koneksi server ke Google Gemini terputus. Silakan coba lagi.";
+  } else if (errorCode === "GEMINI_BLOCKED_RESPONSE") {
+    code = "GEMINI_BLOCKED_RESPONSE";
+    status = 422;
+    responseMessage = "Gemini tidak dapat memberikan respons untuk permintaan ini.";
+  } else if (errorCode === "AI_INVALID_RESPONSE") {
+    code = "AI_INVALID_RESPONSE";
+    status = 502;
+    responseMessage = "Gemini mengirim respons yang tidak dapat diproses.";
+  } else if (sourceStatus === 400) {
+    code = "GEMINI_REQUEST_REJECTED";
+    status = 502;
+    responseMessage = "Google Gemini menolak format request. Payload model atau tool perlu diperiksa.";
+  } else if (sourceStatus === 401 || sourceStatus === 403) {
+    code = "GEMINI_AUTH_REJECTED";
+    status = 502;
+    responseMessage = "Google menolak autentikasi atau izin Gemini pada server. Pengelola perlu memeriksa API key dan akses model.";
+  } else if (sourceStatus === 404 || errorCode === "GEMINI_MODEL_UNAVAILABLE") {
+    code = "GEMINI_MODEL_UNAVAILABLE";
+    status = 502;
+    responseMessage = "Model Gemini yang dikonfigurasi tidak tersedia atau tidak dapat diakses oleh proyek API.";
+  } else if (sourceStatus === 429) {
+    code = "RATE_LIMITED";
+    status = 429;
+    responseMessage = "Gemini sedang membatasi permintaan atau kuota untuk model ini. Silakan coba lagi setelah jeda.";
+  } else if (sourceStatus === 503) {
+    code = "GEMINI_OVERLOADED";
+    status = 503;
+    responseMessage = "Gemini sedang mengalami beban tinggi. Model cadangan yang dicoba juga belum tersedia; silakan coba lagi.";
+  } else if (sourceStatus === 502 || sourceStatus >= 500) {
+    code = "GEMINI_PROVIDER_ERROR";
+    status = 502;
+    responseMessage = "Google Gemini mengalami gangguan layanan. Silakan coba lagi.";
+  }
+
+  const headers = {
+    "Cache-Control":"no-store",
+    "X-YUFA-AI-RETRY-HANDLED":"1"
+  };
   const rawRetryAfterMs = result && result.retryAfterMs;
   const retryAfterMs = rawRetryAfterMs === null || rawRetryAfterMs === undefined ? NaN : Number(rawRetryAfterMs);
-  if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) {
+  if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
     headers["Retry-After"] = String(Math.max(1,Math.ceil(retryAfterMs / 1000)));
   }
   const retryAfter = headers["Retry-After"] ? Number(headers["Retry-After"]) : null;
   return secureJson({
     ok:false,
-    code:status === 429 ? "RATE_LIMITED" : "AI_UNAVAILABLE",
-    message,
+    code,
+    message:responseMessage,
+    ...(providerStatus ? {providerStatus} : {}),
+    ...(providerCode ? {providerCode} : {}),
     ...(retryAfter ? {retryAfter} : {})
   },{status,headers});
 }
@@ -1161,10 +1220,21 @@ function toGeminiGenerateContentSchema(value) {
   return output;
 }
 
+function sanitizeGeminiDiagnosticMessage(value) {
+  return String(value || "")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED_API_KEY]")
+    .replace(/\\bBearer\\s+[^\\s,;]+/gi,"Bearer [REDACTED]")
+    .replace(/\\beyJ[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\.[A-Za-z0-9_-]{12,}\\b/g,"[REDACTED_TOKEN]")
+    .replace(/[\\r\\n\\t]+/g," ")
+    .replace(/\\s{2,}/g," ")
+    .slice(0,240);
+}
+
 async function callGeminiActionGenerateContent(env,input) {
   if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
   const preferred=String(env.GEMINI_MODEL||"gemini-3.8-flash").replace(/^models\//,"");
-  const models=[preferred,"gemini-3.7-flash","gemini-3.5-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
+  // Gemini 3.7 is deprecated and routes to 3.8, so it is not an independent fallback.
+  const models=[preferred,"gemini-3.6-flash","gemini-3.5-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const systemInstruction=[
     "Anda adalah Smart Finance Assistant YUFA Finance, asisten percakapan umum dan keuangan pribadi.",
     "Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia. Anda boleh membahas percakapan umum, kabar, pengetahuan umum, ide, dan pertanyaan acak; jangan memaksa semua topik menjadi pembahasan keuangan.",
@@ -1173,7 +1243,7 @@ async function callGeminiActionGenerateContent(env,input) {
     "Buat satu proposal tool hanya jika pengguna jelas meminta perubahan data YUFA Finance. Jangan pernah mengeksekusi atau menyimpan perubahan. Aplikasi akan meminta konfirmasi eksplisit pengguna.",
     "Jika detail tindakan wajib belum jelas, jangan membuat proposal; ajukan satu pertanyaan klarifikasi singkat.",
     "Jangan mengeksekusi pembayaran, memindahkan uang, atau memberi rekomendasi personal untuk membeli/menjual investasi. Jelaskan informasi dan risiko secara umum."
-  ].join("\n\n");
+  ].join("\\n\\n");
   const contents=(Array.isArray(input.messages)?input.messages.slice(-6):[])
     .filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
     .map(item=>({role:item.role==="assistant"?"model":"user",parts:[{text:item.content.slice(0,1200)}]}));
@@ -1182,7 +1252,15 @@ async function callGeminiActionGenerateContent(env,input) {
     verifiedFinancialContext:input.context,
     localDateTime:new Date().toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})
   })}]});
-  for(const model of models){
+
+  const providerStartedAt=Date.now();
+  const providerDeadline=providerStartedAt+16000;
+  let lastFailure=null;
+
+  for(let modelIndex=0;modelIndex<models.length;modelIndex++){
+    const model=models[modelIndex];
+    const remainingProviderMs=providerDeadline-Date.now();
+    if(remainingProviderMs<=0)break;
     const startedAt=Date.now();
     const attempt=await fetchAiProviderWithRetry(
       "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",
@@ -1201,38 +1279,116 @@ async function callGeminiActionGenerateContent(env,input) {
           generationConfig:{thinkingConfig:{thinkingLevel:"LOW"},maxOutputTokens:1600}
         })
       },
-      {timeoutMs:14000,maxAttempts:1}
+      {timeoutMs:Math.min(9000,remainingProviderMs),maxAttempts:1}
     );
+
+    if(!attempt.ok){
+      const errorPayload=attempt.response
+        ? await attempt.response.json().catch(()=>null)
+        : null;
+      const googleError=errorPayload && typeof errorPayload.error==="object" ? errorPayload.error : {};
+      const providerErrorCode=String(googleError.status||googleError.code||attempt.errorCode||"").slice(0,80);
+      const providerMessage=sanitizeGeminiDiagnosticMessage(googleError.message||"");
+      const providerStatus=Number(attempt.status)||null;
+      const retryAfterMs=attempt.retryAfterMs===null||attempt.retryAfterMs===undefined
+        ? null
+        : Number(attempt.retryAfterMs);
+      const requestId=String(attempt.response?.headers.get("x-goog-request-id")||
+        attempt.response?.headers.get("x-request-id")||"").slice(0,128);
+      const serverTiming=sanitizeGeminiDiagnosticMessage(attempt.response?.headers.get("server-timing")||"");
+
+      console.log(JSON.stringify({
+        event:"yufa_ai_provider_attempt",
+        timestampUtc:new Date().toISOString(),
+        mode:"assistant",
+        provider:"gemini",
+        api:"generateContent",
+        model,
+        attempt:modelIndex+1,
+        elapsedMs:Date.now()-startedAt,
+        status:providerStatus||503,
+        ok:false,
+        providerErrorCode,
+        providerMessage,
+        retryAfterMs,
+        requestId,
+        serverTiming
+      }));
+
+      lastFailure={
+        ok:false,
+        status:providerStatus||503,
+        providerStatus,
+        providerErrorCode,
+        retryAfterMs,
+        errorCode:attempt.errorCode||(
+          providerStatus===404?"GEMINI_MODEL_UNAVAILABLE":"GEMINI_PROVIDER_ERROR"
+        )
+      };
+      const retryable=providerStatus===404||
+        AI_PROVIDER_RETRYABLE_STATUSES.has(providerStatus)||
+        ["AI_TIMEOUT","AI_NETWORK_ERROR"].includes(attempt.errorCode);
+      if(!retryable||modelIndex>=models.length-1)return lastFailure;
+
+      const remainingAfterFailure=providerDeadline-Date.now();
+      const backoffMs=Math.min(250*(2**modelIndex)+Math.random()*250,1500);
+      const delayMs=Math.max(backoffMs,Number.isFinite(retryAfterMs)&&retryAfterMs>0?retryAfterMs:0);
+      if(remainingAfterFailure<=delayMs)return lastFailure;
+      await waitForAiRetry(delayMs);
+      continue;
+    }
+
+    const data=await attempt.response.json().catch(()=>null);
+    const usage=data?.usageMetadata&&{
+      promptTokenCount:Number(data.usageMetadata.promptTokenCount)||0,
+      candidatesTokenCount:Number(data.usageMetadata.candidatesTokenCount)||0,
+      totalTokenCount:Number(data.usageMetadata.totalTokenCount)||0,
+      thoughtsTokenCount:Number(data.usageMetadata.thoughtsTokenCount)||0
+    };
+    const responseId=String(data?.responseId||"").slice(0,128);
+    const modelVersion=String(data?.modelVersion||model).slice(0,120);
+    const requestId=String(attempt.response.headers.get("x-goog-request-id")||
+      attempt.response.headers.get("x-request-id")||"").slice(0,128);
+    const serverTiming=sanitizeGeminiDiagnosticMessage(attempt.response.headers.get("server-timing")||"");
     console.log(JSON.stringify({
       event:"yufa_ai_provider_attempt",
+      timestampUtc:new Date().toISOString(),
       mode:"assistant",
       provider:"gemini",
       api:"generateContent",
       model,
+      modelVersion,
+      attempt:modelIndex+1,
       elapsedMs:Date.now()-startedAt,
-      status:attempt.status||(attempt.ok?200:503),
-      ok:attempt.ok===true
+      status:200,
+      ok:true,
+      responseId,
+      usageMetadata:usage||null,
+      requestId,
+      serverTiming
     }));
-    if(!attempt.ok){
-      if(attempt.status===404)continue;
-      return {ok:false,status:attempt.status||503,retryAfterMs:attempt.retryAfterMs,errorCode:attempt.errorCode};
+
+    if(!data||typeof data!=="object")return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE",providerStatus:200};
+    const candidate=data?.candidates?.[0];
+    const blockReason=String(data?.promptFeedback?.blockReason||candidate?.finishReason||"");
+    if(data?.promptFeedback?.blockReason||["SAFETY","RECITATION","BLOCKLIST","PROHIBITED_CONTENT","SPII"].includes(blockReason)){
+      return {ok:false,status:422,providerStatus:200,providerErrorCode:blockReason,errorCode:"GEMINI_BLOCKED_RESPONSE"};
     }
-    const data=await attempt.response.json().catch(()=>null);
-    const parts=Array.isArray(data?.candidates?.[0]?.content?.parts)?data.candidates[0].content.parts:[];
+    const parts=Array.isArray(candidate?.content?.parts)?candidate.content.parts:[];
     const functionCall=parts.find(part=>part?.functionCall?.name===YUFA_FINANCE_ACTION_TOOL.name)?.functionCall;
     if(functionCall){
       try{
         const checked=validateSmartFinanceActionProposal(functionCall.args||{},input.context);
         return {ok:true,provider:"gemini",answer:checked.clarification||"Saya sudah menyiapkan tindakan. Periksa detailnya lalu konfirmasi sebelum disimpan.",action:checked.action||null};
-      }catch(_){return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};}
+      }catch(_){return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE",providerStatus:200};}
     }
-    const answer=parts.map(part=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\n").trim();
-    if(!answer)return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE"};
+    const answer=parts.map(part=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\\n").trim();
+    if(!answer)return {ok:false,status:502,errorCode:"AI_INVALID_RESPONSE",providerStatus:200};
     return {ok:true,provider:"gemini",answer:answer.slice(0,5000)};
   }
-  return {ok:false,status:404,errorCode:"AI_MODEL_UNAVAILABLE"};
-}
 
+  return lastFailure||{ok:false,status:504,errorCode:"AI_TIMEOUT"};
+}
 async function callYufaAiActionProvider(env, input) {
   if (!env.GEMINI_API_KEY) return {ok:false,status:503,errorCode:"GEMINI_NOT_CONFIGURED"};
   return callGeminiActionGenerateContent(env,input);
