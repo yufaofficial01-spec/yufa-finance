@@ -450,6 +450,34 @@ test('Gemini depleted prepaid credits use a billing error rather than a false mo
     assert.equal(payload.code,'GEMINI_BILLING_REQUIRED');
   }finally{global.fetch=originalFetch;}
 });
+test('Gemini receipt scan reports an accurate Retry-After after every eligible model is quota-limited', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]}}]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      attemptedModels.push(decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]));
+      return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Model quota reached.'}},{status:429,headers:{'Retry-After':'60'}});
+    }
+    throw new Error('Unexpected outbound request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+      GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,429);
+    assert.equal(payload.code,'RATE_LIMITED');
+    assert.match(payload.message,/60 detik/);
+    assert.equal(payload.retryAfter,60);
+    assert.equal(response.headers.get('Retry-After'),'60');
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
+  }finally{global.fetch=originalFetch;}
+});
+
 test('Gemini receipt vision receives transient image data and returns a draft without persistence', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
