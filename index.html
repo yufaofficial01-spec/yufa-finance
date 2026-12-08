@@ -9149,7 +9149,9 @@
       }
       if (normalized === 'RATE_LIMITED') {
         const rateMessage = String(message || '').trim();
-        return rateMessage && !/^[A-Z][A-Z0-9_]+$/.test(rateMessage) ? rateMessage : 'Smart Finance Assistant sedang menerima banyak permintaan. Coba lagi sebentar.';
+        return rateMessage && !/^[A-Z][A-Z0-9_]+$/.test(rateMessage)
+          ? rateMessage
+          : 'Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.';
       }
       if (normalized === 'AI_TIMEOUT') return 'Permintaan AI terlalu lama. Pesan atau foto tetap tersedia; coba lagi.';
       if (normalized === 'AI_NETWORK_ERROR') return 'Koneksi ke Smart Finance Assistant terputus. Periksa jaringan lalu coba lagi.';
@@ -10026,7 +10028,7 @@
         '</div>' +
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
         (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">Halo! Apa yang ingin kamu bahas tentang keuanganmu?</p>') +
-        (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau struk yang sedang diproses" class="h-20 w-auto max-w-32 rounded-lg border border-yufa-border object-contain">' : '') +
+        (_smartFinanceLastReceiptFile ? '<div class="flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-elevated p-2"><div class="min-w-0 flex-1 flex items-center gap-2">' + (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau foto struk" class="h-16 w-16 shrink-0 rounded-lg border border-yufa-border object-contain">' : '<span class="text-xs text-yufa-secondary">Foto terlampir dan siap diproses</span>') + '<span class="text-[11px] text-yufa-secondary">Foto struk</span></div><button type="button" id="sfa-receipt-remove" aria-label="Hapus foto terlampir" title="Hapus foto" class="min-h-9 shrink-0 rounded-lg border border-yufa-border px-3 text-xs font-semibold text-yufa-primary" ' + (_smartFinanceParsing ? 'disabled' : '') + '>Hapus foto</button></div>' : '') +
         (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary" role="status" aria-live="polite">'+(_smartFinanceReceiptScanActive?escapeHTML(_smartFinanceReceiptProgress||'Membaca struk…'):'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
         ((_smartFinanceError || retryControls) ? '<div class="text-[11px] text-yufa-warning" role="status">' + (_smartFinanceError ? '<p>' + escapeHTML(_smartFinanceError) + '</p>' : '') + retryControls + '</div>' : '') +
@@ -10122,6 +10124,15 @@
       host.querySelector('#sfa-chat-clear')?.addEventListener('click',()=>{_smartFinanceChat=[];_smartFinanceLastFailedChatMessage='';_smartFinanceLastFailedChatUserId=null;_smartFinanceError='';_smartPasteInput='';renderSmartPastePanel();});
       host.querySelector('#sfa-chat-retry')?.addEventListener('click',()=>{const message=_smartFinanceLastFailedChatMessage;if(message)submitSmartFinanceChat(message,{retry:true});});
       host.querySelector('#sfa-receipt-retry')?.addEventListener('click',()=>{const file=_smartFinanceLastReceiptFile;if(file)scanSmartFinanceReceipt(file,{retry:true});});
+      host.querySelector('#sfa-receipt-remove')?.addEventListener('click',()=>{
+        if(_smartFinanceParsing)return;
+        _smartFinanceLastReceiptFile=null;
+        _smartFinanceLastReceiptPayload=null;
+        _smartFinanceReceiptPreview='';
+        _smartFinanceError='';
+        ['#sfa-camera-file','#sfa-gallery-file'].forEach(selector=>{const input=host.querySelector(selector);if(input)input.value='';});
+        renderSmartPastePanel();
+      });
       host.querySelector('#sfa-info-toggle')?.addEventListener('click',()=>{_smartFinanceInfoOpen=true;_smartFinanceAttachOpen=false;renderSmartPastePanel();});
       host.querySelector('#sfa-collapse-toggle')?.addEventListener('click',()=>{_smartFinanceExpanded=!_smartFinanceExpanded;_smartFinanceInfoOpen=false;renderSmartPastePanel();});
       host.querySelectorAll('[data-sfa-action-confirm]').forEach(button=>button.addEventListener('click',()=>executeSmartFinanceProposedAction(Number(button.dataset.sfaActionConfirm))));
