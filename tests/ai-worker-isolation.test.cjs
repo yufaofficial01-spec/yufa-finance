@@ -332,6 +332,11 @@ test('Gemini text assistant uses server secret and authenticated account context
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
     assert.match(payload.answer,/Rp500\.000/);
+    const geminiBody = JSON.parse(calls.find(call=>new URL(call.url).hostname==='generativelanguage.googleapis.com').init.body);
+    assert.equal(geminiBody.generationConfig.thinkingConfig.thinkingLevel,'LOW');
+    assert.equal(geminiBody.generationConfig.temperature,undefined);
+    assert.equal(geminiBody.tools[0].functionDeclarations[0].parameters.type,'OBJECT');
+    assert.equal(geminiBody.tools[0].functionDeclarations[0].parameters.properties.amount.type,'NUMBER');
     const geminiCall = calls.find(call=>new URL(call.url).hostname==='generativelanguage.googleapis.com');
     assert.ok(geminiCall);
     assert.equal(new Headers(geminiCall.init.headers).get('x-goog-api-key'),'server-only-test-key');
