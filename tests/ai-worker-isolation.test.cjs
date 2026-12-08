@@ -574,7 +574,7 @@ test('Gemini general conversation answers greetings, arithmetic, and preserves m
         throw new Error('Unexpected outbound request: '+parsed.pathname);
       };
       const response=await worker.fetch(request({mode:'assistant',question:item.question,messages:item.messages||[]}),{
-        GEMINI_API_KEY:'server-only-test-key',
+        GEMINI_API_KEY:'server-only-test-key',AI_PROVIDER:'openai',
         YUFA_AI_RATE_LIMITER:limiter()
       });
       const payload=await response.json();
