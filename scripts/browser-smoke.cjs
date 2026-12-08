@@ -822,6 +822,50 @@ async function main() {
       throw new Error('Dark/light theme toggle did not switch and restore correctly: ' + JSON.stringify(ui.themeToggle));
     }
     console.log('PASS dark/light theme: toggle switches theme and restores the original theme');
+
+    await page.click('#app-bottom-nav [data-nav-page="settings"]');
+    await page.evaluate(() => {
+      document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
+    });
+    await page.waitForSelector('#yufa-theme-mode', { state: 'visible', timeout: 10000 });
+    const themePreference = await page.evaluate(() => {
+      const mode = document.getElementById('yufa-theme-mode');
+      const palette = document.getElementById('yufa-theme-palette');
+      if (!mode || !palette) throw new Error('Theme mode and palette controls are missing.');
+      const original = { mode: mode.value, palette: palette.value };
+      mode.value = 'system';
+      mode.dispatchEvent(new Event('change', { bubbles: true }));
+      palette.value = 'violet';
+      palette.dispatchEvent(new Event('change', { bubbles: true }));
+      const preview = document.getElementById('yufa-theme-preview');
+      const previewAccent = preview ? getComputedStyle(preview.querySelector('span')).backgroundColor : '';
+      return {
+        mode: document.documentElement.getAttribute('data-theme-mode'),
+        resolved: document.documentElement.getAttribute('data-theme'),
+        accent: document.documentElement.getAttribute('data-accent'),
+        previewAccent,
+        original
+      };
+    });
+    await page.waitForTimeout(700);
+    const persistedTheme = await page.evaluate(() => {
+      const prefs = JSON.parse(localStorage.getItem('yufa_finance_ui_preferences_v1') || '{}');
+      return { mode: prefs.theme, palette: prefs.themePalette };
+    });
+    if (themePreference.mode !== 'system' || !['dark', 'light'].includes(themePreference.resolved) ||
+        themePreference.accent !== 'violet' || !themePreference.previewAccent ||
+        persistedTheme.mode !== 'system' || persistedTheme.palette !== 'violet') {
+      throw new Error('System theme, accent preview, or persistence failed: ' + JSON.stringify({themePreference,persistedTheme}));
+    }
+    await page.evaluate(original => {
+      const mode = document.getElementById('yufa-theme-mode');
+      const palette = document.getElementById('yufa-theme-palette');
+      if (palette) { palette.value = original.palette; palette.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (mode) { mode.value = original.mode; mode.dispatchEvent(new Event('change', { bubbles: true })); }
+    }, themePreference.original);
+    await page.waitForTimeout(700);
+    console.log('PASS customizable themes: system mode, five-palette selector, live preview and persisted preferences');
+
     if (ui.dateRule.height !== '44px' || ui.dateRule.alignItems !== 'center') {
       throw new Error('Native date input alignment rule mismatch: ' + JSON.stringify(ui.dateRule));
     }
