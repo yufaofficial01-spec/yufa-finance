@@ -15,12 +15,16 @@ test('theme preference supports explicit light, dark, and system modes', () => {
   assert.match(html, /const resolvedName = mode === 'system'/);
 });
 
-test('theme preferences and accent palette are normalized and persisted in app state', () => {
-  assert.match(html, /themePalette: 'blue'/);
-  assert.match(html, /SUPPORTED_THEME_PALETTES = Object\.freeze\(\['blue', 'emerald', 'violet', 'rose', 'amber'\]\)/);
-  assert.match(html, /normUi\.themePalette = SUPPORTED_THEME_PALETTES\.includes\(rawUi\.themePalette\)/);
-  assert.match(html, /theme: normalizedTheme,\s*themePalette: normalizedPalette/);
-  assert.match(html, /applyTheme\(normalizedTheme, normalizedPalette\)/);
+test('appearance preferences persist in device storage, separate from financial data', () => {
+  assert.match(html, /UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1'/);
+  assert.match(html, /function loadUiPreferences\(\)/);
+  assert.match(html, /function persistUiPreferences\(preferences\)/);
+  assert.match(html, /localStorage\.setItem\(UI_PREFERENCES_STORAGE_KEY, JSON\.stringify\(payload\)\)/);
+  assert.match(html, /const localUiPreferences = loadUiPreferences\(\)/);
+  assert.match(html, /normUi\.themePalette = localUiPreferences/);
+  assert.match(html, /persistUiPreferences\(\{ theme: normalizedTheme, themePalette: normalizedPalette \}\)/);
+  assert.match(html, /persist: false/);
+  assert.match(html, /delete copy\.ui\.themePalette/);
 });
 
 test('custom accent palettes retain semantic financial status colors', () => {
