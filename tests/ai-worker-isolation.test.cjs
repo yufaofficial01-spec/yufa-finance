@@ -639,6 +639,96 @@ test('Gemini authentication failures are surfaced distinctly and are not retried
 });
 
 
+test('Gemini 429 honors Retry-After before trying a distinct Gemini model', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  const startedAt=Date.now();
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      if(model==='gemini-3.8-flash'){
+        return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'Rate limit reached.'}},{status:429,headers:{'Retry-After':'0.1'}});
+      }
+      return Response.json({candidates:[{content:{parts:[{text:'Gemini kembali tersedia.'}]}}]});
+    }
+    throw new Error('Unexpected request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/kembali tersedia/);
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash']);
+    assert.ok(Date.now()-startedAt>=100);
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini invalid request errors do not trigger retries or alternate model calls', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      attemptedModels.push(decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]));
+      return Response.json({error:{code:400,status:'INVALID_ARGUMENT',message:'Invalid generateContent request.'}},{status:400});
+    }
+    throw new Error('Unexpected request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,502);
+    assert.equal(payload.code,'GEMINI_REQUEST_REJECTED');
+    assert.equal(payload.providerStatus,400);
+    assert.equal(payload.providerCode,'INVALID_ARGUMENT');
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash']);
+  }finally{global.fetch=originalFetch;}
+});
+
+test('Gemini network failure is bounded and can recover through a distinct Gemini model', async () => {
+  const worker=await loadWorker();
+  const originalFetch=global.fetch;
+  const attemptedModels=[];
+  global.fetch=async url=>{
+    const parsed=new URL(typeof url==='string'?url:url.url);
+    if(parsed.pathname==='/auth/v1/user')return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+    if(parsed.pathname==='/rest/v1/yufa_user_data')return Response.json([{state:{wallets:[],transactions:[]} }]);
+    if(parsed.hostname==='generativelanguage.googleapis.com'){
+      const model=decodeURIComponent(parsed.pathname.split('/models/')[1].split(':')[0]);
+      attemptedModels.push(model);
+      if(model==='gemini-3.8-flash')throw new TypeError('fetch failed');
+      return Response.json({candidates:[{content:{parts:[{text:'Koneksi model cadangan berhasil.'}]}}]});
+    }
+    throw new Error('Unexpected request: '+parsed.pathname);
+  };
+  try{
+    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+      GEMINI_API_KEY:'server-only-test-key',
+      YUFA_AI_RATE_LIMITER:limiter()
+    });
+    const payload=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(payload.provider,'gemini');
+    assert.match(payload.answer,/model cadangan/);
+    assert.deepEqual(attemptedModels,['gemini-3.8-flash','gemini-3.6-flash']);
+  }finally{global.fetch=originalFetch;}
+});
+
 test('Gemini server retry completion is not retried again by the browser',()=>{
   assert.ok(source.includes('"X-YUFA-AI-RETRY-HANDLED":"1"'));
   const frontend=fs.readFileSync(path.join(root,'index.html'),'utf8');
