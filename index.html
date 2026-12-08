@@ -1323,7 +1323,8 @@
         ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
       const resolvedName = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
       const target = THEME_CONFIG[resolvedName];
-      const palette = SUPPORTED_THEME_PALETTES.includes(paletteName) ? paletteName : 'blue';
+      const storedPalette = typeof appState !== 'undefined' && appState?.ui ? appState.ui.themePalette : null;
+      const palette = SUPPORTED_THEME_PALETTES.includes(paletteName) ? paletteName : (SUPPORTED_THEME_PALETTES.includes(storedPalette) ? storedPalette : 'blue');
       const root = document.documentElement;
       root.setAttribute('data-theme', target.name);
       root.setAttribute('data-theme-mode', mode);
@@ -4699,7 +4700,7 @@
 
       // Sinkronkan tema jika berbeda dengan DOM aktif
       if (appState.ui.theme !== getActiveTheme()) {
-        applyTheme(appState.ui.theme);
+        applyTheme(appState.ui.theme, appState.ui.themePalette);
       }
 
       if (persist) {
@@ -4709,7 +4710,7 @@
             // Immediate mutations are transactional: never report success while
             // leaving an unpersisted mutation active in memory.
             appState = prevState;
-            if (appState.ui.theme !== getActiveTheme()) applyTheme(appState.ui.theme);
+            if (appState.ui.theme !== getActiveTheme()) applyTheme(appState.ui.theme, appState.ui.themePalette);
             return null;
           }
         } else {
@@ -4835,7 +4836,7 @@
 
       // Sinkronkan tema jika berubah
       if (appState.ui.theme !== getActiveTheme()) {
-        applyTheme(appState.ui.theme);
+        applyTheme(appState.ui.theme, appState.ui.themePalette);
       }
 
       if (persist) {
@@ -4845,7 +4846,7 @@
             // Immediate mutations are transactional: never report success while
             // leaving an unpersisted mutation active in memory.
             appState = prevState;
-            if (appState.ui.theme !== getActiveTheme()) applyTheme(appState.ui.theme);
+            if (appState.ui.theme !== getActiveTheme()) applyTheme(appState.ui.theme, appState.ui.themePalette);
             return null;
           }
         } else {
@@ -5030,7 +5031,7 @@
       appState = freshState;
 
       // Terapkan tema default dari appState.ui.theme
-      applyTheme(appState.ui.theme);
+      applyTheme(appState.ui.theme, appState.ui.themePalette);
 
       // Simpan default state segera secara sinkron agar state & Local Storage kembali sinkron
       const saveResult = saveState(appState, { force: true, silent: true });
@@ -7596,7 +7597,7 @@
         }
 
         appState = normalizeState(originalAppState);
-        applyTheme(appState.ui.theme);
+        applyTheme(appState.ui.theme, appState.ui.themePalette);
         notifySubscribers(originalAppState, getState(), { reason: 'test-restore' });
       }
 
@@ -9881,7 +9882,7 @@
             const restored=JSON.parse(stateSnapshot);
             const previous=getState();
             appState=restored;
-            if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme);
+            if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme, appState.ui.themePalette);
             if(typeof notifySubscribers==='function') {
               notifySubscribers(previous,getState(),{reason:'stage12-qa-final-restore'});
             }
@@ -9891,7 +9892,7 @@
             if(stateSnapshotOk) {
               const previous=getState();
               appState=JSON.parse(stateSnapshot);
-              if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme);
+              if(appState?.ui?.theme!==getActiveTheme()) applyTheme(appState.ui.theme, appState.ui.themePalette);
               if(typeof notifySubscribers==='function') {
                 notifySubscribers(previous,getState(),{reason:'stage12-qa-final-restore-fallback'});
               }
@@ -14257,7 +14258,7 @@
         // enterYufaApp() can reveal the financial UI. Never read device finance data here.
         appState = createDefaultState();
         _stage13CloudReportsCache = [];
-        applyTheme(appState.ui && appState.ui.theme);
+        applyTheme(appState.ui && appState.ui.theme, appState.ui && appState.ui.themePalette);
       } catch (error) {
         failures.push('memory-state');
         console.error('[YUFA Finance] In-memory shell initialization failed:', error);
