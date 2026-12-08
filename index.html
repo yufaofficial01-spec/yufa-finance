@@ -9156,6 +9156,10 @@
       if (normalized === 'AI_INVALID_RESPONSE') return 'Layanan AI mengirim respons yang tidak dapat dibaca. Coba lagi.';
       if (normalized === 'AI_REQUEST_IN_PROGRESS') return 'Permintaan sebelumnya masih berjalan. Tunggu sampai selesai.';
       if (normalized === 'GEMINI_NOT_CONFIGURED') return 'Konfigurasi Gemini pada server belum siap. Pengelola perlu memeriksa secret Worker.';
+      if (normalized === 'GEMINI_BILLING_REQUIRED') return 'Kredit atau pengaturan billing Google Gemini untuk proyek API perlu diperiksa oleh pengelola.';
+      if (normalized === 'AI_PROVIDER_MISMATCH') return 'Respons tidak dapat diverifikasi sebagai hasil Google Gemini. Hasil tidak digunakan.';
+      if (normalized === 'REQUEST_TOO_LARGE') return 'Foto terlalu besar untuk dikirim ke layanan analisis. Pilih atau potong foto lalu coba lagi.';
+      if (normalized === 'INVALID_IMAGE') return 'Format atau isi foto tidak didukung. Pilih JPEG, PNG, atau WebP.';
       if (normalized === 'GEMINI_AUTH_REJECTED') return 'Google menolak autentikasi atau izin Gemini pada server. Pengelola perlu memeriksa API key dan akses model.';
       if (normalized === 'GEMINI_REQUEST_REJECTED') return 'Format request Gemini ditolak. Pengelola perlu memeriksa konfigurasi model atau function calling.';
       if (normalized === 'GEMINI_MODEL_UNAVAILABLE') return 'Model Gemini yang dikonfigurasi tidak tersedia untuk proyek API.';
@@ -9587,7 +9591,12 @@
           error.code = result.code || (response.status >= 500 ? 'AI_UNAVAILABLE' : 'AI_INVALID_RESPONSE');
           throw error;
         }
-        _smartFinanceChat.push({role:'assistant',content:result.answer,provider:result.provider || 'local',notice:result.notice || '',action:result.action||null,actionStatus:result.action?'pending':null,actionUserId:currentUserId});
+        if (result.provider !== 'gemini') {
+          const mismatch = new Error('Respons chat tidak terverifikasi berasal dari Google Gemini.');
+          mismatch.code = 'AI_PROVIDER_MISMATCH';
+          throw mismatch;
+        }
+        _smartFinanceChat.push({role:'assistant',content:result.answer,provider:'gemini',notice:result.notice || '',action:result.action||null,actionStatus:result.action?'pending':null,actionUserId:currentUserId});
         _smartFinanceLastFailedChatMessage = '';
         _smartFinanceLastFailedChatUserId = null;
       } catch (error) {
@@ -9865,6 +9874,11 @@
           const invalid = new Error('Respons AI tidak valid.');
           invalid.code = 'AI_INVALID_RESPONSE';
           throw invalid;
+        }
+        if (response.ok && result.ok && result.provider !== 'gemini') {
+          const mismatch = new Error('Respons scan tidak terverifikasi berasal dari Google Gemini.');
+          mismatch.code = 'AI_PROVIDER_MISMATCH';
+          throw mismatch;
         }
         if (!response.ok || !result.ok || !result.draft) {
           const error = new Error(_smartFinanceFriendlyError(result.code,result.message,'Foto struk belum dapat diproses. Periksa foto dan coba lagi.'));
