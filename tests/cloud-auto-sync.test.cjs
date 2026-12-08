@@ -128,7 +128,7 @@ assert.doesNotMatch(authSource, /cloud-rollback/, 'failed cloud writes never ove
 assert.match(authSource, /Perubahan lokal tetap dipertahankan/);
 
 
-test('runtime reconciliation helper preserves device conflicts and merges independent remote changes', () => {
+{
   const base = {
     state: {
       wallets: [{ id: 'w1', name: 'Tunai', balance: 100 }],
@@ -150,4 +150,4 @@ test('runtime reconciliation helper preserves device conflicts and merges indepe
   assert.deepEqual(result.document.state.transactions.map(x => x.id).sort(), ['offline-tx', 'remote-tx', 'tx-1']);
   assert.equal(result.document.revision, remote.revision, 'merged document adopts the latest remote revision');
   assert.throws(() => panel.mergeLocalFirstSnapshot(null, local, remote, merge), error => error.code === 'SYNC_BASELINE_REQUIRED');
-});
+}
