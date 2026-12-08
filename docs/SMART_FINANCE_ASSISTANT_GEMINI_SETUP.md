@@ -16,7 +16,7 @@ In Cloudflare Dashboard:
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `AI_PROVIDER` | Provider selection: `gemini` or `openai` | Gemini when `GEMINI_API_KEY` exists; otherwise OpenAI if configured |
+| `AI_PROVIDER` | Legacy provider selection for transaction text parsing | Smart Finance Assistant chat and receipt scan always require Gemini |
 | `GEMINI_MODEL` | Preferred Gemini model | `gemini-3.8-flash` |
 | `OPENAI_API_KEY` | Optional OpenAI server secret | Not configured |
 | `OPENAI_MODEL` | Optional OpenAI model | `gpt-4o-mini` |
@@ -29,10 +29,9 @@ The Worker uses the currently listed stable Gemini Flash model IDs and tries the
 1. `GEMINI_MODEL` (default: `gemini-3.8-flash`)
 2. `gemini-3.6-flash`
 3. `gemini-3.5-flash`
-4. `gemini-3.5-flash-lite`
-5. `gemini-3.1-flash-lite`
+4. `gemini-3.1-flash-lite`
 
-The Worker retries the next model for temporary 404/429/5xx responses or network failures. If all models are unavailable, text requests use the existing local financial analysis/parser fallback. Receipt scanning reports that Gemini is unavailable and does not create a transaction.
+The receipt-analysis and ordinary Smart Finance Assistant chat paths use Gemini only. For temporary model-specific 404/429/5xx responses and network/time-out failures, the Worker may try the next distinct Gemini model within a 24-second vision budget. Authentication, invalid-request, billing, and malformed-response errors are not hidden by fallback. If Gemini cannot answer, the API returns a classified error; no local or OpenAI answer is substituted for a receipt scan or ordinary chat. The separate local batch parser for explicitly structured transaction text remains unchanged. A successful receipt result is only a reviewable draft and never writes a transaction.
 
 ## Provider references
 
