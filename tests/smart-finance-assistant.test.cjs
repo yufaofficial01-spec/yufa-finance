@@ -767,3 +767,13 @@ test('Smart Finance Assistant header controls align with the top of the title bl
   assert.match(header, /id="sfa-info-toggle"/);
   assert.match(header, /id="sfa-collapse-toggle"/);
 });
+
+
+test('failed receipt attachment can be explicitly removed so another photo can be selected', () => {
+  assert.match(html, /id="sfa-receipt-remove"/);
+  assert.match(html, /aria-label="Hapus foto terlampir"/);
+  assert.match(html, /_smartFinanceLastReceiptFile=null;\s*_smartFinanceLastReceiptPayload=null;\s*_smartFinanceReceiptPreview='';\s*_smartFinanceError='';/);
+  assert.match(html, /sfa-receipt-remove[\s\S]*?renderSmartPastePanel\(\);/);
+  assert.match(html, /_smartFinanceLastReceiptFile \? '<div class="flex items-center gap-2 rounded-xl border/);
+  assert.match(html, /Foto tetap bisa dihapus atau diganti/);
+});
