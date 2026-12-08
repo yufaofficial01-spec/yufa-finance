@@ -150,5 +150,58 @@ const client={auth:{async getSession(){return{data:{session:{user:{id:'user-1'}}
   error => error.code === 'DEVICE_METADATA_INVALID' && /Informasi browser atau perangkat/.test(error.message)
  );
 
+
+ // Device-local financial data is the source of truth. A newer cloud timestamp
+ // must never win a same-field conflict against a local device edit.
+ const mergeBase = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Dompet awal', balance: 1000 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T00:00:00.000Z'
+ };
+ const mergeLocal = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Nama perangkat', balance: 900 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T00:00:00.000Z'
+ };
+ const mergeCloud = {
+  state: { wallets: [{ id: 'wallet-merge', name: 'Nama cloud', balance: 800 }], transactions: [] },
+  reports: [],
+  onboardingComplete: false,
+  updatedAt: '2026-12-08T01:00:00.000Z'
+ };
+ const localAuthorityMerge = cloud.mergeDocuments(mergeBase, mergeLocal, mergeCloud);
+ assert.equal(localAuthorityMerge.document.state.wallets[0].name, 'Nama perangkat');
+ assert.equal(localAuthorityMerge.document.state.wallets[0].balance, 900);
+ assert.equal(localAuthorityMerge.winner, 'offline');
+ assert.ok(localAuthorityMerge.conflicts.every(conflict => conflict.winner === 'offline'));
+
+ // Device-side delete beats a concurrent cloud-side edit of the same entity.
+ const localDeleteWins = cloud.mergeDocuments(
+  { state: { transactions: [{ id: 'tx-delete', amount: 100, note: 'awal' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [{ id: 'tx-delete', amount: 110, note: 'cloud edit' }] }, reports: [], onboardingComplete: false }
+ );
+ assert.deepEqual(localDeleteWins.document.state.transactions, []);
+ assert.equal(localDeleteWins.conflicts[0].winner, 'offline');
+
+ // Device-side edit beats a concurrent cloud-side deletion of the same entity.
+ const localEditWins = cloud.mergeDocuments(
+  { state: { transactions: [{ id: 'tx-edit', amount: 100, note: 'awal' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [{ id: 'tx-edit', amount: 120, note: 'edit perangkat' }] }, reports: [], onboardingComplete: false },
+  { state: { transactions: [] }, reports: [], onboardingComplete: false }
+ );
+ assert.deepEqual(localEditWins.document.state.transactions, [{ id: 'tx-edit', amount: 120, note: 'edit perangkat' }]);
+ assert.equal(localEditWins.conflicts[0].winner, 'offline');
+
+ // Non-conflicting edits from the cloud remain mergeable alongside local edits.
+ const independentMerge = cloud.mergeDocuments(
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Awal', balance: 1000 }] }, reports: [], onboardingComplete: false },
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Nama lokal', balance: 1000 }] }, reports: [], onboardingComplete: false },
+  { state: { wallets: [{ id: 'wallet-merge', name: 'Awal', balance: 1200 }] }, reports: [], onboardingComplete: false }
+ );
+ assert.equal(independentMerge.document.state.wallets[0].name, 'Nama lokal');
+ assert.equal(independentMerge.document.state.wallets[0].balance, 1200);
  console.log('cloud-adapter: session refresh, single-flight device enrollment, and fail-closed tests passed');
 })().finally(()=>{if(oldOutbox===undefined)delete global.YufaCloudOutbox;else global.YufaCloudOutbox=oldOutbox;if(oldNavigator)Object.defineProperty(global,'navigator',oldNavigator);else delete global.navigator;}).catch(e=>{console.error(e);process.exitCode=1;});
