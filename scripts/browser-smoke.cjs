@@ -241,6 +241,201 @@ async function runAuthGateRecoverySmoke(browser) {
   }
 }
 
+async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const runtimeErrors = [];
+  const consoleErrors = [];
+  page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+
+  try {
+    await page.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="baseline-gate-fixture"></div></body></html>');
+    await page.addStyleTag({ path: path.join(root, 'cloud', 'auth-panel.css') });
+    await page.addScriptTag({ path: path.join(root, 'cloud', 'auth-panel.js') });
+
+    await page.evaluate(() => {
+      const clone = value => JSON.parse(JSON.stringify(value));
+      const emptyDocument = () => ({
+        state: {
+          wallets: [], transactions: [], budgets: [], bills: [], debts: [],
+          dreams: [], customCategories: [],
+          profile: { monthlyIncome: 0 },
+          license: { activated: false }
+        },
+        reports: [],
+        onboardingComplete: false
+      });
+      const session = {
+        access_token: 'verified-session-fixture-token',
+        refresh_token: 'verified-session-fixture-refresh',
+        user: {
+          id: 'verified-signup-baseline-fixture',
+          email: 'verified-baseline@example.test',
+          email_confirmed_at: '2026-12-08T00:00:00.000Z'
+        }
+      };
+      const localDocument = emptyDocument();
+      let authListener = null;
+      let savedSnapshot = null;
+      const state = {
+        entered: false,
+        deviceRegistrations: 0,
+        cloudReads: 0,
+        saveCalls: 0,
+        signOutCalls: 0,
+        errors: []
+      };
+      const cloud = {
+        signUp: async () => ({ user: session.user, session: null }),
+        signIn: async () => ({ user: session.user, session }),
+        requestPasswordReset: async () => ({ ok: true }),
+        updatePassword: async () => ({ ok: true }),
+        signOut: async () => { state.signOutCalls += 1; return { ok: true }; },
+        currentSession: async () => session,
+        onAuthStateChange: callback => {
+          authListener = callback;
+          return () => { authListener = null; };
+        },
+        registerCurrentDevice: async () => {
+          state.deviceRegistrations += 1;
+          return { ok: true, device: { status: 'active' } };
+        },
+        fetchMyData: async () => {
+          state.cloudReads += 1;
+          return savedSnapshot
+            ? { exists: true, document: clone(savedSnapshot) }
+            : { exists: false, document: null };
+        },
+        saveMyData: async document => {
+          state.saveCalls += 1;
+          if (document.expectedRevision !== 0) {
+            throw Object.assign(new Error('Initial baseline must use revision zero.'), { code: 'TEST_EXPECTED_REVISION_ZERO' });
+          }
+          const emptyState = document.state || {};
+          const requiredEmpty = ['wallets','transactions','budgets','bills','debts','dreams','customCategories'];
+          if (requiredEmpty.some(key => !Array.isArray(emptyState[key]) || emptyState[key].length !== 0) ||
+              !Array.isArray(document.reports) || document.reports.length !== 0 ||
+              document.onboardingComplete !== false ||
+              Number(emptyState.profile?.monthlyIncome || 0) !== 0 ||
+              emptyState.license?.activated === true) {
+            throw Object.assign(new Error('The application attempted to save a non-empty initial baseline.'), { code: 'TEST_NONEMPTY_INITIAL_BASELINE' });
+          }
+          savedSnapshot = {
+            state: clone(document.state),
+            reports: clone(document.reports),
+            onboardingComplete: document.onboardingComplete,
+            revision: 1,
+            updatedAt: '2026-12-08T00:00:01.000Z'
+          };
+          return { ok: true, revision: 1, updatedAt: savedSnapshot.updatedAt };
+        },
+        subscribeMyDataChanges: async () => () => {}
+      };
+      const options = {
+        document,
+        getLocalDocument: () => clone(localDocument),
+        getEmptyDocument: () => emptyDocument(),
+        replaceLocalDocument: next => {
+          if (!next || !next.state || !Array.isArray(next.reports)) return false;
+          Object.keys(localDocument).forEach(key => delete localDocument[key]);
+          Object.assign(localDocument, clone(next));
+          return true;
+        },
+        subscribeLocalChanges: () => () => {},
+        onSessionChange: signedIn => { state.entered = signedIn === true; },
+        onError: error => state.errors.push(String(error && error.code || 'UNKNOWN'))
+      };
+      const container = document.getElementById('baseline-gate-fixture');
+      const api = window.YufaAuthPanel.mount(container, cloud, options);
+      window.__baselineGateFixture = { api, state, localDocument, cloud };
+      if (authListener) authListener({ event: 'INITIAL_SESSION', session });
+    });
+
+    await page.waitForFunction(() => {
+      const fixture = window.__baselineGateFixture;
+      return fixture && fixture.state.entered === true && fixture.state.saveCalls === 1;
+    }, { timeout: 15000 });
+
+    const outcome = await page.evaluate(() => {
+      const fixture = window.__baselineGateFixture;
+      const status = document.querySelector('.yufa-auth-status[role="status"]');
+      return {
+        entered: fixture.state.entered,
+        saveCalls: fixture.state.saveCalls,
+        cloudReads: fixture.state.cloudReads,
+        deviceRegistrations: fixture.state.deviceRegistrations,
+        signOutCalls: fixture.state.signOutCalls,
+        revision: fixture.state.saveCalls ? 1 : 0,
+        savedWallets: fixture.state.saveCalls ? fixture.state.localDocument.state.wallets.length : -1,
+        localReports: fixture.state.localDocument.reports.length,
+        statusText: status ? status.textContent : '',
+        errors: fixture.state.errors
+      };
+    });
+    if (!outcome.entered || outcome.saveCalls !== 1 || outcome.cloudReads < 2 ||
+        outcome.deviceRegistrations < 1 || outcome.signOutCalls !== 0 ||
+        outcome.revision !== 1 || outcome.savedWallets !== 0 ||
+        outcome.localReports !== 0 || outcome.errors.length) {
+      throw new Error('Verified email-confirmation baseline bootstrap failed: ' + JSON.stringify(outcome));
+    }
+    console.log('PASS verified signup recovery: a verified post-confirmation session creates one empty Cloud baseline at revision 1 and releases the app');
+
+    await page.evaluate(() => window.__baselineGateFixture.api.destroy());
+
+    const nonPristine = await page.evaluate(async () => {
+      const fixture = window.__baselineGateFixture;
+      const local = fixture.localDocument;
+      local.state.wallets = [{ id: 'fixture-wallet', balance: 2500 }];
+      fixture.state.entered = false;
+      fixture.state.saveCalls = 0;
+      fixture.cloud.fetchMyData = async () => ({ exists: false, document: null });
+      fixture.cloud.saveMyData = async () => {
+        fixture.state.saveCalls += 1;
+        throw new Error('A non-pristine local document must never be uploaded as a baseline.');
+      };
+      fixture.api = window.YufaAuthPanel.mount(document.getElementById('baseline-gate-fixture'), fixture.cloud, {
+        document,
+        getLocalDocument: () => JSON.parse(JSON.stringify(local)),
+        getEmptyDocument: () => ({
+          state: { wallets: [], transactions: [], budgets: [], bills: [], debts: [], dreams: [], customCategories: [], profile: { monthlyIncome: 0 }, license: { activated: false } },
+          reports: [], onboardingComplete: false
+        }),
+        replaceLocalDocument: next => { Object.assign(local, JSON.parse(JSON.stringify(next))); return true; },
+        subscribeLocalChanges: () => () => {},
+        onSessionChange: signedIn => { fixture.state.entered = signedIn === true; },
+        onError: error => fixture.state.errors.push(String(error && error.code || 'UNKNOWN'))
+      });
+      if (fixture.cloud && fixture.state) {
+        // Re-emit the verified session through the newly mounted Auth Panel.
+        // The adapter fixture's current session is the same already-verified account.
+        const callback = fixture.cloud.__authCallback;
+        if (typeof callback === 'function') callback({ event: 'INITIAL_SESSION', session: {
+          user: { id: 'verified-signup-baseline-fixture', email_confirmed_at: '2026-12-08T00:00:00.000Z' },
+          access_token: 'verified-session-fixture-token'
+        }});
+      }
+      return true;
+    });
+    void nonPristine;
+
+    await page.waitForTimeout(200);
+    const protectedOutcome = await page.evaluate(() => ({
+      entered: window.__baselineGateFixture.state.entered,
+      saveCalls: window.__baselineGateFixture.state.saveCalls,
+      localWalletCount: window.__baselineGateFixture.localDocument.state.wallets.length
+    }));
+    if (protectedOutcome.entered || protectedOutcome.saveCalls !== 0 || protectedOutcome.localWalletCount !== 1) {
+      throw new Error('Non-pristine local finance data was not kept fail-closed: ' + JSON.stringify(protectedOutcome));
+    }
+    console.log('PASS non-pristine protection: local finance data is preserved and never uploaded when the cloud baseline is missing');
+
+    if (runtimeErrors.length) throw new Error('Baseline bootstrap browser runtime errors:\n' + runtimeErrors.join('\n\n'));
+    if (consoleErrors.length) throw new Error('Baseline bootstrap browser console errors:\n' + consoleErrors.join('\n'));
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const server = http.createServer((req, res) => {
     let pathname;
@@ -264,6 +459,7 @@ async function main() {
   try {
     browser = await chromium.launch({ headless: true });
     await runAuthGateRecoverySmoke(browser);
+    await runAuthGateInitialBaselineBootstrapSmoke(browser);
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const runtimeErrors = [];
     const consoleErrors = [];
