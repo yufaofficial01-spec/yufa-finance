@@ -316,8 +316,9 @@ test('Gemini text assistant uses server secret and authenticated account context
     }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       const payload = JSON.parse(init.body);
-      assert.match(payload.input,/Berapa saldo/);
-      return Response.json({steps:[{type:'model_output',content:[{type:'text',text:'Saldo dompet Tunai tercatat Rp500.000.'}]}]});
+      assert.match(payload.contents.at(-1).parts[0].text,/Berapa saldo/);
+      assert.ok(payload.systemInstruction.parts[0].text.includes('konteks akun terverifikasi'));
+      return Response.json({candidates:[{content:{parts:[{text:'Saldo dompet Tunai tercatat Rp500.000.'}]}}]});
     }
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
