@@ -845,6 +845,14 @@ async function handleYufaAiRequest(request, env) {
     },{headers:{"Cache-Control":"no-store"}});
   }
 
+  if (mode === "assistant" && /^(halo|hai|hi|hello|assalamu'?alaikum|assalamualaikum|selamat pagi|selamat siang|selamat sore|selamat malam)[!.?\\s]*$/i.test(question)) {
+    return secureJson({
+      ok:true,
+      provider:"local",
+      answer:"Halo! Saya siap membantu. Kamu bisa bertanya tentang saldo, pemasukan, pengeluaran, anggaran, investasi, atau riwayat transaksi."
+    },{headers:{"Cache-Control":"no-store"}});
+  }
+
   const actionContext = buildSmartFinanceActionContext(authenticated.state,context);
   const actionResult = await callYufaAiActionProvider(env,{
     question,
