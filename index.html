@@ -10060,6 +10060,19 @@
       // Portal the dialog to body to escape transformed/animated mobile page ancestors.
       const infoBackdrop=host.querySelector('#sfa-info-backdrop');
       if(infoBackdrop) {
+        // Apply critical viewport geometry inline: this dialog must not inherit
+        // page-level transforms or depend on utility CSS being present.
+        Object.assign(infoBackdrop.style,{
+          position:'fixed',
+          inset:'0',
+          display:'flex',
+          alignItems:'flex-start',
+          justifyContent:'center',
+          boxSizing:'border-box',
+          paddingTop:'env(safe-area-inset-top, 0px)',
+          paddingBottom:'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+          zIndex:'12000'
+        });
         document.body.appendChild(infoBackdrop);
         const closeInfo=()=>{_smartFinanceInfoOpen=false;renderSmartPastePanel();};
         infoBackdrop.querySelector('#sfa-info-close')?.addEventListener('click',closeInfo);
