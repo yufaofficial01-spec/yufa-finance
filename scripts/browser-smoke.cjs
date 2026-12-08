@@ -557,10 +557,18 @@ async function main() {
           const infoDialog = infoBackdrop?.querySelector('[role="dialog"]');
           const infoText = infoDialog?.innerText || '';
           const infoRect = infoDialog?.getBoundingClientRect();
-          const safeTop = infoBackdrop ? (parseFloat(getComputedStyle(infoBackdrop).paddingTop) || 0) : 0;
+          const backdropStyle = infoBackdrop ? getComputedStyle(infoBackdrop) : null;
+          const dialogStyle = infoDialog ? getComputedStyle(infoDialog) : null;
+          const safeTop = backdropStyle ? (parseFloat(backdropStyle.paddingTop) || 0) : 0;
           const infoPanel = {
             opens: !!infoDialog,
             portaledToBody: infoBackdrop?.parentElement === document.body,
+            dialogTop: infoRect?.top ?? null,
+            safeTop,
+            backdropTop: infoBackdrop?.getBoundingClientRect().top ?? null,
+            backdropPaddingTop: backdropStyle?.paddingTop ?? null,
+            alignItems: backdropStyle?.alignItems ?? null,
+            dialogMarginTop: dialogStyle?.marginTop ?? null,
             topAlignedToSafeArea: !!infoRect && Math.abs(infoRect.top - safeTop) < 1,
             privacy: infoText.includes('Privasi dan data') && infoText.includes('Google Gemini'),
             capabilities: ['anggaran', 'jadwal kalender', 'tagihan', 'impian keuangan', 'utang atau piutang']
