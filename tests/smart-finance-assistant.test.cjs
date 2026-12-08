@@ -20,6 +20,11 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /sfa-gallery-file/);
   assert.match(html, /capture="environment"/);
   assert.match(html, /compressSmartReceiptImage/);
+  assert.match(html, /async function compressSmartReceiptImage\(file, onProgress\)/);
+  assert.match(html, /role="status" aria-live="polite"/);
+  assert.match(html, /_smartFinanceReceiptProgress/);
+  assert.match(html, /allowAutomaticRetry = payload\?\.mode !== 'receipt-scan'/);
+  assert.match(html, /receiptTiming\('image_preparation'/);
   assert.match(html, /400\s*\*\s*1024/);
   assert.match(html, /mode:"receipt-scan"/);
   assert.match(html, /receiptDetailsNote/);
