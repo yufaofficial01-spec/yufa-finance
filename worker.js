@@ -669,12 +669,18 @@ function parseLocalTransaction(text, today, wallets) {
   if (transferIntent && (incomeIntent || expenseIntent)) return null;
   if (!transferIntent && incomeIntent === expenseIntent) return null;
   const type = transferIntent ? "transfer" : incomeIntent ? "income" : "expense";
-  const category = /\b(beli\s+buku|buku|kuliah|sekolah)\b/.test(lower) ? "Pendidikan" :
-    /\b(makan|minum|restoran|kopi)\b/.test(lower) ? "Makanan & Minuman" :
-    /\b(bensin|bbm|transport|ojek|bus)\b/.test(lower) ? "Transportasi" :
-    /\b(gaji|freelance|usaha|pendapatan|bonus)\b/.test(lower) ? "Usaha & Freelance" :
-    /\b(emas|perak|investasi|dividen)\b/.test(lower) ? "Investasi & Dividen" :
-    /\b(listrik|air|internet|tagihan)\b/.test(lower) ? "Tagihan & Langganan" : "Lainnya";
+  const category = type === "income"
+    ? /\b(gaji|upah)\b/.test(lower) ? "Gaji & Upah" :
+      /\b(bonus|tunjangan)\b/.test(lower) ? "Bonus & Tunjangan" :
+      /\b(investasi|emas|perak|dividen)\b/.test(lower) ? "Investasi & Dividen" :
+      /\b(hadiah)\b/.test(lower) ? "Hadiah & Pemberian" : "Usaha & Freelance"
+    : /\b(beli\s+buku|buku|kuliah|sekolah)\b/.test(lower) ? "Pendidikan" :
+      /\b(makan|minum|restoran|kopi)\b/.test(lower) ? "Makanan & Minuman" :
+      /\b(bensin|bbm|transport|ojek|bus|parkir)\b/.test(lower) ? "Transportasi" :
+      /\b(belanja|pakaian|barang|perlengkapan)\b/.test(lower) ? "Belanja & Kebutuhan" :
+      /\b(listrik|air|internet|tagihan|langganan)\b/.test(lower) ? "Tagihan & Langganan" :
+      /\b(hiburan|nongkrong|bioskop)\b/.test(lower) ? "Hiburan & Nongkrong" :
+      /\b(dokter|obat|kesehatan)\b/.test(lower) ? "Kesehatan & Lainnya" : "Lainnya";
   return {type,amount,date,category,note:original.slice(0,180),
     walletName:null,toWalletName:null,
     confidence:"low",requiresReview:true};
