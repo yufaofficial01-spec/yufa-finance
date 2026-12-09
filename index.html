@@ -8879,9 +8879,9 @@
       if(amountMatch) description=description.replace(amountMatch[0],' ');
       description=description.replace(/\s+/g,' ').replace(/^[-–—,;:]+|[-–—,;:]+$/g,'').trim();
       const wallet=detectSmartPasteWallet(text,state);
-      if(wallet) description=description.split(wallet.name).join('').replace(/\b(dari|pakai|menggunakan)\b/ig,'').trim();
+      if(wallet) description=description.split(wallet.name).join('').replace(/\b(dari|pakai|menggunakan)\b/ig,'').replace(/^[-–—,;:]+|[-–—,;:]+$/g,'').trim();
       const type=detectSmartPasteType(description,state);
-      const category=type?detectSmartPasteCategory(description,type,state):null;
+      const category=type==='transfer'?'Transfer Antar Dompet':type?detectSmartPasteCategory(description,type,state):null;
       const draft={id:generateId('smart'),date:dateInfo.date||'',dateDefaulted:false,note:description,type,category,amount:amountInfo.value,walletId:'',toWalletId:'',selected:true,warnings:[]};
       if(!dateInfo.date) draft.warnings.push('Tanggal tidak tercantum. Isi tanggal transaksi yang benar sebelum menyimpan.');
       if(amountInfo.ambiguous) draft.warnings.push('Format nominal ambigu.');
@@ -8999,7 +8999,6 @@
         if(date.explicit&&date.date&&!/\d/.test(withoutDate)){inherited=date.date;continue;}
         if(!/\d/.test(line))continue;
         const draft=parseSmartPasteTransaction(line,inherited,state);
-        if(draft.date)inherited=draft.date;
         if(draft.amount!==null||draft.note)drafts.push(draft);
       }
       return detectSmartPasteDuplicates(drafts,state);
@@ -9906,7 +9905,7 @@
           mismatch.code = 'AI_PROVIDER_MISMATCH';
           throw mismatch;
         }
-        if (!response.ok || !result.ok || !(Array.isArray(result.drafts) ? result.drafts.length : result.draft)) {
+        if (!response.ok || !result.ok || !((Array.isArray(result.drafts) && result.drafts.length) || result.draft)) {
           const error = new Error(_smartFinanceFriendlyError(result.code,result.message,'Foto struk belum dapat diproses. Periksa foto dan coba lagi.'));
           error.code = result.code || (response.status >= 500 ? 'AI_UNAVAILABLE' : 'RECEIPT_SCAN_FAILED');
           throw error;
