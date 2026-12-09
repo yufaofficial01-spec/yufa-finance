@@ -402,17 +402,60 @@ test('Smart Finance Assistant action cards require explicit confirmation and use
   ]) assert.match(html, pattern);
 });
 
-test('unified input routes explicit budget, agenda, bill, dream and debt intents to the assistant instead of transaction parsing', () => {
+test('Smart Finance Assistant intent classifier separates conversation, budget, ambiguity, transaction commands and draft confirmation', () => {
+  const start = html.indexOf('function classifySmartFinanceInputIntent(');
+  const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = {};
+  vm.runInNewContext(html.slice(start, end) + '\nthis.classify = classifySmartFinanceInputIntent;', context);
+  const cases = [
+    ['Oalah, dari semua pengeluaran ya.', false, 'conversation'],
+    ['Oh begitu.', false, 'conversation'],
+    ['Berarti itu total semuanya?', false, 'conversation'],
+    ['Kalau bulan depan bagaimana?', false, 'conversation'],
+    ['Berapa total pengeluaran saya bulan ini?', false, 'conversation'],
+    ['Bagaimana cara mengurangi pengeluaran?', false, 'conversation'],
+    ['Apakah anggaran makan saya masih cukup?', false, 'budget_inquiry'],
+    ['Kalau anggaran transportasi dinaikkan bagaimana?', false, 'budget_inquiry'],
+    ['Catat pengeluaran makan Rp25.000.', false, 'transaction_command'],
+    ['Catat pemasukan gaji Rp5.000.000.', false, 'transaction_command'],
+    ['Catat transfer Rp100.000 dari BCA ke GoPay.', false, 'transaction_command'],
+    ['Masukkan transaksi pembelian buku sebesar Rp75.000.', false, 'transaction_command'],
+    ['Tadi saya beli sarapan Rp15.000.', false, 'transaction_command'],
+    ['Rp50.000 untuk makan.', false, 'ambiguous'],
+    ['Kenapa saya membeli buku Rp45.000?', false, 'conversation'],
+    ['Bagaimana kalau saya membeli buku Rp45.000?', false, 'conversation'],
+    ['Ya, simpan.', false, 'conversation'],
+    ['Ya, simpan.', true, 'transaction_confirmation'],
+    ['Konfirmasi transaksi.', true, 'transaction_confirmation'],
+    ['Oke, paham.', true, 'conversation']
+  ];
+  for (const [message, hasDrafts, expected] of cases) {
+    assert.equal(context.classify(message, hasDrafts), expected, message);
+  }
+});
+
+test('unified Smart Finance routing only parses clear transaction intent and confirms active drafts through the existing save handler', () => {
   const start = html.indexOf('function submitUnifiedSmartFinanceInput');
   const end = html.indexOf('function renderSmartPastePanel', start);
   assert.ok(start >= 0 && end > start);
   const handler = html.slice(start, end);
-  assert.match(handler, /explicitDomainAction/);
-  assert.match(handler, /anggaran\|jadwal\|agenda\|tagihan\|impian\|target\|utang\|piutang/);
-  assert.match(handler, /!explicitDomainAction&&\(lines\.length>1\|\|looksLikeTransaction\)/);
+  assert.match(handler, /classifySmartFinanceInputIntent\(message,_smartPasteDrafts\.length>0\)/);
+  assert.match(handler, /intent==="transaction_confirmation"/);
+  assert.match(handler, /saveSmartPasteTransactions\(\)/);
+  assert.match(handler, /intent==="transaction_command"/);
+  assert.match(handler, /analyzeSmartFinanceTransaction\(\)/);
   assert.match(handler, /submitSmartFinanceChat\(message\)/);
+  assert.doesNotMatch(handler, /looksLikeTransaction|lines\.length>1/);
 });
 
+test('Gemini assistant prompts preserve conversational context and reject implicit transaction intent in chat mode', () => {
+  assert.match(worker, /Pertanyaan keuangan, diskusi, contextual follow-up, konfirmasi pemahaman/);
+  assert.match(worker, /Nominal, nama dompet, kategori, atau kata seperti pengeluaran/);
+  assert.match(worker, /pencatatan transaksi hanya ditangani jalur parser terpisah/);
+  assert.match(worker, /Preserve conversational context/);
+  assert.match(worker, /never generate transaction drafts or save transactions/);
+});
 
 
 test('Smart Finance Assistant uses the active Supabase session adapter and refreshes tokens before AI requests', () => {
