@@ -10050,7 +10050,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const explicitDomainAction = /^\s*(?:(?:tolong|bantu)\s+)?(?:catat|tambah(?:kan)?|buat|ubah|perbarui|update|atur|jadwalkan)\s+(?:anggaran|jadwal|agenda|tagihan|impian|target|utang|piutang)\b/i.test(message);
       if (explicitDomainAction) return 'domain_action';
 
-      const explicitTransactionCommand = /^\s*(?:(?:tolong|bantu)\s+)?(?:catat(?:kan)?|rekam|masukkan|input(?:kan)?|tambahkan|tambah|buat(?:kan)?|simpan(?:kan)?)\b/i.test(message);
+      const explicitTransactionCommand = /^\s*(?:(?:tolong|bantu)\s+)?(?:catat(?:kan)?|rekam|masukkan|input(?:kan)?|tambahkan|tambah|buat(?:kan)?|simpan(?:kan)?)\s+(?:transaksi|pengeluaran|pemasukan|penerimaan|transfer|pembelian|belanja|pembayaran|gaji|top\s?up)\b/i.test(message);
       if (explicitTransactionCommand) return 'transaction_command';
 
       const conversationalLead = /^(?:oalah|oh|berarti|maksudnya|jadi|kalau|jika|apakah|berapa|bagaimana|gimana|kenapa|mengapa|terus|lalu|coba|jelaskan|iya|ya|oke|ok|baik|paham|benar|begitu|bisa)\b/i.test(message);
