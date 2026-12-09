@@ -927,11 +927,11 @@ test('Smart Paste splits natural Indonesian narrative transactions and preserves
     },
     CATEGORY_META: {}, MAX_SAFE_FINANCIAL_AMOUNT: 1000000000000,
     getState: () => state, generateId: prefix => prefix + '-' + (++generatedId),
-    parseLocalDate: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || '')) ? new Date(String(value) + 'T00:00:00Z') : null,
-    _engineDateString: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || '')) ? String(value) : '',
+    parseLocalDate: value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? new Date(String(value) + 'T00:00:00Z') : null,
+    _engineDateString: value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '',
     _engineTransactions: input => input.transactions || []
   };
-  vm.runInNewContext(parserSource + '\\nthis.parseBatch = parseSmartPasteBatch;', context);
+  vm.runInNewContext(parserSource + '\nthis.parseBatch = parseSmartPasteBatch;', context);
   const today = new Date();
   const dateString = value => `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate()-1);
