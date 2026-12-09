@@ -782,7 +782,7 @@ test('failed receipt attachment can be explicitly removed so another photo can b
 test('receipt-scan draft can be dismissed without persisting data and removes only its matching assistant history', () => {
   assert.match(html, /source:"receipt-scan"/);
   assert.match(html, /receiptDraftId:receiptDraft\.id/);
-  assert.match(html, /data-smart-dismiss="${i}"/);
+  assert.ok(html.includes('data-smart-dismiss="${i}"'));
   assert.match(html, /aria-label="Batalkan dan hapus draft hasil scan nota"/);
   assert.match(html, /data-smart-dismiss[\s\S]*?dismissSmartPasteDraft/);
   const start = html.indexOf('function dismissSmartPasteDraft(index)');
