@@ -909,3 +909,46 @@ test('a draft can be cancelled by ID without changing sibling drafts or their li
   assert.equal(context._smartFinanceError, '');
   assert.equal(renders, 2);
 });
+
+
+test('Smart Paste splits natural Indonesian narrative transactions and preserves dates within each sentence chain', () => {
+  const start = html.indexOf('function normalizeSmartPasteInput(');
+  const end = html.indexOf('function getSmartPasteSummary(', start);
+  assert.ok(start >= 0 && end > start);
+  const parserSource = html.slice(start, end);
+  const state = { wallets: [{ id: 'cash', name: 'Tunai' }, { id: 'bank', name: 'Bank' }], customCategories: [], transactions: [] };
+  let generatedId = 0;
+  const context = {
+    SMART_PASTE_LIMIT: 50000,
+    INDONESIAN_MONTHS: ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],
+    TRANSACTION_CATEGORIES: {
+      income: ['Gaji & Upah','Bonus & Tunjangan','Usaha & Freelance','Investasi & Dividen','Hadiah & Pemberian','Lainnya'],
+      expense: ['Pendidikan','Makanan & Minuman','Transportasi','Belanja & Kebutuhan','Tagihan & Langganan','Hiburan & Nongkrong','Kesehatan & Lainnya','Lainnya']
+    },
+    CATEGORY_META: {}, MAX_SAFE_FINANCIAL_AMOUNT: 1000000000000,
+    getState: () => state, generateId: prefix => prefix + '-' + (++generatedId),
+    parseLocalDate: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || '')) ? new Date(String(value) + 'T00:00:00Z') : null,
+    _engineDateString: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || '')) ? String(value) : '',
+    _engineTransactions: input => input.transactions || []
+  };
+  vm.runInNewContext(parserSource + '\\nthis.parseBatch = parseSmartPasteBatch;', context);
+  const conversational = context.parseBatch(
+    'Tadi pagi saya beli sarapan Rp15.000, kemudian naik ojek Rp12.000. Siangnya saya membeli buku seharga Rp45.000. Sore tadi saya menerima uang Rp100.000 dari hasil pekerjaan freelance.',
+    state
+  );
+  assert.equal(conversational.length, 4);
+  assert.deepEqual(Array.from(conversational, draft => draft.amount), [15000,12000,45000,100000]);
+  assert.deepEqual(Array.from(conversational, draft => draft.type), ['expense','expense','expense','income']);
+  assert.deepEqual(Array.from(conversational, draft => draft.category), ['Makanan & Minuman','Transportasi','Pendidikan','Usaha & Freelance']);
+  assert.ok(conversational.every(draft => draft.walletId === '' && draft.toWalletId === ''));
+
+  const dated = context.parseBatch(
+    'Kemarin saya membeli pulsa Rp20.000 dan makan siang Rp17.000. Hari ini saya membeli alat tulis Rp13.000 dan mendapatkan pemasukan Rp75.000 dari pekerjaan desain.',
+    state
+  );
+  assert.equal(dated.length, 4);
+  assert.deepEqual(Array.from(dated, draft => draft.amount), [20000,17000,13000,75000]);
+  assert.deepEqual(Array.from(dated, draft => draft.date), ['2026-12-08','2026-12-08','2026-12-09','2026-12-09']);
+  assert.deepEqual(Array.from(dated, draft => draft.category), ['Tagihan & Langganan','Makanan & Minuman','Pendidikan','Usaha & Freelance']);
+  assert.ok(dated.every(draft => draft.walletId === '' && draft.toWalletId === ''));
+});
