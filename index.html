@@ -8725,8 +8725,12 @@
     function splitSmartPasteLines(value) {
       const source = normalizeSmartPasteInput(value).split('\n').map(line => line.trim()).filter(Boolean);
       return source.flatMap(line => line
-        .split(/\s+(?=(?:\d{1,2}[.)]|•)\s+)/)
-        .flatMap(part => part.split(/;\s*(?=(?:\d{1,2}[.)]\s*|•\s*))/))
+        .split(/\s+(?=(?:\d{1,2}[.)]|[-*•])\s+)/)
+        .flatMap(part => {
+          const segments=part.split(/;\s*/);
+          const action=/\b(makan|minum|restoran|kopi|beli|pembelian|bensin|bbm|transport|ojek|bayar|tagihan|listrik|air|internet|gaji|upah|freelance|honor|bonus|pemasukan|penghasilan|pendapatan|penjualan|transfer|belanja|top\s?up|sedekah|hiburan|dokter|obat|parkir)\b/i;
+          return segments.length>1&&segments.every(segment=>/\d/.test(segment)&&action.test(segment))?segments:[part];
+        })
         .map(part => part.replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s*)/, '').trim())
         .filter(Boolean));
     }
