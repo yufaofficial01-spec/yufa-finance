@@ -440,7 +440,7 @@ test('budget and other domain management requests never enter transaction parsin
   const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
   assert.ok(start >= 0 && end > start);
   const context = {};
-  vm.runInNewContext(html.slice(start, end) + '\\nthis.classify = classifySmartFinanceInputIntent;', context);
+  vm.runInNewContext(html.slice(start, end) + '\nthis.classify = classifySmartFinanceInputIntent;', context);
   for (const message of [
     'Tambah anggaran makan Rp500.000.',
     'Buat jadwal kalender.',
