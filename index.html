@@ -8722,17 +8722,38 @@
     function normalizeSmartPasteInput(value) {
       return String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').slice(0, SMART_PASTE_LIMIT);
     }
+    function splitSmartPasteLineSegments(line) {
+      const action=/\b(makan|minum|restoran|kopi|sarapan|beli|membeli|pembelian|bensin|bbm|transport|naik|ojek|bayar|tagihan|listrik|air|internet|pulsa|gaji|upah|freelance|honor|bonus|pemasukan|penghasilan|pendapatan|penjualan|mendapatkan|menerima|transfer|belanja|top\s?up|sedekah|hiburan|dokter|obat|parkir|alat\s+tulis)\b/i;
+      const hasSignal=value=>/\d/.test(value)&&action.test(value);
+      const numbered=String(line||'').split(/\s+(?=(?:\d{1,2}[.)]|[-*•])\s+)/);
+      return numbered.flatMap(part=>{
+        const semicolon=part.split(/;\s*/);
+        const entries=semicolon.length>1&&semicolon.every(hasSignal)?semicolon:[part];
+        return entries.flatMap(entry=>{
+          // Remove list ordinals before sentence splitting so "1. Makan" is never parsed as amount 1.
+          const normalizedEntry=entry.replace(/(^|[:;]\s*)\d{1,2}[.)]\s+(?=[A-Z])/g,'$1')
+            .replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s*)/,'');
+          const sentences=normalizedEntry.split(/[.!?]+\s+(?=[A-ZÀ-ÖØ-Þ]|(?:kemarin|hari ini|tadi|pagi|siang|sore|malam)\b)/i);
+          return sentences.flatMap(sentence=>{
+            let parts=[sentence], changed=true;
+            const connector=/\s+(?:kemudian|lalu|setelah itu|selanjutnya|dan)\s+/i;
+            while(changed){
+              changed=false;
+              parts=parts.flatMap(value=>{
+                const match=connector.exec(value);
+                if(!match)return [value];
+                const left=value.slice(0,match.index).trim(), right=value.slice(match.index+match[0].length).trim();
+                if(hasSignal(left)&&hasSignal(right)){changed=true;return [left,right];}
+                return [value];
+              });
+            }
+            return parts;
+          });
+        }).map(value=>value.replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s*)/,'').replace(/[.!?]+\s*$/,'').trim()).filter(Boolean);
+      });
+    }
     function splitSmartPasteLines(value) {
-      const source = normalizeSmartPasteInput(value).split('\n').map(line => line.trim()).filter(Boolean);
-      return source.flatMap(line => line
-        .split(/\s+(?=(?:\d{1,2}[.)]|[-*•])\s+)/)
-        .flatMap(part => {
-          const segments=part.split(/;\s*/);
-          const action=/\b(makan|minum|restoran|kopi|beli|pembelian|bensin|bbm|transport|ojek|bayar|tagihan|listrik|air|internet|gaji|upah|freelance|honor|bonus|pemasukan|penghasilan|pendapatan|penjualan|transfer|belanja|top\s?up|sedekah|hiburan|dokter|obat|parkir)\b/i;
-          return segments.length>1&&segments.every(segment=>/\d/.test(segment)&&action.test(segment))?segments:[part];
-        })
-        .map(part => part.replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s*)/, '').trim())
-        .filter(Boolean));
+      return normalizeSmartPasteInput(value).split('\n').map(line=>line.trim()).filter(Boolean).flatMap(splitSmartPasteLineSegments);
     }
     function _smartLocalDate(d = new Date()) {
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -8801,7 +8822,7 @@
     function parseSmartPasteDate(text, inheritedDate = null) {
       const raw=String(text||'').trim(), now=new Date();
       const today=_smartLocalDate(now);
-      if(/\bhari ini\b/i.test(raw)) return {date:today,explicit:true,relative:true};
+      if(/\b(hari ini|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/i.test(raw)) return {date:today,explicit:true,relative:true};
       if(/\bkemarin\b/i.test(raw)) return {date:_smartLocalDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),explicit:true,relative:true};
       let m;
       if((m=raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/))) return {date:_smartValidDate(+m[1],+m[2],+m[3]),explicit:true};
@@ -8845,7 +8866,7 @@
       const transfer=/\b(transfer|pindah(?:kan)? dana|kirim(?:kan)? dana)\b/.test(s);
       if(transfer)return 'transfer';
       const income=/\b(gaji|upah|bonus|tunjangan|honor|freelance|pendapatan|penjualan|hadiah|pemasukan|penghasilan|diterima|menerima|dividen|pembayaran jasa)\b/.test(s);
-      const expense=/\b(makan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
+      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|ojek|parkir|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|membeli|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
       if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
     }
     function detectSmartPasteCategory(description,type,state=getState()) {
@@ -8854,9 +8875,9 @@
       const custom=(state.customCategories||[]).filter(c=>c.type===type && String(c.name||'').trim()).map(c=>({...c,normalized:String(c.name).toLocaleLowerCase('id-ID')})).filter(c=>s.includes(c.normalized));
       if(custom.length) { const longest=Math.max(...custom.map(c=>c.normalized.length)); const best=custom.filter(c=>c.normalized.length===longest); return best.length===1?best[0].name:null; }
       const maps= type==='income' ? [
-        [/gaji|upah/,'Gaji & Upah'],[/bonus|tunjangan/,'Bonus & Tunjangan'],[/freelance|honor|usaha|penjualan|pendapatan/,'Usaha & Freelance'],[/investasi|dividen/,'Investasi & Dividen'],[/hadiah/,'Hadiah & Pemberian']
+        [/gaji|upah/,'Gaji & Upah'],[/bonus|tunjangan/,'Bonus & Tunjangan'],[/freelance|honor|usaha|penjualan|pendapatan|pemasukan|penghasilan|mendapatkan|pekerjaan/,'Usaha & Freelance'],[/investasi|dividen/,'Investasi & Dividen'],[/hadiah/,'Hadiah & Pemberian']
       ] : [
-        [/beli\s+buku|buku|kuliah|sekolah/,'Pendidikan'],[/jajan|makan|minum|kopi|restoran/,'Makanan & Minuman'],[/bensin|bbm|transport|ojek|parkir/,'Transportasi'],[/belanja|pakaian|barang|perlengkapan|pembelian kebutuhan/,'Belanja & Kebutuhan'],[/bayar\s+internet|tagihan|listrik|air|internet|langganan/,'Tagihan & Langganan'],[/hiburan|nongkrong|bioskop/,'Hiburan & Nongkrong'],[/dokter|obat|kesehatan/,'Kesehatan & Lainnya'],[/sedekah/,'Lainnya']
+        [/beli\s+buku|buku|alat\s+tulis|kuliah|sekolah/,'Pendidikan'],[/jajan|makan|minum|kopi|restoran|sarapan/,'Makanan & Minuman'],[/bensin|bbm|transport|naik\s+ojek|ojek|parkir/,'Transportasi'],[/belanja|pakaian|barang|perlengkapan|pembelian kebutuhan/,'Belanja & Kebutuhan'],[/bayar\s+internet|tagihan|listrik|air|internet|pulsa|paket data|langganan/,'Tagihan & Langganan'],[/hiburan|nongkrong|bioskop/,'Hiburan & Nongkrong'],[/dokter|obat|kesehatan/,'Kesehatan & Lainnya'],[/sedekah/,'Lainnya']
       ];
       const found=maps.find(([re])=>re.test(s))?.[1];
       return found && getAvailableCategories(type,state).some(c=>c.name===found) ? found : null;
@@ -8875,9 +8896,9 @@
         .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g,' ')
         .replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ')
         .replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ')
-        .replace(/\b(hari ini|kemarin)\b/ig,' ');
+        .replace(/\b(hari ini|kemarin|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/ig,' ');
       const amountSource=stripDates(text);
-      const amountMatch=amountSource.match(/(?:rp\.?\s*)?\d[\d.,]*(?:\s*(?:rb|ribu|jt|juta))?/i);
+      const amountMatch=amountSource.match(/(?:rp\.?\s*)?\d(?:[\d.,]*\d)?(?:\s*(?:rb|ribu|jt|juta))?/i);
       const amountInfo=amountMatch?parseSmartPasteAmount(amountMatch[0]):{value:null,ambiguous:false};
       let description=stripDates(text);
       if(amountMatch) description=description.replace(amountMatch[0],' ');
@@ -8996,14 +9017,21 @@
       });
     }
     function parseSmartPasteBatch(input,state=getState()) {
-      const lines=splitSmartPasteLines(input),drafts=[]; let inherited=null;
-      const stripDate=value=>String(value||'').replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g,' ').replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ').replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ').replace(/\b(hari ini|kemarin)\b/ig,' ').trim();
-      for(const line of lines) {
-        const date=parseSmartPasteDate(line,inherited), withoutDate=stripDate(line);
-        if(date.explicit&&date.date&&!/\d/.test(withoutDate)){inherited=date.date;continue;}
-        if(!/\d/.test(line))continue;
-        const draft=parseSmartPasteTransaction(line,inherited,state);
-        if(draft.amount!==null||draft.note)drafts.push(draft);
+      const sourceLines=normalizeSmartPasteInput(input).split('\n').map(line=>line.trim()).filter(Boolean);
+      const drafts=[]; let inherited=null;
+      const stripDate=value=>String(value||'').replace(/\b\d{4}-\d{1,2}-\d{2}\b/g,' ').replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ').replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ').replace(/\b(hari ini|kemarin|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/ig,' ').trim();
+      for(const sourceLine of sourceLines) {
+        // Date context is inherited only by clauses in the same narrative line.
+        // Separate newline entries remain independent unless a date-only header precedes them.
+        let lineDate=inherited;
+        for(const line of splitSmartPasteLineSegments(sourceLine)) {
+          const date=parseSmartPasteDate(line,lineDate), withoutDate=stripDate(line);
+          if(date.explicit&&date.date&&!/\d/.test(withoutDate)){inherited=date.date;lineDate=date.date;continue;}
+          if(!/\d/.test(line))continue;
+          const draft=parseSmartPasteTransaction(line,lineDate,state);
+          if(draft.amount!==null||draft.note)drafts.push(draft);
+          if(date.explicit&&date.date)lineDate=date.date;
+        }
       }
       return detectSmartPasteDuplicates(drafts,state);
     }
