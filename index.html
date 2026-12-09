@@ -8819,7 +8819,7 @@
     function parseSmartPasteDate(text, inheritedDate = null) {
       const raw=String(text||'').trim(), now=new Date();
       const today=_smartLocalDate(now);
-      if(/\bhari ini\b/i.test(raw)) return {date:today,explicit:true,relative:true};
+      if(/\b(hari ini|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/i.test(raw)) return {date:today,explicit:true,relative:true};
       if(/\bkemarin\b/i.test(raw)) return {date:_smartLocalDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),explicit:true,relative:true};
       let m;
       if((m=raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/))) return {date:_smartValidDate(+m[1],+m[2],+m[3]),explicit:true};
@@ -8863,7 +8863,7 @@
       const transfer=/\b(transfer|pindah(?:kan)? dana|kirim(?:kan)? dana)\b/.test(s);
       if(transfer)return 'transfer';
       const income=/\b(gaji|upah|bonus|tunjangan|honor|freelance|pendapatan|penjualan|hadiah|pemasukan|penghasilan|diterima|menerima|dividen|pembayaran jasa)\b/.test(s);
-      const expense=/\b(makan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
+      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
       if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
     }
     function detectSmartPasteCategory(description,type,state=getState()) {
@@ -8893,7 +8893,7 @@
         .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g,' ')
         .replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ')
         .replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ')
-        .replace(/\b(hari ini|kemarin)\b/ig,' ');
+        .replace(/\b(hari ini|kemarin|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/ig,' ');
       const amountSource=stripDates(text);
       const amountMatch=amountSource.match(/(?:rp\.?\s*)?\d(?:[\d.,]*\d)?(?:\s*(?:rb|ribu|jt|juta))?/i);
       const amountInfo=amountMatch?parseSmartPasteAmount(amountMatch[0]):{value:null,ambiguous:false};
