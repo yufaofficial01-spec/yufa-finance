@@ -10039,13 +10039,53 @@
       renderSmartPastePanel();
     }
 
-    function submitUnifiedSmartFinanceInput(rawMessage) {
+function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts = false) {
+      const message = String(rawMessage || '').trim();
+      if (!message) return 'empty';
+
+      const explicitConfirmation = /^(?:(?:ya|iya|oke|ok|baik)\s*[,!.]?\s*)?(?:simpan|konfirmasi)(?:\s+(?:transaksi|draft))?(?:\s+sekarang)?[.!]*$/i.test(message) ||
+        /^(?:ya|iya|oke|ok|baik)\s*[, ]+\s*(?:catat|simpan|konfirmasi)(?:\s+(?:transaksi|draft))?(?:\s+sekarang)?[.!]*$/i.test(message);
+      if (hasPendingTransactionDrafts && explicitConfirmation) return 'transaction_confirmation';
+
+      const explicitDomainAction = /^\s*(?:(?:tolong|bantu)\s+)?(?:catat|tambah(?:kan)?|buat|ubah|perbarui|update|atur|jadwalkan)\s+(?:anggaran|jadwal|agenda|tagihan|impian|target|utang|piutang)\b/i.test(message);
+      if (explicitDomainAction) return 'domain_action';
+
+      const explicitTransactionCommand = /^\s*(?:(?:tolong|bantu)\s+)?(?:catat(?:kan)?|rekam|masukkan|input(?:kan)?|tambahkan|tambah|buat(?:kan)?|simpan(?:kan)?)\s+(?:transaksi|pengeluaran|pemasukan|penerimaan|transfer|pembelian|belanja|pembayaran|gaji|top\s?up)\b/i.test(message);
+      if (explicitTransactionCommand) return 'transaction_command';
+
+      const conversationalLead = /^(?:oalah|oh|berarti|maksudnya|jadi|kalau|jika|apakah|berapa|bagaimana|gimana|kenapa|mengapa|terus|lalu|coba|jelaskan|iya|ya|oke|ok|baik|paham|benar|begitu|bisa)\b/i.test(message);
+      const hypothetical = /\b(?:misalnya|seandainya|andaikan)\b/i.test(message);
+      if (/[?？]/.test(message) || conversationalLead || hypothetical) {
+        return /\b(?:anggaran|budget|bujet)\b/i.test(message) ? 'budget_inquiry' : 'conversation';
+      }
+
+      if (/\b(?:anggaran|budget|bujet)\b/i.test(message)) return 'budget_inquiry';
+
+      const hasAmount = /(?:\bRp\.?\s*\d[\d.,]*(?:\s*(?:rb|ribu|jt|juta))?|\b\d[\d.,]*(?:\s*(?:rb|ribu|jt|juta))?)/i.test(message);
+      const transactionVerb = /\b(?:beli|membeli|bayar|membayar|terima|menerima|dapat|mendapat|mendapatkan|gajian|transfer|kirim|mengirim|top\s?up|isi\s+ulang|pindahkan)\b/i;
+      const hasTransactionVerb = transactionVerb.test(message);
+      const hasEventContext = /\b(?:saya|aku|tadi|kemarin|barusan|hari ini|pagi|siang|sore|malam)\b/i.test(message);
+      const directTransactionEntry = /^(?:beli|membeli|bayar|membayar|terima|transfer|top\s?up)\b/i.test(message);
+
+      if (hasTransactionVerb && hasAmount && (hasEventContext || directTransactionEntry)) return 'transaction_command';
+      if (hasAmount) return 'ambiguous';
+      return 'conversation';
+    }
+
+        function submitUnifiedSmartFinanceInput(rawMessage) {
       const message=String(rawMessage||"").trim();if(!message)return;
       _smartPasteInput=message;
-      const lines=splitSmartPasteLines(message);
-      const explicitDomainAction=/^\s*(?:(?:tolong|bantu)\s+)?(?:catat|tambah(?:kan)?|buat|ubah|perbarui|update|atur|jadwalkan)\s+(?:anggaran|jadwal|agenda|tagihan|impian|target|utang|piutang)\b/i.test(message);
-      const looksLikeTransaction=/\b(cat(at|atkan)|beli|bayar|pengeluaran|pemasukan|gajian|gaji|terima|transfer|belanja|top ?up)\b/i.test(message);
-      if(!explicitDomainAction&&(lines.length>1||looksLikeTransaction)){analyzeSmartFinanceTransaction();return;}
+      const intent=classifySmartFinanceInputIntent(message,_smartPasteDrafts.length>0);
+      if(intent==="transaction_confirmation"){
+        _smartPasteInput="";
+        saveSmartPasteTransactions();
+        return;
+      }
+      if(intent==="transaction_command"){
+        analyzeSmartFinanceTransaction();
+        return;
+      }
+      // Q&A, contextual follow-ups, budget discussion, and ambiguous notes stay in chat.
       submitSmartFinanceChat(message);
     }
 
