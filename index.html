@@ -8838,8 +8838,10 @@
       const s=String(description||'').toLocaleLowerCase('id-ID');
       const custom=(state.customCategories||[]).filter(c=>String(c.name||'').trim()&&s.includes(String(c.name).toLocaleLowerCase('id-ID')));
       const customTypes=new Set(custom.map(c=>c.type)); if(customTypes.size===1)return [...customTypes][0]; if(customTypes.size>1)return null;
-      const income=/\b(gaji|bonus|honor|freelance|pendapatan|penjualan|transfer masuk|hadiah|pemasukan)\b/.test(s);
-      const expense=/\b(makan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pembelian|pembayaran|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan)\b/.test(s);
+      const transfer=/\b(transfer|pindah(?:kan)? dana|kirim(?:kan)? dana)\b/.test(s);
+      if(transfer)return 'transfer';
+      const income=/\b(gaji|upah|bonus|tunjangan|honor|freelance|pendapatan|penjualan|hadiah|pemasukan|penghasilan|diterima|menerima|dividen|pembayaran jasa)\b/.test(s);
+      const expense=/\b(makan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
       if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
     }
     function detectSmartPasteCategory(description,type,state=getState()) {
