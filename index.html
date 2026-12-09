@@ -8730,7 +8730,10 @@
         const semicolon=part.split(/;\s*/);
         const entries=semicolon.length>1&&semicolon.every(hasSignal)?semicolon:[part];
         return entries.flatMap(entry=>{
-          const sentences=entry.split(/[.!?]+\s+(?=[A-ZÀ-ÖØ-Þ]|(?:kemarin|hari ini|tadi|pagi|siang|sore|malam)\b)/i);
+          // Remove list ordinals before sentence splitting so "1. Makan" is never parsed as amount 1.
+          const normalizedEntry=entry.replace(/(^|[:;]\s*)\d{1,2}[.)]\s+(?=[A-Z])/g,'$1')
+            .replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s*)/,'');
+          const sentences=normalizedEntry.split(/[.!?]+\s+(?=[A-ZÀ-ÖØ-Þ]|(?:kemarin|hari ini|tadi|pagi|siang|sore|malam)\b)/i);
           return sentences.flatMap(sentence=>{
             let parts=[sentence], changed=true;
             const connector=/\s+(?:kemudian|lalu|setelah itu|selanjutnya|dan)\s+/i;
@@ -8872,7 +8875,7 @@
       const custom=(state.customCategories||[]).filter(c=>c.type===type && String(c.name||'').trim()).map(c=>({...c,normalized:String(c.name).toLocaleLowerCase('id-ID')})).filter(c=>s.includes(c.normalized));
       if(custom.length) { const longest=Math.max(...custom.map(c=>c.normalized.length)); const best=custom.filter(c=>c.normalized.length===longest); return best.length===1?best[0].name:null; }
       const maps= type==='income' ? [
-        [/gaji|upah/,'Gaji & Upah'],[/bonus|tunjangan/,'Bonus & Tunjangan'],[/freelance|honor|usaha|penjualan|pendapatan/,'Usaha & Freelance'],[/investasi|dividen/,'Investasi & Dividen'],[/hadiah/,'Hadiah & Pemberian']
+        [/gaji|upah/,'Gaji & Upah'],[/bonus|tunjangan/,'Bonus & Tunjangan'],[/freelance|honor|usaha|penjualan|pendapatan|pemasukan|penghasilan|mendapatkan|pekerjaan/,'Usaha & Freelance'],[/investasi|dividen/,'Investasi & Dividen'],[/hadiah/,'Hadiah & Pemberian']
       ] : [
         [/beli\s+buku|buku|alat\s+tulis|kuliah|sekolah/,'Pendidikan'],[/jajan|makan|minum|kopi|restoran|sarapan/,'Makanan & Minuman'],[/bensin|bbm|transport|naik\s+ojek|ojek|parkir/,'Transportasi'],[/belanja|pakaian|barang|perlengkapan|pembelian kebutuhan/,'Belanja & Kebutuhan'],[/bayar\s+internet|tagihan|listrik|air|internet|pulsa|paket data|langganan/,'Tagihan & Langganan'],[/hiburan|nongkrong|bioskop/,'Hiburan & Nongkrong'],[/dokter|obat|kesehatan/,'Kesehatan & Lainnya'],[/sedekah/,'Lainnya']
       ];
