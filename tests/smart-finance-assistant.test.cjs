@@ -410,6 +410,7 @@ test('Smart Finance Assistant intent classifier separates conversation, budget, 
   vm.runInNewContext(html.slice(start, end) + '\nthis.classify = classifySmartFinanceInputIntent;', context);
   const cases = [
     ['Oalah, dari semua pengeluaran ya.', false, 'conversation'],
+    ['Buatkan saya ringkasan pengeluaran bulan ini.', false, 'conversation'],
     ['Oh begitu.', false, 'conversation'],
     ['Berarti itu total semuanya?', false, 'conversation'],
     ['Kalau bulan depan bagaimana?', false, 'conversation'],
