@@ -669,6 +669,8 @@ function parseLocalTransaction(text, today, wallets) {
   if (transferIntent && (incomeIntent || expenseIntent)) return null;
   if (!transferIntent && incomeIntent === expenseIntent) return null;
   const type = transferIntent ? "transfer" : incomeIntent ? "income" : "expense";
+  const matchedWallets = (wallets || []).filter(item => item?.name && lower.includes(String(item.name).toLowerCase()));
+  if (type === "transfer" && new Set(matchedWallets.map(item => String(item.id || item.name))).size < 2) return null;
   const category = type === "income"
     ? /\b(gaji|upah)\b/.test(lower) ? "Gaji & Upah" :
       /\b(bonus|tunjangan)\b/.test(lower) ? "Bonus & Tunjangan" :
