@@ -435,6 +435,21 @@ test('Smart Finance Assistant intent classifier separates conversation, budget, 
   }
 });
 
+test('budget and other domain management requests never enter transaction parsing', () => {
+  const start = html.indexOf('function classifySmartFinanceInputIntent(');
+  const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = {};
+  vm.runInNewContext(html.slice(start, end) + '\\nthis.classify = classifySmartFinanceInputIntent;', context);
+  for (const message of [
+    'Tambah anggaran makan Rp500.000.',
+    'Buat jadwal kalender.',
+    'Tambah tagihan listrik.',
+    'Buat impian liburan.',
+    'Catat utang kepada teman.'
+  ]) assert.equal(context.classify(message, false), 'domain_action', message);
+});
+
 test('unified Smart Finance routing only parses clear transaction intent and confirms active drafts through the existing save handler', () => {
   const start = html.indexOf('function submitUnifiedSmartFinanceInput');
   const end = html.indexOf('function renderSmartPastePanel', start);
