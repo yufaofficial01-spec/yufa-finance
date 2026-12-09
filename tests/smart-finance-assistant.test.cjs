@@ -932,6 +932,9 @@ test('Smart Paste splits natural Indonesian narrative transactions and preserves
     _engineTransactions: input => input.transactions || []
   };
   vm.runInNewContext(parserSource + '\\nthis.parseBatch = parseSmartPasteBatch;', context);
+  const today = new Date();
+  const dateString = value => `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate()-1);
   const conversational = context.parseBatch(
     'Tadi pagi saya beli sarapan Rp15.000, kemudian naik ojek Rp12.000. Siangnya saya membeli buku seharga Rp45.000. Sore tadi saya menerima uang Rp100.000 dari hasil pekerjaan freelance.',
     state
@@ -948,7 +951,7 @@ test('Smart Paste splits natural Indonesian narrative transactions and preserves
   );
   assert.equal(dated.length, 4);
   assert.deepEqual(Array.from(dated, draft => draft.amount), [20000,17000,13000,75000]);
-  assert.deepEqual(Array.from(dated, draft => draft.date), ['2026-12-08','2026-12-08','2026-12-09','2026-12-09']);
+  assert.deepEqual(Array.from(dated, draft => draft.date), [dateString(yesterday),dateString(yesterday),dateString(today),dateString(today)]);
   assert.deepEqual(Array.from(dated, draft => draft.category), ['Tagihan & Langganan','Makanan & Minuman','Pendidikan','Usaha & Freelance']);
   assert.ok(dated.every(draft => draft.walletId === '' && draft.toWalletId === ''));
 });
