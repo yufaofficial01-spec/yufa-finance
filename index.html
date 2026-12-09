@@ -8863,7 +8863,7 @@
       const transfer=/\b(transfer|pindah(?:kan)? dana|kirim(?:kan)? dana)\b/.test(s);
       if(transfer)return 'transfer';
       const income=/\b(gaji|upah|bonus|tunjangan|honor|freelance|pendapatan|penjualan|hadiah|pemasukan|penghasilan|diterima|menerima|dividen|pembayaran jasa)\b/.test(s);
-      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
+      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|ojek|parkir|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
       if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
     }
     function detectSmartPasteCategory(description,type,state=getState()) {
@@ -9016,7 +9016,7 @@
     function parseSmartPasteBatch(input,state=getState()) {
       const sourceLines=normalizeSmartPasteInput(input).split('\n').map(line=>line.trim()).filter(Boolean);
       const drafts=[]; let inherited=null;
-      const stripDate=value=>String(value||'').replace(/\b\d{4}-\d{1,2}-\d{2}\b/g,' ').replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ').replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ').replace(/\b(hari ini|kemarin)\b/ig,' ').trim();
+      const stripDate=value=>String(value||'').replace(/\b\d{4}-\d{1,2}-\d{2}\b/g,' ').replace(/\b\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{4})?\b/g,' ').replace(/\b\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?\b/g,' ').replace(/\b(hari ini|kemarin|tadi pagi|pagi tadi|pagi ini|tadi siang|siang tadi|siangnya|siang ini|tadi sore|sore tadi|sore ini|tadi malam|malam tadi|malam ini)\b/ig,' ').trim();
       for(const sourceLine of sourceLines) {
         // Date context is inherited only by clauses in the same narrative line.
         // Separate newline entries remain independent unless a date-only header precedes them.
