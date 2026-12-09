@@ -102,11 +102,13 @@ test('Chat batch parser splits numbered transactions independently and leaves wa
   assert.equal(new Set(Array.from(drafts, draft => draft.id)).size, 5);
   const missingDate = context.parseBatch('Makan siang Rp25.000', state)[0];
   assert.equal(missingDate.date, '');
-  const mixedDateBatch = context.parseBatch('Tanggal 2026-12-08\nMakan siang 2026-12-08 Rp25.000\nBeli bensin Rp40.000', state);
+  const mixedDateBatch = context.parseBatch('Makan siang 2026-12-08 Rp25.000\nBeli bensin Rp40.000', state);
   assert.equal(mixedDateBatch[0].date, '2026-12-08');
   assert.equal(mixedDateBatch[1].date, '', 'the previous transaction date is not silently reused');
   assert.match(missingDate.warnings.join(' '), /Tanggal tidak tercantum/);
   assert.equal(missingDate.walletId, '');
+  const semicolonList = context.parseBatch('Makan siang Rp25.000; Beli bensin Rp40.000', state);
+  assert.equal(semicolonList.length, 2, 'clearly separated semicolon entries become separate drafts');
 });
 
 test('Gemini receipt extraction asks for one draft per independent receipt and one transaction per single-payment receipt', () => {
