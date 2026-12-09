@@ -299,7 +299,7 @@ test('AI transaction parser rejects ambiguous type and incomplete transfers inst
     const expensePayload = await clearExpense.json();
     assert.equal(clearExpense.status,200);
     assert.equal(expensePayload.draft.type,'expense');
-    assert.equal(expensePayload.draft.walletName,'Tunai');
+    assert.equal(expensePayload.draft.walletName,null);
     assert.deepEqual(calls,['/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data','/auth/v1/user','/rest/v1/yufa_user_data']);
   } finally {
     global.fetch = originalFetch;
@@ -514,7 +514,8 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     assert.equal(payload.provider,'gemini');
     assert.equal(payload.requiresConfirmation,true);
     assert.equal(payload.draft.amount,25000);
-    assert.equal(payload.draft.walletName,'Tunai');
+    assert.equal(payload.draft.walletName,undefined);
+    assert.equal(payload.draft.toWalletName,undefined);
     assert.equal(payload.draft.merchant,'Warung Contoh');
     assert.equal(payload.draft.itemsSummary,'Nasi goreng dan teh');
     assert.equal(payload.draft.paymentMethod,'QRIS');

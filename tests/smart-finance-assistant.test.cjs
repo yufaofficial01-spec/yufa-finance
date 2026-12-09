@@ -31,7 +31,7 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /400\s*\*\s*1024/);
   assert.match(html, /mode:"receipt-scan"/);
   assert.match(html, /receiptDetailsNote/);
-  assert.match(html, /date:draft\.date\|\|""/);
+  assert.match(html, /date:typeof draft\.date==="string"\?draft\.date:""/);
   assert.match(html, /sfa-chat-log/);
   assert.doesNotMatch(html, /sfa-chat-send|sfa-chat-input|stage12-smart-input/);
   assert.match(html, /sfa-chat-clear/);
@@ -50,7 +50,100 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /function saveSmartPasteTransactions/);
   assert.match(html, /analyzeSmartFinanceTransaction/);
   assert.match(html, /parseSmartPasteBatch\(_smartPasteInput\)/);
+  assert.match(html, /data-smart-dismiss/);
+  assert.match(html, /aria-label=\"Batalkan draft\"/);
+  assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
+  assert.match(html, /Array.isArray\(result\.drafts\)/);
+  assert.match(html, /data-smart-dismiss/);
+  assert.match(html, /aria-label=\"Batalkan draft\"/);
+  assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
+  assert.match(html, /Array.isArray\(result\.drafts\)/);
   assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
+});
+
+
+test('Chat batch parser splits numbered transactions independently and leaves wallet unselected', () => {
+  const start = html.indexOf('function normalizeSmartPasteInput(');
+  const end = html.indexOf('function getSmartPasteSummary(', start);
+  assert.ok(start >= 0 && end > start, 'Smart Paste parser functions must exist');
+  const parserSource = html.slice(start, end);
+  const state = {
+    wallets: [{ id: 'cash', name: 'Tunai' }, { id: 'bank', name: 'Bank' }],
+    customCategories: [],
+    transactions: []
+  };
+  let generatedId = 0;
+  const context = {
+    SMART_PASTE_LIMIT: 3000,
+    INDONESIAN_MONTHS: ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],
+    TRANSACTION_CATEGORIES: {
+      income: ['Gaji & Upah','Bonus & Tunjangan','Usaha & Freelance','Investasi & Dividen','Hadiah & Pemberian','Lainnya'],
+      expense: ['Pendidikan','Makanan & Minuman','Transportasi','Belanja & Kebutuhan','Tagihan & Langganan','Hiburan & Nongkrong','Kesehatan & Lainnya','Lainnya']
+    },
+    CATEGORY_META: {},
+    MAX_SAFE_FINANCIAL_AMOUNT: 1000000000000,
+    getState: () => state,
+    generateId: prefix => prefix + '-' + (++generatedId),
+    parseLocalDate: value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? new Date(String(value) + 'T00:00:00Z') : null,
+    _engineDateString: value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '',
+    _engineTransactions: input => input.transactions || []
+  };
+  vm.runInNewContext(parserSource + '\nthis.parseBatch = parseSmartPasteBatch;', context);
+  const drafts = context.parseBatch(
+    'Catat transaksi tanggal 2026-12-09: 1. Makan siang Rp25.000 pakai Tunai; 2. Beli bensin Rp40.000; 3. Beli buku Rp65.000; 4. Dapat pemasukan freelance Rp250.000; 5. Transfer Rp100.000 dari Tunai ke Bank',
+    state
+  );
+  assert.equal(drafts.length, 5);
+  assert.deepEqual(Array.from(drafts, draft => draft.type), ['expense','expense','expense','income','transfer']);
+  assert.deepEqual(Array.from(drafts, draft => draft.amount), [25000,40000,65000,250000,100000]);
+  assert.deepEqual(Array.from(drafts, draft => draft.category), ['Makanan & Minuman','Transportasi','Pendidikan','Usaha & Freelance','Transfer Antar Dompet']);
+  assert.ok(drafts.every(draft => draft.walletId === '' && draft.toWalletId === ''));
+  assert.ok(drafts.every(draft => draft.date === '2026-12-09'));
+  assert.equal(new Set(Array.from(drafts, draft => draft.id)).size, 5);
+  const missingDate = context.parseBatch('Makan siang Rp25.000', state)[0];
+  assert.equal(missingDate.date, '');
+  const mixedDateBatch = context.parseBatch('Makan siang 2026-12-08 Rp25.000\nBeli bensin Rp40.000', state);
+  assert.equal(mixedDateBatch[0].date, '2026-12-08');
+  assert.equal(mixedDateBatch[1].date, '', 'the previous transaction date is not silently reused');
+  assert.match(missingDate.warnings.join(' '), /Tanggal tidak tercantum/);
+  assert.equal(missingDate.walletId, '');
+  const semicolonList = context.parseBatch('Makan siang Rp25.000; Beli bensin Rp40.000', state);
+  assert.equal(semicolonList.length, 2, 'clearly separated semicolon entries become separate drafts');
+});
+
+test('Gemini receipt extraction asks for one draft per independent receipt and one transaction per single-payment receipt', () => {
+  const start = worker.indexOf('const receiptPrompt = ');
+  const end = worker.indexOf('const payload = ', start);
+  assert.ok(start >= 0 && end > start);
+  const prompt = worker.slice(start, end);
+  assert.match(prompt, /transactions/);
+  assert.match(prompt, /SATU transaksi independen/);
+  assert.match(prompt, /beberapa struk\/nota\/bukti pembayaran yang terpisah/);
+  assert.match(prompt, /beberapa produk\/baris barang pada SATU struk/);
+  assert.match(prompt, /grand total\/total akhir/);
+  assert.match(prompt, /jangan gunakan tanggal hari ini/);
+  assert.match(worker, /Array\.isArray\(parsed\?\.transactions\)/);
+  assert.match(worker, /rawTransactions\.slice\(0,20\)/);
+  assert.match(worker, /drafts,draft:drafts\[0\]/);
+  assert.match(html, /receiptDrafts=extractedDrafts\.slice\(0,20\)\.map/);
+  assert.match(html, /receiptFingerprint:extractedDrafts\.length===1/);
+  assert.match(html, /walletId:""/);
+});
+
+test('every Chat and receipt draft exposes an ID-addressed cancel action beside Edit', () => {
+  const rowStart = html.indexOf('const rows=_smartPasteDrafts.map');
+  const rowEnd = html.indexOf('const chatRows', rowStart);
+  assert.ok(rowStart >= 0 && rowEnd > rowStart);
+  const row = html.slice(rowStart, rowEnd);
+  const editIdAttribute = 'data-smart-edit="' + '$' + '{escapeHTML(d.id)}"';
+  const dismissIdAttribute = 'data-smart-dismiss="' + '$' + '{escapeHTML(d.id)}"';
+  assert.ok(row.includes(editIdAttribute));
+  assert.ok(row.includes(dismissIdAttribute));
+  assert.ok(row.indexOf(editIdAttribute) < row.indexOf(dismissIdAttribute));
+  assert.match(row, /aria-label="Batalkan draft"/);
+  assert.match(row, /touch-target h-10 w-10 rounded-lg border border-yufa-border text-lg font-semibold text-yufa-danger/);
+  assert.match(html, /function openSmartPasteEditor\(draftId\)/);
+  assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
 });
 
 test('AI Worker authenticates the Supabase user and reads only that user data under RLS', () => {
@@ -152,8 +245,10 @@ test('local transaction parsing returns a reviewable draft without persisting an
   assert.equal(datedDraft.date,today);
   const transferDraft = context.parseLocalTransaction('Transfer Rp100.000 dari Tunai ke Bank',today,[{name:'Tunai'},{name:'Bank'}]);
   assert.equal(transferDraft.type,'transfer');
-  assert.equal(transferDraft.walletName,'Tunai');
-  assert.equal(transferDraft.toWalletName,'Bank');
+  assert.equal(transferDraft.walletName,null);
+  assert.equal(transferDraft.toWalletName,null);
+  const undatedDraft = context.parseLocalTransaction('Beli bensin Rp30.000',today,[]);
+  assert.equal(undatedDraft.date,null);
 });
 
 
@@ -779,22 +874,21 @@ test('failed receipt attachment can be explicitly removed so another photo can b
 });
 
 
-test('receipt-scan draft can be dismissed without persisting data and removes only its matching assistant history', () => {
+test('a draft can be cancelled by ID without changing sibling drafts or their linked receipt history', () => {
   assert.match(html, /source:"receipt-scan"/);
-  assert.match(html, /receiptDraftId:receiptDraft\.id/);
-  assert.ok(html.includes('data-smart-dismiss="${i}"'));
-  assert.match(html, /aria-label="Batalkan dan hapus draft hasil scan nota"/);
-  assert.match(html, /data-smart-dismiss[\s\S]*?dismissSmartPasteDraft/);
-  const start = html.indexOf('function dismissSmartPasteDraft(index)');
+  assert.match(html, /receiptDraftIds/);
+  assert.match(html, /data-smart-dismiss/);
+  const start = html.indexOf('function dismissSmartPasteDraft(draftId)');
   const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   const drafts = [
     { id: 'receipt-a', source: 'receipt-scan' },
-    { id: 'manual-b', source: 'smart-paste' }
+    { id: 'receipt-b', source: 'receipt-scan' },
+    { id: 'chat-c', source: 'smart-paste' }
   ];
   const chat = [
-    { role: 'assistant', receiptDraftId: 'receipt-a', content: 'Scan berhasil' },
+    { role: 'assistant', receiptDraftIds: ['receipt-a','receipt-b'], receiptDraftId: null, content: 'Dua struk berhasil diproses' },
     { role: 'assistant', content: 'Catatan AI biasa' }
   ];
   let renders = 0;
@@ -805,10 +899,13 @@ test('receipt-scan draft can be dismissed without persisting data and removes on
     renderSmartPastePanel: () => { renders += 1; }
   };
   vm.runInNewContext(source + '\nthis.dismiss = dismissSmartPasteDraft;', context);
-  context.dismiss(0);
-  assert.deepEqual(Array.from(context._smartPasteDrafts, item => item.id), ['manual-b']);
-  assert.deepEqual(Array.from(context._smartFinanceChat, item => item.content), ['Catatan AI biasa']);
+  context.dismiss('receipt-a');
+  assert.deepEqual(Array.from(context._smartPasteDrafts, item => item.id), ['receipt-b','chat-c']);
+  assert.deepEqual(Array.from(context._smartFinanceChat[0].receiptDraftIds), ['receipt-b']);
+  assert.equal(context._smartFinanceChat[0].receiptDraftId, 'receipt-b');
+  context.dismiss('chat-c');
+  assert.deepEqual(Array.from(context._smartPasteDrafts, item => item.id), ['receipt-b']);
+  assert.equal(context._smartFinanceChat.length, 2, 'manual Chat cancellation does not delete receipt history');
   assert.equal(context._smartFinanceError, '');
-  assert.equal(renders, 1);
-  assert.equal(context._smartPasteDrafts.length, 1, 'unrelated drafts remain intact');
+  assert.equal(renders, 2);
 });
