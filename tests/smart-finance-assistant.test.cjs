@@ -777,3 +777,38 @@ test('failed receipt attachment can be explicitly removed so another photo can b
   assert.match(html, /_smartFinanceLastReceiptFile \? '<div class="flex items-center gap-2 rounded-xl border/);
   assert.match(html, /Foto tetap bisa dihapus atau diganti/);
 });
+
+
+test('receipt-scan draft can be dismissed without persisting data and removes only its matching assistant history', () => {
+  assert.match(html, /source:"receipt-scan"/);
+  assert.match(html, /receiptDraftId:receiptDraft\.id/);
+  assert.ok(html.includes('data-smart-dismiss="${i}"'));
+  assert.match(html, /aria-label="Batalkan dan hapus draft hasil scan nota"/);
+  assert.match(html, /data-smart-dismiss[\s\S]*?dismissSmartPasteDraft/);
+  const start = html.indexOf('function dismissSmartPasteDraft(index)');
+  const end = html.indexOf('function submitUnifiedSmartFinanceInput(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const drafts = [
+    { id: 'receipt-a', source: 'receipt-scan' },
+    { id: 'manual-b', source: 'smart-paste' }
+  ];
+  const chat = [
+    { role: 'assistant', receiptDraftId: 'receipt-a', content: 'Scan berhasil' },
+    { role: 'assistant', content: 'Catatan AI biasa' }
+  ];
+  let renders = 0;
+  const context = {
+    _smartPasteDrafts: drafts,
+    _smartFinanceChat: chat,
+    _smartFinanceError: 'old error',
+    renderSmartPastePanel: () => { renders += 1; }
+  };
+  vm.runInNewContext(source + '\nthis.dismiss = dismissSmartPasteDraft;', context);
+  context.dismiss(0);
+  assert.deepEqual(Array.from(context._smartPasteDrafts, item => item.id), ['manual-b']);
+  assert.deepEqual(Array.from(context._smartFinanceChat, item => item.content), ['Catatan AI biasa']);
+  assert.equal(context._smartFinanceError, '');
+  assert.equal(renders, 1);
+  assert.equal(context._smartPasteDrafts.length, 1, 'unrelated drafts remain intact');
+});
