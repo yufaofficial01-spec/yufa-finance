@@ -54,6 +54,10 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /aria-label=\"Batalkan draft\"/);
   assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
   assert.match(html, /Array.isArray\(result\.drafts\)/);
+  assert.match(html, /data-smart-dismiss/);
+  assert.match(html, /aria-label=\"Batalkan draft\"/);
+  assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
+  assert.match(html, /Array.isArray\(result\.drafts\)/);
   assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
 });
 
@@ -92,12 +96,15 @@ test('Chat batch parser splits numbered transactions independently and leaves wa
   assert.equal(drafts.length, 5);
   assert.deepEqual(Array.from(drafts, draft => draft.type), ['expense','expense','expense','income','transfer']);
   assert.deepEqual(Array.from(drafts, draft => draft.amount), [25000,40000,65000,250000,100000]);
-  assert.deepEqual(Array.from(drafts, draft => draft.category), ['Makanan & Minuman','Transportasi','Pendidikan','Usaha & Freelance',null]);
+  assert.deepEqual(Array.from(drafts, draft => draft.category), ['Makanan & Minuman','Transportasi','Pendidikan','Usaha & Freelance','Transfer Antar Dompet']);
   assert.ok(drafts.every(draft => draft.walletId === '' && draft.toWalletId === ''));
   assert.ok(drafts.every(draft => draft.date === '2026-12-09'));
   assert.equal(new Set(Array.from(drafts, draft => draft.id)).size, 5);
   const missingDate = context.parseBatch('Makan siang Rp25.000', state)[0];
   assert.equal(missingDate.date, '');
+  const mixedDateBatch = context.parseBatch('Tanggal 2026-12-08\nMakan siang 2026-12-08 Rp25.000\nBeli bensin Rp40.000', state);
+  assert.equal(mixedDateBatch[0].date, '2026-12-08');
+  assert.equal(mixedDateBatch[1].date, '', 'the previous transaction date is not silently reused');
   assert.match(missingDate.warnings.join(' '), /Tanggal tidak tercantum/);
   assert.equal(missingDate.walletId, '');
 });
@@ -109,15 +116,15 @@ test('Gemini receipt extraction asks for one draft per independent receipt and o
   const prompt = worker.slice(start, end);
   assert.match(prompt, /transactions/);
   assert.match(prompt, /SATU transaksi independen/);
-  assert.match(prompt, /beberapa struk\\/nota\\/bukti pembayaran yang terpisah/);
-  assert.match(prompt, /beberapa produk\\/baris barang pada SATU struk/);
-  assert.match(prompt, /grand total\\/total akhir/);
+  assert.match(prompt, /beberapa struk\/nota\/bukti pembayaran yang terpisah/);
+  assert.match(prompt, /beberapa produk\/baris barang pada SATU struk/);
+  assert.match(prompt, /grand total\/total akhir/);
   assert.match(prompt, /jangan gunakan tanggal hari ini/);
-  assert.match(worker, /Array\\.isArray\\(parsed\\?\\.transactions\\)/);
-  assert.match(worker, /rawTransactions\\.slice\\(0,20\\)/);
-  assert.match(worker, /drafts,draft:drafts\\[0\\]/);
-  assert.match(html, /receiptDrafts=extractedDrafts\\.slice\\(0,20\\)\\.map/);
-  assert.match(html, /receiptFingerprint:extractedDrafts\\.length===1/);
+  assert.match(worker, /Array\.isArray\(parsed\?\.transactions\)/);
+  assert.match(worker, /rawTransactions\.slice\(0,20\)/);
+  assert.match(worker, /drafts,draft:drafts\[0\]/);
+  assert.match(html, /receiptDrafts=extractedDrafts\.slice\(0,20\)\.map/);
+  assert.match(html, /receiptFingerprint:extractedDrafts\.length===1/);
   assert.match(html, /walletId:""/);
 });
 
@@ -133,8 +140,8 @@ test('every Chat and receipt draft exposes an ID-addressed cancel action beside 
   assert.ok(row.indexOf(editIdAttribute) < row.indexOf(dismissIdAttribute));
   assert.match(row, /aria-label="Batalkan draft"/);
   assert.match(row, /touch-target h-10 w-10 rounded-lg border border-yufa-border text-lg font-semibold text-yufa-danger/);
-  assert.match(html, /function openSmartPasteEditor\\(draftId\\)/);
-  assert.match(html, /function dismissSmartPasteDraft\\(draftId\\)/);
+  assert.match(html, /function openSmartPasteEditor\(draftId\)/);
+  assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
 });
 
 test('AI Worker authenticates the Supabase user and reads only that user data under RLS', () => {
