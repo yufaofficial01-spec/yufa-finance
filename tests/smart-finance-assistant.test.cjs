@@ -804,7 +804,7 @@ test('receipt-scan draft can be dismissed without persisting data and removes on
     _smartFinanceError: 'old error',
     renderSmartPastePanel: () => { renders += 1; }
   };
-  vm.runInNewContext(source + '\\nthis.dismiss = dismissSmartPasteDraft;', context);
+  vm.runInNewContext(source + '\nthis.dismiss = dismissSmartPasteDraft;', context);
   context.dismiss(0);
   assert.deepEqual(Array.from(context._smartPasteDrafts, item => item.id), ['manual-b']);
   assert.deepEqual(Array.from(context._smartFinanceChat, item => item.content), ['Catatan AI biasa']);
