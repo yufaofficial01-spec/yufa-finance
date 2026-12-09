@@ -8863,7 +8863,7 @@
       const transfer=/\b(transfer|pindah(?:kan)? dana|kirim(?:kan)? dana)\b/.test(s);
       if(transfer)return 'transfer';
       const income=/\b(gaji|upah|bonus|tunjangan|honor|freelance|pendapatan|penjualan|hadiah|pemasukan|penghasilan|diterima|menerima|dividen|pembayaran jasa)\b/.test(s);
-      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|ojek|parkir|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
+      const expense=/\b(makan|sarapan|belanja|bensin|bbm|transport|ojek|parkir|tagihan|listrik|air|internet|pulsa|pembelian|bayar|kopi|jajan|membeli|beli|sedekah|perlengkapan|pengeluaran|kebutuhan|pakaian|dokter|obat|kesehatan|hiburan|nongkrong|bioskop)\b/.test(s);
       if(income&&expense)return null; if(income)return 'income'; if(expense)return 'expense'; return null;
     }
     function detectSmartPasteCategory(description,type,state=getState()) {
