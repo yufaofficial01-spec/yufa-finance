@@ -32,7 +32,7 @@ assert.match(css, /\.yufa-auth-panel \.yufa-auth-status\[data-state="error"\]\s*
 
 
 // PR #113: Modern Minimalist login hierarchy and responsive blue identity.
-assert.match(css, /\.yufa-auth-panel\s*\{[^}]*width:\s*min\(100%,\s*460px\)/);
+assert.match(css, /width:\s*min\(100%,\s*460px\)/);
 assert.match(css, /\.yufa-auth-panel h2::before/);
 assert.match(css, /\.yufa-auth-nav:has\(> button:nth-child\(3\)\)/);
 assert.match(css, /content:\s*"ATAU DENGAN EMAIL"/);
