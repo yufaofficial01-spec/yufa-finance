@@ -102,7 +102,7 @@
     const pageOrigin = doc && doc.defaultView && doc.defaultView.location ? doc.defaultView.location.origin : '';
     const defaultAuthRedirect = /^https?:\/\//i.test(pageOrigin) ? pageOrigin : undefined;
     if (!container || !doc || typeof doc.createElement !== 'function') throw new TypeError('A DOM container is required.');
-    ['signUp', 'signIn', 'signInWithGoogle', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
+    ['signUp', 'signIn', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
       if (!cloud || typeof cloud[name] !== 'function') throw new TypeError('Cloud adapter method missing: ' + name);
     });
 
@@ -291,7 +291,7 @@
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
-        nav.appendChild(button('Lanjutkan dengan Google', async () => {
+        if (typeof cloud.signInWithGoogle === 'function') nav.appendChild(button('Lanjutkan dengan Google', async () => {
           if (busy) return;
           setBusy(true);
           say('Menghubungkan ke Google…');
