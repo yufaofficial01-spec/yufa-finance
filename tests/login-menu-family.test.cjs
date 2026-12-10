@@ -12,7 +12,15 @@ assert.ok(auth.includes("button('Buat akun'"), 'self-registration is available')
 assert.ok(auth.includes("button('Lupa kata sandi?'"), 'password recovery is available');
 assert.ok(auth.includes('Masuk menggunakan email dan kata sandi akun YUFA Finance.'));
 assert.ok(auth.includes('Buat akun pribadi YUFA Finance'));
-assert.ok(!auth.includes('Akun Keluarga') && !auth.includes('signInWithGoogle') && !auth.includes('OAuth'));
+assert.ok(auth.includes('Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.'));
+assert.ok(auth.includes("secret.length < 8"), 'signup and password update enforce only the eight-character minimum');
+assert.ok(auth.includes("? 8 : 0"), 'new password fields use an eight-character minimum');
+assert.ok(!auth.includes('kata sandi yang kuat'), 'signup copy does not imply extra password complexity rules');
+assert.ok(!auth.includes('Akun Keluarga'));
+assert.ok(auth.includes("button('Lanjutkan dengan Google'"), 'Google OAuth entry point is available on the login screen');
+assert.ok(auth.includes("options.oauthRedirectTo || defaultAuthRedirect"), 'Google OAuth returns to the active app origin');
+assert.ok(adapter.includes("provider: 'google'"), 'Supabase adapter uses the Google OAuth provider');
+assert.ok(adapter.includes('signInWithOAuth'), 'Supabase OAuth API is invoked');
 assert.ok(!adapter.includes('Family') && !adapter.includes('family_'));
 assert.ok(!html.includes('data-yufa-menu="family"'));
 assert.ok(html.includes('id="yufa-settings-signout"'));
