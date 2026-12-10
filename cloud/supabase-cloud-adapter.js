@@ -554,6 +554,22 @@
       return result.data;
     }
 
+    async function signInWithGoogle(input) {
+      input = input || {};
+      if (!client.auth || typeof client.auth.signInWithOAuth !== 'function') {
+        throw cloudError('OAUTH_UNAVAILABLE', 'Google sign-in is unavailable in this Auth client.');
+      }
+      const options = input.redirectTo ? { redirectTo: input.redirectTo } : undefined;
+      let result;
+      try {
+        result = await client.auth.signInWithOAuth({ provider: 'google', options });
+      } catch (error) {
+        throw cloudError('GOOGLE_OAUTH_FAILED', 'Google sign-in could not be started.', error);
+      }
+      if (result && result.error) throw cloudError('GOOGLE_OAUTH_FAILED', result.error.message || 'Google sign-in could not be started.', result.error);
+      return result && result.data ? result.data : { ok: true };
+    }
+
     async function resendSignupConfirmation(input) {
       input = input || {};
       if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
@@ -822,7 +838,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, signInWithGoogle, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

@@ -282,8 +282,8 @@
       let password = null;
       let confirmPassword = null;
       if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 8 : 0);
-      if (password && mode === 'signup') {
-        const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Minimal 8 karakter. Tidak wajib memakai kombinasi huruf besar, huruf kecil, angka, atau simbol. Hindari kata sandi yang mudah ditebak dan jangan gunakan ulang kata sandi dari akun lain.');
+      if (password && (mode === 'signup' || mode === 'update-password')) {
+        const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.');
         password.parentNode.appendChild(passwordHint);
       }
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 8);
@@ -291,10 +291,24 @@
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
+        if (typeof cloud.signInWithGoogle === 'function') nav.appendChild(button('Lanjutkan dengan Google', async () => {
+          if (busy) return;
+          setBusy(true);
+          say('Menghubungkan ke Google…');
+          try {
+            await cloud.signInWithGoogle({ redirectTo: options.oauthRedirectTo || defaultAuthRedirect });
+            // Supabase JS v2 performs the browser redirect. If it returns without
+            // navigating, keep the panel actionable and report the unexpected state.
+            say('Permintaan Google diterima. Jika halaman tidak berpindah, periksa konfigurasi OAuth dan URL redirect.', false);
+          } catch (error) {
+            say('Login Google gagal: ' + String(error && error.message || 'periksa konfigurasi OAuth dan koneksi.'), true);
+            if (options.onError) options.onError(error);
+          } finally { setBusy(false); }
+        }));
         intro.textContent = 'Masuk menggunakan email dan kata sandi akun YUFA Finance.';
       } else if (mode === 'signup') {
         nav.appendChild(button('Sudah punya akun? Masuk', () => { mode = 'login'; say(''); render(); }));
-        intro.textContent = 'Buat akun pribadi YUFA Finance menggunakan email dan kata sandi yang kuat.';
+        intro.textContent = 'Buat akun pribadi YUFA Finance menggunakan email. Kata sandi cukup minimal 8 karakter tanpa persyaratan tambahan.';
       } else if (mode === 'update-password') {
         nav.appendChild(button('Batalkan pemulihan', async () => {
           try { await cloud.signOut(); } catch (error) { if (options.onError) options.onError(error); }

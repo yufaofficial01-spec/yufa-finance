@@ -28,20 +28,21 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   fakeClient.auth.signOut = async (args) => { signOutScope = args && args.scope; activeSession = null; return { error: null }; };
   const cloud = adapter.create(fakeClient);
   await assert.rejects(() => cloud.signUp({ email: 'test@example.test', password: '1234567' }), e => e.code === 'INVALID_PASSWORD');
-  await cloud.signUp({ email: 'test@example.test', password: 'StrongPassword123', redirectTo: 'https://app.example.test/' });
-  await cloud.signIn({ email: 'test@example.test', password: 'StrongPassword123' });
+  await cloud.signUp({ email: 'test@example.test', password: 'abcdefgh', redirectTo: 'https://app.example.test/' });
+  assert.equal(calls.find(x => x[0] === 'signUp')[1].password, 'abcdefgh', 'signup accepts an eight-character password without complexity requirements');
+  await cloud.signIn({ email: 'test@example.test', password: 'abcdefgh' });
   await cloud.resendSignupConfirmation({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
   await cloud.requestPasswordReset({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
   await cloud.updatePassword({ password: '12345678' });
-  await cloud.updatePassword({ password: 'NewStrongPassword123' });
+  await cloud.updatePassword({ password: 'abcdefgh' });
   await cloud.signOut();
   assert.equal(signOutScope, 'local', 'sign-out should affect only this device session');
   assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','resend','resetPasswordForEmail','updateUser','updateUser']);
   assert.deepEqual(calls[2][1], { type: 'signup', email: 'test@example.test', options: { emailRedirectTo: 'https://app.example.test/' } });
   assert.deepEqual(calls[4][1], { password: '12345678' });
-  assert.deepEqual(calls[5][1], { password: 'NewStrongPassword123' });
+  assert.deepEqual(calls[5][1], { password: 'abcdefgh' });
   await assert.rejects(() => cloud.updatePassword({ password: '1234567' }), e => e.code === 'INVALID_PASSWORD');
-  assert.match(panelSource, /Minimal 8 karakter/);
+  assert.match(panelSource, /Kata sandi minimal 8 karakter/);
   assert.doesNotMatch(panelSource, /Minimal 12 karakter|secret.length < 12/);
   assert.match(panelSource, /change\.event === 'PASSWORD_RECOVERY'/);
   assert.match(panelSource, /mode = 'update-password'/);
@@ -67,9 +68,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
-  assert.doesNotMatch(panelSource, /OAuth|signInWithGoogle/);
+  assert.match(panelSource, /signInWithGoogle/);
   assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
-  assert.equal(typeof cloud.signInWithGoogle, 'undefined');
+  assert.equal(typeof cloud.signInWithGoogle, 'function');
 
   // Verified signup must not depend on ephemeral browser state surviving an email-confirmation round trip.
   assert.doesNotMatch(panelSource, /allowEmptyCloudBootstrap/);
