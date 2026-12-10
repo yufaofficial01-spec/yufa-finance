@@ -294,7 +294,10 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
 .yufa-auth-panel input:focus-visible {
   outline-offset: 3px;
 }
-html[data-theme="dark"] .yufa-auth-panel h2::before,
+html[data-theme="dark"] .yufa-auth-panel h2::before {
+  background: #172d50;
+  color: #8bb8ff;
+}
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .yufa-auth-panel h2::before {
     background: #172d50;
