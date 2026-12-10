@@ -281,12 +281,12 @@
       }
       let password = null;
       let confirmPassword = null;
-      if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 12 : 0);
+      if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 8 : 0);
       if (password && mode === 'signup') {
-        const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Minimal 12 karakter. Buat frasa sandi dari 3–4 kata yang tidak berkaitan, lalu tambahkan angka dan simbol. Hindari nama, tanggal lahir, atau kata sandi yang mudah ditebak.');
+        const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Minimal 8 karakter. Tidak wajib memakai kombinasi huruf besar, huruf kecil, angka, atau simbol. Hindari kata sandi yang mudah ditebak dan jangan gunakan ulang kata sandi dari akun lain.');
         password.parentNode.appendChild(passwordHint);
       }
-      if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 12);
+      if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 8);
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
@@ -311,7 +311,7 @@
         const address = email ? String(email.value || '').trim() : '';
         const secret = password ? String(password.value || '') : '';
         if ((mode !== 'update-password' && !address) || (mode !== 'reset' && !secret)) { say('Lengkapi kolom yang diperlukan.', true); return; }
-        if ((mode === 'signup' || mode === 'update-password') && secret.length < 12) { say('Kata sandi baru minimal 12 karakter.', true); return; }
+        if ((mode === 'signup' || mode === 'update-password') && secret.length < 8) { say('Kata sandi baru minimal 8 karakter.', true); return; }
         if (mode === 'update-password' && (!confirmPassword || secret !== String(confirmPassword.value || ''))) { say('Konfirmasi kata sandi belum cocok.', true); return; }
         setBusy(true);
         try {

@@ -243,6 +243,9 @@
     async function signUp(input) {
       input = input || {};
       if (!input.email || !input.password) throw cloudError('MISSING_CREDENTIALS', 'Email and password are required.');
+      if (typeof input.password !== 'string' || input.password.length < 8) {
+        throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 8 characters.');
+      }
       const options = input.redirectTo ? { emailRedirectTo: input.redirectTo } : undefined;
       const result = await client.auth.signUp({ email: input.email, password: input.password, options });
       if (result.error) throw cloudError('SIGN_UP_FAILED', 'Account registration failed.', result.error);
@@ -572,8 +575,8 @@
 
     async function updatePassword(input) {
       input = input || {};
-      if (typeof input.password !== 'string' || input.password.length < 12) {
-        throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 12 characters.');
+      if (typeof input.password !== 'string' || input.password.length < 8) {
+        throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 8 characters.');
       }
       if (typeof client.auth.updateUser !== 'function') {
         throw cloudError('AUTH_UPDATE_UNAVAILABLE', 'Password update is not available in this Auth client.');
