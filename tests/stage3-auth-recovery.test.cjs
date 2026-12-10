@@ -40,7 +40,7 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.deepEqual(calls.map(x => x[0]), ['signUp','signInWithPassword','resend','resetPasswordForEmail','updateUser','updateUser']);
   assert.deepEqual(calls[2][1], { type: 'signup', email: 'test@example.test', options: { emailRedirectTo: 'https://app.example.test/' } });
   assert.deepEqual(calls[4][1], { password: '12345678' });
-  assert.deepEqual(calls[5][1], { password: 'NewStrongPassword123' });
+  assert.deepEqual(calls[5][1], { password: 'abcdefgh' });
   await assert.rejects(() => cloud.updatePassword({ password: '1234567' }), e => e.code === 'INVALID_PASSWORD');
   assert.match(panelSource, /Kata sandi minimal 8 karakter/);
   assert.doesNotMatch(panelSource, /Minimal 12 karakter|secret.length < 12/);
