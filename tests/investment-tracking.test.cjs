@@ -396,3 +396,42 @@ test('investment quote is consolidated only after valuation is normalized to the
   assert.match(quote, /conversionSnapshot/);
   assert.match(quote, /value:grams \* manualPrice \* purity \/ 999\.9/);
 });
+
+
+test('investment valuation snapshot preserves the original quote while net-worth value stays in the acquisition currency', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateNetWorth(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const context = {
+    Date,
+    String,
+    Number,
+    Math,
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    getWalletCurrency:wallet=>String(wallet?.currency || 'IDR').toUpperCase()
+  };
+  vm.runInNewContext(source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  const snapshot = {
+    originalAmount:12.5, originalCurrency:'USD',
+    conversionAmount:125, conversionCurrency:'MAD',
+    exchangeRate:10, rateTimestamp:'2026-12-11T20:00:00.000Z',
+    rateSource:'Verified FX provider', rateStatus:'fresh'
+  };
+  const result = context.quote({
+    id:'gold-mad', type:'investment', currency:'MAD', investmentMetal:'gold',
+    investmentGrams:2, investmentPurity:999.9,
+    investmentManualPricePerGram:125,
+    investmentManualPriceOriginalPerGram:12.5,
+    investmentManualPriceCurrency:'USD',
+    investmentManualPriceConversionSnapshot:snapshot,
+    investmentManualPriceUpdatedAt:'2026-12-11T20:05:00.000Z'
+  }, {});
+  assert.equal(result.currencyCode,'MAD');
+  assert.equal(result.quoteCurrency,'USD');
+  assert.equal(result.originalPricePerGram,12.5);
+  assert.equal(result.pricePerGram,125);
+  assert.equal(result.value,250);
+  assert.equal(result.conversionSnapshot.exchangeRate,10);
+});
