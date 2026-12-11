@@ -534,12 +534,12 @@ function buildAiFinancialContext(state, question) {
         realizedProfitLoss:ledger ? ledger.realizedProfitLoss : null,
         costBasisKnown:ledger ? ledger.costBasisKnown : averageCost > 0
       });
-      walletContext.push({name:String(wallet.name || "Dompet investasi"),type:"investment",balance:value,currency,unit:currency,grams,metal:wallet.investmentMetal});
+      walletContext.push({id,name:String(wallet.name || "Dompet investasi"),type:"investment",balance:value,currency,unit:currency,grams,metal:wallet.investmentMetal});
     } else {
       const opening = aiFinite(wallet.balance,aiFinite(wallet.initialBalance,0));
       balances.set(id,opening);
       assetTotalsByCurrency.set(currency,(assetTotalsByCurrency.get(currency)||0)+opening);
-      walletContext.push({name:String(wallet.name || "Dompet"),type:String(wallet.type || "cash"),balance:opening,currency,unit:currency});
+      walletContext.push({id,name:String(wallet.name || "Dompet"),type:String(wallet.type || "cash"),balance:opening,currency,unit:currency});
     }
   }
 
@@ -617,17 +617,30 @@ function buildAiFinancialContext(state, question) {
   }
 
   const finalWallets = walletContext.map(item => {
-    const original = wallets.find(wallet => String(wallet.name || "Dompet")===item.name &&
-      String(wallet.type || "cash")===item.type && aiCurrencyCode(wallet.currency)===item.currency);
-    const value = original ? balances.get(String(original.id)) : item.balance;
-    return {...item,balance:value};
+    const value = balances.get(String(item.id));
+    const { id, ...publicWallet } = item;
+    return {...publicWallet,balance:value};
   });
+  assetTotalsByCurrency.clear();
+  const unvaluedCurrencies = new Set();
+  for (const wallet of finalWallets) {
+    if (Number.isFinite(wallet.balance)) {
+      assetTotalsByCurrency.set(wallet.currency,(assetTotalsByCurrency.get(wallet.currency)||0)+wallet.balance);
+    } else {
+      unvaluedCurrencies.add(wallet.currency);
+    }
+  }
   const totalsByCurrency = [];
-  for (const [currency,amount] of assetTotalsByCurrency.entries()) {
-    totalsByCurrency.push({currency,amount});
+  const allCurrencies = new Set([...assetTotalsByCurrency.keys(),...unvaluedCurrencies]);
+  for (const currency of allCurrencies) {
+    totalsByCurrency.push({
+      currency,
+      amount:unvaluedCurrencies.has(currency) ? null : (assetTotalsByCurrency.get(currency)||0)
+    });
   }
   const mixedCurrency = totalsByCurrency.length > 1;
-  const safeNetWorth = !mixedCurrency && netWorthComplete && invalidCurrencyTransactionCount===0
+  const safeNetWorth = !mixedCurrency && netWorthComplete && invalidCurrencyTransactionCount===0 &&
+    totalsByCurrency.every(item=>Number.isFinite(item.amount))
     ? (totalsByCurrency[0]?.amount ?? 0) : null;
   const finalConversionComplete = monthly.conversionIncompleteCount===0;
   const q = String(question || "").toLowerCase();
