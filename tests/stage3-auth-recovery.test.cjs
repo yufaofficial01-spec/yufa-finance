@@ -68,9 +68,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
-  assert.match(panelSource, /signInWithGoogle/);
+  assert.doesNotMatch(panelSource, /signInWithGoogle/);
   assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
-  assert.equal(typeof cloud.signInWithGoogle, 'function');
+  assert.equal(cloud.signInWithGoogle, undefined);
 
   // Verified signup must not depend on ephemeral browser state surviving an email-confirmation round trip.
   assert.doesNotMatch(panelSource, /allowEmptyCloudBootstrap/);

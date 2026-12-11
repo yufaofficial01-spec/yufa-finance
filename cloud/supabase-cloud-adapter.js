@@ -246,8 +246,15 @@
       if (typeof input.password !== 'string' || input.password.length < 8) {
         throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 8 characters.');
       }
-      const options = input.redirectTo ? { emailRedirectTo: input.redirectTo } : undefined;
-      const result = await client.auth.signUp({ email: input.email, password: input.password, options });
+      const options = {};
+      if (input.redirectTo) options.emailRedirectTo = input.redirectTo;
+      const displayName = String(input.displayName || '').trim();
+      if (displayName) options.data = { full_name: displayName };
+      const result = await client.auth.signUp({
+        email: input.email,
+        password: input.password,
+        options: Object.keys(options).length ? options : undefined
+      });
       if (result.error) throw cloudError('SIGN_UP_FAILED', 'Account registration failed.', result.error);
       if (result.data && result.data.session) await registerSessionOrFailClosed();
       return result.data;
@@ -556,22 +563,6 @@
       return result.data;
     }
 
-    async function signInWithGoogle(input) {
-      input = input || {};
-      if (!client.auth || typeof client.auth.signInWithOAuth !== 'function') {
-        throw cloudError('OAUTH_UNAVAILABLE', 'Google sign-in is unavailable in this Auth client.');
-      }
-      const options = input.redirectTo ? { redirectTo: input.redirectTo } : undefined;
-      let result;
-      try {
-        result = await client.auth.signInWithOAuth({ provider: 'google', options });
-      } catch (error) {
-        throw cloudError('GOOGLE_OAUTH_FAILED', 'Google sign-in could not be started.', error);
-      }
-      if (result && result.error) throw cloudError('GOOGLE_OAUTH_FAILED', result.error.message || 'Google sign-in could not be started.', result.error);
-      return result && result.data ? result.data : { ok: true };
-    }
-
     async function resendSignupConfirmation(input) {
       input = input || {};
       if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
@@ -619,6 +610,59 @@
       const result = await client.auth.signOut({ scope: 'local' });
       if (result.error) throw cloudError('SIGN_OUT_FAILED', 'Sign out failed.', result.error);
       return { ok: true };
+    }
+
+    async function getAccountApprovalStatus(sessionOverride) {
+      const session = sessionOverride || await currentSession();
+      const userId = session && session.user && session.user.id;
+      if (!userId) throw cloudError('AUTH_REQUIRED', 'Sign in before checking account approval.');
+      const result = await client.rpc('yufa_get_my_account_approval');
+      if (result.error) {
+        throw cloudError('ACCOUNT_APPROVAL_UNAVAILABLE', 'Status persetujuan akun belum dapat diverifikasi dari server.', result.error);
+      }
+      const data = result.data;
+      const validStatuses = [
+        'pending_email_verification',
+        'pending_developer_approval',
+        'approved',
+        'rejected',
+        'suspended'
+      ];
+      if (!data || String(data.user_id || '') !== String(userId) || !validStatuses.includes(String(data.status || ''))) {
+        throw cloudError('ACCOUNT_APPROVAL_INVALID_RESPONSE', 'Server mengembalikan status persetujuan akun yang tidak valid.');
+      }
+      return data;
+    }
+
+    async function adminManageAccount(targetUserId, action, reason, confirmation) {
+      const session = await currentSession();
+      if (!session || !session.user || !session.user.id) {
+        throw cloudError('AUTH_REQUIRED', 'Login administrator diperlukan.');
+      }
+      const targetId = String(targetUserId || '').trim();
+      const selectedAction = String(action || '').trim().toLowerCase();
+      if (!targetId || !['approve', 'reject', 'suspend', 'revoke', 'delete'].includes(selectedAction)) {
+        throw cloudError('ADMIN_INVALID_ACTION', 'Target atau tindakan administrasi tidak valid.');
+      }
+      const result = await client.rpc('yufa_admin_manage_account', {
+        p_target_user_id: targetId,
+        p_action: selectedAction,
+        p_reason: String(reason || '').slice(0, 500) || null,
+        p_confirmation: String(confirmation || '') || null
+      });
+      if (result.error) {
+        const message = String(result.error.message || 'Tindakan administrator gagal.');
+        const denied = Number(result.error.status || result.error.statusCode || 0) === 403 ||
+          /admin access denied|42501|permission denied/i.test(message);
+        throw cloudError(denied ? 'ADMIN_ACCESS_DENIED' : 'ADMIN_ACTION_FAILED', denied
+          ? 'Tindakan hanya dapat dilakukan oleh administrator utama yang telah diverifikasi.'
+          : message, result.error);
+      }
+      if (!result.data || result.data.ok !== true) {
+        const code = String(result.data && result.data.code || 'ADMIN_ACTION_FAILED');
+        throw cloudError(code, String(result.data && result.data.message || 'Tindakan administrator tidak berhasil.'));
+      }
+      return result.data;
     }
 
     async function getAdminOverview() {
@@ -844,7 +888,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, signInWithGoogle, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAccountApprovalStatus, adminManageAccount, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

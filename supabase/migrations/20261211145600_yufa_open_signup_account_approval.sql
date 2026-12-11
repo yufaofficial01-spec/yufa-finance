@@ -71,12 +71,9 @@ begin
     )
     values (
       new.id,
-      case
-        when new.email_confirmed_at is null then 'pending_email_verification'
-        else 'pending_developer_approval'
-      end,
-      new.email_confirmed_at,
-      new.email_confirmed_at,
+      'pending_email_verification',
+      null,
+      null,
       coalesce(new.created_at, pg_catalog.now()),
       pg_catalog.now()
     )
