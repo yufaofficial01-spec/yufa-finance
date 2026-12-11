@@ -14718,7 +14718,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (!wallet) return { ok: false, error: 'Dompet pembayaran tidak ditemukan.' };
       const existingBill = excludeId === null || excludeId === undefined
         ? null
-        : rowsForExistingBill(state).find(item => String(item.id) === String(excludeId));
+        : (Array.isArray(state.bills) ? state.bills : []).find(item => String(item.id) === String(excludeId));
       const currencyCode = existingBill
         ? _recordCurrencyCode(existingBill, getWalletCurrency(wallet))
         : getWalletCurrency(wallet);
