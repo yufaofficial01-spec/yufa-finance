@@ -5820,7 +5820,7 @@
         unvaluedWalletCount:walletDetails.filter(wallet => wallet.currency === currency && !Number.isFinite(wallet.balance)).length
       }));
       const mixedCurrency = currencyBreakdown.length > 1;
-      const singleCurrency = currencyBreakdown[0]?.currency || String(state.settings?.currency || 'IDR').toUpperCase();
+      const singleCurrency = currencyBreakdown[0]?.currency || _accountBaseCurrency(state);
       const sameCurrencyTotal = !mixedCurrency
         ? (Number.isFinite(currencyBreakdown[0]?.amount) ? currencyBreakdown[0].amount : 0)
         : null;
@@ -5869,7 +5869,7 @@
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.asOf || getTodayDateString()) || getTodayDateString();
-      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      const reportingCurrency = _accountBaseCurrency(state);
       const summary = {
         month, currency:reportingCurrency, income:0, expense:0, netCashflow:0, savingsRate:null,
         incomeCount:0, expenseCount:0, transferCount:0, transactionCount:0,
@@ -6053,7 +6053,7 @@
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
-      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      const reportingCurrency = _accountBaseCurrency(state);
       const summary = {
         asOf, currency:reportingCurrency, firstTransactionDate:null, transactionCount:0,
         incomeCount:0, expenseCount:0, transferCount:0, income:0, expense:0,
@@ -7143,7 +7143,7 @@
       }
       const reportingConversion = input.reportingConversion ?? existing?.reportingConversion ?? null;
       if (reportingConversion !== null) {
-        const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+        const reportingCurrency = _accountBaseCurrency(state);
         if (!_isPlainObject(reportingConversion) ||
             reportingConversion.originalCurrency !== sourceCurrency ||
             reportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7158,7 +7158,7 @@
       }
       const feeReportingConversion = input.feeReportingConversion ?? existing?.feeReportingConversion ?? null;
       if (feeReportingConversion !== null && adminFeeCheck.value > 0) {
-        const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+        const reportingCurrency = _accountBaseCurrency(state);
         if (!_isPlainObject(feeReportingConversion) ||
             feeReportingConversion.originalCurrency !== sourceCurrency ||
             feeReportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7552,7 +7552,7 @@
           : null;
         const sourceCurrency = getWalletCurrency(sourceWallet || {});
         const destinationCurrency = destinationWallet ? getWalletCurrency(destinationWallet) : null;
-        const reportingCurrency = window.YufaCurrency?.normalizeCode(currentState.settings?.currency || 'IDR') || 'IDR';
+        const reportingCurrency = window.YufaCurrency?.normalizeCode(currentState.settings?.accountBaseCurrency || currentState.settings?.currency || 'IDR') || 'IDR';
         const payload = {
           type:kind, amount:amountInput,
           walletId:walletEl.value, toWalletId:targetEl.value,
@@ -11228,7 +11228,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
 
       const savedIds = new Set(), failures = [];
       const state = getState();
-      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      const reportingCurrency = _accountBaseCurrency(state);
       for (const d of chosen) {
         const sourceWallet = (state.wallets || []).find(wallet => String(wallet.id) === String(d.walletId));
         const destinationWallet = d.type === 'transfer'
