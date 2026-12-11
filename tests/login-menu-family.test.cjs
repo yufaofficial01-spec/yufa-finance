@@ -17,7 +17,7 @@ assert.ok(auth.includes("secret.length < 8"), 'signup and password update enforc
 assert.ok(auth.includes("? 8 : 0"), 'new password fields use an eight-character minimum');
 assert.ok(!auth.includes('kata sandi yang kuat'), 'signup copy does not imply extra password complexity rules');
 assert.ok(!auth.includes('Akun Keluarga'));
-assert.ok(auth.includes("button('Lanjutkan dengan Google'"), 'Google OAuth entry point is available on the login screen');
+assert.ok(auth.includes("className: 'yufa-auth-google-button'"), 'Google OAuth entry point is available on the login screen');
 assert.ok(auth.includes("options.oauthRedirectTo || defaultAuthRedirect"), 'Google OAuth returns to the active app origin');
 assert.ok(adapter.includes("provider: 'google'"), 'Supabase adapter uses the Google OAuth provider');
 assert.ok(adapter.includes('signInWithOAuth'), 'Supabase OAuth API is invoked');
