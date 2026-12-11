@@ -1586,7 +1586,8 @@ export default {
         });
         if (!upstream.ok) throw new Error("FX_UPSTREAM_HTTP_" + upstream.status);
         const raw = await upstream.json();
-        const sourceRates = raw && raw.rates && typeof raw.rates === "object" ? raw.rates : null;
+        const sourceRates = raw && raw.result === "success" && raw.base_code === "USD" &&
+          raw.rates && typeof raw.rates === "object" ? raw.rates : null;
         const baseRate = Number(sourceRates && sourceRates[base]);
         if (!sourceRates || !(baseRate > 0) || !Number.isFinite(baseRate)) {
           return secureJson({ code: "FX_CURRENCY_NOT_AVAILABLE", base }, { status: 422, headers: { "Cache-Control": "no-store" } });
@@ -1614,7 +1615,7 @@ export default {
           rates,
           updatedAt: providerUpdatedAt,
           nextUpdateAt,
-          provider: "ExchangeRate-API Open Access",
+          provider: "Rates By Exchange Rate API",
           attribution: "Indicative public exchange rates. Provider updates are periodic, not real-time."
         }, {
           headers: { "Cache-Control": "public, max-age=60, s-maxage=300" }
