@@ -346,9 +346,9 @@ test('investment trade inputs, preview, settlement and history snapshot use the 
   const editor = html.slice(start, end);
   assert.match(editor, /investmentCurrencyMeta = window\.YufaCurrency\?\.getCurrency/);
   assert.match(editor, /investmentFractionDigits/);
-  assert.match(editor, /Harga per gram \(' \+ escapeHTML\(investmentCurrency\)/);
-  assert.match(editor, /Subtotal nilai logam \(' \+ escapeHTML\(investmentCurrency\)/);
-  assert.match(editor, /Biaya pembelian \/ penjualan \(' \+ escapeHTML\(investmentCurrency\)/);
+  assert.match(editor, /Harga per gram <span class="yufa-ltr" dir="ltr">/);
+  assert.match(editor, /Subtotal nilai logam <span class="yufa-ltr" dir="ltr">/);
+  assert.match(editor, /Biaya pembelian \/ penjualan <span class="yufa-ltr" dir="ltr">/);
   assert.match(editor, /_investmentMoney\(cashOut, investmentCurrency\)/);
   assert.match(editor, /_investmentMoney\(preview\.realizedProfitLoss, investmentCurrency\)/);
   assert.match(editor, /Math\.pow\(10, investmentFractionDigits\)/);
