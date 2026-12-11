@@ -48,8 +48,9 @@ console.log('auth-modern-minimalist-responsive-ui: 9 assertions passed');
 // PR #114: the signup password field remains full width and helper text stacks below.
 assert.match(css, /\.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*display:\s*block;[^}]*width:\s*100%/);
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*width:\s*100%/);
-assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*7px;[^}]*bottom:\s*auto;[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*min-height:\s*36px;[^}]*margin:\s*0;[^}]*transform:\s*translateY\(-50%\)/);
-assert.doesNotMatch(css, /\.yufa-auth-password-toggle\s*\{[^}]*height:\s*\d+px/);
+assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*2px;[^}]*right:\s*4px;[^}]*bottom:\s*2px;[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*white-space:\s*nowrap/);
+assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*padding-right:\s*140px/);
+assert.doesNotMatch(css, /\.yufa-auth-password-toggle\s*\{[^}]*min-(?:width|height):/);
 assert.match(auth, /const reveal = field\.type === 'password'/);
 assert.match(auth, /field\.type = reveal \? 'text' : 'password'/);
 assert.match(auth, /toggle\.setAttribute\('aria-pressed', reveal \? 'true' : 'false'\)/);
