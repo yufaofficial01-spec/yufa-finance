@@ -42,3 +42,12 @@ assert.match(auth, /signInWithGoogle/);
 assert.match(auth, /cloud\.signIn\(\{ email: address, password: secret \}\)/);
 assert.match(auth, /cloud\.requestPasswordReset/);
 console.log('auth-modern-minimalist-responsive-ui: 9 assertions passed');
+
+
+// PR #114: the signup password field remains full width and helper text stacks below.
+assert.match(css, /\.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*display:\s*block;[^}]*width:\s*100%/);
+assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*width:\s*100%/);
+assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*right:/);
+assert.match(css, /\.yufa-auth-hint\s*\{[^}]*display:\s*block;[^}]*width:\s*100%/);
+assert.match(auth, /password\.parentNode\.appendChild\(passwordHint\)/);
+console.log('auth-signup-password-field-layout: 5 assertions passed');
