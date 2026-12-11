@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
+import { handleMembershipBillingRequest } from "./membership-billing.mjs";
 import "./investment-transaction-ledger.js";
 
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
@@ -1535,6 +1536,10 @@ export class YufaAIRateLimiter extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/billing/")) {
+      return await handleMembershipBillingRequest(request, env);
+    }
+
 
     if (url.pathname === "/ai/assistant") {
       // Pages uses a service binding to the secret-bearing production Worker.
