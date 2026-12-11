@@ -16,7 +16,7 @@ test('date format and week start are fixed globally for every account', () => {
   assert.match(calendar, /const WEEKDAYS = \['Sen','Sel','Rab','Kam','Jum','Sab','Min'\]/);
   assert.match(calendar, /const startOffset=\(first\.getDay\(\)\+6\)%7/);
   assert.match(calendar, /function formatShort\(d\)/);
-  assert.match(calendar, /new Intl\\.DateTimeFormat\\(getActiveLocale\\(\\)/);
+  assert.ok(calendar.includes('new Intl.DateTimeFormat(getActiveLocale()'));
   assert.doesNotMatch(html, /formatDateID\(todayStr, 'full'\)/);
 });
 
