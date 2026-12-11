@@ -6647,6 +6647,56 @@
       const destinationWallet = type === 'transfer'
         ? (state.wallets || []).find(wallet => String(wallet.id) === toWalletId)
         : null;
+      const sourceCurrency = getWalletCurrency(source);
+      const destinationCurrency = destinationWallet ? getWalletCurrency(destinationWallet) : null;
+      const transactionCurrency = String(input.currencyCode || existing?.currencyCode || sourceCurrency).toUpperCase();
+      if (transactionCurrency !== sourceCurrency) {
+        return { ok:false, error:'Mata uang transaksi harus mengikuti mata uang dompet sumber. Buat transaksi baru pada dompet dengan mata uang yang benar.' };
+      }
+      let destinationAmount = amountCheck.value;
+      let exchangeSnapshot = input.exchangeSnapshot ?? existing?.exchangeSnapshot ?? null;
+      if (type === 'transfer' && destinationCurrency !== sourceCurrency) {
+        if (!_isPlainObject(exchangeSnapshot) ||
+            exchangeSnapshot.originalCurrency !== sourceCurrency ||
+            exchangeSnapshot.conversionCurrency !== destinationCurrency ||
+            !Number.isFinite(Number(exchangeSnapshot.exchangeRate)) || Number(exchangeSnapshot.exchangeRate) <= 0 ||
+            !_isValidIsoTimestamp(exchangeSnapshot.rateTimestamp) ||
+            typeof exchangeSnapshot.rateSource !== 'string' || !exchangeSnapshot.rateSource.trim()) {
+          return { ok:false, error:'Transfer antar mata uang memerlukan kurs tervalidasi beserta waktu dan sumbernya. Periksa koneksi lalu coba kembali.' };
+        }
+        const snapshotOriginal = Number(exchangeSnapshot.originalAmount);
+        const snapshotDestination = Number(exchangeSnapshot.conversionAmount);
+        const enteredDestination = Number(input.destinationAmount ?? snapshotDestination);
+        const tolerance = Math.max(0.00000001, Math.abs(amountCheck.value) * 1e-10);
+        if (!Number.isFinite(snapshotOriginal) || Math.abs(snapshotOriginal - amountCheck.value) > tolerance ||
+            !Number.isFinite(snapshotDestination) || snapshotDestination <= 0 ||
+            !Number.isFinite(enteredDestination) || Math.abs(enteredDestination - snapshotDestination) > Math.max(0.00000001, snapshotDestination * 1e-10)) {
+          return { ok:false, error:'Snapshot konversi transfer tidak cocok dengan nominal sumber atau tujuan.' };
+        }
+        destinationAmount = snapshotDestination;
+      } else if (type === 'transfer') {
+        if (exchangeSnapshot && exchangeSnapshot.originalCurrency !== sourceCurrency) {
+          return { ok:false, error:'Metadata kurs transfer tidak cocok dengan mata uang dompet.' };
+        }
+        destinationAmount = amountCheck.value;
+        exchangeSnapshot = null;
+      }
+      const reportingConversion = input.reportingConversion ?? existing?.reportingConversion ?? null;
+      if (reportingConversion !== null) {
+        const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+        if (!_isPlainObject(reportingConversion) ||
+            reportingConversion.originalCurrency !== sourceCurrency ||
+            reportingConversion.conversionCurrency !== reportingCurrency ||
+            !Number.isFinite(Number(reportingConversion.originalAmount)) ||
+            Math.abs(Number(reportingConversion.originalAmount) - amountCheck.value) > Math.max(0.00000001, Math.abs(amountCheck.value) * 1e-10) ||
+            !Number.isFinite(Number(reportingConversion.conversionAmount)) ||
+            !Number.isFinite(Number(reportingConversion.exchangeRate)) || Number(reportingConversion.exchangeRate) <= 0 ||
+            !_isValidIsoTimestamp(reportingConversion.rateTimestamp) ||
+            typeof reportingConversion.rateSource !== 'string' || !reportingConversion.rateSource.trim()) {
+          return { ok:false, error:'Snapshot konversi laporan tidak valid.' };
+        }
+      }
+      const feeReportingConversion = input.feeReportingConversion ?? existing?.feeReportingConversion ?? null;
       const existingSourceWallet = existing
         ? (state.wallets || []).find(wallet => String(wallet.id) === String(existing.walletId))
         : null;
@@ -6712,7 +6762,15 @@
       }
       const normalized = {
         type, amount: amountCheck.value, category, walletId,
-        ...(type === 'transfer' ? { toWalletId } : {}),
+        currencyCode: sourceCurrency,
+        ...(type === 'transfer' ? {
+          toWalletId,
+          destinationCurrencyCode: destinationCurrency,
+          destinationAmount,
+          ...(exchangeSnapshot ? { exchangeSnapshot } : {})
+        } : {}),
+        ...(reportingConversion ? { reportingConversion } : {}),
+        ...(feeReportingConversion ? { feeReportingConversion } : {}),
         adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
         ...(investmentAsset ? { investmentWalletId, investmentAsset } : {}),
         ..._normalizeSmartReceiptMetadata(input,existing),
