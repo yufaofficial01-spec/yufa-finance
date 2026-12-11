@@ -7089,7 +7089,7 @@
       const transactionWallets = state.wallets.filter(wallet =>
         wallet.type !== 'investment' || legacyInvestmentWalletIds.has(String(wallet.id))
       );
-      const walletOptions = transactionWallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)}</option>`).join('');
+      const walletOptions = transactionWallets.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(w.name)} · ${escapeHTML(getWalletCurrency(w))}</option>`).join('');
       const categoryOptions = (kind, selected) => getAvailableCategories(kind).map(c => `<option value="${escapeHTML(c.name)}" ${selected===c.name?'selected':''}>${escapeHTML(c.name)}</option>`).join('');
       const today = getTodayDateString();
       openModal({
@@ -7098,9 +7098,9 @@
         variant: 'sheet', size: 'md',
         contentHtml: `<form id="wb7-transaction-form" class="p-5 space-y-3">
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-type">Jenis transaksi</label><select id="wb7-type" class="yufa-field px-3">${['income','expense','transfer'].map(v=>`<option value="${v}" ${type===v?'selected':''}>${v==='income'?'Pemasukan':v==='expense'?'Pengeluaran':'Transfer antar dompet'}</option>`).join('')}</select></div>
-          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-amount">Nominal</label><input id="wb7-amount" required inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 250.000" value="${tx?escapeHTML(String(tx.amount)) : ''}"></div>
+          <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-amount">Nominal</label><input id="wb7-amount" required inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 250.000" value="${tx?escapeHTML(String(tx.amount)) : ''}"><p id="wb7-source-currency-hint" class="mt-1 text-[10px] text-yufa-secondary"></p></div>
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-wallet">Dompet sumber</label><select id="wb7-wallet" class="yufa-field px-3">${walletOptions}</select></div>
-          <div id="wb7-target-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-target">Dompet tujuan</label><select id="wb7-target" class="yufa-field px-3"><option value="">Pilih dompet tujuan</option>${walletOptions}</select></div>
+          <div id="wb7-target-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-target">Dompet tujuan</label><select id="wb7-target" class="yufa-field px-3"><option value="">Pilih dompet tujuan</option>${walletOptions}</select><p id="wb7-target-currency-hint" class="mt-1 text-[10px] text-yufa-secondary"></p></div>
           <div id="wb7-admin-fee-wrap" class="${type==='transfer'?'':'hidden'}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-admin-fee">Biaya admin (opsional)</label><input id="wb7-admin-fee" inputmode="decimal" class="yufa-field px-3 font-numeric" placeholder="Contoh: 2.500" value="${tx && tx.type==='transfer' && Number(tx.adminFee||0)>0 ? escapeHTML(String(tx.adminFee)) : ''}"><p class="mt-1 text-[10px] text-yufa-secondary">Dipotong dari dompet sumber dan tidak ditambahkan ke dompet tujuan.</p></div>
           <div id="wb7-category-wrap" class="${type==='transfer'?'hidden':''}"><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-category">Kategori</label><select id="wb7-category" class="yufa-field px-3">${categoryOptions(type==='transfer'?'expense':type, tx?.category || TRANSACTION_CATEGORIES[type==='transfer'?'expense':type][0])}</select></div>
           <div><label class="block text-xs font-semibold text-yufa-secondary mb-1.5" for="wb7-date">Tanggal</label><input id="wb7-date" type="date" required class="yufa-field px-3" value="${escapeHTML(tx?.date || today)}"></div>
@@ -7123,41 +7123,130 @@
         const category = document.getElementById('wb7-category');
         if (category && !transfer) setSanitizedHTML(category, categoryOptions(kind, getAvailableCategories(kind)[0]?.name));
       };
+      const refreshCurrencyHints = () => {
+        const sourceWallet = (getState().wallets || []).find(wallet => String(wallet.id) === String(walletEl?.value));
+        const destinationWallet = (getState().wallets || []).find(wallet => String(wallet.id) === String(targetEl?.value));
+        const sourceCurrency = getWalletCurrency(sourceWallet || {});
+        const targetCurrency = getWalletCurrency(destinationWallet || {});
+        const sourceHint = document.getElementById('wb7-source-currency-hint');
+        const targetHint = document.getElementById('wb7-target-currency-hint');
+        if (sourceHint) sourceHint.textContent = 'Nominal dalam ' + sourceCurrency + '. Nilai asli transaksi akan dipertahankan.';
+        if (targetHint) targetHint.textContent = !destinationWallet ? 'Pilih dompet tujuan.'
+          : sourceCurrency === targetCurrency ? 'Dompet tujuan menerima nominal yang sama dalam ' + targetCurrency + '.'
+            : 'Konversi ' + sourceCurrency + ' → ' + targetCurrency + ' memakai kurs tervalidasi dan snapshot historis.';
+      };
       typeEl?.addEventListener('change', refreshFields);
-      document.getElementById('wb7-transaction-form')?.addEventListener('submit', event => {
+      walletEl?.addEventListener('change', refreshCurrencyHints);
+      targetEl?.addEventListener('change', refreshCurrencyHints);
+      document.getElementById('wb7-transaction-form')?.addEventListener('submit', async event => {
         event.preventDefault();
+        const form = event.currentTarget;
+        if (form.dataset.submitting === 'true') return;
+        form.dataset.submitting = 'true';
+        const submitButton = document.querySelector('button[form="wb7-transaction-form"]');
+        if (submitButton) submitButton.disabled = true;
+        const errorNode = document.getElementById('wb7-error');
+        if (errorNode) { errorNode.textContent = ''; errorNode.classList.add('hidden'); }
         const kind = typeEl.value;
+        const currentState = getState();
+        const amountInput = document.getElementById('wb7-amount').value;
+        const feeInput = kind === 'transfer' ? (document.getElementById('wb7-admin-fee')?.value || 0) : 0;
+        const sourceWallet = (currentState.wallets || []).find(wallet => String(wallet.id) === String(walletEl.value));
+        const destinationWallet = kind === 'transfer'
+          ? (currentState.wallets || []).find(wallet => String(wallet.id) === String(targetEl.value))
+          : null;
+        const sourceCurrency = getWalletCurrency(sourceWallet || {});
+        const destinationCurrency = destinationWallet ? getWalletCurrency(destinationWallet) : null;
+        const reportingCurrency = window.YufaCurrency?.normalizeCode(currentState.settings?.currency || 'IDR') || 'IDR';
         const payload = {
-          type: kind, amount: document.getElementById('wb7-amount').value,
-          walletId: walletEl.value, toWalletId: targetEl.value,
-          adminFee: kind === 'transfer' ? (document.getElementById('wb7-admin-fee')?.value || 0) : 0,
-          category: kind==='transfer'?'Transfer Antar Dompet':document.getElementById('wb7-category').value,
-          date: document.getElementById('wb7-date').value, note: document.getElementById('wb7-note').value
+          type:kind, amount:amountInput,
+          walletId:walletEl.value, toWalletId:targetEl.value,
+          adminFee:feeInput,
+          category:kind==='transfer'?'Transfer Antar Dompet':document.getElementById('wb7-category').value,
+          date:document.getElementById('wb7-date').value, note:document.getElementById('wb7-note').value,
+          currencyCode:sourceCurrency
         };
-        const result = tx ? updateTransaction(tx.id, payload) : createTransaction(payload);
-        if (!result.ok) {
-          const error = document.getElementById('wb7-error');
-          if (error) { error.textContent = result.error; error.classList.remove('hidden'); }
+        const parsedAmount = window.YufaCurrency?.toMinorUnits(amountInput,sourceCurrency);
+        const parsedFee = kind === 'transfer'
+          ? window.YufaCurrency?.toMinorUnits(feeInput,sourceCurrency)
+          : null;
+        if (!parsedAmount?.ok || (kind === 'transfer' && !parsedFee?.ok)) {
+          if (errorNode) { errorNode.textContent = 'Nominal tidak valid untuk mata uang dompet sumber.'; errorNode.classList.remove('hidden'); }
+          form.dataset.submitting = 'false';
+          if (submitButton) submitButton.disabled = false;
           return;
         }
-        closeModal('transaction-saved');
-        renderTransactionManagementPanel(); renderWalletManagementPanel();
-        triggerHapticFeedback('success');
-        const stateAfterSave = getState();
-        const sourceWallet = (stateAfterSave.wallets || []).find(wallet => String(wallet.id) === String(payload.walletId));
-        const destinationWallet = (stateAfterSave.wallets || []).find(wallet => String(wallet.id) === String(payload.toWalletId));
-        const activityType = payload.type === 'income' ? 'Pemasukan' : payload.type === 'expense' ? 'Pengeluaran' : 'Transfer antar dompet';
-        const activityDetails = [
-          formatRupiah(Number(payload.amount) || 0),
-          payload.category || null,
-          payload.note ? 'Keterangan: ' + payload.note : 'Tanpa keterangan',
-          payload.date ? 'Tanggal: ' + formatDateID(payload.date) : null,
-          payload.type === 'income' ? (sourceWallet ? 'Sumber: ' + sourceWallet.name : null) : (sourceWallet ? 'Dari: ' + sourceWallet.name : null),
-          payload.type === 'transfer' && destinationWallet ? 'Ke: ' + destinationWallet.name : null
-        ].filter(Boolean).join(' · ');
-        showToast(activityType + (tx ? ' diperbarui' : ' dicatat') + ' · ' + activityDetails, 'success');
+        const amountValue = Number(window.YufaCurrency.fromMinorUnits(parsedAmount.minorUnits,sourceCurrency));
+        const feeValue = parsedFee?.ok ? Number(window.YufaCurrency.fromMinorUnits(parsedFee.minorUnits,sourceCurrency)) : 0;
+        const unchangedFinancialValues = Boolean(tx &&
+          tx.type === kind &&
+          String(tx.walletId) === String(walletEl.value) &&
+          String(tx.toWalletId || '') === String(kind === 'transfer' ? targetEl.value : '') &&
+          Math.abs(Number(tx.amount) - amountValue) < 1e-9 &&
+          Math.abs(Number(tx.adminFee || 0) - feeValue) < 1e-9 &&
+          String(tx.currencyCode || getWalletCurrency(sourceWallet || {})) === sourceCurrency);
+
+        try {
+          if (unchangedFinancialValues) {
+            payload.exchangeSnapshot = tx.exchangeSnapshot || null;
+            payload.destinationAmount = tx.destinationAmount;
+            payload.reportingConversion = tx.reportingConversion || null;
+            payload.reportingConversionStatus = tx.reportingConversionStatus || 'pending';
+            payload.feeReportingConversion = tx.feeReportingConversion || null;
+          } else {
+            if (kind === 'transfer' && sourceCurrency !== destinationCurrency) {
+              const exchangeSnapshot = await createCurrencySnapshot(amountInput,sourceCurrency,destinationCurrency);
+              if (!exchangeSnapshot) throw new Error('Kurs konversi ' + sourceCurrency + ' ke ' + destinationCurrency + ' belum tersedia. Transfer tidak disimpan agar saldo tujuan tidak dibuat dari kurs yang tidak terverifikasi.');
+              payload.exchangeSnapshot = exchangeSnapshot;
+              payload.destinationAmount = exchangeSnapshot.conversionAmount;
+            }
+            let reportingSnapshot = null;
+            if (sourceCurrency === reportingCurrency) {
+              reportingSnapshot = createCurrencyIdentitySnapshot(amountInput,sourceCurrency);
+            } else {
+              reportingSnapshot = await createCurrencySnapshot(amountInput,sourceCurrency,reportingCurrency);
+            }
+            payload.reportingConversion = reportingSnapshot;
+            payload.reportingConversionStatus = reportingSnapshot ? (reportingSnapshot.rateStatus || 'snapshot') : 'pending';
+            if (feeValue > 0 && sourceCurrency === reportingCurrency) {
+              payload.feeReportingConversion = createCurrencyIdentitySnapshot(feeInput,sourceCurrency);
+            } else if (feeValue > 0) {
+              payload.feeReportingConversion = await createCurrencySnapshot(feeInput,sourceCurrency,reportingCurrency);
+            }
+          }
+
+          const result = tx ? updateTransaction(tx.id,payload) : createTransaction(payload);
+          if (!result.ok) throw new Error(result.error || 'Transaksi tidak dapat disimpan.');
+          closeModal('transaction-saved');
+          renderTransactionManagementPanel();
+          renderWalletManagementPanel();
+          triggerHapticFeedback('success');
+          const activityType = kind === 'income' ? 'Pemasukan' : kind === 'expense' ? 'Pengeluaran' : 'Transfer antar dompet';
+          const activityDetails = [
+            formatMoneyLocalized(amountValue,sourceCurrency),
+            kind === 'transfer' && destinationCurrency && destinationCurrency !== sourceCurrency
+              ? 'Diterima ' + formatMoneyLocalized(Number(payload.destinationAmount || payload.exchangeSnapshot?.conversionAmount || 0),destinationCurrency)
+              : null,
+            kind === 'transfer' && feeValue > 0 ? 'Biaya ' + formatMoneyLocalized(feeValue,sourceCurrency) : null,
+            payload.category || null,
+            payload.note ? 'Keterangan: ' + payload.note : 'Tanpa keterangan',
+            payload.date ? 'Tanggal: ' + formatDateID(payload.date) : null,
+            kind === 'income' ? (sourceWallet ? 'Sumber: ' + sourceWallet.name : null) : (sourceWallet ? 'Dari: ' + sourceWallet.name : null),
+            kind === 'transfer' && destinationWallet ? 'Ke: ' + destinationWallet.name : null
+          ].filter(Boolean).join(' · ');
+          showToast(activityType + (tx ? ' diperbarui' : ' dicatat') + ' · ' + activityDetails, 'success');
+        } catch (error) {
+          if (errorNode) {
+            errorNode.textContent = String(error && error.message || 'Transaksi tidak berhasil disimpan.');
+            errorNode.classList.remove('hidden');
+          }
+        } finally {
+          form.dataset.submitting = 'false';
+          if (submitButton) submitButton.disabled = false;
+        }
       });
       refreshFields();
+      refreshCurrencyHints();
     }
 
     async function confirmDeleteTransaction(transactionId) {
