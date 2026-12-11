@@ -98,7 +98,7 @@ jobs:
 
   deploy-production:
     # Production app code ships through the connected Cloudflare Pages project.
-    # This job updates only the existing Cloudflare Worker assets/bindings.
+    # This job publishes the public Pages app first, then updates the existing backend Worker.
     # It deliberately does not run Supabase migrations, alter database schema,
     # change user data, or overwrite Supabase Edge Function secrets.
     needs: [test, browser-smoke]
