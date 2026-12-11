@@ -319,3 +319,21 @@ test('saving an investment trade refreshes the inventory only when the inventory
   assert.match(editor, /if \(getState\(\)\?\.ui\?\.activePage === 'investments'\) renderInvestmentsPage\(\);/);
   assert.doesNotMatch(editor, /\n\s*renderInvestmentsPage\(\);/);
 });
+
+test('investment assets retain their own currency and never aggregate mixed currencies directly',()=>{
+  assert.match(html,/wallet-editor-currency/);
+  assert.match(html,/data-investment-currency-label/);
+  assert.doesNotMatch(html,/if \(currencyInput && active\) currencyInput\.value = 'IDR'/);
+  assert.match(html,/const investmentCurrency = getWalletCurrency\(assetWallet\)/);
+  assert.match(html,/getWalletCurrency\(wallet\) === investmentCurrency/);
+  assert.match(html,/const investmentTotalsByCurrency = new Map\(\)/);
+  assert.match(html,/investmentTotalsByCurrency\.entries\(\)/);
+  assert.match(html,/_investmentMoney\(currentValue,walletCurrency\)/);
+  assert.match(html,/_investmentMoney\(buyPrice,walletCurrency\)/);
+});
+
+test('investment price timestamps follow the selected application timezone and locale',()=>{
+  assert.match(html,/window\.YufaInternationalization\?\.getTimeZone\?\.\(\)/);
+  assert.match(html,/window\.YufaInternationalization\?\.getLocale\?\.\(\)/);
+  assert.doesNotMatch(html,/timeZone:'Asia\/Jakarta'/);
+});
