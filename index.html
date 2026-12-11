@@ -12099,7 +12099,14 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const pages=[];let commands=[],y=42;
       const safe=value=>String(value===null||value===undefined?'':value).replace(/\r\n?/g,' ').replace(/\n/g,' ').replace(/\u00a0/g,' ').replace(/\u2192/g,' -> ').replace(/[\u2013\u2014\u2212]/g,'-').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim();
       const escapePdf=value=>safe(value).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
-      const money=(value,currency=report.metrics?.currency||'IDR')=>value===null||value===undefined||!Number.isFinite(Number(value))?'—':safe(formatMoneyLocalized(Number(value),currency));
+      const money=(value,currency=report.metrics?.currency||'IDR')=>{
+        if(value===null||value===undefined||!Number.isFinite(Number(value)))return '—';
+        const code=_normalizeFinanceCurrency(currency,'IDR');
+        const formatted=window.YufaCurrency?.formatMoney
+          ? window.YufaCurrency.formatMoney(Number(value),code,'en-US')
+          : formatMoneyLocalized(Number(value),code);
+        return safe(code+' '+formatted);
+      };
       const rgb={ink:'0.08 0.13 0.20',muted:'0.38 0.43 0.50',green:'0.08 0.48 0.29',red:'0.70 0.12 0.15',pale:'0.94 0.97 0.95',border:'0.82 0.85 0.88',white:'1 1 1'};
       function addText(value,x,top,size,bold,color){
         const baseline=pageHeight-top-size;
