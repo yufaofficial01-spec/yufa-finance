@@ -3592,6 +3592,8 @@
       }),
       profile: Object.freeze({
         name: '',
+        age: null,
+        gender: '',
         email: '',
         avatar: '',
         monthlyIncome: 0
@@ -3987,6 +3989,16 @@
       } else if (_isPlainObject(candidate.profile)) {
         if (candidate.profile.monthlyIncome !== undefined && !_isValidFinancialNumber(candidate.profile.monthlyIncome)) {
           errors.push('profile.monthlyIncome harus berupa angka finite yang valid (bukan NaN/Infinity).');
+        }
+        const age = candidate.profile.age;
+        if (age !== undefined && age !== null && age !== '' &&
+            (!Number.isInteger(Number(age)) || Number(age) < 1 || Number(age) > 120)) {
+          errors.push('profile.age harus berupa bilangan bulat 1 sampai 120 atau null.');
+        }
+        const gender = candidate.profile.gender;
+        if (gender !== undefined && gender !== null && gender !== '' &&
+            !['male', 'female', 'prefer_not_to_say'].includes(gender)) {
+          errors.push('profile.gender memiliki nilai yang tidak didukung.');
         }
       } else {
         warnings.push('Properti profile tidak ditemukan, akan diisi nilai default.');
@@ -5129,7 +5141,7 @@
     // tetap dinormalisasi hanya demi kompatibilitas backup versi lama.
     const ONBOARDING_STEPS = Object.freeze(['welcome', 'profile', 'complete']);
     let _onboardingStep = 'welcome';
-    let _onboardingDraft = { name: '', email: '', monthlyIncome: '' };
+    let _onboardingDraft = { name: '', age: '', gender: '', monthlyIncome: '' };
     let _onboardingHandlersBound = false;
     let _onboardingBusy = false;
 
@@ -5138,13 +5150,17 @@
     function validateOnboardingProfile(profile) {
       const data = profile && typeof profile === 'object' ? profile : {};
       const name = typeof data.name === 'string' ? data.name.trim() : '';
-      const email = typeof data.email === 'string' ? data.email.trim() : '';
+      const rawAge = data.age === '' || data.age === null || data.age === undefined ? null : Number(data.age);
+      const gender = typeof data.gender === 'string' ? data.gender : '';
       const rawIncome = data.monthlyIncome === '' || data.monthlyIncome === null ||
         data.monthlyIncome === undefined ? 0 : Number(data.monthlyIncome);
 
       if (!name) return { isValid: false, code: 'NAME_REQUIRED', error: 'Nama pengguna wajib diisi.' };
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-        return { isValid: false, code: 'INVALID_EMAIL', error: 'Format email tidak valid.' };
+      if (rawAge !== null && (!Number.isInteger(rawAge) || rawAge < 1 || rawAge > 120)) {
+        return { isValid: false, code: 'INVALID_AGE', error: 'Umur harus berupa bilangan bulat antara 1 dan 120 tahun, atau dikosongkan.' };
+      }
+      if (!['', 'male', 'female', 'prefer_not_to_say'].includes(gender)) {
+        return { isValid: false, code: 'INVALID_GENDER', error: 'Pilihan jenis kelamin tidak valid.' };
       }
       if (!Number.isFinite(rawIncome) || rawIncome < 0 || rawIncome > MAX_SAFE_FINANCIAL_AMOUNT) {
         return { isValid: false, code: 'INVALID_INCOME', error: 'Penghasilan bulanan harus berupa angka 0 sampai batas nominal yang diizinkan.' };
@@ -5153,7 +5169,7 @@
         isValid: true,
         code: 'OK',
         error: '',
-        value: { name, email, monthlyIncome: rawIncome }
+        value: { name, age: rawAge, gender, monthlyIncome: rawIncome }
       };
     }
 
@@ -5170,9 +5186,11 @@
 
     function _readOnboardingDraftFromDOM() {
       const nameEl = document.getElementById('onboarding-name');
-      const emailEl = document.getElementById('onboarding-email');
+      const ageEl = document.getElementById('onboarding-age');
+      const genderEl = document.getElementById('onboarding-gender');
       if (nameEl) _onboardingDraft.name = nameEl.value;
-      if (emailEl) _onboardingDraft.email = emailEl.value;
+      if (ageEl) _onboardingDraft.age = ageEl.value;
+      if (genderEl) _onboardingDraft.gender = genderEl.value;
     }
 
     function renderOnboarding() {
@@ -5198,7 +5216,8 @@
       ).join('');
       const profile = state.profile || {};
       const name = _onboardingDraft.name ?? profile.name ?? '';
-      const email = _onboardingDraft.email ?? profile.email ?? '';
+      const age = _onboardingDraft.age ?? (profile.age == null ? '' : String(profile.age));
+      const gender = _onboardingDraft.gender ?? profile.gender ?? '';
 
       let body = '';
       if (_onboardingStep === 'welcome') {
@@ -5214,12 +5233,19 @@
       } else if (_onboardingStep === 'profile') {
         body = `
           <div class="space-y-5">
-            <div><p class="text-xs font-bold tracking-wider text-yufa-emerald">LANGKAH 2 DARI 3</p><h1 class="mt-2 text-2xl font-extrabold text-yufa-primary">Kenali profil Anda</h1><p class="mt-2 text-sm text-yufa-secondary">Isi informasi dasar. Email bersifat opsional.</p></div>
+            <div><p class="text-xs font-bold tracking-wider text-yufa-emerald">LANGKAH 2 DARI 3</p><h1 class="mt-2 text-2xl font-extrabold text-yufa-primary">Kenali profil Anda</h1><p class="mt-2 text-sm text-yufa-secondary">Isi nama Anda. Umur dan jenis kelamin bersifat opsional.</p></div>
             <div class="space-y-3">
               <label class="block text-sm font-semibold text-yufa-primary" for="onboarding-name">Nama pengguna <span class="text-yufa-danger">*</span></label>
-              <input id="onboarding-name" class="yufa-field px-3.5" autocomplete="name" maxlength="80" required value="${escapeHTML(name)}" placeholder="Nama Anda" />
-              <label class="block text-sm font-semibold text-yufa-primary" for="onboarding-email">Email <span class="text-yufa-secondary font-normal">(opsional)</span></label>
-              <input id="onboarding-email" type="email" class="yufa-field px-3.5" autocomplete="email" maxlength="160" value="${escapeHTML(email)}" placeholder="nama@email.com" />
+              <input id="onboarding-name" type="text" class="yufa-field w-full px-3.5" autocomplete="name" maxlength="80" required value="${escapeHTML(name)}" placeholder="Nama Anda" />
+              <label class="block text-sm font-semibold text-yufa-primary" for="onboarding-age">Umur <span class="text-yufa-secondary font-normal">(opsional)</span></label>
+              <input id="onboarding-age" type="number" inputmode="numeric" min="1" max="120" step="1" class="yufa-field w-full px-3.5" autocomplete="off" value="${escapeHTML(age)}" placeholder="Umur Anda" />
+              <label class="block text-sm font-semibold text-yufa-primary" for="onboarding-gender">Jenis kelamin <span class="text-yufa-secondary font-normal">(opsional)</span></label>
+              <select id="onboarding-gender" class="yufa-field w-full px-3.5">
+                <option value="" ${gender === '' ? 'selected' : ''}>Pilih (opsional)</option>
+                <option value="male" ${gender === 'male' ? 'selected' : ''}>Laki-laki</option>
+                <option value="female" ${gender === 'female' ? 'selected' : ''}>Perempuan</option>
+                <option value="prefer_not_to_say" ${gender === 'prefer_not_to_say' ? 'selected' : ''}>Tidak ingin menyebutkan</option>
+              </select>
               <p id="onboarding-profile-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
             </div>
             <div class="grid grid-cols-2 gap-2"><button id="onboarding-back" type="button" class="min-h-[46px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Kembali</button><button id="onboarding-profile-next" type="button" class="yufa-btn-primary min-h-[46px] rounded-xl font-bold">Lanjut</button></div>
@@ -5229,7 +5255,11 @@
           <div class="text-center space-y-5">
             <div class="mx-auto w-16 h-16 rounded-full bg-yufa-emerald-soft text-yufa-emerald flex items-center justify-center">${renderIcon('checkCircle','w-9 h-9')}</div>
             <div><p class="text-xs font-bold tracking-wider text-yufa-emerald">LANGKAH 3 DARI 3</p><h1 class="mt-2 text-2xl font-extrabold text-yufa-primary">Siap memulai, ${escapeHTML(_onboardingDraft.name.trim() || profile.name || 'teman')}!</h1><p class="mt-2 text-sm leading-6 text-yufa-secondary">Konfigurasi awal sudah siap. Profil dasar akan disimpan saat Anda masuk ke dashboard. Seluruh saldo dan riwayat keuangan dimulai dari Rp0.</p></div>
-            <div class="rounded-2xl border border-yufa-border bg-yufa-elevated p-4 text-left space-y-2 text-sm"><p class="text-yufa-secondary">Nama <strong class="float-right text-yufa-primary">${escapeHTML(_onboardingDraft.name.trim() || profile.name || '—')}</strong></p></div>
+            <div class="rounded-2xl border border-yufa-border bg-yufa-elevated p-4 text-left space-y-2 text-sm">
+              <p class="text-yufa-secondary">Nama <strong class="float-right text-yufa-primary">${escapeHTML(_onboardingDraft.name.trim() || profile.name || '—')}</strong></p>
+              <p class="text-yufa-secondary">Umur <strong class="float-right text-yufa-primary">${_onboardingDraft.age ? escapeHTML(_onboardingDraft.age) + ' tahun' : 'Tidak diisi'}</strong></p>
+              <p class="text-yufa-secondary">Jenis kelamin <strong class="float-right text-yufa-primary">${gender === 'male' ? 'Laki-laki' : gender === 'female' ? 'Perempuan' : gender === 'prefer_not_to_say' ? 'Tidak ingin menyebutkan' : 'Tidak diisi'}</strong></p>
+            </div>
             <button id="onboarding-finish" type="button" class="yufa-btn-primary w-full min-h-[48px] rounded-xl font-bold" ${_onboardingBusy ? 'disabled' : ''}>${_onboardingBusy ? 'Menyimpan...' : 'Masuk ke dashboard'}</button>
             <p id="onboarding-finish-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
           </div>`;
@@ -5241,7 +5271,7 @@
             <div class="flex items-center justify-between mb-5"><span class="text-sm font-bold text-yufa-primary">YUFA Finance</span><span class="text-xs text-yufa-secondary">Pengaturan awal</span></div>
             <div class="flex gap-1.5 mb-7" aria-label="Progres onboarding">${progress}</div>
             <section class="rounded-3xl border border-yufa-border bg-yufa-surface shadow-card p-5 sm:p-8 animate-yufa-in" aria-live="polite">${body}</section>
-            <p class="mt-5 text-center text-[11px] leading-5 text-yufa-secondary">Data aplikasi disimpan secara lokal di browser ini. Buat cadangan secara berkala.</p>
+            <p class="mt-5 text-center text-[11px] leading-5 text-yufa-secondary">Profil tersimpan pada data akun dan mengikuti sinkronisasi cloud setelah sesi terverifikasi aktif.</p>
           </div>
         </div>`;
 
@@ -5261,18 +5291,25 @@
             const errorEl = document.getElementById('onboarding-profile-error');
             if (!validation.isValid) {
               if (errorEl) errorEl.textContent = validation.error;
-              const invalid = document.getElementById(validation.code === 'NAME_REQUIRED' ? 'onboarding-name' : validation.code === 'INVALID_EMAIL' ? 'onboarding-email' : 'onboarding-name');
+              const invalidId = validation.code === 'NAME_REQUIRED' ? 'onboarding-name'
+                : validation.code === 'INVALID_AGE' ? 'onboarding-age'
+                  : validation.code === 'INVALID_GENDER' ? 'onboarding-gender' : 'onboarding-name';
+              const invalid = document.getElementById(invalidId);
               if (invalid) { invalid.classList.add('is-error'); invalid.focus(); }
               return;
             }
-            _onboardingDraft = { ...validation.value, monthlyIncome: String(validation.value.monthlyIncome) };
+            _onboardingDraft = {
+              ...validation.value,
+              age: validation.value.age === null ? '' : String(validation.value.age),
+              monthlyIncome: String(validation.value.monthlyIncome)
+            };
             setOnboardingStep('complete');
           }
           if (id === 'onboarding-finish') {
             _readOnboardingDraftFromDOM();
             _onboardingBusy = true;
             renderOnboarding();
-            const result = completeOnboarding();
+            const result = completeOnboarding({ silent: true });
             _onboardingBusy = false;
             if (!result.ok) {
               const error = document.getElementById('onboarding-finish-error');
@@ -5280,6 +5317,29 @@
               renderOnboarding();
               const errorAfterRender = document.getElementById('onboarding-finish-error');
               if (errorAfterRender) errorAfterRender.textContent = result.message;
+            } else {
+              const cloud = window.YufaSupabaseCloudSessionAdapter;
+              try {
+                const session = cloud && typeof cloud.currentSession === 'function' ? await cloud.currentSession() : null;
+                if (session && session.user && session.user.id) {
+                  if (typeof window.YufaCloudAccount?.syncNow !== 'function') {
+                    throw Object.assign(new Error('Sinkronisasi profil belum tersedia.'), { code: 'CLOUD_SYNC_UNAVAILABLE' });
+                  }
+                  await window.YufaCloudAccount.syncNow();
+                  const remote = await cloud.fetchMyData(session);
+                  const remoteProfile = remote && remote.exists && remote.document && remote.document.state && remote.document.state.profile;
+                  if (!remoteProfile || remoteProfile.name !== result.state.profile.name ||
+                      (remoteProfile.age ?? null) !== (result.state.profile.age ?? null) ||
+                      (remoteProfile.gender || '') !== (result.state.profile.gender || '')) {
+                    throw Object.assign(new Error('Verifikasi profil pada cloud tidak cocok.'), { code: 'CLOUD_PROFILE_VERIFY_FAILED' });
+                  }
+                  showToast('Profil dan pengaturan awal berhasil disimpan serta dikonfirmasi oleh cloud.', 'success');
+                } else {
+                  showToast('Profil tersimpan pada perangkat ini. Sinkronisasi akun aktif setelah Anda login.', 'success');
+                }
+              } catch (_) {
+                showToast('Profil tersimpan pada perangkat. Cloud belum mengonfirmasi penyimpanan; perubahan akan tetap dipertahankan dan dicoba kembali.', 'warning');
+              }
             }
           }
         });
@@ -5311,7 +5371,8 @@
       const next = updateState({
         profile: {
           name: validation.value.name,
-          email: validation.value.email,
+          age: validation.value.age,
+          gender: validation.value.gender,
           monthlyIncome: options.profile && Object.prototype.hasOwnProperty.call(options.profile, 'monthlyIncome') ? validation.value.monthlyIncome : (Number.isFinite(Number(getState().profile?.monthlyIncome)) ? Number(getState().profile.monthlyIncome) : 0)
         },
         ui: { onboardingCompleted: true }
@@ -5340,7 +5401,7 @@
       }
       if (shell) shell.classList.remove('hidden');
       _onboardingStep = 'welcome';
-      _onboardingDraft = { name: '', email: '', monthlyIncome: '' };
+      _onboardingDraft = { name: '', age: '', gender: '', monthlyIncome: '' };
       if (!options.silent) showToast(`Selamat datang, ${validation.value.name}!`, 'success');
       return { ok: true, code: 'OK', message: 'Onboarding berhasil disimpan.', state: getState() };
     }
@@ -5348,7 +5409,8 @@
     function initializeOnboarding() {
       _onboardingDraft = {
         name: getState().profile.name || '',
-        email: getState().profile.email || '',
+        age: getState().profile.age == null ? '' : String(getState().profile.age),
+        gender: getState().profile.gender || '',
         monthlyIncome: getState().profile.monthlyIncome ? String(getState().profile.monthlyIncome) : ''
       };
       if (shouldShowOnboarding()) {
@@ -11600,6 +11662,69 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const state = getState();
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-3">
+          <section class="yufa-settings-section p-4" id="yufa-profile-section">
+            <div class="flex items-start justify-between gap-3">
+              <div><strong class="text-sm text-yufa-primary">Profil</strong><p class="mt-1 text-[11px] leading-5 text-yufa-secondary">Informasi dasar akun yang digunakan untuk personalisasi YUFA Finance.</p></div>
+              <button id="yufa-profile-edit" type="button" class="yufa-dashboard-action shrink-0" disabled>Edit Profil</button>
+            </div>
+            <p id="yufa-profile-status" class="mt-3 text-xs text-yufa-secondary" role="status" aria-live="polite">Memverifikasi akun…</p>
+            <dl id="yufa-profile-readonly" class="mt-4 grid gap-3 text-sm">
+              <div><dt class="text-[11px] text-yufa-secondary">Nama pengguna</dt><dd id="yufa-profile-name-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+              <div><dt class="text-[11px] text-yufa-secondary">Umur</dt><dd id="yufa-profile-age-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+              <div><dt class="text-[11px] text-yufa-secondary">Jenis kelamin</dt><dd id="yufa-profile-gender-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+              <div><dt class="text-[11px] text-yufa-secondary">Email akun · identitas Supabase Auth</dt><dd id="yufa-profile-email-view" class="mt-0.5 break-all font-semibold text-yufa-primary">—</dd></div>
+            </dl>
+            <form id="yufa-profile-edit-form" class="mt-4 space-y-3" hidden novalidate>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-name-input">Nama pengguna <span class="text-yufa-danger">*</span>
+                <input id="yufa-profile-name-input" type="text" class="yufa-field mt-1 w-full px-3.5" autocomplete="name" maxlength="80" required placeholder="Nama Anda" />
+              </label>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-age-input">Umur (opsional)
+                <input id="yufa-profile-age-input" type="number" inputmode="numeric" min="1" max="120" step="1" class="yufa-field mt-1 w-full px-3.5" placeholder="Umur Anda" />
+              </label>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-gender-input">Jenis kelamin (opsional)
+                <select id="yufa-profile-gender-input" class="yufa-field mt-1 w-full px-3.5">
+                  <option value="">Pilih (opsional)</option>
+                  <option value="male">Laki-laki</option>
+                  <option value="female">Perempuan</option>
+                  <option value="prefer_not_to_say">Tidak ingin menyebutkan</option>
+                </select>
+              </label>
+              <p id="yufa-profile-edit-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="yufa-profile-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
+                <button id="yufa-profile-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan</button>
+              </div>
+            </form>
+          </section>
+          <section class="yufa-settings-section p-4" id="yufa-profile-security">
+            <div><strong class="text-sm text-yufa-primary">Keamanan Akun</strong><p class="mt-1 text-[11px] text-yufa-secondary">Perbarui kata sandi melalui verifikasi ulang Supabase Auth.</p></div>
+            <button id="yufa-profile-password-open" type="button" class="yufa-dashboard-action mt-3 w-full" disabled>Ganti Kata Sandi</button>
+            <form id="yufa-profile-password-form" class="mt-3 space-y-3" hidden novalidate>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-current-password">Kata sandi sekarang
+                <span class="relative mt-1 block">
+                  <input id="yufa-profile-current-password" type="password" autocomplete="current-password" class="yufa-field w-full px-3.5 pr-20" required />
+                  <button type="button" data-yufa-password-toggle="yufa-profile-current-password" aria-label="Tampilkan kata sandi sekarang" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                </span>
+              </label>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-new-password">Kata sandi baru
+                <span class="relative mt-1 block">
+                  <input id="yufa-profile-new-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
+                  <button type="button" data-yufa-password-toggle="yufa-profile-new-password" aria-label="Tampilkan kata sandi baru" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                </span>
+              </label>
+              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-confirm-password">Konfirmasi kata sandi baru
+                <span class="relative mt-1 block">
+                  <input id="yufa-profile-confirm-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
+                  <button type="button" data-yufa-password-toggle="yufa-profile-confirm-password" aria-label="Tampilkan konfirmasi kata sandi" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                </span>
+              </label>
+              <p id="yufa-profile-password-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="yufa-profile-password-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
+                <button id="yufa-profile-password-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan Kata Sandi Baru</button>
+              </div>
+            </form>
+          </section>
           <section class="yufa-settings-section p-4" id="yufa-cloud-account-section">
             <details id="yufa-settings-account-details">
               <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Akun & keamanan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola sesi akun YUFA Finance.</small></span><span class="yufa-chevron">⌄</span></summary>
@@ -11890,6 +12015,188 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const signOutButton = document.getElementById('yufa-settings-signout');
       if (signOutButton) signOutButton.hidden = !window.YUFA_AUTH_SIGNED_IN;
       signOutButton?.addEventListener('click', async () => { try { await window.YufaCloudAccount?.signOut?.(); } catch (_) { showToast('Belum berhasil keluar dari akun.','error'); } });
+
+      const profileEditButton = document.getElementById('yufa-profile-edit');
+      const profileForm = document.getElementById('yufa-profile-edit-form');
+      const profilePasswordOpen = document.getElementById('yufa-profile-password-open');
+      const profilePasswordForm = document.getElementById('yufa-profile-password-form');
+      const profileStatus = document.getElementById('yufa-profile-status');
+      const profileEmailView = document.getElementById('yufa-profile-email-view');
+      const profileGenderLabel = value => value === 'male' ? 'Laki-laki'
+        : value === 'female' ? 'Perempuan'
+          : value === 'prefer_not_to_say' ? 'Tidak ingin menyebutkan' : 'Tidak diisi';
+      const paintProfile = (profile, email) => {
+        const safeProfile = profile && typeof profile === 'object' ? profile : {};
+        document.getElementById('yufa-profile-name-view').textContent = safeProfile.name || 'Belum diisi';
+        document.getElementById('yufa-profile-age-view').textContent = safeProfile.age == null ? 'Tidak diisi' : String(safeProfile.age) + ' tahun';
+        document.getElementById('yufa-profile-gender-view').textContent = profileGenderLabel(safeProfile.gender);
+        if (profileEmailView) profileEmailView.textContent = email || 'Tidak tersedia pada sesi akun ini';
+      };
+      const fillProfileForm = () => {
+        const profile = getState().profile || {};
+        document.getElementById('yufa-profile-name-input').value = profile.name || '';
+        document.getElementById('yufa-profile-age-input').value = profile.age == null ? '' : String(profile.age);
+        document.getElementById('yufa-profile-gender-input').value = profile.gender || '';
+      };
+      const loadAuthenticatedProfile = async () => {
+        const adapter = window.YufaSupabaseCloudSessionAdapter;
+        try {
+          if (!adapter || typeof adapter.currentSession !== 'function' || typeof adapter.fetchMyData !== 'function') {
+            throw Object.assign(new Error('Layanan akun belum siap.'), { code: 'AUTH_ADAPTER_UNAVAILABLE' });
+          }
+          const session = await adapter.currentSession();
+          if (!session || !session.user || !session.user.id) {
+            profileStatus.textContent = 'Login diperlukan untuk melihat profil akun.';
+            return;
+          }
+          const remote = await adapter.fetchMyData(session);
+          if (!remote || !remote.exists) {
+            throw Object.assign(new Error('Snapshot akun belum tersedia di cloud.'), { code: 'CLOUD_PROFILE_NOT_FOUND' });
+          }
+          profileEditButton.disabled = false;
+          profilePasswordOpen.disabled = false;
+          paintProfile(getState().profile, session.user.email || '');
+          const verified = !!(session.user.email_confirmed_at || session.user.confirmed_at);
+          profileStatus.textContent = verified
+            ? 'Email diambil dari sesi Supabase Auth yang terverifikasi.'
+            : 'Email diambil dari Supabase Auth. Status verifikasi email belum dikonfirmasi.';
+        } catch (_) {
+          profileEditButton.disabled = true;
+          profilePasswordOpen.disabled = true;
+          profileStatus.textContent = 'Profil belum dapat diverifikasi dari akun cloud. Periksa koneksi dan coba muat ulang.';
+        }
+      };
+      profileEditButton?.addEventListener('click', () => {
+        fillProfileForm();
+        profileForm.hidden = false;
+        profileEditButton.hidden = true;
+        document.getElementById('yufa-profile-edit-error').textContent = '';
+      });
+      document.getElementById('yufa-profile-cancel')?.addEventListener('click', () => {
+        profileForm.hidden = true;
+        profileEditButton.hidden = false;
+        document.getElementById('yufa-profile-edit-error').textContent = '';
+      });
+      profileForm?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const saveButton = document.getElementById('yufa-profile-save');
+        const errorNode = document.getElementById('yufa-profile-edit-error');
+        const name = String(document.getElementById('yufa-profile-name-input').value || '').trim();
+        const ageText = String(document.getElementById('yufa-profile-age-input').value || '').trim();
+        const age = ageText === '' ? null : Number(ageText);
+        const gender = String(document.getElementById('yufa-profile-gender-input').value || '');
+        if (!name) { errorNode.textContent = 'Nama pengguna wajib diisi.'; return; }
+        if (age !== null && (!Number.isInteger(age) || age < 1 || age > 120)) {
+          errorNode.textContent = 'Umur harus berupa bilangan bulat antara 1 dan 120 tahun, atau dikosongkan.';
+          return;
+        }
+        if (!['', 'male', 'female', 'prefer_not_to_say'].includes(gender)) {
+          errorNode.textContent = 'Pilihan jenis kelamin tidak valid.';
+          return;
+        }
+        const adapter = window.YufaSupabaseCloudSessionAdapter;
+        saveButton.disabled = true;
+        errorNode.textContent = '';
+        try {
+          const session = adapter && await adapter.currentSession();
+          if (!session || !session.user || !session.user.id) throw Object.assign(new Error('Sesi akun tidak tersedia.'), { code: 'AUTH_REQUIRED' });
+          const before = await adapter.fetchMyData(session);
+          if (!before || !before.exists) throw Object.assign(new Error('Snapshot akun cloud belum tersedia.'), { code: 'CLOUD_PROFILE_NOT_FOUND' });
+          const updated = updateState({ profile: { name, age, gender } }, {
+            persist: true, immediate: true, reason: 'user-profile-updated'
+          });
+          if (!updated) throw Object.assign(new Error('Perubahan profil tidak dapat disimpan ke perangkat.'), { code: 'LOCAL_PROFILE_SAVE_FAILED' });
+          if (typeof window.YufaCloudAccount?.syncNow !== 'function') {
+            throw Object.assign(new Error('Fungsi sinkronisasi cloud belum tersedia.'), { code: 'CLOUD_SYNC_UNAVAILABLE' });
+          }
+          const syncResult = await window.YufaCloudAccount.syncNow();
+          if (!syncResult || syncResult.ok !== true) throw Object.assign(new Error('Cloud belum mengonfirmasi penyimpanan.'), { code: 'CLOUD_PROFILE_SAVE_UNCONFIRMED' });
+          const remote = await adapter.fetchMyData(session);
+          const remoteProfile = remote && remote.exists && remote.document && remote.document.state && remote.document.state.profile;
+          if (!remoteProfile || remoteProfile.name !== name ||
+              (remoteProfile.age ?? null) !== age ||
+              (remoteProfile.gender || '') !== gender) {
+            throw Object.assign(new Error('Profil cloud belum cocok dengan perubahan terbaru.'), { code: 'CLOUD_PROFILE_VERIFY_FAILED' });
+          }
+          paintProfile(getState().profile, session.user.email || '');
+          profileForm.hidden = true;
+          profileEditButton.hidden = false;
+          profileStatus.textContent = 'Perubahan profil tersimpan dan diverifikasi pada cloud akun ini.';
+          showToast('Profil berhasil diperbarui dan disinkronkan.', 'success');
+        } catch (error) {
+          const code = String(error && error.code || '');
+          errorNode.textContent = code === 'AUTH_REQUIRED'
+            ? 'Sesi akun tidak valid. Masuk kembali sebelum mengubah profil.'
+            : 'Profil masih tersimpan pada perangkat, tetapi cloud belum mengonfirmasi perubahan. Data tidak dihapus; periksa koneksi lalu simpan kembali.';
+          profileStatus.textContent = 'Sinkronisasi profil belum terkonfirmasi.';
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+
+      profilePasswordOpen?.addEventListener('click', () => {
+        profilePasswordForm.hidden = false;
+        profilePasswordOpen.hidden = true;
+        document.getElementById('yufa-profile-password-error').textContent = '';
+      });
+      document.getElementById('yufa-profile-password-cancel')?.addEventListener('click', () => {
+        profilePasswordForm.reset();
+        profilePasswordForm.hidden = true;
+        profilePasswordOpen.hidden = false;
+        profilePasswordForm.querySelectorAll('[data-yufa-password-toggle]').forEach(toggle => {
+          const input = document.getElementById(toggle.dataset.yufaPasswordToggle);
+          if (input) input.type = 'password';
+          toggle.textContent = 'Lihat';
+          toggle.setAttribute('aria-pressed', 'false');
+        });
+      });
+      profilePasswordForm?.querySelectorAll('[data-yufa-password-toggle]').forEach(toggle => {
+        toggle.addEventListener('click', () => {
+          const input = document.getElementById(toggle.dataset.yufaPasswordToggle);
+          if (!input) return;
+          const reveal = input.type === 'password';
+          input.type = reveal ? 'text' : 'password';
+          toggle.textContent = reveal ? 'Sembunyikan' : 'Lihat';
+          toggle.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+          toggle.setAttribute('aria-label', (reveal ? 'Sembunyikan ' : 'Tampilkan ') + input.labels?.[0]?.textContent?.trim().split('\n')[0]);
+        });
+      });
+      profilePasswordForm?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const currentPassword = document.getElementById('yufa-profile-current-password').value;
+        const newPassword = document.getElementById('yufa-profile-new-password').value;
+        const confirmation = document.getElementById('yufa-profile-confirm-password').value;
+        const errorNode = document.getElementById('yufa-profile-password-error');
+        const saveButton = document.getElementById('yufa-profile-password-save');
+        if (!currentPassword) { errorNode.textContent = 'Masukkan kata sandi sekarang.'; return; }
+        if (newPassword.length < 8) { errorNode.textContent = 'Kata sandi baru minimal 8 karakter.'; return; }
+        if (newPassword !== confirmation) { errorNode.textContent = 'Konfirmasi kata sandi baru tidak cocok.'; return; }
+        const adapter = window.YufaSupabaseCloudSessionAdapter;
+        if (!adapter || typeof adapter.changePassword !== 'function') {
+          errorNode.textContent = 'Verifikasi kata sandi belum tersedia. Muat ulang aplikasi.';
+          return;
+        }
+        saveButton.disabled = true;
+        errorNode.textContent = '';
+        try {
+          await adapter.changePassword({ currentPassword, newPassword });
+          profilePasswordForm.reset();
+          profilePasswordForm.hidden = true;
+          profilePasswordOpen.hidden = false;
+          showToast('Kata sandi berhasil diubah setelah verifikasi akun.', 'success');
+        } catch (error) {
+          const code = String(error && error.code || '');
+          errorNode.textContent = code === 'CURRENT_PASSWORD_INVALID'
+            ? 'Kata sandi sekarang tidak benar. Perubahan tidak dilakukan.'
+            : code === 'INVALID_PASSWORD'
+              ? 'Kata sandi baru minimal 8 karakter.'
+              : 'Kata sandi belum berhasil diubah. Periksa sesi dan koneksi, lalu coba lagi.';
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+      loadAuthenticatedProfile();
+
       document.getElementById('yufa-theme-mode')?.addEventListener('change', event => setAppTheme(event.target.value));
       document.getElementById('yufa-theme-palette')?.addEventListener('change', event => setAppTheme(getState().ui.theme, { themePalette: event.target.value }));
       document.getElementById('stage8-theme-toggle')?.addEventListener('click', () => {
