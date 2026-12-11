@@ -33,7 +33,7 @@ create table if not exists public.yufa_membership_orders (
   currency text not null default 'IDR' check (currency = 'IDR'),
   duration_months_snapshot integer,
   status text not null default 'pending_payment' check (status in ('unpaid','pending_payment','active','expired','suspended','cancelled','refunded','lifetime')),
-  provider text check (provider in ('midtrans','xendit','manual')),
+  provider text check (provider in ('midtrans')),
   provider_order_id text,
   checkout_url text,
   expires_at timestamptz,
@@ -49,7 +49,7 @@ create unique index if not exists yufa_membership_orders_provider_order_uidx on 
 create table if not exists public.yufa_membership_payments (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.yufa_membership_orders(id) on delete restrict,
-  provider text not null check (provider in ('midtrans','xendit','manual')),
+  provider text not null check (provider in ('midtrans')),
   provider_transaction_id text,
   provider_event_id text,
   amount_idr bigint not null check (amount_idr > 0),
@@ -75,7 +75,7 @@ create table if not exists public.yufa_membership_entitlements (
 
 create table if not exists public.yufa_membership_webhook_events (
   id uuid primary key default gen_random_uuid(),
-  provider text not null check (provider in ('midtrans','xendit')),
+  provider text not null check (provider in ('midtrans')),
   event_key text not null,
   order_code text,
   received_at timestamptz not null default now(),
