@@ -11916,47 +11916,136 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       ];
     }
     function _stage13PeriodMetrics(state,start,end){
-      // Reports must not include scheduled transactions beyond the current Jakarta date.
+      const source=_engineState(state);
       const asOf=_engineDateString(getTodayDateString())||getTodayDateString();
       const effectiveEnd=end<asOf?end:asOf;
-      const rows=effectiveEnd<start?[]:_engineTransactions(state).filter(tx=>{
+      const rows=effectiveEnd<start?[]:_engineTransactions(source).filter(tx=>{
         const txDate=_engineDateString(tx.date);
         return Boolean(txDate&&txDate>=start&&txDate<=effectiveEnd);
       });
-      const income=rows.filter(tx=>tx.type==='income').reduce((a,t)=>a+Number(t.amount||0),0);
-      const ordinaryExpenses=rows.filter(tx=>tx.type==='expense');
-      const transferFees=rows.filter(tx=>tx.type==='transfer'&&Number(tx.adminFee||0)>0);
-      const expense=ordinaryExpenses.reduce((a,t)=>a+Number(t.amount||0),0)+transferFees.reduce((a,t)=>a+Number(t.adminFee||0),0);
+      const reportingCurrency=_chartsReportingCurrency(source);
+      const nativeBuckets=new Map();
       const categoryTotals=Object.create(null);
-      ordinaryExpenses.forEach(tx=>{const key=String(tx.category||'Tanpa kategori');categoryTotals[key]=(categoryTotals[key]||0)+Number(tx.amount||0);});
-      transferFees.forEach(tx=>{categoryTotals['Biaya Admin Transfer']=(categoryTotals['Biaya Admin Transfer']||0)+Number(tx.adminFee||0);});
+      let income=0,expense=0,incomeCount=0,expenseCount=0,conversionIncompleteCount=0;
+      const addNative=(currency,field,amount)=>{
+        if(!nativeBuckets.has(currency))nativeBuckets.set(currency,{currency,income:0,expense:0});
+        nativeBuckets.get(currency)[field]+=amount;
+      };
+      for(const tx of rows){
+        const currency=_transactionCurrencyCode(tx,source);
+        const amount=_engineAmount(tx.amount,0);
+        if(tx.type==='income'&&amount>0){
+          incomeCount+=1;addNative(currency,'income',amount);
+          const converted=_toReportingAmount(amount,currency,reportingCurrency,tx.reportingConversion);
+          if(converted===null)conversionIncompleteCount+=1;else income+=converted;
+        }else if(tx.type==='expense'&&amount>0){
+          expenseCount+=1;addNative(currency,'expense',amount);
+          const converted=_toReportingAmount(amount,currency,reportingCurrency,tx.reportingConversion);
+          if(converted===null)conversionIncompleteCount+=1;
+          else{
+            expense+=converted;
+            const category=String(tx.category||'Tanpa kategori');
+            categoryTotals[category]=(categoryTotals[category]||0)+converted;
+          }
+        }else if(tx.type==='transfer'){
+          const fee=Math.max(0,_engineAmount(tx.adminFee,0));
+          if(fee>0){
+            expenseCount+=1;addNative(currency,'expense',fee);
+            const converted=_toReportingAmount(fee,currency,reportingCurrency,tx.feeReportingConversion);
+            if(converted===null)conversionIncompleteCount+=1;
+            else{
+              expense+=converted;
+              categoryTotals['Biaya Admin Transfer']=(categoryTotals['Biaya Admin Transfer']||0)+converted;
+            }
+          }
+        }
+      }
+      const conversionComplete=conversionIncompleteCount===0;
+      if(!conversionComplete){income=null;expense=null;for(const key of Object.keys(categoryTotals))delete categoryTotals[key];}
+      const net=conversionComplete?income-expense:null;
+      const savingsRate=conversionComplete&&income>0?net/income:null;
       const categories=Object.entries(categoryTotals).sort((a,b)=>b[1]-a[1]).map(([category,amount])=>({category,amount}));
-      return {income,expense,net:income-expense,savingsRate:income>0?(income-expense)/income:null,transactionCount:rows.length,expenseCount:ordinaryExpenses.length+transferFees.length,incomeCount:rows.filter(t=>t.type==='income').length,topCategories:categories.slice(0,5),categoryTotals,transactions:rows};
+      return {
+        income,expense,net,savingsRate,currency:reportingCurrency,
+        conversionComplete,conversionIncompleteCount,currencyBreakdown:Array.from(nativeBuckets.values()),
+        transactionCount:rows.length,incomeCount,expenseCount,topCategories:categories.slice(0,5),categoryTotals,transactions:rows
+      };
     }
+
     function _stage13GenerateReport(state,period,createdAt=new Date()){
-      const current=_stage13PeriodMetrics(state,period.start,period.end);const previous=_stage13PeriodMetrics(state,period.prevStart,period.prevEnd);
-      const expenseChange=previous.expense>0?(current.expense-previous.expense)/previous.expense:null;
-      let assessment=current.net>=0?'Periode ini menghasilkan surplus.': 'Pengeluaran periode ini lebih besar daripada pemasukan.';
-      if(current.income===0&&current.expense===0)assessment='Belum ada transaksi pemasukan atau pengeluaran yang tercatat pada periode ini.';
+      const current=_stage13PeriodMetrics(state,period.start,period.end);
+      const previous=_stage13PeriodMetrics(state,period.prevStart,period.prevEnd);
+      const comparable=current.conversionComplete&&previous.conversionComplete&&previous.expense>0;
+      const expenseChange=comparable?(current.expense-previous.expense)/previous.expense:null;
+      let assessment=current.conversionComplete
+        ?(current.net>=0?'Periode ini menghasilkan surplus.':'Pengeluaran periode ini lebih besar daripada pemasukan.')
+        :'Konsolidasi laporan ditahan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.';
+      if(current.conversionComplete&&current.income===0&&current.expense===0)assessment='Belum ada transaksi pemasukan atau pengeluaran yang tercatat pada periode ini.';
       const suggestions=[];
-      if(current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
-      if(current.topCategories.length)suggestions.push(`Perhatikan kategori pengeluaran terbesar: ${current.topCategories[0].category}.`);
-      if(current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
+      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
+      if(current.conversionComplete&&current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
+      if(current.conversionComplete&&current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
       if(current.transactionCount===0)suggestions.push('Mulai catat transaksi secara konsisten agar evaluasi periode berikutnya lebih akurat.');
-      if(expenseChange!==null)suggestions.push(`Pengeluaran ${expenseChange>0?'naik':expenseChange<0?'turun':'stabil'} ${Math.abs(expenseChange*100).toFixed(1)}% dibanding periode sebelumnya.`);
-      return {id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),metrics:{income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories},comparison:{income:previous.income,expense:previous.expense,net:previous.net,expenseChange},assessment,suggestions,transactionSnapshot:current.transactions.map(t=>({id:t.id,date:t.date,type:t.type,amount:Number(t.amount||0),category:t.category||'',walletId:t.walletId,toWalletId:t.toWalletId||'',walletName:(state.wallets||[]).find(w=>String(w.id)===String(t.walletId))?.name||'Dompet tidak diketahui',toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(t.toWalletId))?.name||'',adminFee:Number(t.adminFee||0),description:t.description||t.note||'',status:t.status||''}))};
+      if(!current.conversionComplete)suggestions.push('Lengkapi snapshot kurs historis melalui pencatatan transaksi yang valid; nominal asli tetap dipertahankan.');
+      if(expenseChange!==null)suggestions.push('Pengeluaran '+(expenseChange>0?'naik':expenseChange<0?'turun':'stabil')+' '+Math.abs(expenseChange*100).toFixed(1)+'% dibanding periode sebelumnya.');
+      return {
+        id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),
+        metrics:{
+          income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,
+          currency:current.currency,conversionComplete:current.conversionComplete,
+          conversionIncompleteCount:current.conversionIncompleteCount,currencyBreakdown:current.currencyBreakdown,
+          transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories
+        },
+        comparison:{
+          income:previous.income,expense:previous.expense,net:previous.net,
+          currency:previous.currency,conversionComplete:previous.conversionComplete,
+          conversionIncompleteCount:previous.conversionIncompleteCount,expenseChange
+        },
+        assessment,suggestions,
+        transactionSnapshot:current.transactions.map(tx=>({
+          id:tx.id,date:tx.date,type:tx.type,amount:Number(tx.amount||0),
+          currencyCode:_transactionCurrencyCode(tx,state),adminFee:Number(tx.adminFee||0),feeCurrencyCode:_transactionCurrencyCode(tx,state),
+          reportingConversion:tx.reportingConversion||null,feeReportingConversion:tx.feeReportingConversion||null,
+          category:tx.category||'',walletId:tx.walletId,toWalletId:tx.toWalletId||'',
+          walletName:(state.wallets||[]).find(w=>String(w.id)===String(tx.walletId))?.name||'Dompet tidak diketahui',
+          toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(tx.toWalletId))?.name||'',
+          description:tx.description||tx.note||'',status:tx.status||''
+        }))
+      };
     }
+
     function _stage13GenerateRangeReport(state,start,end,createdAt=new Date()){
       const current=_stage13PeriodMetrics(state,start,end);
-      const assessment=current.net>=0?'Rentang ini menghasilkan surplus.':'Pengeluaran pada rentang ini lebih besar daripada pemasukan.';
+      const assessment=current.conversionComplete
+        ?(current.net>=0?'Rentang ini menghasilkan surplus.':'Pengeluaran pada rentang ini lebih besar daripada pemasukan.')
+        :'Konsolidasi laporan ditahan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.';
       const suggestions=[];
-      if(current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
-      if(current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
-      if(current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
+      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
+      if(current.conversionComplete&&current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
+      if(current.conversionComplete&&current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
       if(current.transactionCount===0)suggestions.push('Tidak ada transaksi valid pada rentang tanggal yang dipilih.');
-      return {id:'custom:'+start+':'+end,type:'custom',label:'Rentang Manual',start,end,createdAt:createdAt.toISOString(),metrics:{income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories},comparison:null,assessment,suggestions,transactionSnapshot:current.transactions.map(t=>({id:t.id,date:t.date,type:t.type,amount:Number(t.amount||0),adminFee:Number(t.adminFee||0),category:t.category||'',walletId:t.walletId,toWalletId:t.toWalletId||'',walletName:(state.wallets||[]).find(w=>String(w.id)===String(t.walletId))?.name||'Dompet tidak diketahui',toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(t.toWalletId))?.name||'',description:t.description||t.note||'',status:t.status||''}))};
+      if(!current.conversionComplete)suggestions.push('Lengkapi snapshot kurs historis yang valid. Nominal asli transaksi tidak diubah.');
+      return {
+        id:'custom:'+start+':'+end,type:'custom',label:'Rentang Manual',start,end,createdAt:createdAt.toISOString(),
+        metrics:{
+          income:current.income,expense:current.expense,net:current.net,savingsRate:current.savingsRate,
+          currency:current.currency,conversionComplete:current.conversionComplete,
+          conversionIncompleteCount:current.conversionIncompleteCount,currencyBreakdown:current.currencyBreakdown,
+          transactionCount:current.transactionCount,incomeCount:current.incomeCount,expenseCount:current.expenseCount,topCategories:current.topCategories
+        },
+        comparison:null,assessment,suggestions,
+        transactionSnapshot:current.transactions.map(tx=>({
+          id:tx.id,date:tx.date,type:tx.type,amount:Number(tx.amount||0),currencyCode:_transactionCurrencyCode(tx,state),
+          category:tx.category||'',walletId:tx.walletId,toWalletId:tx.toWalletId||'',
+          walletName:(state.wallets||[]).find(w=>String(w.id)===String(tx.walletId))?.name||'Dompet tidak diketahui',
+          toWalletName:(state.wallets||[]).find(w=>String(w.id)===String(tx.toWalletId))?.name||'',
+          adminFee:Number(tx.adminFee||0),feeCurrencyCode:_transactionCurrencyCode(tx,state),
+          reportingConversion:tx.reportingConversion||null,feeReportingConversion:tx.feeReportingConversion||null,
+          description:tx.description||tx.note||'',status:tx.status||''
+        }))
+      };
     }
-    let _stage13CustomRangeReport = null;
+
     function _stage13GenerateMissingReports(now=new Date(),state=getState()){
       const existingReports=_stage13ReadReports();
       const reports=existingReports.slice();
