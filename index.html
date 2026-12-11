@@ -6929,7 +6929,7 @@
         <section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Total aset</p><p class="mt-1 text-2xl font-extrabold text-yufa-primary">${holdings.length}</p></div><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Nilai saat ini</p><p class="mt-1 text-base font-extrabold text-yufa-primary">${totalManualValueMarkup}</p><p class="mt-1 text-[10px] text-yufa-secondary">${priced.length} dari ${holdings.length} aset memiliki harga manual</p></div></section>
         ${renderGroup('Emas', gold, 'gold')}${renderGroup('Perak', silver, 'silver')}
         <p class="text-[10px] text-yufa-secondary">Harga sekarang tidak diperbarui otomatis. Perubahan nilai dihitung dari harga yang kamu masukkan sendiri dan dibandingkan dengan harga beli per gram, setelah penyesuaian kadar.</p></div>`);
-      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('settings'));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-investment-trade]').forEach(button => button.addEventListener('click', () =>
         openInvestmentTransactionEditor(button.getAttribute('data-investment-trade'), button.getAttribute('data-action'))
@@ -12309,7 +12309,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             <button type="button" class="yufa-menu-tile" data-yufa-menu="investments"><span class="text-2xl">🪙</span><strong class="text-sm text-yufa-primary">Investasi</strong><span class="text-[10px] text-yufa-secondary">Emas & perak</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="debts"><span class="text-2xl">🤝</span><strong class="text-sm text-yufa-primary">Utang Piutang</strong><span class="text-[10px] text-yufa-secondary">Catatan & pembayaran</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="calendar"><span class="text-2xl">📅</span><strong class="text-sm text-yufa-primary">Kalender</strong><span class="text-[10px] text-yufa-secondary">Agenda & hari besar</span></button>
-            <button type="button" class="yufa-menu-tile" data-yufa-menu="currency-rates"><span class="text-2xl">💱</span><strong class="text-sm text-yufa-primary">Kurs Mata Uang</strong><span class="text-[10px] text-yufa-secondary">Konversi & bandingkan kurs</span></button>
+
           </div>
         </div>`;
       main.querySelectorAll('[data-yufa-menu]').forEach(tile => tile.addEventListener('click', () => {
@@ -12323,7 +12323,6 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         else if (target === 'investments') navigateToPage('investments');
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
-        else if (target === 'currency-rates') navigateToPage('currency-rates');
       }));
     }
 
@@ -14228,7 +14227,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       ).join('');
       main.innerHTML =
         '<div class="space-y-4 animate-yufa-in pb-4">' +
-          '<button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary">Kembali ke Menu</button>' +
+          '<button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary">Kembali ke Pengaturan</button>' +
           '<section><p class="text-xs text-yufa-secondary">Informasi pasar mata uang</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kurs Mata Uang</h2>' +
           '<p class="mt-1 text-xs text-yufa-secondary">Konversi dan bandingkan kurs indikatif menggunakan sumber data yang tersedia.</p></section>' +
           '<section class="yufa-settings-section space-y-3 p-4">' +
@@ -14392,6 +14391,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       updateState({ ui: { activePage: target } }, { reason: 'navigation' });
       scrollAllAppContainersToTop();
     }
+
+    window.YufaNavigateToPage = navigateToPage;
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
       updateStage8Nav(page);
