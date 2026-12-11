@@ -6259,6 +6259,20 @@
       const isEdit = Boolean(wallet);
       const selectedType = wallet?.type || preset.type || 'cash';
       const selectedMetal = wallet?.investmentMetal || preset.investmentMetal || 'gold';
+      const selectedCurrency = getWalletCurrency(wallet || preset);
+      const walletCurrencyLocked = Boolean(wallet && (
+        Number(wallet.balance || wallet.initialBalance || 0) !== 0 ||
+        (Array.isArray(getState().transactions) && getState().transactions.some(tx =>
+          [tx.walletId,tx.toWalletId,tx.investmentWalletId].some(id => id !== undefined && id !== null && String(id) === String(wallet.id))
+        ))
+      ));
+      const currencyCatalog = window.YufaCurrency?.getCurrencyCatalog
+        ? window.YufaCurrency.getCurrencyCatalog(window.YufaInternationalization?.getLocale?.() || 'id-ID')
+        : [{code:'IDR',name:'Indonesian Rupiah'}];
+      const currencyOptions = currencyCatalog.map(item =>
+        '<option value="' + escapeHTML(item.code) + '" ' + (item.code === selectedCurrency ? 'selected' : '') + '>' +
+        escapeHTML(item.name) + ' (' + escapeHTML(item.code) + ')</option>'
+      ).join('');
       const typeOptions = Object.values(WALLET_TYPES).map(type =>
         `<option value="${escapeHTML(type.key)}" ${selectedType === type.key ? 'selected' : ''}>${escapeHTML(type.label)}</option>`
       ).join('');
@@ -6291,6 +6305,7 @@
         contentHtml: `<form id="wallet-editor-form" class="p-5 space-y-4">
           <div><label for="wallet-editor-name" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Nama dompet</label><input id="wallet-editor-name" name="name" required maxlength="40" minlength="2" class="yufa-field px-3" placeholder="Contoh: BSI, Tunai, DANA" value="${escapeHTML(wallet?.name || '')}"></div>
           <div><label for="wallet-editor-type" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Jenis dompet</label><select id="wallet-editor-type" name="type" class="yufa-field px-3">${typeOptions}</select></div>
+          <div><label for="wallet-editor-currency" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Mata uang dompet</label><select id="wallet-editor-currency" name="currency" class="yufa-field px-3" ${walletCurrencyLocked ? 'disabled' : ''}>${currencyOptions}</select><p id="wallet-editor-currency-note" class="mt-1 text-[10px] text-yufa-secondary">${walletCurrencyLocked ? 'Mata uang dikunci karena dompet sudah memiliki saldo atau histori.' : 'Mata uang ini menjadi acuan saldo awal dan transaksi baru.'}</p></div>
           ${investmentFields}
           <div id="wallet-editor-balance-wrap"><label for="wallet-editor-balance" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Saldo awal</label><input id="wallet-editor-balance" name="balance" inputmode="decimal" required class="yufa-field px-3 font-numeric" placeholder="Contoh: 1500000" value="${wallet ? escapeHTML(String(wallet.balance ?? 0)) : '0'}"><p class="mt-1 text-[11px] text-yufa-secondary">Gunakan angka atau format nominal Indonesia.</p></div>
           <fieldset><legend class="block text-xs font-semibold text-yufa-secondary mb-2">Warna identitas</legend><div class="grid grid-cols-2 gap-2">${colorOptions}</div><p class="mt-2 text-[10px] text-yufa-secondary">Pilih warna berdasarkan nama dan contoh bulatan warnanya.</p></fieldset>
@@ -6310,10 +6325,13 @@
       }));
       const typeInput = document.getElementById('wallet-editor-type');
       const metalInput = document.getElementById('wallet-investment-metal');
+      const currencyInput = document.getElementById('wallet-editor-currency');
       const syncInvestmentFields = () => {
         const active = typeInput?.value === 'investment';
         document.getElementById('wallet-investment-fields')?.classList.toggle('hidden', !active);
         document.getElementById('wallet-editor-balance-wrap')?.classList.toggle('hidden', active && Boolean(metalInput?.value));
+        if (currencyInput && active) currencyInput.value = 'IDR';
+        if (currencyInput) currencyInput.disabled = walletCurrencyLocked || active;
       };
       typeInput?.addEventListener('change', syncInvestmentFields);
       metalInput?.addEventListener('change', syncInvestmentFields);
@@ -6324,6 +6342,7 @@
         const metal = document.getElementById('wallet-investment-metal')?.value || '';
         const payload = {
           name: document.getElementById('wallet-editor-name')?.value || '', type,
+          currency: document.getElementById('wallet-editor-currency')?.value || selectedCurrency,
           balance: document.getElementById('wallet-editor-balance')?.value || '0',
           color: document.querySelector('#wallet-editor-form input[name="color"]:checked')?.value || WALLET_TYPES[type || 'cash'].defaultColor,
           investmentMetal: type === 'investment' ? metal : '',
