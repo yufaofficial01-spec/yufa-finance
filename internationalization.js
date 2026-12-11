@@ -164,7 +164,10 @@
     'Sumber kurs tidak tersedia dan cache tidak dapat digunakan.': ['The rate source is unavailable and no usable cache exists.','مصدر أسعار الصرف غير متاح ولا توجد بيانات مخزنة صالحة.'],
     'Data diperbarui dari sumber. Nilai bersifat indikatif, bukan real-time.': ['Data refreshed from the provider. Rates are indicative, not real-time.','تم تحديث البيانات من المصدر. الأسعار إرشادية وليست فورية.'],
     'Menampilkan cache kedaluwarsa. Jangan gunakan sebagai kurs terkini.': ['Showing expired cache. Do not use as current rates.','يتم عرض بيانات مخزنة منتهية الصلاحية. لا تستخدمها كأسعار حالية.'],
-    'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.': ['Showing cached data. The update time is shown below.','يتم عرض بيانات مخزنة مؤقتاً. يظهر وقت التحديث أدناه.']
+    'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.': ['Showing cached data. The update time is shown below.','يتم عرض بيانات مخزنة مؤقتاً. يظهر وقت التحديث أدناه.'],
+    'Buka halaman Kurs Mata Uang': ['Open Currency Exchange page','افتح صفحة صرف العملات'],
+    'Kembali ke Pengaturan': ['Back to Settings','العودة إلى الإعدادات'],
+    'Konversi & bandingkan kurs': ['Convert and compare exchange rates','حوّل وقارن أسعار الصرف']
   });
   const staticTextOriginals = new WeakMap();
   const staticAttributeOriginals = new WeakMap();
@@ -690,6 +693,7 @@
                 '<p id="yufa-intl-fx-status" class="mt-2 text-[10px] text-yufa-secondary" role="status" aria-live="polite">' + message('noResult') + '</p>' +
               '</div>' +
             '</section>' +
+            '<button id="yufa-intl-open-currency-rates" type="button" class="yufa-dashboard-action min-h-[44px] w-full">' + message('openCurrencyRates') + '</button>' +
           '</div>' +
         '</details>';
       main.appendChild(section);
@@ -705,6 +709,11 @@
       const zoneSelect = section.querySelector('#yufa-intl-timezone');
       const saveButton = section.querySelector('#yufa-intl-settings-save');
       const status = section.querySelector('#yufa-intl-settings-status');
+      const currencyRatesButton = section.querySelector('#yufa-intl-open-currency-rates');
+      currencyRatesButton?.addEventListener('click', function () {
+        if (typeof root.YufaNavigateToPage === 'function') root.YufaNavigateToPage('currency-rates');
+        else if (status) status.textContent = translate('navigationUnavailable');
+      });
       let exchangeControls = null;
 
       languageSelect.value = current.language;
