@@ -462,7 +462,8 @@
             '<button id="yufa-intl-settings-save" type="button" class="yufa-btn-primary min-h-[44px] w-full rounded-xl font-bold">' + message('save') + '</button>' +
             '<section class="rounded-xl border border-yufa-border p-3 space-y-3">' +
               '<div><h3 class="text-sm font-bold text-yufa-primary">' + message('converter') + '</h3>' +
-              '<p class="mt-1 text-[10px] leading-5 text-yufa-secondary">' + message('converterDescription') + '</p></div>' +
+              '<p class="mt-1 text-[10px] leading-5 text-yufa-secondary">' + message('converterDescription') + '</p>' +
+              '<p class="mt-1 text-[10px] text-yufa-secondary">' + message('source') + ': <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener noreferrer" class="underline">Rates By Exchange Rate API</a></p></div>' +
               '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
                 '<label class="block text-xs text-yufa-secondary">' + message('amount') +
                   '<input id="yufa-intl-fx-amount" inputmode="decimal" class="yufa-field mt-1 w-full px-3" value="1"></label>' +
