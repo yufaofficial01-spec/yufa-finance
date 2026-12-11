@@ -12320,38 +12320,199 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
 
 
     let _debtEditId = null;
-    function _debtId() { try { if (crypto?.randomUUID) return crypto.randomUUID(); } catch (_) {} return 'debt-' + Date.now() + '-' + Math.random().toString(36).slice(2); }
-    function _debtPaid(r) { return (Array.isArray(r.payments) ? r.payments : []).reduce((s,p)=>s+(Number(p.amount)>0?Number(p.amount):0),0); }
-    function _debtRemaining(r) { return Math.max(0,Number(r.amount||0)-_debtPaid(r)); }
-    function _debtState(r) { if (_debtRemaining(r)===0) return 'Lunas'; if (r.dueDate && r.dueDate<getTodayDateString()) return 'Terlambat'; return _debtPaid(r)>0?'Sebagian':'Belum dibayar'; }
+    function _debtId() {
+      try { if (crypto?.randomUUID) return crypto.randomUUID(); } catch (_) {}
+      return 'debt-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    }
+    function _debtPaid(record) {
+      return (Array.isArray(record?.payments) ? record.payments : [])
+        .reduce((sum, payment) => sum + (Number(payment?.amount) > 0 ? Number(payment.amount) : 0), 0);
+    }
+    function _debtRemaining(record) {
+      return Math.max(0, Number(record?.amount || 0) - _debtPaid(record));
+    }
+    function _debtState(record) {
+      if (_debtRemaining(record) === 0) return 'Lunas';
+      if (record?.dueDate && record.dueDate < getTodayDateString()) return 'Terlambat';
+      return _debtPaid(record) > 0 ? 'Sebagian' : 'Belum dibayar';
+    }
+    function _debtCurrencyCode(record) {
+      return _recordCurrencyCode(record, 'IDR');
+    }
+    function _debtCurrencyOptions(selectedCode, locale, disabled) {
+      const catalog = window.YufaCurrency?.getCurrencyCatalog?.(locale) || [{ code:'IDR', name:'Indonesian Rupiah' }];
+      return catalog.map(item =>
+        '<option value="' + escapeHTML(item.code) + '"' +
+        (item.code === selectedCode ? ' selected' : '') +
+        (disabled ? ' disabled' : '') + '>' +
+        escapeHTML(item.code + ' — ' + item.name) + '</option>'
+      ).join('');
+    }
+
     function renderDebtPage() {
-      const main=document.getElementById('app-main'); if(!main)return;
-      const records=Array.isArray(getState().debts)?getState().debts:[];
-      const editing=records.find(r=>String(r.id)===String(_debtEditId));
-      const receivable=records.filter(r=>r.kind==='receivable').reduce((s,r)=>s+_debtRemaining(r),0);
-      const payable=records.filter(r=>r.kind==='payable').reduce((s,r)=>s+_debtRemaining(r),0);
-      const cards=records.map(r=>{
-        const remaining=_debtRemaining(r), payments=Array.isArray(r.payments)?r.payments:[];
-        const history=payments.map(p=>'<p class="flex justify-between border-t border-yufa-border py-1 text-[11px]"><span>'+escapeHTML(p.date)+' '+escapeHTML(p.note||'')+'</span><b>'+formatRupiah(p.amount)+'</b></p>').join('');
-        return '<article class="yufa-dashboard-card p-3"><div class="flex justify-between gap-2"><div><b class="text-sm">'+escapeHTML(r.counterparty)+'</b><p class="text-[10px] text-yufa-secondary">'+(r.kind==='receivable'?'Piutang':'Utang')+' · '+escapeHTML(r.description||'')+'</p></div><span class="text-[10px]">'+_debtState(r)+'</span></div><div class="mt-2 grid grid-cols-2 gap-2"><p class="text-xs">Nominal awal<br><b>'+formatRupiah(r.amount)+'</b></p><p class="text-xs">Sisa<br><b>'+formatRupiah(remaining)+'</b></p></div><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo: '+escapeHTML(r.dueDate||'—')+' · Terbayar: '+formatRupiah(_debtPaid(r))+'</p>'+(r.notes?'<p class="mt-2 text-xs">'+escapeHTML(r.notes)+'</p>':'')+(history?'<details class="mt-2"><summary class="text-xs">Riwayat pembayaran ('+payments.length+')</summary>'+history+'</details>':'')+'<div class="mt-3 flex flex-wrap gap-2">'+(remaining>0?'<form data-debt-pay="'+escapeHTML(r.id)+'" class="flex flex-wrap gap-2"><input name="amount" type="number" min="1" max="'+remaining+'" step="1" required placeholder="Nominal bayar" class="yufa-field w-32 px-2"><input name="date" type="date" required value="'+getTodayDateString()+'" class="yufa-field px-2"><button class="yufa-btn-primary rounded-lg px-3 text-xs">Catat bayar</button><span role="alert" class="text-xs text-yufa-danger"></span></form>':'')+'<button data-debt-edit="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs">Edit</button><button data-debt-delete="'+escapeHTML(r.id)+'" class="rounded-lg border px-3 text-xs text-yufa-danger">Hapus</button></div></article>';
+      const main = document.getElementById('app-main');
+      if (!main) return;
+      const state = getState();
+      const records = Array.isArray(state.debts) ? state.debts : [];
+      const editing = records.find(record => String(record.id) === String(_debtEditId));
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const currencyCode = editing ? _debtCurrencyCode(editing) : _accountBaseCurrency(state);
+      const receivableGroups = _groupAmountsByCurrency(
+        records.filter(record => record.kind === 'receivable')
+          .map(record => ({ currencyCode:_debtCurrencyCode(record), amount:_debtRemaining(record) })),
+        'amount'
+      );
+      const payableGroups = _groupAmountsByCurrency(
+        records.filter(record => record.kind === 'payable')
+          .map(record => ({ currencyCode:_debtCurrencyCode(record), amount:_debtRemaining(record) })),
+        'amount'
+      );
+
+      const cards = records.map(record => {
+        const recordCurrency = _debtCurrencyCode(record);
+        const remaining = _debtRemaining(record);
+        const payments = Array.isArray(record.payments) ? record.payments : [];
+        const history = payments.map(payment =>
+          '<p class="flex justify-between border-t border-yufa-border py-1 text-[11px]">' +
+          '<span>' + escapeHTML(payment.date || '') + ' ' + escapeHTML(payment.note || '') + '</span>' +
+          '<b>' + escapeHTML(formatMoneyLocalized(payment.amount, recordCurrency)) + '</b></p>'
+        ).join('');
+        const payForm = remaining > 0
+          ? '<form data-debt-pay="' + escapeHTML(record.id) + '" class="flex flex-wrap gap-2">' +
+            '<input name="amount" type="text" inputmode="decimal" maxlength="32" required placeholder="Bayar (' + escapeHTML(recordCurrency) + ')" class="yufa-field w-36 px-2">' +
+            '<input name="date" type="date" required value="' + getTodayDateString() + '" class="yufa-field px-2">' +
+            '<button class="yufa-btn-primary rounded-lg px-3 text-xs">Catat bayar</button>' +
+            '<span role="alert" class="text-xs text-yufa-danger"></span></form>'
+          : '';
+        return '<article class="yufa-dashboard-card p-3">' +
+          '<div class="flex justify-between gap-2"><div><b class="text-sm">' + escapeHTML(record.counterparty || '') + '</b>' +
+          '<p class="text-[10px] text-yufa-secondary">' + (record.kind === 'receivable' ? 'Piutang' : 'Utang') +
+          ' · ' + escapeHTML(record.description || '') + ' · ' + escapeHTML(recordCurrency) + '</p></div>' +
+          '<span class="text-[10px]">' + _debtState(record) + '</span></div>' +
+          '<div class="mt-2 grid grid-cols-2 gap-2">' +
+          '<p class="text-xs">Nominal awal<br><b>' + escapeHTML(formatMoneyLocalized(record.amount, recordCurrency)) + '</b></p>' +
+          '<p class="text-xs">Sisa<br><b>' + escapeHTML(formatMoneyLocalized(remaining, recordCurrency)) + '</b></p></div>' +
+          '<p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo: ' + escapeHTML(record.dueDate || '—') +
+          ' · Terbayar: ' + escapeHTML(formatMoneyLocalized(_debtPaid(record), recordCurrency)) + '</p>' +
+          (record.notes ? '<p class="mt-2 text-xs">' + escapeHTML(record.notes) + '</p>' : '') +
+          (history ? '<details class="mt-2"><summary class="text-xs">Riwayat pembayaran (' + payments.length + ')</summary>' + history + '</details>' : '') +
+          '<div class="mt-3 flex flex-wrap gap-2">' + payForm +
+          '<button data-debt-edit="' + escapeHTML(record.id) + '" class="rounded-lg border px-3 text-xs">Edit</button>' +
+          '<button data-debt-delete="' + escapeHTML(record.id) + '" class="rounded-lg border px-3 text-xs text-yufa-danger">Hapus</button>' +
+          '</div></article>';
       }).join('');
-      setSanitizedHTML(main, '<div class="space-y-4 pb-4"><button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu</button><section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2><p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section><section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><b>'+formatRupiah(receivable)+'</b></div><div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><b>'+formatRupiah(payable)+'</b></div></section><form id="debt-form" class="yufa-dashboard-card space-y-2 p-3"><h3 class="font-bold">'+(editing?'Edit catatan':'Tambah catatan')+'</h3><label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3"><option value="receivable">Piutang — orang lain berutang kepada saya</option><option value="payable">Utang — saya berutang kepada orang lain</option></select></label><label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.counterparty||'')+'"></label><label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.description||'')+'"></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Nominal awal (Rp)<input id="debt-amount" type="number" min="1" step="1" required class="yufa-field mt-1 px-3" value="'+(editing?Number(editing.amount):'')+'"></label><label class="text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="'+escapeHTML(editing?.dueDate||'')+'"></label></div><label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">'+escapeHTML(editing?.notes||'')+'</textarea></label><div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button><button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div><p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form><section class="space-y-3">'+(cards||'<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>')+'</section><p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>');
-      if(editing) main.querySelector('#debt-kind').value=editing.kind;
-      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click',()=>navigateToPage('menu'));
-      main.querySelector('#debt-cancel')?.addEventListener('click',()=>{_debtEditId=null;renderDebtPage();});
-      main.querySelector('#debt-form')?.addEventListener('submit',e=>{
-        e.preventDefault(); const person=main.querySelector('#debt-person').value.trim(), amount=Number(main.querySelector('#debt-amount').value), dueDate=main.querySelector('#debt-date').value;
-        const paid=editing?_debtPaid(editing):0, validDate=!dueDate||(/^\d{4}-\d{2}-\d{2}$/.test(dueDate)&&Number.isFinite(Date.parse(dueDate+'T00:00:00')));
-        const error=!person?'Nama pihak wajib diisi.':(!Number.isSafeInteger(amount)||amount<=0?'Nominal harus positif.':(amount<paid?'Nominal tidak boleh lebih kecil dari pembayaran yang sudah tercatat.':(!validDate?'Tanggal tidak valid.':'')));
-        if(error){main.querySelector('#debt-error').textContent=error;return;}
-        const now=new Date().toISOString(), item={id:editing?editing.id:_debtId(),kind:main.querySelector('#debt-kind').value,counterparty:person,description:main.querySelector('#debt-desc').value.trim(),amount,dueDate:dueDate||null,notes:main.querySelector('#debt-notes').value.trim(),payments:editing?(editing.payments||[]):[],createdAt:editing?.createdAt||now,updatedAt:now};
-        const next=editing?records.map(r=>r.id===editing.id?item:r):[...records,item];
-        if(!updateState({debts:next},{reason:'debt-record-save'})){main.querySelector('#debt-error').textContent='Gagal menyimpan. Pastikan cloud terhubung.';return;}
-        _debtEditId=null;renderDebtPage();showToast('Catatan tersimpan.','success');
+
+      const currencyOptions = _debtCurrencyOptions(currencyCode, locale, Boolean(editing));
+      setSanitizedHTML(main,
+        '<div class="space-y-4 pb-4">' +
+        '<button data-yufa-menu-back="true" class="rounded-xl border px-3 py-2 text-xs">Kembali ke Menu</button>' +
+        '<section><h2 class="text-2xl font-extrabold">Catatan Utang Piutang</h2>' +
+        '<p class="text-xs text-yufa-secondary">Kelola utang, piutang, jatuh tempo, dan riwayat pembayaran.</p></section>' +
+        '<section class="grid grid-cols-2 gap-3">' +
+        '<div class="yufa-dashboard-card p-3"><p class="text-xs">Piutang tersisa</p><div class="mt-1 text-sm font-bold">' + _renderCurrencyAmountGroups(receivableGroups) + '</div></div>' +
+        '<div class="yufa-dashboard-card p-3"><p class="text-xs">Utang tersisa</p><div class="mt-1 text-sm font-bold">' + _renderCurrencyAmountGroups(payableGroups) + '</div></div>' +
+        '</section>' +
+        '<form id="debt-form" class="yufa-dashboard-card space-y-2 p-3">' +
+        '<h3 class="font-bold">' + (editing ? 'Edit catatan' : 'Tambah catatan') + '</h3>' +
+        '<label class="block text-xs">Jenis<select id="debt-kind" class="yufa-field mt-1 px-3">' +
+        '<option value="receivable">Piutang — orang lain berutang kepada saya</option>' +
+        '<option value="payable">Utang — saya berutang kepada orang lain</option></select></label>' +
+        '<label class="block text-xs">Nama pihak<input id="debt-person" required maxlength="100" class="yufa-field mt-1 px-3" value="' + escapeHTML(editing?.counterparty || '') + '"></label>' +
+        '<label class="block text-xs">Keterangan<input id="debt-desc" maxlength="160" class="yufa-field mt-1 px-3" value="' + escapeHTML(editing?.description || '') + '"></label>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<label class="text-xs">Mata uang<select id="debt-currency" class="yufa-field mt-1 px-3" ' + (editing ? 'disabled' : '') + '>' + currencyOptions + '</select>' +
+        (editing ? '<small class="block text-[10px] text-yufa-secondary">Mata uang catatan lama tidak dapat diubah.</small>' : '') + '</label>' +
+        '<label class="text-xs">Nominal awal<input id="debt-amount" type="text" inputmode="decimal" maxlength="32" required class="yufa-field mt-1 px-3" value="' + (editing ? escapeHTML(String(editing.amount)) : '') + '"></label>' +
+        '</div>' +
+        '<label class="block text-xs">Jatuh tempo<input id="debt-date" type="date" class="yufa-field mt-1 px-3" value="' + escapeHTML(editing?.dueDate || '') + '"></label>' +
+        '<label class="block text-xs">Catatan<textarea id="debt-notes" maxlength="500" class="yufa-field mt-1 px-3">' + escapeHTML(editing?.notes || '') + '</textarea></label>' +
+        '<div class="flex gap-2"><button class="yufa-btn-primary min-h-[42px] flex-1 rounded-xl text-xs">Simpan</button>' +
+        '<button type="button" id="debt-cancel" class="min-h-[42px] flex-1 rounded-xl border text-xs">Batal edit</button></div>' +
+        '<p id="debt-error" role="alert" class="text-xs text-yufa-danger"></p></form>' +
+        '<section class="space-y-3">' + (cards || '<p class="text-center text-xs text-yufa-secondary">Belum ada catatan.</p>') + '</section>' +
+        '<p class="text-[10px] text-yufa-secondary">Data tersimpan dalam akun dan tersinkron melalui cloud. Pencatatan tidak mengubah saldo dompet atau membuat transaksi otomatis.</p></div>'
+      );
+
+      if (editing) main.querySelector('#debt-kind').value = editing.kind;
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
+      main.querySelector('#debt-cancel')?.addEventListener('click', () => { _debtEditId = null; renderDebtPage(); });
+      main.querySelector('#debt-form')?.addEventListener('submit', event => {
+        event.preventDefault();
+        const person = main.querySelector('#debt-person').value.trim();
+        const currency = editing ? _debtCurrencyCode(editing) : _recordCurrencyCode({ currencyCode:main.querySelector('#debt-currency').value }, _accountBaseCurrency(getState()));
+        const amountResult = _parseLocalizedMoneyInput(main.querySelector('#debt-amount').value, currency);
+        const amount = amountResult.ok ? amountResult.amount : NaN;
+        const dueDate = main.querySelector('#debt-date').value;
+        const paid = editing ? _debtPaid(editing) : 0;
+        const validDate = !dueDate || ( /^\d{4}-\d{2}-\d{2}$/.test(dueDate) && Number.isFinite(Date.parse(dueDate + 'T00:00:00')) );
+        const error = !person ? 'Nama pihak wajib diisi.' :
+          (!amountResult.ok ? 'Nominal tidak valid untuk mata uang yang dipilih.' :
+          (amount <= 0 ? 'Nominal harus positif.' :
+          (amount < paid ? 'Nominal tidak boleh lebih kecil dari pembayaran yang sudah tercatat.' :
+          (!validDate ? 'Tanggal tidak valid.' : ''))));
+        if (error) { main.querySelector('#debt-error').textContent = error; return; }
+        const now = new Date().toISOString();
+        const item = {
+          id:editing ? editing.id : _debtId(),
+          kind:main.querySelector('#debt-kind').value,
+          counterparty:person,
+          description:main.querySelector('#debt-desc').value.trim(),
+          currencyCode:currency,
+          amount,
+          dueDate:dueDate || null,
+          notes:main.querySelector('#debt-notes').value.trim(),
+          payments:editing ? (editing.payments || []) : [],
+          createdAt:editing?.createdAt || now,
+          updatedAt:now
+        };
+        const next = editing ? records.map(record => record.id === editing.id ? item : record) : [...records,item];
+        if (!updateState({ debts:next }, { reason:'debt-record-save' })) {
+          main.querySelector('#debt-error').textContent = 'Gagal menyimpan. Pastikan cloud terhubung.';
+          return;
+        }
+        _debtEditId = null;
+        renderDebtPage();
+        showToast('Catatan tersimpan.', 'success');
       });
-      main.querySelectorAll('[data-debt-edit]').forEach(b=>b.addEventListener('click',()=>{_debtEditId=b.dataset.debtEdit;renderDebtPage();}));
-      main.querySelectorAll('[data-debt-delete]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.debtDelete;if(!await openConfirmDialog({title:'Hapus catatan?',message:'Catatan dan riwayat pembayarannya akan dihapus.',confirmLabel:'Hapus',variant:'danger'}))return;if(updateState({debts:records.filter(r=>String(r.id)!==String(id))},{reason:'debt-record-delete'})){renderDebtPage();showToast('Catatan dihapus.','success');}}));
-      main.querySelectorAll('form[data-debt-pay]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();const id=f.dataset.debtPay,r=records.find(x=>String(x.id)===String(id)),amount=Number(f.querySelector('[name="amount"]').value),date=f.querySelector('[name="date"]').value;const err=!Number.isSafeInteger(amount)||amount<=0?'Nominal tidak valid.':amount>_debtRemaining(r)?'Pembayaran melebihi sisa utang/piutang.':(!/^\d{4}-\d{2}-\d{2}$/.test(date)?'Tanggal tidak valid.':'');if(err){f.querySelector('[role="alert"]').textContent=err;return;}const payment={id:_debtId(),amount,date,createdAt:new Date().toISOString()},next=records.map(x=>String(x.id)===String(id)?{...x,payments:[...(x.payments||[]),payment],updatedAt:new Date().toISOString()}:x);if(updateState({debts:next},{reason:'debt-payment-save'})){renderDebtPage();showToast('Pembayaran dicatat.','success');}else f.querySelector('[role="alert"]').textContent='Gagal menyimpan pembayaran.';}));
+
+      main.querySelectorAll('[data-debt-edit]').forEach(button =>
+        button.addEventListener('click', () => { _debtEditId = button.dataset.debtEdit; renderDebtPage(); })
+      );
+      main.querySelectorAll('[data-debt-delete]').forEach(button =>
+        button.addEventListener('click', async () => {
+          const id = button.dataset.debtDelete;
+          if (!await openConfirmDialog({ title:'Hapus catatan?', message:'Catatan dan riwayat pembayarannya akan dihapus.', confirmLabel:'Hapus', variant:'danger' })) return;
+          if (updateState({ debts:records.filter(record => String(record.id) !== String(id)) }, { reason:'debt-record-delete' })) {
+            renderDebtPage();
+            showToast('Catatan dihapus.', 'success');
+          }
+        })
+      );
+      main.querySelectorAll('form[data-debt-pay]').forEach(form =>
+        form.addEventListener('submit', event => {
+          event.preventDefault();
+          const id = form.dataset.debtPay;
+          const record = records.find(item => String(item.id) === String(id));
+          if (!record) { form.querySelector('[role="alert"]').textContent = 'Catatan tidak ditemukan.'; return; }
+          const paymentCurrency = _debtCurrencyCode(record);
+          const parsed = _parseLocalizedMoneyInput(form.querySelector('[name="amount"]').value, paymentCurrency);
+          const amount = parsed.ok ? parsed.amount : NaN;
+          const date = form.querySelector('[name="date"]').value;
+          const error = !parsed.ok || !Number.isFinite(amount) || amount <= 0 ? 'Nominal pembayaran tidak valid.' :
+            (amount > _debtRemaining(record) ? 'Pembayaran melebihi sisa utang/piutang.' :
+            (!/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'Tanggal tidak valid.' : ''));
+          if (error) { form.querySelector('[role="alert"]').textContent = error; return; }
+          const payment = { id:_debtId(), amount, currencyCode:paymentCurrency, date, createdAt:new Date().toISOString() };
+          const next = records.map(item => String(item.id) === String(id)
+            ? { ...item, payments:[...(item.payments || []),payment], updatedAt:new Date().toISOString() }
+            : item
+          );
+          if (updateState({ debts:next }, { reason:'debt-payment-save' })) {
+            renderDebtPage();
+            showToast('Pembayaran dicatat.', 'success');
+          } else form.querySelector('[role="alert"]').textContent = 'Gagal menyimpan pembayaran.';
+        })
+      );
     }
 
     function renderReportsPage() {
@@ -12989,6 +13150,18 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     function _stage9Money(value, currencyCode = 'IDR') {
       if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
       return formatMoneyLocalized(Number(value), _recordCurrencyCode({ currencyCode }, 'IDR'));
+    }
+
+    function _parseLocalizedMoneyInput(rawValue, currencyCode) {
+      const currency = typeof window !== 'undefined' ? window.YufaCurrency : null;
+      const locale = typeof window !== 'undefined' ? (window.YufaInternationalization?.getLocale?.() || 'id-ID') : 'id-ID';
+      if (!currency || typeof currency.toMinorUnits !== 'function') {
+        const amount = Number(String(rawValue ?? '').trim());
+        return Number.isFinite(amount) && amount > 0 ? { ok:true, amount } : { ok:false, code:'INVALID_AMOUNT' };
+      }
+      const parsed = currency.toMinorUnits(String(rawValue ?? '').trim(), currencyCode, locale);
+      if (!parsed.ok || !Number.isFinite(parsed.amount) || parsed.amount <= 0) return { ok:false, code:parsed.code || 'INVALID_AMOUNT' };
+      return { ok:true, amount:parsed.amount, minorUnits:parsed.minorUnits, fractionDigits:parsed.fractionDigits };
     }
 
     function _stage9NormalizeMonth(value) {
