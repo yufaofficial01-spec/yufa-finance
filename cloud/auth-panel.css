@@ -299,12 +299,18 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
 }
 .yufa-auth-panel .yufa-auth-password-toggle {
   position: absolute;
-  top: 50%;
+  top: 0;
   right: 7px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 68px;
   min-height: 36px;
+  margin-block: auto;
   padding: 6px 9px;
-  transform: translateY(-50%);
+  transform: none;
+  line-height: 1;
   border-radius: 9px;
 }
 .yufa-auth-panel .yufa-auth-hint {
