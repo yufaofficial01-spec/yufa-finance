@@ -965,6 +965,8 @@ async function main() {
       document.getElementById('yufa-settings-account-details')?.open === true,
       { timeout: 5000 }
     );
+    // Let the shared 180ms chevron transition reach its final state before asserting computed styles.
+    await page.waitForTimeout(220);
     const expandedAccountAccordion = await page.evaluate(() => {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
@@ -998,6 +1000,7 @@ async function main() {
       document.getElementById('yufa-settings-account-details')?.open === false,
       { timeout: 5000 }
     );
+    await page.waitForTimeout(220);
     const collapsedAccountAccordion = await page.evaluate(() => {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
