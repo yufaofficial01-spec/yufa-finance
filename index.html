@@ -9616,9 +9616,23 @@
     }
     function getSmartPasteSummary(drafts) {
       const selected=drafts.filter(d=>d.selected);
-      return { count:selected.length, income:selected.filter(d=>d.type==='income').reduce((a,d)=>a+Number(d.amount||0),0),
-        expense:selected.filter(d=>d.type==='expense').reduce((a,d)=>a+Number(d.amount||0),0),
-        transfers:selected.filter(d=>d.type==='transfer').length };
+      const state=getState();
+      const totals=new Map();
+      selected.forEach(d=>{
+        const wallet=(state.wallets||[]).find(item=>String(item.id)===String(d.walletId));
+        const currency=getWalletCurrency(wallet||{});
+        if(!totals.has(currency))totals.set(currency,{currency,income:0,expense:0});
+        const bucket=totals.get(currency);
+        if(d.type==='income')bucket.income+=Number(d.amount||0);
+        else if(d.type==='expense')bucket.expense+=Number(d.amount||0);
+        else if(d.type==='transfer')bucket.expense+=Number(d.adminFee||0);
+      });
+      const currencyBreakdown=Array.from(totals.values());
+      return {count:selected.length,
+        income:currencyBreakdown.length===1?currencyBreakdown[0].income:null,
+        expense:currencyBreakdown.length===1?currencyBreakdown[0].expense:null,
+        transfers:selected.filter(d=>d.type==='transfer').length,
+        currencyBreakdown,mixedCurrency:currencyBreakdown.length>1};
     }
     function resetSmartPasteState() { _smartPasteDrafts=[]; _smartPasteInput=''; _smartPasteDraftUserId=null; }
     function buildLocalSmartFinanceAnswer(question) {
@@ -10942,7 +10956,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         _smartPasteDrafts[currentIndex]=next;closeModal('smart-paste-edit');renderSmartPastePanel();
       });
     }
-    function saveSmartPasteTransactions() {
+    async function saveSmartPasteTransactions() {
       if (_smartFinanceSessionCheck) return showToast('Sedang memverifikasi sesi akun. Coba simpan kembali sebentar lagi.', 'warning');
       if (_smartFinanceSessionCheckFailed) return showToast('Sesi akun belum dapat diverifikasi. Draft tidak disimpan.', 'error');
       if (_smartPasteDraftUserId !== _smartFinanceChatUserId) {
@@ -10953,25 +10967,87 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         showToast('Draft dibersihkan karena akun berubah. Analisis ulang transaksi pada akun aktif.', 'warning');
         return;
       }
-      const chosen=_smartPasteDrafts.filter(d=>d.selected);
-      if(!chosen.length)return showToast('Pilih minimal satu draft.','warning');
-      const invalid=chosen.map((d,i)=>({d,i,errors:validateSmartPasteDraft(d)})).filter(x=>x.errors.length);
-      if(invalid.length){const msg=invalid.map(x=>`${x.i+1}. ${x.d.note||'Tanpa deskripsi'}: ${x.errors.join(' ')}`).join('\n');const out=document.getElementById('stage12-save-result');if(out)out.textContent=msg;return showToast('Ada draft terpilih yang belum valid.','error');}
-      const summary=getSmartPasteSummary(_smartPasteDrafts);
-      const recap=chosen.map((d,i)=>`${i+1}. ${formatDateID(d.date)} — ${d.note} — ${formatRupiah(d.amount)}`).join('\n');
-      if(!window.confirm(`Simpan ${chosen.length} transaksi?\nPemasukan: ${formatRupiah(summary.income)}\nPengeluaran: ${formatRupiah(summary.expense)}\nTransfer: ${summary.transfers}\n\n${recap}`))return;
-      const savedIds=new Set(), failures=[];
-      chosen.forEach(d=>{
-        const result=createTransaction({type:d.type,amount:d.amount,category:d.category,walletId:d.walletId,toWalletId:d.type==='transfer'?d.toWalletId:undefined,adminFee:d.type==='transfer'?Number(d.adminFee||0):0,date:d.date,note:d.note,merchant:d.merchant,receiptFingerprint:d.receiptFingerprint});
-        if(result.ok)savedIds.add(d.id);else failures.push(`${d.note||'Transaksi'}: ${result.error}`);
-      });
-      _smartPasteDrafts=_smartPasteDrafts.filter(d=>!savedIds.has(d.id));
+      const chosen = _smartPasteDrafts.filter(d => d.selected);
+      if (!chosen.length) return showToast('Pilih minimal satu draft.', 'warning');
+      const invalid = chosen.map((d,i) => ({ d,i,errors:validateSmartPasteDraft(d) })).filter(x => x.errors.length);
+      if (invalid.length) {
+        const msg = invalid.map(x => (x.i + 1) + '. ' + (x.d.note || 'Tanpa deskripsi') + ': ' + x.errors.join(' ')).join('\n');
+        const out = document.getElementById('stage12-save-result');
+        if (out) out.textContent = msg;
+        return showToast('Ada draft terpilih yang belum valid.', 'error');
+      }
+
+      const summary = getSmartPasteSummary(_smartPasteDrafts);
+      const formatBreakdown = field => summary.currencyBreakdown.map(item =>
+        formatMoneyLocalized(item[field],item.currency) + ' ' + item.currency
+      ).join(' · ') || '—';
+      const recap = chosen.map((d,i) => {
+        const wallet = (getState().wallets || []).find(item => String(item.id) === String(d.walletId));
+        return (i + 1) + '. ' + formatDateID(d.date) + ' — ' + d.note + ' — ' +
+          formatMoneyLocalized(d.amount,getWalletCurrency(wallet || {}));
+      }).join('\n');
+      const summaryCurrency = summary.currencyBreakdown[0]?.currency || 'IDR';
+      const incomeLabel = formatBreakdown('income');
+      const expenseLabel = formatBreakdown('expense');
+      if (!window.confirm('Simpan ' + chosen.length + ' transaksi?\nPemasukan: ' + incomeLabel +
+        '\nPengeluaran: ' + expenseLabel + '\nTransfer: ' + summary.transfers + '\n\n' + recap)) return;
+
+      const savedIds = new Set(), failures = [];
+      const state = getState();
+      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      for (const d of chosen) {
+        const sourceWallet = (state.wallets || []).find(wallet => String(wallet.id) === String(d.walletId));
+        const destinationWallet = d.type === 'transfer'
+          ? (state.wallets || []).find(wallet => String(wallet.id) === String(d.toWalletId))
+          : null;
+        const sourceCurrency = getWalletCurrency(sourceWallet || {});
+        const destinationCurrency = destinationWallet ? getWalletCurrency(destinationWallet) : null;
+        const payload = {
+          type:d.type, amount:d.amount, category:d.category, walletId:d.walletId,
+          toWalletId:d.type === 'transfer' ? d.toWalletId : undefined,
+          adminFee:d.type === 'transfer' ? Number(d.adminFee || 0) : 0,
+          date:d.date, note:d.note, merchant:d.merchant, receiptFingerprint:d.receiptFingerprint,
+          currencyCode:sourceCurrency
+        };
+        try {
+          if (d.type === 'transfer' && sourceCurrency !== destinationCurrency) {
+            const exchangeSnapshot = await createCurrencySnapshot(d.amount,sourceCurrency,destinationCurrency);
+            if (!exchangeSnapshot) throw new Error('Kurs ' + sourceCurrency + ' ke ' + destinationCurrency + ' belum tersedia. Transfer lintas mata uang tidak disimpan.');
+            payload.exchangeSnapshot = exchangeSnapshot;
+            payload.destinationAmount = exchangeSnapshot.conversionAmount;
+          }
+          if (sourceCurrency === reportingCurrency) {
+            payload.reportingConversion = createCurrencyIdentitySnapshot(d.amount,sourceCurrency);
+          } else {
+            payload.reportingConversion = await createCurrencySnapshot(d.amount,sourceCurrency,reportingCurrency);
+          }
+          payload.reportingConversionStatus = payload.reportingConversion
+            ? (payload.reportingConversion.rateStatus || 'snapshot') : 'pending';
+          if (d.type === 'transfer' && Number(d.adminFee || 0) > 0) {
+            if (sourceCurrency === reportingCurrency) {
+              payload.feeReportingConversion = createCurrencyIdentitySnapshot(d.adminFee,sourceCurrency);
+            } else {
+              payload.feeReportingConversion = await createCurrencySnapshot(d.adminFee,sourceCurrency,reportingCurrency);
+            }
+          }
+          const result = createTransaction(payload);
+          if (result.ok) savedIds.add(d.id);
+          else failures.push((d.note || 'Transaksi') + ': ' + result.error);
+        } catch (error) {
+          failures.push((d.note || 'Transaksi') + ': ' + String(error?.message || error));
+        }
+      }
+      _smartPasteDrafts = _smartPasteDrafts.filter(d => !savedIds.has(d.id));
       if (!_smartPasteDrafts.length) _smartPasteDraftUserId = null;
-      renderTransactionManagementPanel();renderWalletManagementPanel();renderSmartPastePanel();
-      const out=document.getElementById('stage12-save-result');
-      if(out)out.textContent=`Berhasil ${savedIds.size} transaksi.${failures.length?' Gagal: '+failures.join(' | '):''}`;
-      showToast(`${savedIds.size} transaksi disimpan · pemasukan ${formatRupiah(summary.income)} · pengeluaran ${formatRupiah(summary.expense)} · transfer ${summary.transfers}${failures.length?`; ${failures.length} gagal`:''}.`,'success');
+      renderTransactionManagementPanel();
+      renderWalletManagementPanel();
+      renderSmartPastePanel();
+      const out = document.getElementById('stage12-save-result');
+      if (out) out.textContent = 'Berhasil ' + savedIds.size + ' transaksi.' + (failures.length ? ' Gagal: ' + failures.join(' | ') : '');
+      showToast(savedIds.size + ' transaksi disimpan · pemasukan ' + incomeLabel + ' · pengeluaran ' +
+        expenseLabel + ' · transfer ' + summary.transfers + (failures.length ? '; ' + failures.length + ' gagal' : ''), 'success');
     }
+
     // QA entry point: explicit invocation only; never runs on app startup.
     // Protect live app state, storage, and temporary Smart Paste drafts.
     function runStage12AutomatedTests() {
