@@ -6993,12 +6993,12 @@
         const identity = String(wallet.investmentIdentity || wallet.investmentBrand || '').trim();
         const buyPrice = Number(wallet.investmentBuyPricePerGram || 0);
         const currentPrice = Number(wallet.investmentManualPricePerGram || 0);
+        const walletCurrency = getWalletCurrency(wallet);
         const currentPriceOriginal = Number(wallet.investmentManualPriceOriginalPerGram ?? currentPrice);
         const valuationCurrency = String(wallet.investmentManualPriceCurrency || walletCurrency).toUpperCase();
         const valuationSnapshot = wallet.investmentManualPriceConversionSnapshot || null;
         const purchaseValue = grams * buyPrice * purity / 999.9;
         const currentValue = currentPrice > 0 && Number.isFinite(wallet.currentBalance) ? wallet.currentBalance : null;
-        const walletCurrency = getWalletCurrency(wallet);
         const currentValueLabel = currentValue !== null ? _investmentMoney(currentValue,walletCurrency)
           : wallet.valuationKnown === false ? 'Valuasi belum tersedia' : 'Harga sekarang belum diisi';
         const gain = currentPrice > 0 && buyPrice > 0 && wallet.investmentUnrealizedGainLoss !== null
