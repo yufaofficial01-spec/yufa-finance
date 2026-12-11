@@ -12,10 +12,33 @@ test('Settings keeps its five native accordions and contains no removed preferen
   assert.ok(start >= 0, 'Settings renderer exists');
   const next = html.indexOf('\n    function ', start + 10);
   const settings = html.slice(start, next > start ? next : undefined);
-  assert.equal((settings.match(/<details\b/g) || []).length, 5, 'all five Settings accordions remain');
+  assert.equal((settings.match(/<details\b/g) || []).length, 4, 'one consolidated Profile & Account Security accordion plus three other Settings accordions remain');
+  const combinedStart = settings.indexOf('id="yufa-profile-security-account"');
+  const adminStart = settings.indexOf('<section id="yufa-admin-section"', combinedStart);
+  assert.ok(combinedStart >= 0 && adminStart > combinedStart, 'combined account section precedes the separate Admin Center section');
+  const combined = settings.slice(combinedStart, adminStart);
+  assert.equal((combined.match(/<details\b/g) || []).length, 1, 'all three account groups share one native details accordion');
+  assert.equal((combined.match(/class="yufa-chevron"/g) || []).length, 1, 'combined accordion has one standard chevron');
+  assert.match(combined, /<details id="yufa-settings-account-details">[\s\S]*?Profil dan Keamanan Akun/);
+  const combinedBodyStart = combined.indexOf('</summary>');
+  const combinedBodyEnd = combined.indexOf('</details>', combinedBodyStart);
+  assert.ok(combinedBodyStart >= 0 && combinedBodyEnd > combinedBodyStart, 'combined accordion has a body');
+  const combinedBody = combined.slice(combinedBodyStart, combinedBodyEnd);
+  for (const id of [
+    'yufa-profile-section', 'yufa-profile-security', 'yufa-cloud-account-section',
+    'yufa-profile-edit', 'yufa-profile-status', 'yufa-profile-edit-form',
+    'yufa-profile-password-open', 'yufa-profile-password-form',
+    'yufa-settings-account-status', 'yufa-settings-signout', 'yufa-settings-cloud-tools'
+  ]) assert.ok(combinedBody.includes('id="' + id + '"'), 'preserved Settings control: ' + id);
+  assert.match(combinedBody, /Akun dan Keamanan/);
+  assert.match(combined, /class="flex items-center justify-between gap-3"[\s\S]*?class="yufa-chevron"/);
+  assert.doesNotMatch(combined, /Akun\s*&\s*keamanan/);
+  assert.match(html, /\.yufa-settings-section details > summary \{ list-style:none; cursor:pointer; \}/);
+  assert.match(html, /details\[open\] > summary \.yufa-chevron \{ transform:rotate\(180deg\); \}/);
+  assert.match(html, /\.yufa-chevron \{ transition:transform \.18s ease; \}/);
   assert.doesNotMatch(html, /Preferensi Aplikasi|Kirim notifikasi uji/);
   assert.doesNotMatch(html, /getElementById\(['"](?:stage13-date-format|stage13-week-start|stage13-notifications|stage13-sound|stage13-haptic|yufa-os-notification-test)['"]\)/);
-  assert.match(settings, /Akun & keamanan/);
+  assert.match(settings, /Profil dan Keamanan Akun/);
   assert.match(settings, /Notifikasi perangkat/);
   assert.match(settings, /Backup, Export & Restore/);
   assert.match(settings, /Informasi aplikasi/);
