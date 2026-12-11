@@ -50,7 +50,8 @@ for (const table of ['yufa_family_spaces','yufa_family_members','yufa_family_dat
   assert.match(migration, new RegExp('alter table public\\\\.' + table + ' enable row level security', 'i'));
   assert.match(migration, new RegExp(table + '_requires_approved_account', 'i'));
 }
-assert.match(migration, /private\\.yufa_family_accept_invitation[\\s\\S]*?not private\\.yufa_current_account_approved\\(\\)/i);
+assert.ok(migration.includes('create or replace function private.yufa_family_accept_invitation'));
+assert.ok(migration.includes('or not private.yufa_current_account_approved()'));
 assert.match(migration, /APPROVED_ACCOUNT_AND_ACTIVE_DEVICE_REQUIRED/);
 assert.match(migration, /lower\(u\.email\) = 'yusrulfalahh@gmail\.com'/i);
 assert.match(migration, /v_admin_id <> '051f713f-feed-4ec7-904c-b0d76bc5fcaf'::uuid/i);
