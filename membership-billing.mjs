@@ -334,10 +334,11 @@ async function handleCreateOrder(request, env) {
     return json({ ok: false, code: "INVALID_ORDER_REQUEST" }, 400);
   }
 
-  const order = await callUserRpc("yufa_membership_create_order_v2", {
+  const order = await callServiceRpc("yufa_membership_create_order_v2", {
+    p_user_id: user.id,
     p_package_code: packageCode,
     p_request_key: requestKey
-  }, token);
+  }, config.serviceRoleKey);
   if (!order?.order_code || !amountToIdr(order.amount_idr)) {
     throw Object.assign(new Error("Billing service returned an invalid order snapshot"), { status: 502, code: "ORDER_SNAPSHOT_INVALID" });
   }
