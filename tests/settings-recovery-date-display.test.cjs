@@ -12,7 +12,7 @@ test('Settings keeps its five native accordions and contains no removed preferen
   assert.ok(start >= 0, 'Settings renderer exists');
   const next = html.indexOf('\n    function ', start + 10);
   const settings = html.slice(start, next > start ? next : undefined);
-  assert.equal((settings.match(/<details\b/g) || []).length, 4, 'one consolidated Profile & Account Security accordion plus three other Settings accordions remain');
+  assert.equal((settings.match(/<details\b/g) || []).length, 5, 'one consolidated Profile & Account Security accordion plus four other Settings accordions remain');
   const combinedStart = settings.indexOf('id="yufa-profile-security-account"');
   const adminStart = settings.indexOf('<section id="yufa-admin-section"', combinedStart);
   assert.ok(combinedStart >= 0 && adminStart > combinedStart, 'combined account section precedes the separate Admin Center section');
