@@ -1008,7 +1008,8 @@ async function main() {
       return {
         open: details?.open ?? true,
         chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
-        profileContentHidden: !!profile && profile.getClientRects().length === 0
+        profileContentHidden: !!profile &&
+          (typeof profile.checkVisibility === 'function' ? !profile.checkVisibility() : profile.getClientRects().length === 0)
       };
     });
     if (collapsedAccountAccordion.open !== false ||
