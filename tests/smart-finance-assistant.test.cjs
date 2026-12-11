@@ -739,7 +739,7 @@ test('receipt file fingerprint is computed locally with SHA-256 and fails open w
 
 test('receipt fingerprint and merchant are forwarded into the normal transaction mutation path', () => {
   assert.ok(html.includes('..._normalizeSmartReceiptMetadata(input,existing)'));
-  assert.ok(html.includes('merchant:d.merchant,receiptFingerprint:d.receiptFingerprint'));
+  assert.ok(html.includes('merchant:d.merchant, receiptFingerprint:d.receiptFingerprint'));
   assert.ok(html.includes('receiptFingerprint=await _fingerprintSmartReceiptFile(file)'));
 });
 
