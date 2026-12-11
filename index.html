@@ -12349,7 +12349,31 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       try{closeButton?.focus({preventScroll:true});}catch(_){}
     }
     function _stage13ReportCsv(report){
-      const cols=['id','date','type','amount','adminFee','category','walletName','toWalletName','description','status'];const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>cols.map(k=>tx[k]??''))];return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
+      const cols=[
+        'id','date','type','amount','currencyCode','adminFee','feeCurrencyCode',
+        'category','walletName','toWalletName','description','status',
+        'conversionAmount','conversionCurrency','exchangeRate','rateTimestamp','rateSource',
+        'feeConversionAmount','feeConversionCurrency','feeExchangeRate','feeRateTimestamp','feeRateSource'
+      ];
+      const rows=[cols,...(report.transactionSnapshot||[]).map(tx=>{
+        const main=tx.reportingConversion||{};
+        const fee=tx.feeReportingConversion||{};
+        const values={
+          ...tx,
+          conversionAmount:main.conversionAmount??'',
+          conversionCurrency:main.conversionCurrency??'',
+          exchangeRate:main.exchangeRate??'',
+          rateTimestamp:main.rateTimestamp??'',
+          rateSource:main.rateSource??'',
+          feeConversionAmount:fee.conversionAmount??'',
+          feeConversionCurrency:fee.conversionCurrency??'',
+          feeExchangeRate:fee.exchangeRate??'',
+          feeRateTimestamp:fee.rateTimestamp??'',
+          feeRateSource:fee.rateSource??''
+        };
+        return cols.map(key=>values[key]??'');
+      })];
+      return '\uFEFF'+rows.map(row=>row.map(_stage13CsvCell).join(',')).join('\r\n');
     }
     function renderStage13Reports(){
       const container=document.getElementById('stage13-report-archive');if(!container)return;
@@ -12365,7 +12389,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         if(start>end){if(rangeError){rangeError.textContent='Tanggal mulai tidak boleh melewati tanggal akhir.';rangeError.classList.remove('hidden');}return;}
         _stage13CustomRangeReport=_stage13GenerateRangeReport(getState(),start,end);
         const m=_stage13CustomRangeReport.metrics;
-        if(preview)preview.innerHTML='<div class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><p class="text-xs font-bold text-yufa-primary">'+escapeHTML(start)+' — '+escapeHTML(end)+'</p><div class="mt-2 grid grid-cols-2 gap-2 text-xs"><div><span class="text-yufa-secondary">Pemasukan</span><strong class="block mt-1 text-yufa-emerald">'+escapeHTML(formatRupiah(m.income))+'</strong></div><div><span class="text-yufa-secondary">Pengeluaran termasuk biaya admin</span><strong class="block mt-1 text-yufa-danger">'+escapeHTML(formatRupiah(m.expense))+'</strong></div><div><span class="text-yufa-secondary">Surplus / defisit</span><strong class="block mt-1">'+escapeHTML(formatRupiah(m.net))+'</strong></div><div><span class="text-yufa-secondary">Transaksi valid</span><strong class="block mt-1">'+m.transactionCount+'</strong></div></div></div>';
+        const reportMoney=(value,currency=m.currency||'IDR')=>value===null||value===undefined?'—':formatMoneyLocalized(value,currency);
+        if(preview)preview.innerHTML='<div class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><p class="text-xs font-bold text-yufa-primary">'+escapeHTML(start)+' — '+escapeHTML(end)+'</p><p class="mt-1 text-[10px] text-yufa-secondary">Mata uang pelaporan: <bdi dir="ltr">'+escapeHTML(m.currency||'IDR')+'</bdi></p><div class="mt-2 grid grid-cols-2 gap-2 text-xs"><div><span class="text-yufa-secondary">Pemasukan</span><strong class="block mt-1 text-yufa-emerald">'+escapeHTML(reportMoney(m.income))+'</strong></div><div><span class="text-yufa-secondary">Pengeluaran termasuk biaya admin</span><strong class="block mt-1 text-yufa-danger">'+escapeHTML(reportMoney(m.expense))+'</strong></div><div><span class="text-yufa-secondary">Surplus / defisit</span><strong class="block mt-1">'+escapeHTML(reportMoney(m.net))+'</strong></div><div><span class="text-yufa-secondary">Transaksi valid</span><strong class="block mt-1">'+m.transactionCount+'</strong></div></div>'+(m.conversionComplete===false?'<p class="mt-2 text-[10px] text-yufa-warning">Total ditahan karena '+Number(m.conversionIncompleteCount||0)+' transaksi/biaya belum mempunyai snapshot kurs historis yang valid. Nominal asli tetap tersedia pada rincian ekspor.</p>':'')+'</div>';
         if(pdfButton)pdfButton.disabled=false;if(csvButton)csvButton.disabled=false;
         if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
       });
@@ -12373,7 +12398,11 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       csvButton?.addEventListener('click',()=>{if(!_stage13CustomRangeReport)return;const report=_stage13CustomRangeReport;const out=_stage13Download('YUFA_Rentang_'+report.start+'_'+report.end+'.csv',_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');});
       const generated=_stage13GenerateMissingReports();const reports=generated.reports;
       const labelType={weekly:'Mingguan',monthly:'Bulanan',yearly:'Tahunan'};
-      setSanitizedHTML(container, `<div class="space-y-2">${reports.length?reports.map(r=>`<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(formatRupiah(r.metrics.income))} · Pengeluaran ${escapeHTML(formatRupiah(r.metrics.expense))} · ${r.metrics.transactionCount} transaksi</p></div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`);
+      setSanitizedHTML(container, `<div class="space-y-2">${reports.length?reports.map(r=>{
+        const metrics=r.metrics||{};
+        const money=value=>value===null||value===undefined?'—':formatMoneyLocalized(value,metrics.currency||'IDR');
+        return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3"><div class="flex items-start justify-between gap-2"><div><p class="text-xs font-bold text-yufa-primary">${escapeHTML(labelType[r.type]||r.label)} · ${escapeHTML(r.start)}—${escapeHTML(r.end)}</p><p class="mt-1 text-[10px] text-yufa-secondary">Pemasukan ${escapeHTML(money(metrics.income))} · Pengeluaran ${escapeHTML(money(metrics.expense))} · ${metrics.transactionCount} transaksi</p>${metrics.conversionComplete===false?'<p class="mt-1 text-[10px] text-yufa-warning">Konsolidasi tidak lengkap · '+Number(metrics.conversionIncompleteCount||0)+' snapshot kurs belum tersedia.</p>':''}</div><span class="text-[10px] text-yufa-emerald font-bold">TERSIMPAN</span></div><div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="yufa-dashboard-action stage13-report-print" data-report-id="${escapeHTML(r.id)}">Lihat / PDF</button><button type="button" class="yufa-dashboard-action stage13-report-csv" data-report-id="${escapeHTML(r.id)}">CSV Transaksi</button></div></article>`;
+      }).join(''):'<p class="text-xs text-yufa-secondary">Belum ada laporan yang tersimpan.</p>'}</div>`);
       container.querySelectorAll('.stage13-report-print').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;_stage13OpenReportPreview(report,btn);}));
       container.querySelectorAll('.stage13-report-csv').forEach(btn=>btn.addEventListener('click',()=>{const report=_stage13ReadReports().find(r=>r.id===btn.dataset.reportId);if(!report)return;const out=_stage13Download(`YUFA_${report.type}_${report.start}_${report.end}.csv`,_stage13ReportCsv(report),'text/csv;charset=utf-8');showToast(out.ok?'CSV laporan siap diunduh.':'Gagal export CSV.',out.ok?'success':'error');}));
       const status=document.getElementById('stage13-report-status');if(status)status.textContent=!generated.storageOk?'Penyimpanan arsip laporan gagal (ruang penyimpanan penuh atau diblokir).':generated.added.length?`${generated.added.length} laporan periode selesai dibuat otomatis.`:generated.updated?'Data arsip laporan disegarkan dari seluruh transaksi terbaru.':'Laporan periode terkini sudah sesuai dengan data transaksi.';
