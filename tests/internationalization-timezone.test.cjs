@@ -15,7 +15,7 @@ test('IANA catalogue covers international zones and validates identifiers', () =
 
 test('manual time zone overrides the device zone while auto mode follows the device', () => {
   assert.equal(timezone.resolveTimeZone({ timezoneMode:'manual', timezone:'Africa/Casablanca' }), 'Africa/Casablanca');
-  assert.equal(timezone.resolveTimeZone({ timezoneMode:'manual', timezone:'invalid-zone' }), 'UTC');
+  assert.equal(timezone.resolveTimeZone({ timezoneMode:'manual', timezone:'invalid-zone' }), timezone.getDeviceTimeZone());
   assert.equal(timezone.resolveTimeZone({ timezoneMode:'auto', timezone:'Asia/Tokyo' }), timezone.getDeviceTimeZone());
 });
 
