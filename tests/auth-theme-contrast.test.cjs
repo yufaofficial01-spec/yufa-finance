@@ -68,7 +68,7 @@ assert.ok(auth.includes("fill: '#4285F4'") && auth.includes("fill: '#34A853'") &
 console.log('auth-google-login-order-and-branding: 5 assertions passed');
 
 // Password visibility control: the long and short labels share one fixed box.
-assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*width:\s*100%/);
+assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*width:\s*100%;[^}]*height:\s*50px;[^}]*min-height:\s*50px/);
 assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*4px;[^}]*width:\s*112px;[^}]*min-width:\s*112px;[^}]*max-width:\s*112px;[^}]*height:\s*42px;[^}]*min-height:\s*42px;[^}]*max-height:\s*42px;[^}]*transform:\s*translateY\(-50%\)/);
 assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-toggle:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*padding-right:\s*140px/);
