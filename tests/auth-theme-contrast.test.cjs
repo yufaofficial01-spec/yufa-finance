@@ -16,7 +16,7 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v63/);
+assert.match(sw, /yufa-finance-shell-v64/);
 assert.match(auth, /Verifikasi email hanya diperlukan satu kali saat membuat akun baru/);
 assert.match(auth, /minimal 8 karakter/i);
 assert.match(auth, /Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol/);

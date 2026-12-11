@@ -1024,3 +1024,50 @@ test('Gemini interactive retry budget remains bounded', () => {
   assert.match(source,/const AI_PROVIDER_MAX_RETRY_AFTER_MS = 1500;/);
   assert.match(source,/visionPayload \? \{timeoutMs:Math.min\(7000,remainingVisionMs\),maxAttempts:1\} : \{timeoutMs:14000,maxAttempts:1\}/);
 });
+
+
+test('Smart Finance Assistant uses only the authenticated account profile name and isolates names between users', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const scenarios = [
+    { userId: '11111111-2222-4333-8444-555555555555', name: 'Yusrul', spoof: 'Nama Palsu Dua' },
+    { userId: '22222222-3333-4444-8555-666666666666', name: 'Ahmad', spoof: 'Nama Palsu Satu' }
+  ];
+  try {
+    for (const scenario of scenarios) {
+      let geminiPayload = null;
+      global.fetch = async (url, init = {}) => {
+        const parsed = new URL(typeof url === 'string' ? url : url.url);
+        if (parsed.pathname === '/auth/v1/user') return Response.json({ id: scenario.userId });
+        if (parsed.pathname === '/rest/v1/yufa_user_data') {
+          assert.equal(parsed.searchParams.get('user_id'), 'eq.' + scenario.userId);
+          return Response.json([{ state: { profile: { name: scenario.name }, wallets: [], transactions: [] }, revision: 4 }]);
+        }
+        if (parsed.hostname === 'generativelanguage.googleapis.com') {
+          geminiPayload = JSON.parse(init.body);
+          return Response.json({ candidates: [{ content: { parts: [{ text: 'Baik, saya bantu.' }] } }] });
+        }
+        throw new Error('Unexpected outbound request: ' + parsed.pathname);
+      };
+      const response = await worker.fetch(request({
+        mode: 'assistant',
+        question: 'Halo, bisa bantu?',
+        userId: '99999999-9999-4999-8999-999999999999',
+        displayName: scenario.spoof,
+        profile: { name: scenario.spoof }
+      }), { GEMINI_API_KEY: 'server-only-test-key', YUFA_AI_RATE_LIMITER: limiter() });
+      const payload = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(payload.provider, 'gemini');
+      assert.ok(geminiPayload, 'the authenticated request must reach the configured Gemini provider');
+      const latest = JSON.parse(geminiPayload.contents.at(-1).parts[0].text);
+      assert.equal(latest.authenticatedProfile.displayName, scenario.name);
+      assert.doesNotMatch(JSON.stringify(latest), new RegExp(scenario.spoof));
+      assert.doesNotMatch(JSON.stringify(latest.verifiedFinancialContext), new RegExp(scenario.name));
+      assert.match(geminiPayload.systemInstruction.parts[0].text, /Nama tampilan akun yang terverifikasi/);
+      assert.match(geminiPayload.systemInstruction.parts[0].text, /sapaan/);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

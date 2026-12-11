@@ -592,6 +592,43 @@
       return result.data || { user: null };
     }
 
+    // Normal password changes reauthenticate the current account. Password
+    // recovery continues to call updatePassword() with its recovery session.
+    async function changePassword(input) {
+      input = input || {};
+      const currentPassword = typeof input.currentPassword === 'string' ? input.currentPassword : '';
+      const newPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+      if (!currentPassword) throw cloudError('CURRENT_PASSWORD_REQUIRED', 'Enter the current account password.');
+      if (newPassword.length < 8) throw cloudError('INVALID_PASSWORD', 'A new password must contain at least 8 characters.');
+      const originalSession = await currentSession();
+      const originalUserId = originalSession && originalSession.user && originalSession.user.id;
+      const email = originalSession && originalSession.user && originalSession.user.email;
+      if (!originalUserId || !email) throw cloudError('AUTH_REQUIRED', 'A signed-in account is required to change its password.');
+      let verification;
+      try {
+        verification = await signIn({ email, password: currentPassword });
+      } catch (error) {
+        if (error && error.code === 'INVALID_CREDENTIALS') {
+          throw cloudError('CURRENT_PASSWORD_INVALID', 'The current account password is incorrect.');
+        }
+        throw error;
+      }
+      const verifiedUserId = verification && verification.user && verification.user.id;
+      if (!verifiedUserId || verifiedUserId !== originalUserId) {
+        throw cloudError('AUTH_USER_MISMATCH', 'The reauthenticated identity does not match the active account.');
+      }
+      const updated = await updatePassword({ password: newPassword });
+      const latestSession = await currentSession();
+      if (!latestSession || !latestSession.user || latestSession.user.id !== originalUserId) {
+        throw cloudError('AUTH_SESSION_CHANGED', 'The account session changed during password update.');
+      }
+      const updatedUser = updated && updated.user;
+      if (updatedUser && updatedUser.id && updatedUser.id !== originalUserId) {
+        throw cloudError('AUTH_USER_MISMATCH', 'The password update response belongs to a different account.');
+      }
+      return { ...(updated || {}), user: updatedUser || latestSession.user, verified: true };
+    }
+
     async function signOut() {
       // Revoke this device's server-side session and push endpoint before
       // removing the local Auth session. Other devices remain signed in.
@@ -881,7 +918,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, signOut, getAccountApprovalStatus, adminManageAccount, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, changePassword, signOut, getAccountApprovalStatus, adminManageAccount, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

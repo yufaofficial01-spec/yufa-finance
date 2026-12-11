@@ -1313,6 +1313,28 @@
     return Object.freeze({
       refresh: refreshSession,
       signOut: () => cloud.signOut(),
+      async syncNow() {
+        if (!autoSyncEnabled || !sessionActive) {
+          throw Object.assign(new Error('Sesi sinkronisasi cloud belum aktif.'), { code: 'CLOUD_SYNC_NOT_READY' });
+        }
+        let waitCycles = 0;
+        while (autoSyncBusy && waitCycles < 200) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          waitCycles += 1;
+        }
+        if (autoSyncBusy) {
+          throw Object.assign(new Error('Sinkronisasi cloud lain belum selesai.'), { code: 'CLOUD_SYNC_BUSY' });
+        }
+        if (autoSyncTimer) clearTimeout(autoSyncTimer);
+        autoSyncTimer = null;
+        autoSyncPending = true;
+        publishCloudSyncMetadata();
+        const completed = await runAutoSync();
+        if (!completed || autoSyncPending || autoSyncBusy || !Number.isInteger(autoSyncRevision)) {
+          throw Object.assign(new Error('Cloud belum mengonfirmasi penyimpanan profil.'), { code: 'CLOUD_SYNC_UNCONFIRMED' });
+        }
+        return { ok: true, revision: autoSyncRevision };
+      },
       mountAccountTools(target) {
         if (!target) return false;
         target.replaceChildren();
