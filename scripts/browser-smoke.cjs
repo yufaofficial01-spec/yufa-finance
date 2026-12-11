@@ -7,6 +7,19 @@ const { chromium } = require('playwright');
 const { normalizeVisibleText } = require('./browser-smoke-helpers.cjs');
 
 const root = path.resolve(__dirname, '..');
+
+async function selectWalletOption(page, selector, walletName) {
+  const optionValue = await page.locator(selector + ' option').evaluateAll((options, name) => {
+    const option = options.find(item => {
+      const label = String(item.textContent || '').trim();
+      return label === name || label.startsWith(name + ' · ');
+    });
+    return option ? option.value : null;
+  }, walletName);
+  if (!optionValue) throw new Error('Wallet option not found: ' + walletName + ' in ' + selector);
+  await page.locator(selector).selectOption(optionValue);
+}
+
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -1313,11 +1326,7 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
-    const e2eCashOption = await page.locator('#wb7-wallet option').evaluateAll(options =>
-      options.find(option => option.textContent.trim().startsWith('E2E Cash · '))?.value || null
-    );
-    if (!e2eCashOption) throw new Error('Ordinary transaction editor must expose E2E Cash with its currency label.');
-    await page.locator('#wb7-wallet').selectOption(e2eCashOption);
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E generic CRUD');
     await page.locator('button[form="wb7-transaction-form"]').click();
@@ -1373,8 +1382,8 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('transfer');
     await page.locator('#wb7-amount').fill('100000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
-    await page.locator('#wb7-target').selectOption({label:'E2E Bank'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
+    await selectWalletOption(page, '#wb7-target', 'E2E Bank');
     await page.locator('#wb7-admin-fee').fill('2500');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E transfer lifecycle');
@@ -1418,7 +1427,7 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E type-wallet change');
     await page.locator('button[form="wb7-transaction-form"]').click();
@@ -1432,7 +1441,7 @@ async function main() {
 
     await changedRow.locator('[data-tx-edit]').click();
     await page.locator('#wb7-type').selectOption('income');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Bank'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Bank');
     await page.locator('#wb7-amount').fill('30000');
     await page.locator('#wb7-note').fill('E2E type-wallet change edited');
     await page.locator('button[form="wb7-transaction-form"]').click();
