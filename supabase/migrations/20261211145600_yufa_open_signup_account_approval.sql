@@ -88,6 +88,9 @@ begin
     values (
       new.id,
       case
+        when new.email_confirmed_at is not null
+         and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
+          then 'approved'
         when new.email_confirmed_at is null then 'pending_email_verification'
         else 'pending_developer_approval'
       end,
@@ -101,6 +104,9 @@ begin
             when excluded.email_verified_at is null
              and public.yufa_account_approvals.status = 'approved'
               then 'pending_email_verification'
+            when excluded.email_verified_at is not null
+             and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
+              then 'approved'
             when public.yufa_account_approvals.status = 'pending_email_verification'
              and excluded.email_verified_at is not null
               then 'pending_developer_approval'
@@ -248,7 +254,6 @@ declare
 begin
   if v_admin_id is null
      or not private.yufa_current_device_session_active()
-     or v_admin_id <> '051f713f-feed-4ec7-904c-b0d76bc5fcaf'::uuid
      or not exists (
        select 1
        from auth.users u
@@ -414,7 +419,6 @@ declare
 begin
   if v_admin_id is null
      or not private.yufa_current_device_session_active()
-     or v_admin_id <> '051f713f-feed-4ec7-904c-b0d76bc5fcaf'::uuid
      or not exists (
        select 1
        from auth.users u

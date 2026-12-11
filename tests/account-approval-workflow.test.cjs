@@ -54,7 +54,9 @@ assert.ok(migration.includes('create or replace function private.yufa_family_acc
 assert.ok(migration.includes('or not private.yufa_current_account_approved()'));
 assert.match(migration, /APPROVED_ACCOUNT_AND_ACTIVE_DEVICE_REQUIRED/);
 assert.match(migration, /lower\(u\.email\) = 'yusrulfalahh@gmail\.com'/i);
-assert.match(migration, /v_admin_id <> '051f713f-feed-4ec7-904c-b0d76bc5fcaf'::uuid/i);
+assert.doesNotMatch(migration, /v_admin_id <> '[0-9a-f-]{36}'::uuid/i);
+assert.match(migration, /pg_catalog\.lower\(new\.email\) = 'yusrulfalahh@gmail\.com'[\s\S]*?then 'approved'/i);
+assert.match(migration, /pg_catalog\.lower\(u\.email\) = 'yusrulfalahh@gmail\.com'/i);
 assert.match(migration, /private\.yufa_current_device_session_active\(\)/i);
 assert.match(migration, /public\.yufa_admin_manage_account/i);
 assert.match(migration, /account\.approval_revoked/);

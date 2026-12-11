@@ -27,7 +27,7 @@ Existing users whose email was already confirmed before this migration are grand
 
 ## Admin Center
 
-The existing owner-only Admin Center is extended; no second dashboard is created. All privileged RPCs check the current authenticated user, the existing administrator UUID, verified `yusrulfalahh@gmail.com` email, and active device session on the server/database. Frontend checks are only presentation controls.
+The existing owner-only Admin Center is extended; no second dashboard is created. All privileged RPCs check the current authenticated user, verified `yusrulfalahh@gmail.com` allowlisted email, and active device session on the server/database. The administrator identity is email-based rather than pinned to a project-specific Auth UUID, so the same migration works in dev, staging, and production. A newly registered account using this exact email is automatically approved only after Supabase confirms that email; all other new accounts still require developer approval. Frontend checks are only presentation controls.
 
 The Admin Center provides total registered accounts and status counts; user identity and timestamps; approve, reject, suspend, revoke approval, and separate account deletion actions; and an audit log. It does not expose balances, transactions, financial snapshots, passwords, access tokens, or refresh tokens.
 
