@@ -337,3 +337,22 @@ test('investment price timestamps follow the selected application timezone and l
   assert.match(html,/window\.YufaInternationalization\?\.getLocale\?\.\(\)/);
   assert.doesNotMatch(html,/timeZone:'Asia\/Jakarta'/);
 });
+
+
+test('investment trade inputs, preview, settlement and history snapshot use the investment wallet currency precision', () => {
+  const start = html.indexOf('    function openInvestmentTransactionEditor(');
+  const end = html.indexOf('    function renderInvestmentsPage(', start);
+  assert.ok(start >= 0 && end > start);
+  const editor = html.slice(start, end);
+  assert.match(editor, /investmentCurrencyMeta = window\.YufaCurrency\?\.getCurrency/);
+  assert.match(editor, /investmentFractionDigits/);
+  assert.match(editor, /Harga per gram \(' \+ escapeHTML\(investmentCurrency\)/);
+  assert.match(editor, /Subtotal nilai logam \(' \+ escapeHTML\(investmentCurrency\)/);
+  assert.match(editor, /Biaya pembelian \/ penjualan \(' \+ escapeHTML\(investmentCurrency\)/);
+  assert.match(editor, /_investmentMoney\(cashOut, investmentCurrency\)/);
+  assert.match(editor, /_investmentMoney\(preview\.realizedProfitLoss, investmentCurrency\)/);
+  assert.match(editor, /Math\.pow\(10, investmentFractionDigits\)/);
+  assert.match(editor, /currencyCode:investmentCurrency/);
+  assert.doesNotMatch(editor, /\(Rp\)/);
+  assert.doesNotMatch(editor, /formatRupiah\(cashOut\)/);
+});
