@@ -14895,7 +14895,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const walletId = String(input.walletId || bill.walletId || '').trim();
       const paymentWallet = (state.wallets || []).find(wallet => String(wallet.id) === walletId);
       if (!paymentWallet) return { ok:false, error:'Dompet pembayaran tidak ditemukan.' };
-      const billCurrency = _recordCurrencyCode(bill, getWalletCurrency((state.wallets || []).find(wallet => String(wallet.id) === String(bill.walletId))));
+
       if (getWalletCurrency(paymentWallet) !== billCurrency) {
         return { ok:false, error:'Pembayaran tagihan harus memakai dompet dengan mata uang yang sama (' + billCurrency + ').' };
       }
