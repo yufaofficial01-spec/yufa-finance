@@ -98,7 +98,7 @@ jobs:
 
   deploy-production:
     # Production app code ships through the connected Cloudflare Pages project.
-    # This job publishes the public Pages app first, then updates the existing backend Worker.
+    # Cloudflare Pages deploys the public app directly from its connected GitHub main branch. This job updates only the backend Worker and its Durable Objects.
     # It deliberately does not run Supabase migrations, alter database schema,
     # change user data, or overwrite Supabase Edge Function secrets.
     needs: [test, browser-smoke]
@@ -140,17 +140,6 @@ jobs:
           bash scripts/build-worker-assets.sh
       - name: Set up Wrangler for production deployment
         run: npm install --global wrangler@4
-      - name: Deploy the public YUFA Finance application to Cloudflare Pages
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: bb6e757d8d59eb9e54475a7243de9e2d
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s dist/index.html
-          test -s dist/_worker.js
-          wrangler pages deploy dist --project-name yufa-finance-access --branch main --commit-hash "$GITHUB_SHA" --commit-message "YUFA Finance release $GITHUB_SHA"
-          echo "Public application deployment target: https://yufa-finance-access.pages.dev"
       - name: Deploy Cloudflare Worker backend and minute-boundary Durable Object
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
