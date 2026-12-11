@@ -8,6 +8,7 @@ const panel = read('cloud/auth-panel.js');
 const adapter = read('cloud/supabase-cloud-adapter.js');
 const migration = read('supabase/migrations/20261211085655_yufa_open_signup_account_approval.sql');
 const html = read('index.html');
+const authCss = read('cloud/auth-panel.css');
 
 assert.match(panel, /input\('Nama lengkap', 'name', 'text', 'name'\)/);
 assert.match(panel, /Pendaftaran terbuka untuk siapa pun/);
@@ -15,6 +16,58 @@ assert.doesNotMatch(panel, /signInWithGoogle|invitationToken|invitation_code|inv
 assert.match(panel, /DEVELOPER_WHATSAPP_NUMBER = '6285168168331'/);
 assert.match(panel, /https:\/\/wa\.me\//);
 assert.match(panel, /encodeURIComponent\(message\)/);
+
+
+assert.ok(panel.includes("className: 'yufa-auth-whatsapp-button mt-4 inline-flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold'"),
+  'WhatsApp action uses its dedicated scoped style without changing its layout classes');
+assert.ok(!panel.includes('bg-yufa-primary') && !panel.includes('text-white'));
+assert.ok(authCss.includes('.yufa-auth-panel .yufa-auth-whatsapp-button,'));
+assert.ok(authCss.includes('background-color: var(--yufa-emerald'));
+assert.ok(authCss.includes('color: var(--yufa-primary-foreground'));
+assert.ok(authCss.includes('.yufa-auth-panel .yufa-auth-whatsapp-button:hover'));
+assert.ok(authCss.includes('.yufa-auth-panel .yufa-auth-whatsapp-button:active'));
+assert.ok(authCss.includes('.yufa-auth-panel .yufa-auth-whatsapp-button:focus-visible'));
+assert.ok(authCss.includes('outline: 3px solid var(--yufa-ring'));
+assert.ok(authCss.includes('@media (prefers-reduced-motion: reduce)'));
+
+function channel(hex) {
+  const value = parseInt(hex, 16) / 255;
+  return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+}
+function luminance(hex) {
+  const value = hex.replace('#', '');
+  return 0.2126 * channel(value.slice(0, 2)) +
+    0.7152 * channel(value.slice(2, 4)) +
+    0.0722 * channel(value.slice(4, 6));
+}
+function contrastRatio(foreground, background) {
+  const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+function themeBlock(theme) {
+  const marker = '[data-theme="' + theme + '"] {';
+  const begin = html.indexOf(marker);
+  assert.ok(begin >= 0, 'explicit ' + theme + ' theme tokens exist');
+  const finish = html.indexOf('\n    }', begin);
+  assert.ok(finish > begin, theme + ' theme block is closed');
+  return html.slice(begin, finish);
+}
+function themeToken(block, name) {
+  const match = block.match(new RegExp(name + ':\\s*(#[0-9a-f]{6})', 'i'));
+  assert.ok(match, 'theme token ' + name + ' exists');
+  return match[1];
+}
+for (const [name, block, surface] of [
+  ['dark', themeBlock('dark'), '#0d1d33'],
+  ['light', themeBlock('light'), '#ffffff']
+]) {
+  const background = themeToken(block, '--yufa-emerald');
+  const foreground = themeToken(block, '--yufa-primary-foreground');
+  assert.ok(contrastRatio(foreground, background) >= 4.5,
+    name + ' WhatsApp button text meets WCAG AA 4.5:1');
+  assert.ok(contrastRatio(background, surface) >= 3,
+    name + ' WhatsApp button boundary meets WCAG 3:1');
+}
 assert.match(panel, /Status Email: Sudah Terverifikasi/);
 assert.match(panel, /Status Akun: Menunggu Persetujuan Pengembang/);
 assert.match(panel, /renderApprovalGate\(approval, session, null\)/);

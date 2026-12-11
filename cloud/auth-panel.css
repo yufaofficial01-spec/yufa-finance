@@ -332,3 +332,35 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
   margin: 7px 0 0;
   line-height: 1.45;
 }
+
+
+/* Account approval WhatsApp action — theme-aware, accessible contrast. */
+.yufa-auth-panel .yufa-auth-whatsapp-button,
+.yufa-auth-panel .yufa-auth-whatsapp-button:visited {
+  background-color: var(--yufa-emerald, #2563eb);
+  color: var(--yufa-primary-foreground, #ffffff);
+  border: 1px solid var(--yufa-emerald, #2563eb);
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 120ms ease, box-shadow 120ms ease;
+}
+.yufa-auth-panel .yufa-auth-whatsapp-button:hover {
+  background-color: var(--yufa-emerald, #2563eb);
+  color: var(--yufa-primary-foreground, #ffffff);
+  filter: brightness(.92);
+}
+.yufa-auth-panel .yufa-auth-whatsapp-button:active {
+  background-color: var(--yufa-emerald, #2563eb);
+  color: var(--yufa-primary-foreground, #ffffff);
+  filter: brightness(.84);
+}
+.yufa-auth-panel .yufa-auth-whatsapp-button:focus-visible {
+  outline: 3px solid var(--yufa-ring, var(--yufa-emerald, #2563eb));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--yufa-surface, #ffffff);
+}
+@media (prefers-reduced-motion: reduce) {
+  .yufa-auth-panel .yufa-auth-whatsapp-button {
+    transition: none;
+  }
+}
