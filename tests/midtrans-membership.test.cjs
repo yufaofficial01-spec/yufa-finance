@@ -8,6 +8,8 @@ const {
   amountToIdr,
   isMidtransPaymentSuccessful,
   verifyMidtransSignature,
+  toIsoOrNull,
+  requestMidtransStatus,
   handleMembershipBillingRequest
 } = require('../membership-billing.mjs');
 
@@ -281,4 +283,110 @@ test('Pages and PWA build include the new membership UI and Worker billing modul
   assert.match(shell, /\.\/membership-billing-ui\.js/);
   assert.match(workerConfig, /"\/billing\/\*"/);
   assert.match(pagesConfig, /"\/billing\/\*"/);
+});
+
+test('Midtrans transaction_time without an offset is interpreted as Jakarta GMT+7', () => {
+  assert.equal(toIsoOrNull('2026-12-11 12:34:56'), '2026-12-11T05:34:56.000Z');
+  assert.equal(toIsoOrNull('2026-12-11T12:34:56'), '2026-12-11T05:34:56.000Z');
+  assert.equal(toIsoOrNull('2026-12-11T12:34:56+07:00'), '2026-12-11T05:34:56.000Z');
+  assert.equal(toIsoOrNull('not-a-time'), null);
+});
+
+test('DANA status lookup prefers Midtrans transaction ID before order ID', async () => {
+  const oldFetch = global.fetch;
+  const requested = [];
+  const config = { apiOrigin: 'https://api.sandbox.midtrans.com', serverKey: 'server-secret' };
+  global.fetch = async input => {
+    requested.push(String(input));
+    return new Response(JSON.stringify({ order_id: ORDER_CODE, transaction_id: 'txn-dana-123' }), { status: 200 });
+  };
+  try {
+    await requestMidtransStatus(config, ORDER_CODE, 'txn-dana-123', true);
+    assert.equal(requested.length, 1);
+    assert.match(requested[0], /\/v2\/txn-dana-123\/status$/);
+  } finally {
+    global.fetch = oldFetch;
+  }
+});
+
+test('Midtrans webhook reaches the activation RPC only after notification and Get Status signatures verify', async () => {
+  const oldFetch = global.fetch;
+  const calls = [];
+  const status = {
+    order_id: ORDER_CODE,
+    transaction_id: 'txn-settlement-1',
+    status_code: '200',
+    gross_amount: '19900.00',
+    currency: 'IDR',
+    transaction_status: 'settlement',
+    payment_type: 'bank_transfer',
+    transaction_time: '2026-12-11 12:34:56'
+  };
+  status.signature_key = await signatureFor(status, ENV.MIDTRANS_SIGNATURE_SECRET_KEY);
+  const notification = {
+    order_id: ORDER_CODE,
+    transaction_id: status.transaction_id,
+    status_code: status.status_code,
+    gross_amount: status.gross_amount,
+    currency: status.currency,
+    transaction_status: status.transaction_status,
+    payment_type: status.payment_type
+  };
+  notification.signature_key = await signatureFor(notification, ENV.MIDTRANS_SIGNATURE_SECRET_KEY);
+
+  global.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith('/status')) return new Response(JSON.stringify(status), { status: 200 });
+    if (url.endsWith('/rpc/yufa_membership_process_midtrans_event')) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.p_order_code, ORDER_CODE);
+      assert.equal(body.p_transaction_id, status.transaction_id);
+      assert.equal(body.p_amount_idr, 19900);
+      assert.equal(body.p_currency, 'IDR');
+      assert.equal(body.p_transaction_status, 'settlement');
+      assert.equal(body.p_signature_verified, true);
+      assert.equal(body.p_status_api_verified, true);
+      assert.equal(body.p_transaction_time, '2026-12-11T05:34:56.000Z');
+      assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer ' + ENV.SUPABASE_SERVICE_ROLE_KEY);
+      return new Response(JSON.stringify({ ok: true, result: 'activated', package_code: 'monthly' }), { status: 200 });
+    }
+    throw new Error('Unexpected network call: ' + url);
+  };
+
+  try {
+    const response = await handleMembershipBillingRequest(
+      new Request('https://yufa-finance.test/billing/midtrans/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(notification)
+      }),
+      ENV
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      ok: true,
+      result: { ok: true, result: 'activated', package_code: 'monthly' }
+    });
+    assert.equal(calls.filter(call => call.url.endsWith('/status')).length, 1);
+    assert.equal(calls.filter(call => call.url.endsWith('/rpc/yufa_membership_process_midtrans_event')).length, 1);
+  } finally {
+    global.fetch = oldFetch;
+  }
+});
+
+test('billing migrations enforce server-only mutations, idempotency, amount checks, and lifetime without expiry', () => {
+  const foundation = fs.readFileSync(path.join(root, 'supabase/migrations/20261211091000_yufa_membership_billing_foundation.sql'), 'utf8');
+  const activation = fs.readFileSync(path.join(root, 'supabase/migrations/20261211133000_yufa_midtrans_snap_activation.sql'), 'utf8');
+  assert.match(foundation, /values\s*\('monthly','Monthly',19900,1,true,1\),\('annual','Annual',119000,12,true,2\),\('lifetime','Lifetime',199000,null,true,3\)/i);
+  assert.match(foundation, /create table if not exists public\.yufa_membership_entitlements[\s\S]*?expires_at timestamptz[\s\S]*?source_order_id/i);
+  assert.match(activation, /unique index if not exists yufa_membership_orders_user_request_uidx/i);
+  assert.match(activation, /revoke all on function public\.yufa_membership_create_order_v2\(uuid,text,uuid\) from public,anon,authenticated/i);
+  assert.match(activation, /grant execute on function public\.yufa_membership_create_order_v2\(uuid,text,uuid\) to service_role/i);
+  assert.match(activation, /p_signature_verified is distinct from true or p_status_api_verified is distinct from true/i);
+  assert.match(activation, /p_amount_idr is distinct from v_order\.amount_idr_snapshot/i);
+  assert.match(activation, /upper\(coalesce\(p_currency,''\)\) <> v_order\.currency/i);
+  assert.match(activation, /unique index if not exists yufa_membership_payments_provider_event_uidx/i);
+  assert.match(activation, /values\(v_order\.user_id,'lifetime','lifetime',[\s\S]*?null,v_order\.id,now\(\)\)/i);
+  assert.match(activation, /v_start \+ make_interval\(months => v_order\.duration_months_snapshot\)/i);
 });
