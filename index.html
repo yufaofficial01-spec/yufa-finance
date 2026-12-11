@@ -5616,30 +5616,74 @@
       }
       const walletIndex = new Map(walletDetails.map(wallet => [String(wallet.id), wallet]));
       let includedTransactions = 0;
+      let invalidCurrencyTransactionCount = 0;
       for (const tx of transactions) {
         const amount = _engineAmount(tx.amount, 0); if (amount < 0) continue;
         const sourceId = tx.walletId === undefined || tx.walletId === null ? null : String(tx.walletId);
         const destinationId = tx.toWalletId === undefined || tx.toWalletId === null ? null : String(tx.toWalletId);
         const sourceWallet = sourceId ? walletIndex.get(sourceId) : null; const destinationWallet = destinationId ? walletIndex.get(destinationId) : null;
         if (sourceWallet?.isMetalInvestment || destinationWallet?.isMetalInvestment) continue;
-        if (tx.type === 'income' && sourceId && balances.has(sourceId)) { balances.set(sourceId, balances.get(sourceId) + amount); includedTransactions += 1; }
-        else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) { balances.set(sourceId, balances.get(sourceId) - amount); includedTransactions += 1; }
-        else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) { const adminFee = _engineAmount(tx.adminFee, 0); balances.set(sourceId, balances.get(sourceId) - amount - adminFee); balances.set(destinationId, balances.get(destinationId) + amount); includedTransactions += 1; }
+        const txCurrency = String(tx.currencyCode || sourceWallet?.currency || 'IDR').toUpperCase();
+        if (sourceWallet && txCurrency !== sourceWallet.currency) { invalidCurrencyTransactionCount += 1; continue; }
+        if (tx.type === 'income' && sourceId && balances.has(sourceId)) {
+          balances.set(sourceId, balances.get(sourceId) + amount);
+          includedTransactions += 1;
+        } else if (tx.type === 'expense' && sourceId && balances.has(sourceId)) {
+          balances.set(sourceId, balances.get(sourceId) - amount);
+          includedTransactions += 1;
+        } else if (tx.type === 'transfer' && sourceId && destinationId && balances.has(sourceId) && balances.has(destinationId)) {
+          const adminFee = _engineAmount(tx.adminFee, 0);
+          if (!destinationWallet) { invalidCurrencyTransactionCount += 1; continue; }
+          let destinationAmount = amount;
+          if (sourceWallet.currency !== destinationWallet.currency) {
+            const snapshot = tx.exchangeSnapshot;
+            const candidate = Number(tx.destinationAmount ?? snapshot?.conversionAmount);
+            if (!snapshot || snapshot.originalCurrency !== sourceWallet.currency ||
+                snapshot.conversionCurrency !== destinationWallet.currency ||
+                !Number.isFinite(candidate) || candidate <= 0 ||
+                !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
+                !Number.isFinite(Number(snapshot.exchangeRate)) || Number(snapshot.exchangeRate) <= 0) {
+              invalidCurrencyTransactionCount += 1;
+              continue;
+            }
+            destinationAmount = candidate;
+          }
+          balances.set(sourceId, balances.get(sourceId) - amount - adminFee);
+          balances.set(destinationId, balances.get(destinationId) + destinationAmount);
+          includedTransactions += 1;
+        }
       }
-      let totalAssets = 0;
+      const totalsByCurrency = new Map();
       let unvaluedWalletCount = 0;
       for (const wallet of walletDetails) {
         wallet.balance = balances.get(String(wallet.id));
-        if (Number.isFinite(wallet.balance)) totalAssets += wallet.balance;
-        else unvaluedWalletCount += 1;
+        if (Number.isFinite(wallet.balance)) {
+          totalsByCurrency.set(wallet.currency, (totalsByCurrency.get(wallet.currency) || 0) + wallet.balance);
+        } else {
+          unvaluedWalletCount += 1;
+          if (!totalsByCurrency.has(wallet.currency)) totalsByCurrency.set(wallet.currency, null);
+        }
       }
-      const safeKnownAssetTotal = Number.isFinite(totalAssets) ? totalAssets : 0;
-      const valuationComplete = unvaluedWalletCount === 0;
+      const currencyBreakdown = Array.from(totalsByCurrency.entries()).map(([currency,amount]) => ({
+        currency, amount:Number.isFinite(amount) ? amount : null,
+        walletCount:walletDetails.filter(wallet => wallet.currency === currency).length,
+        unvaluedWalletCount:walletDetails.filter(wallet => wallet.currency === currency && !Number.isFinite(wallet.balance)).length
+      }));
+      const mixedCurrency = currencyBreakdown.length > 1;
+      const singleCurrency = currencyBreakdown[0]?.currency || String(state.settings?.currency || 'IDR').toUpperCase();
+      const sameCurrencyTotal = !mixedCurrency
+        ? (Number.isFinite(currencyBreakdown[0]?.amount) ? currencyBreakdown[0].amount : 0)
+        : null;
+      const valuationComplete = unvaluedWalletCount === 0 && invalidCurrencyTransactionCount === 0 && !mixedCurrency;
       return {
         asOf:asOf || null,
-        totalAssets:valuationComplete ? safeKnownAssetTotal : null,
-        netWorth:valuationComplete ? safeKnownAssetTotal : null,
-        knownAssetTotal:safeKnownAssetTotal,
+        totalAssets:valuationComplete ? sameCurrencyTotal : null,
+        netWorth:valuationComplete ? sameCurrencyTotal : null,
+        knownAssetTotal:!mixedCurrency && Number.isFinite(sameCurrencyTotal) ? sameCurrencyTotal : null,
+        currency:!mixedCurrency ? singleCurrency : null,
+        currencyBreakdown,
+        mixedCurrency,
+        invalidCurrencyTransactionCount,
         valuationComplete,
         unvaluedWalletCount,
         walletCount:walletDetails.length,
