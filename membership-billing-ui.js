@@ -232,8 +232,10 @@
   function renderAdminReviews(root, reviews) {
     const section = root.querySelector("[data-membership-admin]");
     const target = root.querySelector("[data-membership-reviews]");
-    if (!Array.isArray(reviews) || !reviews.length || !section || !target) return;
-    section.hidden = false;
+    if (!section || !target) return;
+    target.replaceChildren();
+    section.hidden = !Array.isArray(reviews) || !reviews.length;
+    if (section.hidden) return;
     reviews.forEach(item => {
       const article = document.createElement("article");
       article.className = "rounded-xl border border-yufa-border bg-yufa-elevated p-3";
