@@ -1536,6 +1536,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/billing/")) {
+      // Pages forwards billing to the secret-bearing backend Worker through the
+      // existing service binding. Direct Worker execution keeps a local fallback.
+      if (env.YUFA_AI_BACKEND && typeof env.YUFA_AI_BACKEND.fetch === "function") {
+        return env.YUFA_AI_BACKEND.fetch(request);
+      }
       const { handleMembershipBillingRequest } = await import("./membership-billing.mjs");
       return await handleMembershipBillingRequest(request, env);
     }
