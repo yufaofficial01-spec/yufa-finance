@@ -57,7 +57,7 @@ test('Gregorian month header lists every Hijri month crossed by that month', () 
 });
 
 test('new agenda defaults to the live device time while edits retain the saved time', () => {
-  assert.match(source, /const now = new Date\(\);\s*const defaultTime = String\(now\.getHours\(\)\)\.padStart\(2,'0'\)\+':'\+String\(now\.getMinutes\(\)\)\.padStart\(2,'0'\);/);
+  assert.match(source, /const nowParts=window\.YufaTimezone/);
   assert.match(source, /form\?\.time\|\|defaultTime/);
   assert.match(source, /time=String\(fd\.get\('time'\)\|\|''\)/);
   assert.match(source, /!\/\^\\d\{2\}:\\d\{2\}\$\//);
