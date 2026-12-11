@@ -126,6 +126,11 @@
           <div class="mb-3"><h3 class="text-base font-bold text-yufa-primary">Pilih paket membership</h3><p class="mt-1 text-[11px] text-yufa-secondary">Harga ditampilkan dari katalog resmi database YUFA Finance.</p></div>
           <div data-membership-packages class="grid grid-cols-1 gap-3 md:grid-cols-3"></div>
         </section>
+        <section class="yufa-settings-section p-4" data-membership-admin hidden>
+          <h3 class="text-sm font-bold text-yufa-primary">Pemeriksaan transaksi</h3>
+          <p class="mt-1 text-[11px] text-yufa-secondary">Antrean transaksi khusus admin terotorisasi.</p>
+          <div data-membership-reviews class="mt-3 space-y-2"></div>
+        </section>
         <section class="yufa-settings-section p-4">
           <h3 class="text-sm font-bold text-yufa-primary">Metode pembayaran</h3>
           <p class="mt-2 text-xs leading-5 text-yufa-secondary">Checkout menggunakan Midtrans Snap. Pilihan QRIS, Virtual Account, e-wallet, dan metode lain yang tampil di halaman checkout bergantung pada metode yang sudah diaktifkan pada akun merchant Midtrans. YUFA Finance tidak menampilkan metode yang belum tersedia.</p>
@@ -148,10 +153,16 @@
       detail.textContent = "Pilih salah satu paket untuk mengaktifkan membership. Pembuatan akun saja tidak memberikan akses berbayar.";
       return;
     }
-    current.textContent = statusLabel(entitlement.status);
-    current.className = "rounded-full border px-3 py-1 text-[10px] font-bold " + statusTone(entitlement.status);
+    const periodEnded = entitlement.status === "active" && entitlement.expires_at &&
+      Number.isFinite(new Date(entitlement.expires_at).getTime()) && new Date(entitlement.expires_at).getTime() <= Date.now();
+    const effectiveStatus = periodEnded ? "expired" : entitlement.status;
+    current.textContent = statusLabel(effectiveStatus);
+    current.className = "rounded-full border px-3 py-1 text-[10px] font-bold " + statusTone(effectiveStatus);
     if (entitlement.status === "lifetime") {
       detail.textContent = "Paket Lifetime aktif sejak " + dateLabel(entitlement.starts_at) + ". Tidak memiliki tanggal kedaluwarsa membership.";
+    } else if (periodEnded) {
+      detail.textContent = "Masa berlaku paket " + (PACKAGE_COPY[entitlement.package_code]?.title || entitlement.package_code) +
+        " berakhir pada " + dateLabel(entitlement.expires_at) + ". Hak akses berbayar sudah tidak aktif.";
     } else if (entitlement.status === "active") {
       detail.textContent = "Paket " + (PACKAGE_COPY[entitlement.package_code]?.title || entitlement.package_code) +
         " berlaku sampai " + dateLabel(entitlement.expires_at) + ".";
@@ -218,8 +229,40 @@
     }).join("");
   }
 
+  function renderAdminReviews(root, reviews) {
+    const section = root.querySelector("[data-membership-admin]");
+    const target = root.querySelector("[data-membership-reviews]");
+    if (!Array.isArray(reviews) || !reviews.length || !section || !target) return;
+    section.hidden = false;
+    reviews.forEach(item => {
+      const article = document.createElement("article");
+      article.className = "rounded-xl border border-yufa-border bg-yufa-elevated p-3";
+      const title = document.createElement("p");
+      title.className = "text-xs font-bold text-yufa-primary";
+      title.textContent = String(item.package_name || item.package_code || "Membership") + " · " + String(item.order_code || "");
+      const identity = document.createElement("p");
+      identity.className = "mt-1 text-[10px] text-yufa-secondary";
+      identity.textContent = String(item.email || item.user_id || "Akun pengguna") + " · " + dateLabel(item.created_at);
+      const amount = document.createElement("p");
+      amount.className = "mt-2 text-sm font-bold text-yufa-primary";
+      amount.textContent = rupiah(item.amount_idr);
+      const note = document.createElement("p");
+      note.className = "mt-1 text-[11px] text-yufa-secondary";
+      note.textContent = String(item.admin_note || item.user_note || "Alasan belum tersedia.");
+      article.append(title, identity, amount, note);
+      target.appendChild(article);
+    });
+  }
   async function load(root, options = {}) {
     const data = await api("/billing/membership/overview");
+    let adminReviews = [];
+    try {
+      const admin = await api("/billing/admin/reviews");
+      adminReviews = Array.isArray(admin.reviews) ? admin.reviews : [];
+    } catch (_) {
+      // Regular members cannot inspect the privileged review queue.
+    }
+    renderAdminReviews(root, adminReviews);
     renderCurrent(root, data);
     renderPackages(root, data.catalog, data.entitlement);
     renderOrders(root, data.orders);
