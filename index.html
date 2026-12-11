@@ -15837,64 +15837,68 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function buildFinancialChartsHTML(vm = getFinancialChartsViewModel()) {
-      const summary = vm.summary;
-      const periodLabels = { '6m':'6 Bulan Terakhir','12m':'12 Bulan Terakhir','current':'Bulan Ini','previous':'Bulan Sebelumnya','month':'Pilih Bulan' };
-      const categories = vm.categories;
-      const budgetRows = vm.budget.rows;
-      const walletRows = vm.wallets.rows;
-      const categoryDetails = categories.rows.map((row,index)=>`<div class="flex items-center justify-between gap-3 py-2 border-b border-yufa-border last:border-0">
-        <div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${CHARTS_CONFIG.colors.palette[index%CHARTS_CONFIG.colors.palette.length]}"></span><span class="text-[11px] text-yufa-primary truncate">${escapeHTML(row.category)}</span></div>
-        <div class="text-right shrink-0"><p class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">${_chartsMoney(row.amount)}</p><p class="text-[10px] yufa-stage11-muted">${row.percentage.toFixed(1)}%</p></div></div>`).join('');
-      const budgetDetails = budgetRows.length ? budgetRows.map(row=>`<div class="py-2 border-b border-yufa-border last:border-0">
-        <div class="flex justify-between gap-2"><span class="text-[11px] font-semibold text-yufa-primary">${escapeHTML(row.category)}</span><span class="text-[10px] font-bold ${row.actual>row.limit?'text-yufa-danger':'text-yufa-primary'}">${_chartsMoney(row.actual)} / ${_chartsMoney(row.limit)}</span></div>
-        <div class="mt-1.5 h-2 rounded-full bg-yufa-elevated overflow-hidden"><span class="block h-full rounded-full" style="width:${row.limit>0?Math.min(100,row.actual/row.limit*100):100}%;background:${row.actual>row.limit?'var(--yufa-danger)':'var(--yufa-emerald)'}"></span></div>
-        <p class="mt-1 text-[10px] ${row.remaining<0?'text-yufa-danger':'yufa-stage11-muted'}">${row.remaining<0?'Melebihi anggaran ': 'Sisa anggaran '}${_chartsMoney(Math.abs(row.remaining))}</p></div>`).join('') : `<p class="text-[11px] yufa-stage11-muted py-3">Belum ada anggaran aktif untuk ${escapeHTML(_chartsMonthLabel(vm.budget.month))}.</p>`;
-      const walletDetails = walletRows.length
-        ? walletRows.map(row=>`<div class="flex justify-between gap-3 py-2 border-b border-yufa-border last:border-0"><span class="text-[11px] text-yufa-primary truncate">${escapeHTML(row.name)}</span><span class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">${_chartsMoney(row.balance)}</span></div>`).join('')
-        : vm.wallets.unvaluedWalletCount
-          ? `<p class="text-[11px] yufa-stage11-muted py-3">Valuasi belum tersedia pada ${vm.wallets.unvaluedWalletCount} dompet investasi.</p>`
-          : `<p class="text-[11px] yufa-stage11-muted py-3">Belum ada dompet tersedia.</p>`;
-      return `<div class="space-y-4 animate-yufa-in" id="stage11-analysis-root">
-        <section><p class="text-xs text-yufa-secondary">Financial Overview</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Analisis</h2><p class="mt-1 text-xs text-yufa-secondary">Visualisasi berdasarkan transaksi valid dan perhitungan Financial Engine.</p></section>
-        <section class="yufa-stage11-card p-3">
-          <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-            <label class="flex-1 min-w-0"><span class="block mb-1.5 text-[10px] font-bold text-yufa-secondary">Periode analisis</span><select id="stage11-period" class="yufa-field px-3 text-xs font-semibold">
-              ${Object.entries(periodLabels).map(([key,label])=>`<option value="${key}" ${_chartsPeriod===key?'selected':''}>${label}</option>`).join('')}
-            </select></label>
-            <label id="stage11-month-wrap" class="${_chartsPeriod==='month'?'':'hidden'} flex-1 min-w-0"><span class="block mb-1.5 text-[10px] font-bold text-yufa-secondary">Pilih bulan</span><input id="stage11-month" type="month" value="${escapeHTML(_chartsSelectedMonth)}" class="yufa-field px-3"></label>
-            <p class="text-[10px] yufa-stage11-muted sm:pb-3">${escapeHTML(_chartsMonthLabel(vm.range.startMonth))} – ${escapeHTML(_chartsMonthLabel(vm.range.endMonth))}</p>
-          </div>
-        </section>
-        <section class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Total pemasukan</p><p class="mt-1 text-sm font-extrabold text-yufa-emerald yufa-dashboard-number break-words">${_chartsMoney(summary.income)}</p></div>
-          <div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Total pengeluaran</p><p class="mt-1 text-sm font-extrabold text-yufa-danger yufa-dashboard-number break-words">${_chartsMoney(summary.expense)}</p></div>
-          <div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Arus kas bersih</p><p class="mt-1 text-sm font-extrabold ${summary.net<0?'text-yufa-danger':'text-yufa-emerald'} yufa-dashboard-number break-words">${_chartsMoney(summary.net)}</p></div>
-        </section>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          ${_chartsCard('Pemasukan vs Pengeluaran','Perbandingan bulanan transaksi valid.','stage11-income-expense')}
-          ${_chartsCard('Tren Arus Kas','Pemasukan, pengeluaran, dan arus kas bersih.','stage11-cashflow')}
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Distribusi Pengeluaran</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Persentase berdasarkan kategori pengeluaran valid.</p></div>
-            <div class="yufa-stage11-chart-wrap"><canvas id="stage11-expense-category" role="img" aria-label="Distribusi kategori pengeluaran"></canvas></div>
-            <p id="stage11-expense-category-empty" class="${categories.rows.length?'hidden':''} mt-3 text-center text-[11px] yufa-stage11-muted">Belum ada pengeluaran valid untuk periode ini.</p>
-            ${categories.largest?`<p class="mt-3 rounded-lg p-2.5 text-[10px] bg-yufa-elevated text-yufa-primary">Kategori terbesar: <strong>${escapeHTML(categories.largest.category)}</strong> · ${_chartsMoney(categories.largest.amount)} (${categories.largest.percentage.toFixed(1)}%)</p>`:''}
-            <div class="mt-2">${categoryDetails || ''}</div>
-          </section>
-          <section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Anggaran vs Realisasi</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Bulan ${escapeHTML(_chartsMonthLabel(vm.budget.month))} · anggaran aktif saja</p></div>
-            <div class="yufa-stage11-chart-wrap"><canvas id="stage11-budget-actual" role="img" aria-label="Anggaran dibanding realisasi"></canvas></div>
-            <p id="stage11-budget-actual-empty" class="${budgetRows.length?'hidden':''} mt-3 text-center text-[11px] yufa-stage11-muted">Belum ada anggaran aktif untuk bulan ini.</p>
-            ${vm.budget.archivedOrInactiveCount?`<p class="mt-2 text-[10px] yufa-stage11-muted">${vm.budget.archivedOrInactiveCount} anggaran nonaktif/arsip tidak ditampilkan.</p>`:''}
-            <div class="mt-2">${budgetDetails}</div>
-          </section>
-        </div>
-        <section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Saldo Dompet</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Saldo terukur dari Financial Engine; dompet dengan valuasi tidak diketahui tidak dimasukkan ke grafik.</p></div>
-          <div class="yufa-stage11-chart-wrap yufa-stage11-chart-wrap--wide"><canvas id="stage11-wallet-balances" role="img" aria-label="Saldo dompet dengan valuasi tersedia"></canvas></div>
-          <p id="stage11-wallet-balances-empty" class="${walletRows.length?'hidden':''} mt-3 text-center text-[11px] yufa-stage11-muted">Belum ada dompet dengan valuasi yang tersedia.</p>
-          ${vm.wallets.unvaluedWalletCount ? `<p class="mt-2 text-[10px] text-yufa-warning">${vm.wallets.unvaluedWalletCount} dompet investasi belum dimasukkan karena valuasinya belum tersedia.</p>` : ''}
-          <div class="mt-2">${walletDetails}</div>
-        </section>
-      </div>`;
+      const summary=vm.summary;
+      const periodLabels={'6m':'6 Bulan Terakhir','12m':'12 Bulan Terakhir','current':'Bulan Ini','previous':'Bulan Sebelumnya','month':'Pilih Bulan'};
+      const categories=vm.categories;
+      const budgetRows=vm.budget.rows;
+      const walletRows=vm.wallets.rows;
+      const categoryDetails=categories.rows.map((row,index)=>{
+        return '<div class="flex items-center justify-between gap-3 py-2 border-b border-yufa-border last:border-0">' +
+          '<div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:'+CHARTS_CONFIG.colors.palette[index%CHARTS_CONFIG.colors.palette.length]+'"></span><span class="text-[11px] text-yufa-primary truncate">'+escapeHTML(row.category)+'</span></div>' +
+          '<div class="text-right shrink-0"><p class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">'+_chartsMoney(row.amount,categories.currency)+'</p><p class="text-[10px] yufa-stage11-muted">'+row.percentage.toFixed(1)+'%</p></div></div>';
+      }).join('');
+      const budgetDetails=budgetRows.length?budgetRows.map(row=>{
+        const amountText=_chartsMoney(row.actual,row.currencyCode)+' / '+_chartsMoney(row.limit,row.currencyCode);
+        const progress=row.actual===null?'':('<div class="mt-1.5 h-2 rounded-full bg-yufa-elevated overflow-hidden"><span class="block h-full rounded-full" style="width:'+(row.limit>0?Math.min(100,row.actual/row.limit*100):100)+'%;background:'+(row.actual>row.limit?'var(--yufa-danger)':'var(--yufa-emerald)')+'"></span></div>');
+        const remainingText=row.remaining===null?'Sisa belum dapat dihitung.':(row.remaining<0?'Melebihi anggaran ':'Sisa anggaran ')+_chartsMoney(Math.abs(row.remaining),row.currencyCode);
+        return '<div class="py-2 border-b border-yufa-border last:border-0"><div class="flex justify-between gap-2"><span class="text-[11px] font-semibold text-yufa-primary">'+escapeHTML(row.category)+' · <bdi dir="ltr">'+escapeHTML(row.currencyCode)+'</bdi></span><span class="text-[10px] font-bold '+(row.actual!==null&&row.actual>row.limit?'text-yufa-danger':'text-yufa-primary')+'">'+amountText+'</span></div>'+progress+(row.actual===null?'<p class="mt-1 text-[10px] text-yufa-warning">Realisasi ditahan karena snapshot kurs historis belum lengkap.</p>':'')+'<p class="mt-1 text-[10px] '+(row.remaining!==null&&row.remaining<0?'text-yufa-danger':'yufa-stage11-muted')+'">'+remainingText+'</p></div>';
+      }).join(''):'<p class="text-[11px] yufa-stage11-muted py-3">Belum ada anggaran aktif untuk '+escapeHTML(_chartsMonthLabel(vm.budget.month))+'.</p>';
+      const walletDetails=walletRows.length
+        ?walletRows.map(row=>'<div class="flex justify-between gap-3 py-2 border-b border-yufa-border last:border-0"><span class="text-[11px] text-yufa-primary truncate">'+escapeHTML(row.name)+' · <bdi dir="ltr">'+escapeHTML(row.currencyCode)+'</bdi></span><span class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">'+_chartsMoney(row.balance,row.currencyCode)+'</span></div>').join('')
+        :vm.wallets.unvaluedWalletCount
+          ?'<p class="text-[11px] yufa-stage11-muted py-3">Valuasi belum tersedia pada '+vm.wallets.unvaluedWalletCount+' dompet investasi.</p>'
+          :'<p class="text-[11px] yufa-stage11-muted py-3">Belum ada dompet tersedia.</p>';
+      const categoryNotice=!categories.conversionComplete
+        ?'Kategori tidak dikonsolidasikan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.'
+        :!categories.rows.length?'Belum ada pengeluaran valid untuk periode ini.':'';
+      const budgetNotice=vm.budget.mixedCurrency
+        ?'Anggaran menggunakan beberapa mata uang. Rincian ditampilkan per mata uang; grafik gabungan disembunyikan.'
+        :!vm.budget.conversionComplete&&budgetRows.length
+          ?'Sebagian realisasi belum dapat dihitung karena snapshot kurs historis tidak lengkap.'
+          :!budgetRows.length?'Belum ada anggaran aktif untuk bulan ini.':'';
+      const walletNotice=vm.wallets.mixedCurrency
+        ?'Saldo dompet menggunakan mata uang berbeda. Rincian dipisahkan per mata uang dan tidak dibandingkan dalam satu grafik.'
+        :!vm.wallets.chartable&&!walletRows.length?'Belum ada dompet dengan valuasi yang tersedia.':'';
+      return '<div class="space-y-4 animate-yufa-in" id="stage11-analysis-root">' +
+        '<section><p class="text-xs text-yufa-secondary">Financial Overview</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Analisis</h2><p class="mt-1 text-xs text-yufa-secondary">Visualisasi berdasarkan transaksi valid dan perhitungan Financial Engine.</p><p class="mt-1 text-[10px] yufa-stage11-muted">Mata uang pelaporan: <bdi dir="ltr">'+escapeHTML(summary.currency)+'</bdi></p></section>' +
+        '<section class="yufa-stage11-card p-3"><div class="flex flex-col sm:flex-row sm:items-end gap-3">' +
+        '<label class="flex-1 min-w-0"><span class="block mb-1.5 text-[10px] font-bold text-yufa-secondary">Periode analisis</span><select id="stage11-period" class="yufa-field px-3 text-xs font-semibold">' +
+        Object.entries(periodLabels).map(([key,label])=>'<option value="'+key+'" '+(_chartsPeriod===key?'selected':'')+'>'+label+'</option>').join('') +
+        '</select></label><label id="stage11-month-wrap" class="'+(_chartsPeriod==='month'?'':'hidden')+' flex-1 min-w-0"><span class="block mb-1.5 text-[10px] font-bold text-yufa-secondary">Pilih bulan</span><input id="stage11-month" type="month" value="'+escapeHTML(_chartsSelectedMonth)+'" class="yufa-field px-3"></label>' +
+        '<p class="text-[10px] yufa-stage11-muted sm:pb-3">'+escapeHTML(_chartsMonthLabel(vm.range.startMonth))+' – '+escapeHTML(_chartsMonthLabel(vm.range.endMonth))+'</p></div></section>' +
+        '<section class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+        '<div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Total pemasukan</p><p class="mt-1 text-sm font-extrabold text-yufa-emerald yufa-dashboard-number break-words">'+_chartsMoney(summary.income,summary.currency)+'</p></div>' +
+        '<div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Total pengeluaran</p><p class="mt-1 text-sm font-extrabold text-yufa-danger yufa-dashboard-number break-words">'+_chartsMoney(summary.expense,summary.currency)+'</p></div>' +
+        '<div class="yufa-stage11-stat"><p class="text-[10px] yufa-stage11-muted">Arus kas bersih</p><p class="mt-1 text-sm font-extrabold '+(summary.net!==null&&summary.net<0?'text-yufa-danger':'text-yufa-emerald')+' yufa-dashboard-number break-words">'+_chartsMoney(summary.net,summary.currency)+'</p></div></section>' +
+        (!summary.conversionComplete?'<p class="rounded-xl border border-yufa-warning/30 bg-yufa-warning-soft p-3 text-[11px] text-yufa-warning">Total periode tidak ditampilkan karena snapshot kurs historis tidak lengkap. Periksa rincian transaksi yang belum dapat dikonversi.</p>':'') +
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">'+_chartsCard('Pemasukan vs Pengeluaran','Nilai dikonversi ke mata uang pelaporan dengan snapshot kurs transaksi.','stage11-income-expense')+_chartsCard('Tren Arus Kas','Pemasukan, pengeluaran, dan arus kas bersih.','stage11-cashflow')+'</div>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
+        '<section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Distribusi Pengeluaran</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Kategori dikonsolidasikan dalam <bdi dir="ltr">'+escapeHTML(categories.currency)+'</bdi>.</p></div>' +
+        '<div class="yufa-stage11-chart-wrap '+(categories.conversionComplete?'':'hidden')+'"><canvas id="stage11-expense-category" role="img" aria-label="Distribusi kategori pengeluaran"></canvas></div>' +
+        '<p id="stage11-expense-category-empty" class="'+(categories.rows.length?'hidden':'')+' mt-3 text-center text-[11px] yufa-stage11-muted">'+escapeHTML(categoryNotice)+'</p>' +
+        (categories.largest?'<p class="mt-3 rounded-lg p-2.5 text-[10px] bg-yufa-elevated text-yufa-primary">Kategori terbesar: <strong>'+escapeHTML(categories.largest.category)+'</strong> · '+_chartsMoney(categories.largest.amount,categories.currency)+' ('+categories.largest.percentage.toFixed(1)+'%)</p>':'') +
+        '<div class="mt-2">'+categoryDetails+'</div></section>' +
+        '<section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Anggaran vs Realisasi</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Bulan '+escapeHTML(_chartsMonthLabel(vm.budget.month))+' · anggaran aktif saja</p></div>' +
+        '<div class="yufa-stage11-chart-wrap '+(vm.budget.chartable?'':'hidden')+'"><canvas id="stage11-budget-actual" role="img" aria-label="Anggaran dibanding realisasi"></canvas></div>' +
+        '<p id="stage11-budget-actual-empty" class="'+(vm.budget.chartable?'hidden':'')+' mt-3 text-center text-[11px] yufa-stage11-muted">'+escapeHTML(budgetNotice)+'</p>' +
+        (vm.budget.archivedOrInactiveCount?'<p class="mt-2 text-[10px] yufa-stage11-muted">'+vm.budget.archivedOrInactiveCount+' anggaran nonaktif/arsip tidak ditampilkan.</p>':'') +
+        '<div class="mt-2">'+budgetDetails+'</div></section></div>' +
+        '<section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Saldo Dompet</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Saldo ditampilkan menurut mata uang asal tiap dompet.</p></div>' +
+        '<div class="yufa-stage11-chart-wrap '+(vm.wallets.chartable?'':'hidden')+'"><canvas id="stage11-wallet-balances" role="img" aria-label="Saldo dompet dalam mata uang yang sama"></canvas></div>' +
+        '<p id="stage11-wallet-balances-empty" class="'+(vm.wallets.chartable?'hidden':'')+' mt-3 text-center text-[11px] yufa-stage11-muted">'+escapeHTML(walletNotice)+'</p>' +
+        (vm.wallets.currencyBreakdown.length>1?'<div class="mt-2 text-[10px] text-yufa-secondary">Saldo per mata uang:</div>'+_renderCurrencyAmountGroups(vm.wallets.currencyBreakdown.map(group=>({currencyCode:group.currency,amount:group.amount}))):'') +
+        (vm.wallets.unvaluedWalletCount?'<p class="mt-2 text-[10px] text-yufa-warning">'+vm.wallets.unvaluedWalletCount+' dompet investasi belum dimasukkan karena valuasinya belum tersedia.</p>':'') +
+        '<div class="mt-2">'+walletDetails+'</div></section></div>';
     }
 
     function _chartsThemeColors() {
