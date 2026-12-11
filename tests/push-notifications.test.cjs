@@ -59,7 +59,7 @@ assert.match(panel, /pushButton\.isConnected && !pushButton\.disabled/);
 assert.match(panel, /const autoActivatePush = \(\) => \{[\s\S]*?view\.Notification\.permission !== 'granted'/);
 assert.match(panel, /if \(view\.Notification && view\.Notification\.permission === 'granted'\) \{\s*autoActivatePush\(\);/);
 assert.match(panel, /view\.addEventListener\('yufa:notification-permission-granted', autoActivatePush, \{ once: true \}\)/);
-assert.match(calendar, /timeZone=Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
+assert.match(calendar, /const timeZone=previous[\s\S]*?activeZone/);
 assert.match(calendar, /name="time" type="time" required/);
 assert.match(calendar, /Agenda ditambahkan/);
 assert.match(edge, /YUFA_AGENDA_CRON_SECRET/);
