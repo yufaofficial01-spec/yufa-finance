@@ -12947,8 +12947,39 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     let _stage9DreamsActiveTab = 'dreams';
     let _stage9BudgetMonth = getCurrentMonthString();
 
-    function _stage9Money(value) {
-      return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0);
+    function _normalizeFinanceCurrency(value, fallback = 'IDR') {
+      const raw = String(value || '').trim().toUpperCase();
+      const normalized = typeof window !== 'undefined' && window.YufaCurrency?.normalizeCode ? window.YufaCurrency.normalizeCode(raw) : (raw === 'IDR' ? 'IDR' : null);
+      return normalized || fallback;
+    }
+    function _accountBaseCurrency(state = getState()) {
+      const settings = _isPlainObject(state?.settings) ? state.settings : {};
+      return _normalizeFinanceCurrency(settings.accountBaseCurrency || settings.currency || 'IDR', 'IDR');
+    }
+    function _recordCurrencyCode(record, legacyFallback = 'IDR') {
+      return _normalizeFinanceCurrency(record?.currencyCode || record?.currency || legacyFallback, legacyFallback);
+    }
+    function _groupAmountsByCurrency(rows, amountKey) {
+      const groups = new Map();
+      (Array.isArray(rows) ? rows : []).forEach(row => {
+        const currencyCode = _recordCurrencyCode(row, 'IDR');
+        if (!groups.has(currencyCode)) groups.set(currencyCode, { currencyCode, amount:0, incomplete:false });
+        const group = groups.get(currencyCode), value = row?.[amountKey];
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) group.incomplete = true;
+        else group.amount += Number(value);
+      });
+      return Array.from(groups.values()).sort((a,b) => a.currencyCode.localeCompare(b.currencyCode));
+    }
+    function _renderCurrencyAmountGroups(groups) {
+      if (!Array.isArray(groups) || !groups.length) return '—';
+      return groups.map(group => '<span class="block whitespace-nowrap">' +
+        escapeHTML(group.incomplete ? '—' : formatMoneyLocalized(group.amount, group.currencyCode)) +
+        (group.incomplete ? '<span class="text-[10px] text-yufa-warning">Konversi historis belum lengkap</span>' : '') +
+        '</span>').join('');
+    }
+    function _stage9Money(value, currencyCode = 'IDR') {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+      return formatMoneyLocalized(Number(value), _recordCurrencyCode({ currencyCode }, 'IDR'));
     }
 
     function _stage9NormalizeMonth(value) {
@@ -12983,6 +13014,13 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     function _validateDreamInput(input, state = getState(), excludeId = null) {
       const data = _isPlainObject(input) ? input : {};
       const source = _isPlainObject(state) ? state : createDefaultState();
+      const existingDream = excludeId === null || excludeId === undefined ? null :
+        (Array.isArray(source.dreams) ? source.dreams : []).find(item => String(item?.id ?? '') === String(excludeId));
+      const currencyCode = existingDream ? _recordCurrencyCode(existingDream, 'IDR') :
+        _normalizeFinanceCurrency(data.currencyCode || _accountBaseCurrency(source), _accountBaseCurrency(source));
+      if (existingDream && data.currencyCode && _recordCurrencyCode({currencyCode:data.currencyCode},currencyCode) !== currencyCode) {
+        return { ok:false, error:'Mata uang impian tidak dapat diubah setelah dibuat. Buat impian baru untuk mata uang lain.' };
+      }
       const title = typeof data.title === 'string' ? data.title.trim() : '';
       if (!title) return { ok: false, error: 'Nama impian wajib diisi.' };
       if (title.length < 2) return { ok: false, error: 'Nama impian minimal 2 karakter.' };
@@ -13017,6 +13055,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         error: '',
         data: {
           title,
+          currencyCode,
           targetAmount,
           currentAmount: currentCheck.value,
           monthlyPlan: planCheck.value,
@@ -13099,6 +13138,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         const eta = calculateDreamETA(dream, { state: source, asOf });
         return {
           ...dream,
+          currencyCode: _recordCurrencyCode(dream, 'IDR'),
           targetAmount,
           currentAmount,
           remaining,
@@ -13114,6 +13154,13 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     function _validateBudgetInput(input, state = getState(), excludeId = null) {
       const data = _isPlainObject(input) ? input : {};
       const source = _isPlainObject(state) ? state : createDefaultState();
+      const existingBudget = excludeId === null || excludeId === undefined ? null :
+        (Array.isArray(source.budgets) ? source.budgets : []).find(item => String(item?.id ?? '') === String(excludeId));
+      const currencyCode = existingBudget ? _recordCurrencyCode(existingBudget, 'IDR') :
+        _normalizeFinanceCurrency(data.currencyCode || _accountBaseCurrency(source), _accountBaseCurrency(source));
+      if (existingBudget && data.currencyCode && _recordCurrencyCode({currencyCode:data.currencyCode},currencyCode) !== currencyCode) {
+        return { ok:false, error:'Mata uang anggaran tidak dapat diubah setelah dibuat. Buat anggaran baru untuk mata uang lain.' };
+      }
       const category = typeof data.category === 'string' ? data.category.trim() : '';
       if (!category) return { ok: false, error: 'Kategori pengeluaran wajib dipilih.' };
       if (!getAvailableCategories('expense', source).some(c => c.name === category)) return { ok: false, error: 'Kategori anggaran harus berasal dari kategori pengeluaran.' };
@@ -13130,6 +13177,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const duplicate = (Array.isArray(source.budgets) ? source.budgets : []).some(item =>
         String(item?.id ?? '') !== String(excludeId ?? '') &&
         item?.category === category &&
+        _recordCurrencyCode(item, 'IDR') === currencyCode &&
         String(item?.month || item?.period || '') === month &&
         item?.isArchived !== true
       );
@@ -13140,6 +13188,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         error: '',
         data: {
           category,
+          currencyCode,
           limit: limitCheck.value,
           month,
           active,
@@ -13253,36 +13302,40 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const asOf = _engineDateString(getTodayDateString()) || getTodayDateString();
       const budgets = Array.isArray(source.budgets) ? source.budgets : [];
       const transactions = _engineTransactions(source);
-
       return budgets.filter(_isPlainObject).map(budget => {
         const category = String(budget.category || '');
+        const currencyCode = _recordCurrencyCode(budget, 'IDR');
         const limit = Math.max(0, Number(budget.limit) || 0);
         const validTransactions = transactions.filter(tx => {
           const txDate = _engineDateString(tx.date);
-          if (!txDate || txDate > asOf || tx.type !== 'expense') return false;
-          if (String(tx.category || '') !== category) return false;
-          return _engineMonthString(txDate) === String(budget.month || budget.period || '');
+          return Boolean(txDate && txDate <= asOf && tx.type === 'expense' &&
+            String(tx.category || '') === category &&
+            _engineMonthString(txDate) === String(budget.month || budget.period || ''));
         });
-        const spent = validTransactions.reduce((sum, tx) => sum + Math.max(0, _engineAmount(tx.amount, 0)), 0);
-        const remaining = limit - spent;
-        const usagePercentage = limit > 0 ? (spent / limit) * 100 : 0;
+        let spent = 0;
+        let conversionIncompleteCount = 0;
+        for (const tx of validTransactions) {
+          const amount = Math.max(0, _engineAmount(tx.amount, 0));
+          const transactionCurrency = _transactionCurrencyCode(tx, source);
+          const converted = _toReportingAmount(amount, transactionCurrency, currencyCode, tx.reportingConversion);
+          if (converted === null) conversionIncompleteCount += 1;
+          else spent += converted;
+        }
+        const conversionComplete = conversionIncompleteCount === 0;
+        const safeSpent = conversionComplete ? spent : null;
+        const remaining = conversionComplete ? limit - spent : null;
+        const usagePercentage = conversionComplete && limit > 0 ? (spent / limit) * 100 : null;
         let status = 'healthy';
-        if (budget.isArchived === true) status = 'archived';
+        if (!conversionComplete) status = 'currency-data-incomplete';
+        else if (budget.isArchived === true) status = 'archived';
         else if (budget.active === false) status = 'inactive';
         else if (usagePercentage >= 100) status = 'exceeded';
         else if (usagePercentage >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100) status = 'warning';
-        return {
-          ...budget,
-          month: String(budget.month || budget.period || targetMonth),
-          limit,
-          spent,
-          remaining,
-          usagePercentage,
-          transactionCount: validTransactions.length,
-          status
-        };
+        return { ...budget, currencyCode, month:String(budget.month || budget.period || targetMonth),
+          limit, spent:safeSpent, remaining, usagePercentage, conversionComplete,
+          conversionIncompleteCount, transactionCount:validTransactions.length, status };
       }).filter(row => row.month === targetMonth || row.isArchived === true && row.month === targetMonth)
-        .sort((a, b) => String(a.category).localeCompare(String(b.category), 'id-ID'));
+        .sort((a,b) => String(a.category).localeCompare(String(b.category),'id-ID'));
     }
 
     function _stage9StatusLabel(status) {
@@ -13296,7 +13349,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         warning: 'Hampir Habis',
         exceeded: 'Terlampaui',
         archived: 'Diarsipkan',
-        inactive: 'Tidak Aktif'
+        inactive: 'Tidak Aktif',
+        'currency-data-incomplete': 'Data kurs belum lengkap'
       };
       return labels[status] || 'Tidak Diketahui';
     }
@@ -13591,20 +13645,20 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 yufa-stage9-overflow-safe">
             <p class="text-sm font-bold text-yufa-primary break-words">${escapeHTML(row.title || 'Tanpa Nama')}</p>
-            <p class="mt-1 text-[10px] text-yufa-secondary">Target ${escapeHTML(_stage9Money(row.targetAmount))}</p>
+            <p class="mt-1 text-[10px] text-yufa-secondary">Target · ${escapeHTML(row.currencyCode || 'IDR')} <span class="font-semibold">${escapeHTML(_stage9Money(row.targetAmount, row.currencyCode))}</span></p>
           </div>
           <span class="${statusClass} shrink-0">${escapeHTML(_stage9StatusLabel(row.status))}</span>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3">
-          <div><p class="text-[10px] text-yufa-secondary">Dana terkumpul</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${escapeHTML(_stage9Money(row.currentAmount))}</p></div>
-          <div><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.remaining > 0 ? 'text-yufa-primary' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining))}</p></div>
+          <div><p class="text-[10px] text-yufa-secondary">Dana terkumpul</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${escapeHTML(_stage9Money(row.currentAmount, row.currencyCode))}</p></div>
+          <div><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.remaining > 0 ? 'text-yufa-primary' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
           <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Progress</span><span class="font-bold text-yufa-primary">${row.progress.toFixed(1)}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${progressWidth}%;background:var(--yufa-emerald);"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
-          <div><span class="text-yufa-secondary">Rencana bulanan</span><p class="mt-1 font-semibold text-yufa-primary">${escapeHTML(_stage9Money(row.monthlyPlan))}</p></div>
+          <div><span class="text-yufa-secondary">Rencana bulanan</span><p class="mt-1 font-semibold text-yufa-primary">${escapeHTML(_stage9Money(row.monthlyPlan, row.currencyCode))}</p></div>
           <div><span class="text-yufa-secondary">Tenggat</span><p class="mt-1 font-semibold text-yufa-primary">${escapeHTML(deadlineText)}</p></div>
           <div><span class="text-yufa-secondary">Estimasi tercapai</span><p class="mt-1 font-semibold ${row.status === 'behind-schedule' ? 'text-yufa-danger' : 'text-yufa-primary'}">${escapeHTML(etaText)}</p></div>
           <div><span class="text-yufa-secondary">Status tenggat</span><p class="mt-1 font-semibold ${row.eta.onTrack === false ? 'text-yufa-danger' : 'text-yufa-primary'}">${row.eta.onTrack === true ? 'Sesuai jalur' : row.eta.onTrack === false ? 'Perlu dipercepat' : 'Belum dapat dinilai'}</p></div>
@@ -13618,9 +13672,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function _stage9BudgetCard(row) {
-      const usage = Math.max(0, row.usagePercentage);
+      const usage = Number.isFinite(row.usagePercentage) ? Math.max(0, row.usagePercentage) : 0;
       const width = Math.min(100, usage);
-      const isNegative = row.remaining < 0;
+      const isNegative = Number.isFinite(row.remaining) && row.remaining < 0;
       const statusClass = _stage9StatusClass(row.status);
       const monthLabel = row.month ? formatDateID(`${row.month}-01`).replace(/^\d+\s*/, '') : row.month;
       return `<article class="yufa-stage9-card p-4 ${row.status === 'exceeded' ? 'border-yufa-danger/45' : ''}">
@@ -13632,15 +13686,15 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <span class="${statusClass} shrink-0">${escapeHTML(_stage9StatusLabel(row.status))}</span>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3">
-          <div><p class="text-[10px] text-yufa-secondary">Batas</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(row.limit))}</p></div>
-          <div><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${escapeHTML(_stage9Money(row.spent))}</p></div>
+          <div><p class="text-[10px] text-yufa-secondary">Batas</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(row.limit, row.currencyCode))}</p></div>
+          <div><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${escapeHTML(_stage9Money(row.spent, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
           <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Penggunaan</span><span class="font-bold ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${usage.toFixed(1)}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${width}%;background:${row.status === 'exceeded' ? 'var(--yufa-danger)' : row.status === 'warning' ? 'var(--yufa-warning)' : 'var(--yufa-emerald)'};"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
-          <div><span class="text-yufa-secondary">Sisa anggaran</span><p class="mt-1 font-semibold ${isNegative ? 'text-yufa-danger' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining))}</p></div>
+          <div><span class="text-yufa-secondary">Sisa anggaran</span><p class="mt-1 font-semibold ${isNegative ? 'text-yufa-danger' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining, row.currencyCode))}</p></div>
           <div><span class="text-yufa-secondary">Transaksi</span><p class="mt-1 font-semibold text-yufa-primary">${row.transactionCount} transaksi</p></div>
         </div>
         ${row.status === 'exceeded' ? `<div class="mt-3 rounded-lg bg-yufa-danger-soft border border-yufa-danger/20 px-3 py-2 text-[11px] text-yufa-danger font-semibold">Anggaran terlampaui ${escapeHTML(_stage9Money(Math.abs(row.remaining)))}.</div>` : ''}
@@ -13654,9 +13708,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
 
     function _stage9RenderDreamsTab(state) {
       const rows = getDreamOverview(state);
-      const totalTarget = rows.reduce((sum, row) => sum + row.targetAmount, 0);
-      const totalAllocated = rows.reduce((sum, row) => sum + row.currentAmount, 0);
-      const totalRemaining = rows.reduce((sum, row) => sum + row.remaining, 0);
+      const targetGroups = _groupAmountsByCurrency(rows.map(row => ({ ...row, amount:row.targetAmount })), 'amount');
+      const allocatedGroups = _groupAmountsByCurrency(rows.map(row => ({ ...row, amount:row.currentAmount })), 'amount');
+      const remainingGroups = _groupAmountsByCurrency(rows.map(row => ({ ...row, amount:row.remaining })), 'amount');
       return `<div class="space-y-4 animate-yufa-in">
         <section>
           <p class="text-xs text-yufa-secondary">Pusat tujuan finansial</p>
@@ -13667,9 +13721,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         </section>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Jumlah impian</p><p class="mt-1 text-lg font-bold yufa-stage9-number text-yufa-primary">${rows.length}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Total target</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(totalTarget))}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Dana dialokasikan</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${escapeHTML(_stage9Money(totalAllocated))}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(totalRemaining))}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Total target</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${_renderCurrencyAmountGroups(targetGroups)}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Dana dialokasikan</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${_renderCurrencyAmountGroups(allocatedGroups)}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${_renderCurrencyAmountGroups(remainingGroups)}</p></div>
         </div>
         ${rows.length ? `<div class="grid grid-cols-1 gap-3">${rows.map(_stage9DreamCard).join('')}</div>` : YUFA_UI.emptyState({ icon:'target', title:'Belum Ada Impian', description:'Buat target finansial seperti laptop, dana darurat, pendidikan, atau perjalanan. Progres impian hanya mencatat alokasi dan tidak menambah aset.' })}
       </div>`;
@@ -13679,9 +13733,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const month = _stage9NormalizeMonth(_stage9BudgetMonth) || getCurrentMonthString();
       const rows = getBudgetOverview(state, month);
       const activeRows = rows.filter(row => row.active !== false && row.isArchived !== true);
-      const totalLimit = activeRows.reduce((sum, row) => sum + row.limit, 0);
-      const totalSpent = activeRows.reduce((sum, row) => sum + row.spent, 0);
-      const totalRemaining = activeRows.reduce((sum, row) => sum + row.remaining, 0);
+      const limitGroups = _groupAmountsByCurrency(activeRows.map(row => ({ ...row, amount:row.limit })), 'amount');
+      const spentGroups = _groupAmountsByCurrency(activeRows.map(row => ({ ...row, amount:row.spent })), 'amount');
+      const remainingGroups = _groupAmountsByCurrency(activeRows.map(row => ({ ...row, amount:row.remaining })), 'amount');
       return `<div class="space-y-4 animate-yufa-in">
         <section>
           <p class="text-xs text-yufa-secondary">Kontrol pengeluaran bulanan</p>
@@ -13695,9 +13749,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <input id="stage9-budget-month-picker" type="month" class="yufa-field px-3 flex-1 min-w-0" value="${escapeHTML(month)}">
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Batas aktif</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${escapeHTML(_stage9Money(totalLimit))}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-danger">${escapeHTML(_stage9Money(totalSpent))}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${totalRemaining < 0 ? 'text-yufa-danger' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(totalRemaining))}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Batas aktif</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${_renderCurrencyAmountGroups(limitGroups)}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-danger">${_renderCurrencyAmountGroups(spentGroups)}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${totalRemaining < 0 ? 'text-yufa-danger' : 'text-yufa-emerald'}">${_renderCurrencyAmountGroups(remainingGroups)}</p></div>
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Aktif</p><p class="mt-1 text-lg font-bold yufa-stage9-number text-yufa-primary">${activeRows.length}</p></div>
         </div>
         ${rows.length ? `<div class="grid grid-cols-1 gap-3">${rows.map(_stage9BudgetCard).join('')}</div>` : YUFA_UI.emptyState({ icon:'barChart', title:'Belum Ada Anggaran', description:'Buat anggaran untuk kategori pengeluaran pada bulan yang dipilih. Realisasi diambil dari transaksi pengeluaran valid.' })}
