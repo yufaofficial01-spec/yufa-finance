@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const translations = fs.readFileSync(path.join(root, 'internationalization.js'), 'utf8');
 
 test('currency aggregation never combines unlike amounts', () => {
   const start = source.indexOf('    function _groupAmountsByCurrency(');
@@ -74,4 +75,17 @@ test('bill and debt payment flows remain separate from wallet balance and use no
   assert.match(source, /function payBill\([\s\S]*?reason: 'bill-payment'/);
   assert.match(source, /Data tersimpan dalam akun dan tersinkron melalui cloud\. Pencatatan tidak mengubah saldo dompet/);
   assert.match(source, /Pembayaran akan membuat satu transaksi pengeluaran nyata/);
+});
+
+
+test('new debt and currency safety messages are translated in Indonesian, English and Arabic', () => {
+  for (const [key, english, arabic] of [
+    ['Catatan Utang Piutang', 'Debt and Receivables', 'الديون والمستحقات'],
+    ['Piutang tersisa', 'Outstanding receivables', 'المستحقات المتبقية'],
+    ['Utang tersisa', 'Outstanding debts', 'الديون المتبقية'],
+    ['Data kurs belum lengkap', 'Exchange-rate data incomplete', 'بيانات أسعار الصرف غير مكتملة'],
+    ['Konversi historis belum lengkap', 'Historical conversion is incomplete', 'التحويل التاريخي غير مكتمل']
+  ]) {
+    assert.ok(translations.includes("'" + key + "': ['" + english + "','" + arabic + "']"), 'missing translation: ' + key);
+  }
 });
