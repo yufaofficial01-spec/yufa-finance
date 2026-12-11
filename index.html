@@ -14353,7 +14353,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         } else if (loaded.status === 'stale-cache') {
           status.textContent = 'Menampilkan cache kedaluwarsa. Jangan gunakan sebagai kurs terkini.';
         } else {
-          status.textContent = 'Menampilkan data cache dari ' + formatUpdatedAt(loaded.updatedAt) + '.';
+          status.textContent = 'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.';
         }
         refresh.disabled = false;
         calculate();
