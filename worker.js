@@ -1567,6 +1567,66 @@ export default {
       });
     }
 
+    // Read-only public FX rates. The provider origin is fixed; user input may
+    // select only an ISO currency already present in the provider's USD catalogue.
+    if (url.pathname === "/market-data/fx") {
+      if (request.method !== "GET") {
+        return secureJson({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
+      }
+      const base = String(url.searchParams.get("base") || "USD").trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(base)) {
+        return secureJson({ code: "INVALID_CURRENCY", message: "Use a supported ISO 4217 currency code." }, { status: 400 });
+      }
+      try {
+        const upstream = await fetch(USD_FX_ORIGIN + "/v6/latest/USD", {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+          cf: { cacheTtl: 300, cacheEverything: true }
+        });
+        if (!upstream.ok) throw new Error("FX_UPSTREAM_HTTP_" + upstream.status);
+        const raw = await upstream.json();
+        const sourceRates = raw && raw.rates && typeof raw.rates === "object" ? raw.rates : null;
+        const baseRate = Number(sourceRates && sourceRates[base]);
+        if (!sourceRates || !(baseRate > 0) || !Number.isFinite(baseRate)) {
+          return secureJson({ code: "FX_CURRENCY_NOT_AVAILABLE", base }, { status: 422, headers: { "Cache-Control": "no-store" } });
+        }
+        const rates = {};
+        for (const [code, rawValue] of Object.entries(sourceRates)) {
+          if (!/^[A-Z]{3}$/.test(code)) continue;
+          const value = Number(rawValue);
+          if (!(value > 0) || !Number.isFinite(value)) continue;
+          const normalized = value / baseRate;
+          if (Number.isFinite(normalized) && normalized > 0) rates[code] = normalized;
+        }
+        rates[base] = 1;
+        const providerEpoch = Number(raw.time_last_update_unix);
+        const providerUpdatedAt = Number.isFinite(providerEpoch) && providerEpoch > 0
+          ? new Date(providerEpoch * 1000).toISOString()
+          : (Date.parse(raw.time_last_update_utc) ? new Date(raw.time_last_update_utc).toISOString() : null);
+        if (!providerUpdatedAt) throw new Error("FX_PROVIDER_TIMESTAMP_MISSING");
+        const nextEpoch = Number(raw.time_next_update_unix);
+        const nextUpdateAt = Number.isFinite(nextEpoch) && nextEpoch > 0
+          ? new Date(nextEpoch * 1000).toISOString()
+          : null;
+        return secureJson({
+          base,
+          rates,
+          updatedAt: providerUpdatedAt,
+          nextUpdateAt,
+          provider: "ExchangeRate-API Open Access",
+          attribution: "Indicative public exchange rates. Provider updates are periodic, not real-time."
+        }, {
+          headers: { "Cache-Control": "public, max-age=60, s-maxage=300" }
+        });
+      } catch (_) {
+        return secureJson({
+          code: "FX_RATES_UNAVAILABLE",
+          message: "Exchange rates are temporarily unavailable."
+        }, { status: 502, headers: { "Cache-Control": "no-store" } });
+      }
+    }
+
     // Read-only precious-metal spot quotes. Fixed upstreams only; this is not an open proxy.
     if (url.pathname === "/market-data/spot") {
       if (request.method !== "GET") {
