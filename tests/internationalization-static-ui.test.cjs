@@ -42,7 +42,7 @@ test('unmapped user-generated text is preserved and unsupported languages fall b
 });
 
 test('static localization uses a mutation observer to cover dynamically rendered legacy pages',()=>{
-  assert.match(source,/new MutationObserver\\(function \\(\\)/);
+  assert.ok(source.includes('new MutationObserver(function ()'));
   assert.match(source,/applyStaticDomTranslations\\(root\\.document\\.body\\)/);
   assert.match(source,/STATIC_TRANSLATABLE_ATTRIBUTES/);
   assert.match(source,/html\\.dir = direction/);
