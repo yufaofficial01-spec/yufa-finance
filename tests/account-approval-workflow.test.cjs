@@ -47,7 +47,7 @@ assert.match(migration, /using \(private\.yufa_current_account_approved\(\)\)/i)
 assert.match(migration, /with check \(private\.yufa_current_account_approved\(\)\)/i);
 
 for (const table of ['yufa_family_spaces','yufa_family_members','yufa_family_data','yufa_family_invitations']) {
-  assert.match(migration, new RegExp('alter table public\\\\.' + table + ' enable row level security', 'i'));
+  assert.match(migration, new RegExp('alter table public\\.' + table + ' enable row level security', 'i'));
   assert.match(migration, new RegExp(table + '_requires_approved_account', 'i'));
 }
 assert.ok(migration.includes('create or replace function private.yufa_family_accept_invitation'));
