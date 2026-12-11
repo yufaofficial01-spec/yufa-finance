@@ -15,13 +15,18 @@ function pageSource() {
   return html.slice(start, end);
 }
 
-test('currency rates page is reachable from Menu and routed through the main app renderer', () => {
+test('currency rates page is reachable from International Settings and preserves module back navigation', () => {
   assert.match(html, /window\.YufaNavigateToPage = navigateToPage/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
   assert.match(i18n, /id="yufa-intl-open-currency-rates"/);
   assert.match(i18n, /root\.YufaNavigateToPage\('currency-rates'\)/);
   assert.match(html, /const allowed = \[[^\]]*'currency-rates'/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
+  const investmentStart = html.indexOf('function renderInvestmentsPage(');
+  const investmentEnd = html.indexOf('function renderDebtsPage(', investmentStart);
+  assert.ok(investmentStart >= 0 && investmentEnd > investmentStart);
+  assert.match(html.slice(investmentStart, investmentEnd), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('menu'\)/);
+  assert.match(pageSource(), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('settings'\)/);
 });
 
 test('currency converter uses validated ISO currency precision and the existing FX cache', () => {
