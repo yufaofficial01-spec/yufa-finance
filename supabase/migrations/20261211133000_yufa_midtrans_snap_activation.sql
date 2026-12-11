@@ -286,7 +286,7 @@ begin
   end if;
 
   -- A late pending/deny/cancel/expire notification must not downgrade a paid order.
-  if v_order.status in ('active','lifetime') and v_order.paid_at is not null and v_status not in ('refund','chargeback') then
+  if v_order.status in ('active','lifetime') and v_order.paid_at is not null and v_status not in ('refund','chargeback','partial_refund') then
     update public.yufa_membership_webhook_events
     set result='ignored',detail='order_already_paid',processed_at=now()
     where id=v_event_id;
