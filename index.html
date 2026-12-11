@@ -6333,14 +6333,14 @@
     });
 
     function _validateWalletInput(input, state = getState(), excludeId = null) {
-      if (!_isPlainObject(input)) return { isValid: false, error: 'Data dompet tidak valid.' };
+      if (!_isPlainObject(input)) return { isValid:false, error:'Data dompet tidak valid.' };
       const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
-      if (name.length < WALLET_MANAGEMENT_CONFIG.minNameLength) return { isValid: false, error: 'Nama dompet minimal 2 karakter.' };
-      if (name.length > WALLET_MANAGEMENT_CONFIG.maxNameLength) return { isValid: false, error: 'Nama dompet maksimal 40 karakter.' };
+      if (name.length < WALLET_MANAGEMENT_CONFIG.minNameLength) return { isValid:false, error:'Nama dompet minimal 2 karakter.' };
+      if (name.length > WALLET_MANAGEMENT_CONFIG.maxNameLength) return { isValid:false, error:'Nama dompet maksimal 40 karakter.' };
       const type = typeof input.type === 'string' ? input.type : '';
-      if (!Object.prototype.hasOwnProperty.call(WALLET_TYPES, type)) return { isValid: false, error: 'Jenis dompet tidak dikenali.' };
-      const balanceCheck = validateFinancialAmount(input.balance, { allowZero: true, allowNegative: false });
-      if (!balanceCheck.isValid) return { isValid: false, error: balanceCheck.error };
+      if (!Object.prototype.hasOwnProperty.call(WALLET_TYPES, type)) return { isValid:false, error:'Jenis dompet tidak dikenali.' };
+      const balanceCheck = validateFinancialAmount(input.balance, { allowZero:true, allowNegative:false });
+      if (!balanceCheck.isValid) return { isValid:false, error:balanceCheck.error };
       const wallets = Array.isArray(state.wallets) ? state.wallets : [];
       const existing = excludeId === null || excludeId === undefined ? null : wallets.find(wallet => String(wallet.id) === String(excludeId));
       const previousCurrency = getWalletCurrency(existing);
@@ -6359,20 +6359,41 @@
       }
       const color = typeof input.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.color) ? input.color.toLowerCase() : WALLET_TYPES[type].defaultColor;
       const investmentMetal = type === 'investment' ? String(input.investmentMetal || existing?.investmentMetal || '') : '';
-      if (investmentMetal && !['gold','silver'].includes(investmentMetal)) return { isValid: false, error: 'Pilih jenis investasi emas atau perak.' };
-      if (investmentMetal && currency !== 'IDR') return { isValid:false, error:'Harga investasi emas/perak saat ini hanya tersedia dalam IDR. Dompet investasi tetap menggunakan IDR sampai sumber valuasi mata uang lain tersedia.' };
-      if (type === 'investment' && !investmentMetal && existing?.type !== 'investment') return { isValid: false, error: 'Pilih logam investasi: emas atau perak.' };
+      if (investmentMetal && !['gold','silver'].includes(investmentMetal)) return { isValid:false, error:'Pilih jenis investasi emas atau perak.' };
+      if (type === 'investment' && !investmentMetal && existing?.type !== 'investment') return { isValid:false, error:'Pilih logam investasi: emas atau perak.' };
       const grams = Number(String(input.investmentGrams ?? '0').replace(',', '.'));
       const purity = Number(String(input.investmentPurity ?? '999.9').replace(',', '.'));
       const buyPrice = Number(String(input.investmentBuyPricePerGram ?? '0').replace(/\s/g, '').replace(',', '.'));
-      const manualPriceInput = String(input.investmentManualPricePerGram ?? (existing?.investmentManualPricePerGram ?? '')).trim();
+      const manualPriceInput = String(input.investmentManualPricePerGram ?? existing?.investmentManualPricePerGram ?? '').trim();
       const manualPrice = manualPriceInput === '' ? 0 : Number(manualPriceInput.replace(/\s/g, '').replace(',', '.'));
+      const manualPriceOriginalInput = String(input.investmentManualPriceOriginalPerGram ?? input.investmentManualPricePerGram ?? existing?.investmentManualPriceOriginalPerGram ?? existing?.investmentManualPricePerGram ?? '').trim();
+      const manualPriceOriginal = manualPriceOriginalInput === '' ? 0 : Number(manualPriceOriginalInput.replace(/\s/g, '').replace(',', '.'));
+      const manualPriceCurrencyInput = String(input.investmentManualPriceCurrency || existing?.investmentManualPriceCurrency || currency).trim().toUpperCase();
+      const manualPriceCurrency = typeof window !== 'undefined' && window.YufaCurrency?.normalizeCode
+        ? window.YufaCurrency.normalizeCode(manualPriceCurrencyInput)
+        : (manualPriceCurrencyInput === 'IDR' ? 'IDR' : null);
+      const manualPriceSnapshot = input.investmentManualPriceConversionSnapshot ?? existing?.investmentManualPriceConversionSnapshot ?? null;
       const identity = String(input.investmentIdentity ?? input.investmentBrand ?? existing?.investmentIdentity ?? existing?.investmentBrand ?? '').trim();
-      if (investmentMetal && identity.length > 120) return { isValid: false, error: 'Identitas aset maksimal 120 karakter.' };
-      if (investmentMetal && (!Number.isFinite(grams) || grams < 0 || grams > 1000000)) return { isValid: false, error: 'Jumlah gram harus berupa angka 0–1.000.000.' };
-      if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid: false, error: 'Kadar/kemurnian harus berada pada rentang 1–1000.' };
-      if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid: false, error: 'Harga beli per gram tidak valid.' };
-      if (investmentMetal && (!Number.isFinite(manualPrice) || manualPrice < 0 || manualPrice > 1000000000000)) return { isValid: false, error: 'Harga manual per gram tidak valid.' };
+      if (investmentMetal && identity.length > 120) return { isValid:false, error:'Identitas aset maksimal 120 karakter.' };
+      if (investmentMetal && (!Number.isFinite(grams) || grams < 0 || grams > 1000000)) return { isValid:false, error:'Jumlah gram harus berupa angka 0–1.000.000.' };
+      if (investmentMetal && (!Number.isFinite(purity) || purity < 1 || purity > 1000)) return { isValid:false, error:'Kadar/kemurnian harus berada pada rentang 1–1000.' };
+      if (investmentMetal && (!Number.isFinite(buyPrice) || buyPrice < 0 || buyPrice > 1000000000000)) return { isValid:false, error:'Harga beli per gram tidak valid.' };
+      if (investmentMetal && (!Number.isFinite(manualPrice) || manualPrice < 0 || manualPrice > 1000000000000)) return { isValid:false, error:'Harga manual per gram dalam mata uang aset tidak valid.' };
+      if (investmentMetal && (!Number.isFinite(manualPriceOriginal) || manualPriceOriginal < 0 || manualPriceOriginal > 1000000000000)) return { isValid:false, error:'Harga valuasi asli per gram tidak valid.' };
+      if (investmentMetal && manualPrice > 0 && !manualPriceCurrency) return { isValid:false, error:'Mata uang harga valuasi tidak didukung.' };
+      if (investmentMetal && manualPrice > 0 && manualPriceCurrency !== currency) {
+        const snapshot = manualPriceSnapshot;
+        const original = Number(snapshot?.originalAmount);
+        const converted = Number(snapshot?.conversionAmount);
+        const rate = Number(snapshot?.exchangeRate);
+        if (!snapshot || snapshot.originalCurrency !== manualPriceCurrency || snapshot.conversionCurrency !== currency ||
+            !Number.isFinite(original) || Math.abs(original - manualPriceOriginal) > Math.max(0.00000001,Math.abs(manualPriceOriginal)*1e-10) ||
+            !Number.isFinite(converted) || Math.abs(converted - manualPrice) > Math.max(0.00000001,Math.abs(manualPrice)*1e-10) ||
+            !Number.isFinite(rate) || rate <= 0 || !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
+            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || snapshot.rateStatus === 'stale-cache') {
+          return { isValid:false, error:'Snapshot kurs valuasi tidak valid atau kedaluwarsa. Perbarui kurs sebelum menyimpan harga aset.' };
+        }
+      }
       const hasInvestmentActivity = Boolean(existing && (Array.isArray(state.transactions) ? state.transactions : [])
         .some(tx => String(tx.investmentWalletId || '') === String(existing.id) && tx.investmentAsset));
       if (hasInvestmentActivity && (
@@ -6385,22 +6406,28 @@
       }
       const duplicate = wallets.find(wallet => String(wallet.id) !== String(excludeId ?? '') &&
         typeof wallet.name === 'string' && wallet.name.trim().toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID'));
-      if (duplicate) return { isValid: false, error: 'Nama dompet tersebut sudah digunakan.' };
+      if (duplicate) return { isValid:false, error:'Nama dompet tersebut sudah digunakan.' };
       return {
-        isValid: true,
-        value: {
-          name, type, balance: investmentMetal ? 0 : balanceCheck.value, color, currency,
-          investmentMetal: investmentMetal || null,
-          investmentSource: investmentMetal ? 'manual' : null,
-          investmentIdentity: investmentMetal ? identity : null,
-          investmentBrand: investmentMetal ? identity : null,
-          investmentProduct: investmentMetal ? 'manual' : null,
-          investmentPurity: investmentMetal ? purity : null,
-          investmentGrams: investmentMetal ? grams : null,
-          investmentBuyPricePerGram: investmentMetal ? buyPrice : null,
-          investmentManualPricePerGram: investmentMetal && manualPrice > 0 ? manualPrice : null,
-          investmentManualPriceUpdatedAt: investmentMetal && manualPrice > 0 ? (input.investmentManualPricePerGram !== undefined ? new Date().toISOString() : (existing?.investmentManualPriceUpdatedAt || null)) : null
-        }, error: ''
+        isValid:true,
+        value:{
+          name,type,balance:investmentMetal ? 0 : balanceCheck.value,color,currency,
+          investmentMetal:investmentMetal || null,
+          investmentSource:investmentMetal ? 'manual' : null,
+          investmentIdentity:investmentMetal ? identity : null,
+          investmentBrand:investmentMetal ? identity : null,
+          investmentProduct:investmentMetal ? 'manual' : null,
+          investmentPurity:investmentMetal ? purity : null,
+          investmentGrams:investmentMetal ? grams : null,
+          investmentBuyPricePerGram:investmentMetal ? buyPrice : null,
+          investmentManualPricePerGram:investmentMetal && manualPrice > 0 ? manualPrice : null,
+          investmentManualPriceOriginalPerGram:investmentMetal && manualPrice > 0 ? manualPriceOriginal : null,
+          investmentManualPriceCurrency:investmentMetal && manualPrice > 0 ? manualPriceCurrency : null,
+          investmentManualPriceConversionSnapshot:investmentMetal && manualPrice > 0 && manualPriceCurrency !== currency ? manualPriceSnapshot : null,
+          investmentManualPriceUpdatedAt:investmentMetal && manualPrice > 0
+            ? (input.investmentManualPricePerGram !== undefined ? new Date().toISOString() : (existing?.investmentManualPriceUpdatedAt || null))
+            : null
+        },
+        error:''
       };
     }
 
@@ -7095,7 +7122,10 @@
         const investmentWallet = (state.wallets || []).find(w => String(w.id) === investmentWalletId);
         if (!investmentWallet || investmentWallet.type !== 'investment' || investmentWallet.investmentMetal !== metal) return { ok:false, error:'Dompet investasi tidak ditemukan atau jenis logamnya tidak cocok.' };
         if (source.type === 'investment') return { ok:false, error:'Pilih dompet uang tunai/bank untuk pembayaran atau penerimaan hasil investasi.' };
-        if (sourceCurrency !== 'IDR') return { ok:false, error:'Transaksi investasi emas/perak saat ini menggunakan IDR. Pilih dompet IDR untuk pembayaran atau penerimaan hasil investasi.' };
+        const investmentCurrency = getWalletCurrency(investmentWallet);
+        if (sourceCurrency !== investmentCurrency) return { ok:false, error:'Mata uang dompet pembayaran harus sama dengan mata uang perolehan aset (' + investmentCurrency + '). Gunakan dompet yang sesuai.' };
+        const assetCurrency = String(rawAsset.currencyCode || investmentCurrency).toUpperCase();
+        if (assetCurrency !== investmentCurrency) return { ok:false, error:'Mata uang harga transaksi investasi harus sama dengan mata uang perolehan aset.' };
         const grams = Number(String(rawAsset.grams ?? '').replace(',', '.'));
         const pricePerGram = Number(String(rawAsset.pricePerGram ?? '').replace(/\s/g,'').replace(',', '.'));
         const totalPrice = Number(String(rawAsset.totalPrice ?? '').replace(/\s/g,'').replace(',', '.'));
@@ -7125,6 +7155,7 @@
         }
         investmentAsset = {
           metal, action, grams, pricePerGram, totalPrice, feeAmount:feeInput,
+          currencyCode:investmentCurrency,
           identity:String(rawAsset.identity || investmentWallet.investmentIdentity || investmentWallet.investmentBrand || '').slice(0,120)
         };
       } else if (investmentWalletId) {
