@@ -13,8 +13,8 @@ assert.ok(nav.includes('data-nav-page="menu"'), 'center destination opens the fe
 assert.ok(!nav.includes('data-nav-page="dreams"'), 'dreams is no longer a direct bottom tab');
 assert.ok(html.includes('id="yufa-login-layer"') && html.includes('id="yufa-login-panel"'), 'login gate appears before the app shell');
 assert.ok(!html.includes('yufa-offline-continue'), 'login gate does not expose a fourth offline option');
-assert.ok(auth.includes('Buat akun pribadi YUFA Finance') && auth.includes('Lupa kata sandi?'), 'first login screen offers self-registration and password recovery');
-assert.ok(auth.includes("className: 'yufa-auth-google-button'"), 'login screen offers Google as an additional identity provider');
+assert.ok(auth.includes('Pendaftaran terbuka untuk siapa pun') && auth.includes('Lupa kata sandi?'), 'first login screen offers open self-registration and password recovery');
+assert.ok(!auth.includes('signInWithGoogle') && !auth.includes('googleArea'), 'login screen offers only the approved email/password method');
 assert.ok(auth.includes("if (mode === 'login')"), 'email/password login is the initial unauthenticated screen');
 const menu = html.match(/function renderMenuPage\(\)[\s\S]*?function renderReportsPage/)?.[0] || '';
 const menuTargets = [...menu.matchAll(/data-yufa-menu="([^"]+)"/g)].map(match => match[1]);

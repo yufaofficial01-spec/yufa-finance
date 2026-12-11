@@ -332,34 +332,3 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
   margin: 7px 0 0;
   line-height: 1.45;
 }
-
-
-/* PR #115 — place Google sign-in after email submit and account-recovery links. */
-.yufa-auth-panel .yufa-auth-google {
-  margin-top: 2px;
-}
-.yufa-auth-panel .yufa-auth-google-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 50px;
-  padding: 10px 16px;
-  border: 1px solid var(--yufa-border, #d5dce7);
-  border-radius: 13px;
-  background: var(--yufa-surface, #fff);
-  color: var(--yufa-text, #182230);
-  font-weight: 700;
-  box-shadow: none;
-}
-.yufa-auth-panel .yufa-auth-google-button:hover {
-  background: var(--yufa-button-bg, #eef2f7);
-  filter: none;
-}
-.yufa-auth-panel .yufa-auth-google-logo {
-  display: block;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-}

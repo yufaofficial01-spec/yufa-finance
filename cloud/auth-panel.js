@@ -164,8 +164,6 @@
     const status = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     const form = el('form', { className: 'yufa-auth-form' });
     const nav = el('div', { className: 'yufa-auth-nav' });
-    const googleArea = el('div', { className: 'yufa-auth-google' });
-    googleArea.hidden = true;
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
     const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
@@ -188,7 +186,6 @@
     panel.appendChild(approvalGate);
     panel.appendChild(form);
     panel.appendChild(nav);
-    panel.appendChild(googleArea);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
     panel.appendChild(sessionActions);
@@ -210,7 +207,6 @@
       sessionActive = false;
       form.hidden = true;
       nav.hidden = true;
-      googleArea.hidden = true;
       syncArea.hidden = true;
       syncStatus.hidden = true;
       logout.hidden = !session;
@@ -398,7 +394,6 @@
       busy = value;
       submit.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
-      Array.from(googleArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
       retryCloudButton.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
@@ -406,8 +401,6 @@
     function render() {
       fields.replaceChildren();
       nav.replaceChildren();
-      googleArea.replaceChildren();
-      googleArea.hidden = true;
       submit.hidden = false;
       const displayName = mode === 'signup' ? input('Nama lengkap', 'name', 'text', 'name') : null;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
@@ -1725,7 +1718,7 @@
           const table = el('table', { className: 'w-full text-left text-[11px]' });
           const thead = el('thead', { className: 'bg-yufa-elevated text-yufa-secondary' });
           const headerRow = el('tr', {});
-          ['Nama', 'Email', 'User ID', 'Tanggal daftar', 'Email diverifikasi', 'Permohonan', 'Login terakhir', 'Status akun', 'Terakhir aktif', 'Tindakan'].forEach((label) =>
+          ['Nama', 'Email', 'User ID', 'Tanggal daftar', 'Email diverifikasi', 'Permohonan', 'Login terakhir', 'Status akun', 'Cloud', 'Status perangkat', 'Terakhir aktif', 'Tindakan'].forEach((label) =>
             headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
           thead.appendChild(headerRow);
           table.appendChild(thead);
@@ -1742,7 +1735,9 @@
               formatAdminDate(user.approval_requested_at),
               formatAdminDate(user.last_sign_in_at),
               approvalLabels[statusValue] || statusValue,
-              formatAdminDate(user.last_seen_at),
+              user.has_cloud_data ? 'Ada data cloud' : 'Belum ada data cloud',
+              user.is_online ? 'Online' : 'Offline',
+              formatAdminDate(user.last_seen_at || user.last_sign_in_at),
             ];
             cells.forEach((value) => {
               tr.appendChild(el('td', { className: 'p-2 whitespace-nowrap text-yufa-primary' }, String(value)));

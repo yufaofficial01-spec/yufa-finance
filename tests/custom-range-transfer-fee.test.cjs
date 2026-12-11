@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const sw=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
 assert.equal(fs.existsSync(path.join(root,'YUFA_Finance.html')),false,'duplicate HTML entrypoint must not exist');
 assert.match(html,/const APP_VERSION = '1\.4\.21'/);
-assert.match(sw,/yufa-finance-shell-v62/);
+assert.match(sw,/yufa-finance-shell-v63/);
 assert.match(html,/stage13-range-start/);
 assert.match(html,/stage13-range-end/);
 assert.match(html,/function _stage13GenerateRangeReport/);
