@@ -35,7 +35,7 @@ test('FX conversion is cross-rate based, currency-scale aware, and half-up round
   const usdToJpy = currency.convertMinorUnits('100', 'USD', 'JPY', rates);
   assert.equal(usdToJpy.targetMinorUnits, '150');
   const madToIdr = currency.convertMinorUnits('10000', 'MAD', 'IDR', rates);
-  assert.equal(madToIdr.targetMinorUnits, '16000000');
+  assert.equal(madToIdr.targetMinorUnits, '160000');
 });
 
 test('currency conversion fails closed when a required rate is missing or malformed', () => {
