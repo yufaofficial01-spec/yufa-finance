@@ -432,96 +432,204 @@ function aiValidTransaction(tx, walletIds, today) {
   return true;
 }
 
+function aiAccountTimeZone(state) {
+  const prefs = state?.settings?.internationalization;
+  const candidate = String(prefs?.timezone || "").trim();
+  const mode = prefs?.timezoneMode === "manual" ? "manual" : "auto";
+  if (candidate) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: candidate }).format(new Date());
+      return candidate;
+    } catch (_) {}
+  }
+  // Legacy accounts had a documented Jakarta-local calendar. For auto mode,
+  // the browser syncs the latest valid device IANA zone into this same profile.
+  return mode === "manual" ? "Asia/Jakarta" : "Asia/Jakarta";
+}
+
+function aiDateStringInZone(value, timeZone) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type,part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function aiCurrencyCode(value) {
+  const code = String(value || "IDR").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "IDR";
+}
+
+function aiValidFxSnapshot(snapshot, amount, fromCurrency, toCurrency) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;
+  if (snapshot.originalCurrency !== fromCurrency || snapshot.conversionCurrency !== toCurrency) return null;
+  const originalAmount = Number(snapshot.originalAmount);
+  const convertedAmount = Number(snapshot.conversionAmount);
+  const rate = Number(snapshot.exchangeRate);
+  const timestamp = Date.parse(String(snapshot.rateTimestamp || ""));
+  if (!Number.isFinite(originalAmount) || Math.abs(originalAmount - amount) > Math.max(0.00000001,Math.abs(amount)*1e-10) ||
+      !Number.isFinite(convertedAmount) || convertedAmount < 0 ||
+      !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(timestamp) ||
+      typeof snapshot.rateSource !== "string" || !snapshot.rateSource.trim()) return null;
+  return convertedAmount;
+}
+
+function aiToReportingAmount(amount, fromCurrency, reportingCurrency, snapshot) {
+  if (fromCurrency === reportingCurrency) return amount;
+  return aiValidFxSnapshot(snapshot,amount,fromCurrency,reportingCurrency);
+}
+
 function buildAiFinancialContext(state, question) {
-  const today = jakartaDateString();
-  const month = today.slice(0, 7);
+  const timeZone = aiAccountTimeZone(state);
+  const today = aiDateStringInZone(Date.now(),timeZone) || jakartaDateString();
+  const month = today.slice(0,7);
+  const settings = state?.settings && typeof state.settings === "object" ? state.settings : {};
+  const international = settings.internationalization && typeof settings.internationalization === "object"
+    ? settings.internationalization : {};
+  const language = ["id","en","ar"].includes(String(international.language || "").toLowerCase())
+    ? String(international.language).toLowerCase() : "id";
+  const locale = language === "ar" ? "ar" : language === "en" ? "en-US" : "id-ID";
+  const reportingCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
+  const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || reportingCurrency);
   const wallets = Array.isArray(state?.wallets) ? state.wallets.filter(item => item && typeof item === "object") : [];
   const walletIds = new Set(wallets.map(wallet => String(wallet.id)));
   const validTransactions = (Array.isArray(state?.transactions) ? state.transactions : [])
-    .filter(tx => aiValidTransaction(tx, walletIds, today));
-  const walletById = new Map(wallets.map(wallet => [String(wallet.id), wallet]));
+    .filter(tx => aiValidTransaction(tx,walletIds,today));
+  const walletById = new Map(wallets.map(wallet => [String(wallet.id),wallet]));
   const balances = new Map();
   const walletContext = [];
   const investmentContext = [];
-  let netWorth = 0;
+  const assetTotalsByCurrency = new Map();
   let netWorthComplete = true;
+  let invalidCurrencyTransactionCount = 0;
+
   for (const wallet of wallets) {
     const id = String(wallet.id);
+    const currency = aiCurrencyCode(wallet.currency);
     if (wallet.type === "investment" && ["gold","silver"].includes(wallet.investmentMetal)) {
       const ledgerApi = globalThis.YufaInvestmentLedger;
-      const ledger = ledgerApi?.calculate ? ledgerApi.calculate(wallet, validTransactions) : null;
-      const grams = ledger ? ledger.grams : Math.max(0, aiFinite(wallet.investmentGrams, 0));
-      const purity = Math.max(1, Math.min(1000, aiFinite(wallet.investmentPurity, 999.9)));
-      const manualPrice = Math.max(0, aiFinite(wallet.investmentManualPricePerGram, 0));
-      const averageCost = ledger ? ledger.averageBuyPricePerGram : aiFinite(wallet.investmentBuyPricePerGram, 0);
-      const value = manualPrice > 0
-        ? grams * manualPrice * purity / 999.9
-        : (ledger && ledger.remainingCostBasis !== null
-          ? ledger.remainingCostBasis * purity / 999.9
-          : (averageCost > 0 ? grams * averageCost * purity / 999.9 : null));
-      balances.set(id, value === null ? null : value);
+      const ledger = ledgerApi?.calculate ? ledgerApi.calculate(wallet,validTransactions) : null;
+      const grams = ledger ? ledger.grams : Math.max(0,aiFinite(wallet.investmentGrams,0));
+      const purity = Math.max(1,Math.min(1000,aiFinite(wallet.investmentPurity,999.9)));
+      const manualPrice = Math.max(0,aiFinite(wallet.investmentManualPricePerGram,0));
+      const averageCost = ledger ? ledger.averageBuyPricePerGram : aiFinite(wallet.investmentBuyPricePerGram,0);
+      const value = currency === "IDR"
+        ? manualPrice > 0
+          ? grams * manualPrice * purity / 999.9
+          : (ledger && ledger.remainingCostBasis !== null
+            ? ledger.remainingCostBasis * purity / 999.9
+            : (averageCost > 0 ? grams * averageCost * purity / 999.9 : null))
+        : null;
+      balances.set(id,value);
       if (value === null) netWorthComplete = false;
-      else netWorth += value;
+      else assetTotalsByCurrency.set(currency,(assetTotalsByCurrency.get(currency)||0)+value);
       investmentContext.push({
         name:String(wallet.name || "Dompet investasi"),
-        metal:wallet.investmentMetal,
+        metal:wallet.investmentMetal, currency,
         identity:String(wallet.investmentIdentity || wallet.investmentBrand || ""),
-        grams,
-        purity,
-        averageCostPerGram:averageCost,
-        currentPricePerGram:manualPrice || null,
-        currentValue:value,
+        grams,purity,averageCostPerGram:averageCost,
+        currentPricePerGram:manualPrice || null,currentValue:value,
         realizedProfitLoss:ledger ? ledger.realizedProfitLoss : null,
         costBasisKnown:ledger ? ledger.costBasisKnown : averageCost > 0
       });
-      walletContext.push({name:String(wallet.name || "Dompet investasi"),type:"investment",balance:value,unit:"IDR",grams,metal:wallet.investmentMetal});
+      walletContext.push({name:String(wallet.name || "Dompet investasi"),type:"investment",balance:value,currency,unit:currency,grams,metal:wallet.investmentMetal});
     } else {
-      const opening = aiFinite(wallet.balance, aiFinite(wallet.initialBalance, 0));
-      balances.set(id, opening);
-      walletContext.push({name:String(wallet.name || "Dompet"),type:String(wallet.type || "cash"),balance:opening,unit:"IDR"});
-      netWorth += opening;
+      const opening = aiFinite(wallet.balance,aiFinite(wallet.initialBalance,0));
+      balances.set(id,opening);
+      assetTotalsByCurrency.set(currency,(assetTotalsByCurrency.get(currency)||0)+opening);
+      walletContext.push({name:String(wallet.name || "Dompet"),type:String(wallet.type || "cash"),balance:opening,currency,unit:currency});
     }
   }
-  const monthly = {income:0,expense:0,transferCount:0,transactionCount:0};
+
+  const monthlyByCurrency = new Map();
   const monthExpensesByCategory = Object.create(null);
+  const monthly = {income:0,expense:0,transferCount:0,transactionCount:0,conversionComplete:true,conversionIncompleteCount:0};
+  const monthCurrencyBucket = currency => {
+    if (!monthlyByCurrency.has(currency)) monthlyByCurrency.set(currency,{currency,income:0,expense:0});
+    return monthlyByCurrency.get(currency);
+  };
   for (const tx of validTransactions) {
-    const amount = aiFinite(tx.amount, 0);
+    const amount = aiFinite(tx.amount,0);
     const sourceId = String(tx.walletId || "");
     const targetId = String(tx.toWalletId || "");
     const sourceWallet = walletById.get(sourceId);
     const targetWallet = targetId ? walletById.get(targetId) : null;
+    const sourceCurrency = aiCurrencyCode(tx.currencyCode || sourceWallet?.currency);
+    const targetCurrency = targetWallet ? aiCurrencyCode(targetWallet.currency) : null;
+    if (!sourceWallet || sourceCurrency !== aiCurrencyCode(sourceWallet.currency)) {
+      invalidCurrencyTransactionCount += 1;
+      continue;
+    }
     const sourceMetal = sourceWallet?.type === "investment" && ["gold","silver"].includes(sourceWallet.investmentMetal);
     const targetMetal = targetWallet?.type === "investment" && ["gold","silver"].includes(targetWallet.investmentMetal);
     if (!sourceMetal && !targetMetal) {
-      if (tx.type === "income") balances.set(sourceId, aiFinite(balances.get(sourceId), 0) + amount);
-      else if (tx.type === "expense") balances.set(sourceId, aiFinite(balances.get(sourceId), 0) - amount);
+      if (tx.type === "income") balances.set(sourceId,aiFinite(balances.get(sourceId),0)+amount);
+      else if (tx.type === "expense") balances.set(sourceId,aiFinite(balances.get(sourceId),0)-amount);
       else if (tx.type === "transfer") {
-        balances.set(sourceId, aiFinite(balances.get(sourceId), 0) - amount - aiFinite(tx.adminFee, 0));
-        balances.set(targetId, aiFinite(balances.get(targetId), 0) + amount);
+        if (!targetWallet) { invalidCurrencyTransactionCount += 1; continue; }
+        let destinationAmount = amount;
+        if (sourceCurrency !== targetCurrency) {
+          const snapshot = tx.exchangeSnapshot;
+          destinationAmount = aiValidFxSnapshot(snapshot,amount,sourceCurrency,targetCurrency);
+          if (destinationAmount === null || !Number.isFinite(Number(tx.destinationAmount)) ||
+              Math.abs(Number(tx.destinationAmount)-destinationAmount)>Math.max(0.00000001,Math.abs(destinationAmount)*1e-10)) {
+            invalidCurrencyTransactionCount += 1;
+            continue;
+          }
+        }
+        balances.set(sourceId,aiFinite(balances.get(sourceId),0)-amount-aiFinite(tx.adminFee,0));
+        balances.set(targetId,aiFinite(balances.get(targetId),0)+destinationAmount);
       }
     }
-    if (String(tx.date || "").slice(0, 7) === month) {
+
+    if (String(tx.date || "").slice(0,7) === month) {
       monthly.transactionCount += 1;
-      if (tx.type === "income") monthly.income += amount;
-      if (tx.type === "expense") {
-        monthly.expense += amount;
-        const category = String(tx.category || "Lainnya");
-        monthExpensesByCategory[category] = (monthExpensesByCategory[category] || 0) + amount;
-      }
-      if (tx.type === "transfer") {
+      const bucket = monthCurrencyBucket(sourceCurrency);
+      if (tx.type === "income" || tx.type === "expense") {
+        const snapshot = tx.reportingConversion;
+        const converted = aiToReportingAmount(amount,sourceCurrency,reportingCurrency,snapshot);
+        if (converted === null) monthly.conversionIncompleteCount += 1;
+        else if (tx.type === "income") monthly.income += converted;
+        else {
+          monthly.expense += converted;
+          const category = String(tx.category || "Lainnya");
+          monthExpensesByCategory[category] = (monthExpensesByCategory[category]||0)+converted;
+        }
+        if (tx.type === "income") bucket.income += amount;
+        else bucket.expense += amount;
+      } else if (tx.type === "transfer") {
         monthly.transferCount += 1;
-        const fee = aiFinite(tx.adminFee, 0);
-        monthly.expense += fee;
-        if (fee > 0) monthExpensesByCategory["Biaya Admin Transfer"] = (monthExpensesByCategory["Biaya Admin Transfer"] || 0) + fee;
+        const fee = aiFinite(tx.adminFee,0);
+        if (fee > 0) {
+          const convertedFee = aiToReportingAmount(fee,sourceCurrency,reportingCurrency,tx.feeReportingConversion);
+          if (convertedFee === null) monthly.conversionIncompleteCount += 1;
+          else {
+            monthly.expense += convertedFee;
+            monthExpensesByCategory["Biaya Admin Transfer"] =
+              (monthExpensesByCategory["Biaya Admin Transfer"]||0)+convertedFee;
+          }
+          bucket.expense += fee;
+        }
       }
     }
   }
+
   const finalWallets = walletContext.map(item => {
-    const original = wallets.find(wallet => String(wallet.name || "Dompet") === item.name && String(wallet.type || "cash") === item.type);
+    const original = wallets.find(wallet => String(wallet.name || "Dompet")===item.name &&
+      String(wallet.type || "cash")===item.type && aiCurrencyCode(wallet.currency)===item.currency);
     const value = original ? balances.get(String(original.id)) : item.balance;
     return {...item,balance:value};
   });
-  const safeNetWorth = finalWallets.reduce((sum,item) => sum + (Number.isFinite(item.balance) ? item.balance : 0),0);
+  const totalsByCurrency = [];
+  for (const [currency,amount] of assetTotalsByCurrency.entries()) {
+    totalsByCurrency.push({currency,amount});
+  }
+  const mixedCurrency = totalsByCurrency.length > 1;
+  const safeNetWorth = !mixedCurrency && netWorthComplete && invalidCurrencyTransactionCount===0
+    ? (totalsByCurrency[0]?.amount ?? 0) : null;
+  const finalConversionComplete = monthly.conversionIncompleteCount===0;
   const q = String(question || "").toLowerCase();
   const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir|kebiasaan|pola keuangan|perilaku keuangan/.test(q);
   const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
@@ -529,101 +637,139 @@ function buildAiFinancialContext(state, question) {
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset investasi/.test(q);
   const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment);
   const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment) || wantsHabits;
-  const context = {asOf:today};
+  const context = {
+    asOf:today,timeZone,language,locale,reportingCurrency,wealthDisplayCurrency,
+    netWorthCurrency:mixedCurrency ? null : totalsByCurrency[0]?.currency || reportingCurrency,
+    invalidCurrencyTransactionCount,
+    currencyBreakdown:totalsByCurrency,
+    currencyAmountsBySource:Array.from(monthlyByCurrency.values())
+  };
   if (wantsBalances) {
     context.netWorth = safeNetWorth;
-    context.netWorthComplete = netWorthComplete;
+    context.netWorthComplete = netWorthComplete && !mixedCurrency && invalidCurrencyTransactionCount===0;
+    context.mixedCurrency = mixedCurrency;
     context.wallets = finalWallets;
   }
   if (wantsCashflow || wantsBudget || wantsHabits) {
-    context.currentMonth = {month,income:monthly.income,expense:monthly.expense,netCashflow:monthly.income-monthly.expense,transferCount:monthly.transferCount,transactionCount:monthly.transactionCount};
-    context.expenseByCategory = monthExpensesByCategory;
+    context.currentMonth = {
+      month,income:finalConversionComplete ? monthly.income : null,
+      expense:finalConversionComplete ? monthly.expense : null,
+      netCashflow:finalConversionComplete ? monthly.income-monthly.expense : null,
+      transferCount:monthly.transferCount,transactionCount:monthly.transactionCount,
+      currency:reportingCurrency,conversionComplete:finalConversionComplete,
+      conversionIncompleteCount:monthly.conversionIncompleteCount,
+      currencyBreakdown:Array.from(monthlyByCurrency.values())
+    };
+    context.expenseByCategory = finalConversionComplete ? monthExpensesByCategory : {};
   }
   if (wantsInvestment) context.investments = investmentContext;
   if (wantsBudget) {
     const budgets = (Array.isArray(state?.budgets) ? state.budgets : [])
-      .filter(item => item && item.active !== false && item.isArchived !== true && (!item.month || item.month === month));
-    context.budgets = budgets.map(item => ({
-      name:String(item.name || item.category || "Anggaran"),
-      category:String(item.category || ""),
-      limit:aiFinite(item.limit ?? item.amount ?? item.monthlyLimit, 0),
-      period:String(item.month || item.period || month),
-      spent:monthExpensesByCategory[String(item.category || "")] || 0
+      .filter(item=>item&&item.active!==false&&item.isArchived!==true&&(!item.month||item.month===month));
+    context.budgets = budgets.map(item=>({
+      name:String(item.name||item.category||"Anggaran"),
+      category:String(item.category||""),
+      limit:aiFinite(item.limit??item.amount??item.monthlyLimit,0),
+      currency:aiCurrencyCode(item.currency||reportingCurrency),
+      period:String(item.month||item.period||month),
+      spent:finalConversionComplete ? (monthExpensesByCategory[String(item.category||"")]||0) : null
     }));
   }
   if (wantsHistory) {
-    const historyLimit = /kebiasaan|pola keuangan|perilaku keuangan/.test(q) ? 30 : 12;
-    context.recentTransactions = validTransactions.slice().sort((a,b) =>
-      String(b.date || "").localeCompare(String(a.date || "")) ||
-      String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-    ).slice(0,historyLimit).map(tx => ({
+    const historyLimit = /kebiasaan|pola keuangan|perilaku keuangan/.test(q)?30:12;
+    context.recentTransactions = validTransactions.slice().sort((a,b)=>
+      String(b.date||"").localeCompare(String(a.date||""))||
+      String(b.createdAt||"").localeCompare(String(a.createdAt||""))
+    ).slice(0,historyLimit).map(tx=>({
       date:tx.date,type:tx.type,amount:aiFinite(tx.amount,0),
-      category:String(tx.category || ""),
-      note:wantsHabits ? "" : String(tx.note || tx.description || "").slice(0,160),
-      from:walletById.get(String(tx.walletId || ""))?.name || "",
-      to:walletById.get(String(tx.toWalletId || ""))?.name || "",
-      investment:tx.investmentAsset ? {
+      currency:aiCurrencyCode(tx.currencyCode||walletById.get(String(tx.walletId||""))?.currency),
+      destinationAmount:tx.destinationAmount===undefined?null:aiFinite(tx.destinationAmount,0),
+      destinationCurrency:walletById.get(String(tx.toWalletId||"")) ? aiCurrencyCode(walletById.get(String(tx.toWalletId||"")).currency):null,
+      category:String(tx.category||""),
+      note:wantsHabits?"":String(tx.note||tx.description||"").slice(0,160),
+      from:walletById.get(String(tx.walletId||""))?.name||"",
+      to:walletById.get(String(tx.toWalletId||""))?.name||"",
+      investment:tx.investmentAsset?{
         action:tx.investmentAsset.action,metal:tx.investmentAsset.metal,
-        grams:aiFinite(tx.investmentAsset.grams,0),
-        pricePerGram:aiFinite(tx.investmentAsset.pricePerGram,0)
-      } : null
+        grams:aiFinite(tx.investmentAsset.grams,0),pricePerGram:aiFinite(tx.investmentAsset.pricePerGram,0)
+      }:null
     }));
   }
   return context;
 }
 
+function aiFormatMoney(value, currency, locale) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "nilai belum dapat dikonsolidasikan";
+  const code = aiCurrencyCode(currency);
+  try {
+    return new Intl.NumberFormat(locale || "id-ID",{style:"currency",currency:code}).format(Number(value));
+  } catch (_) {
+    return Number(value).toLocaleString(locale || "id-ID") + " " + code;
+  }
+}
+
 function localAiAssistantAnswer(question, context) {
   const q = String(question || "").toLowerCase();
-  const money = value => "Rp" + Math.round(aiFinite(value,0)).toLocaleString("id-ID");
+  const money = (value,currency) => aiFormatMoney(value,currency || context.reportingCurrency,context.locale);
   if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak|kebiasaan|pola|perilaku/.test(q)) {
-    return "Ringkasan kondisi keuangan per " + context.asOf + ":\nTotal aset terhitung: " + money(context.netWorth) +
-      "\nPemasukan bulan ini: " + money(context.currentMonth?.income) +
-      "\nPengeluaran bulan ini: " + money(context.currentMonth?.expense) +
-      (context.netWorthComplete === false ? "\nSebagian nilai aset belum diketahui." : "");
+    const current = context.currentMonth || {};
+    return "Ringkasan kondisi keuangan per " + context.asOf + " (" + context.timeZone + "):\n" +
+      "Total aset: " + (context.mixedCurrency
+        ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
+        : money(context.netWorth,context.netWorthCurrency)) +
+      "\nPemasukan bulan ini: " + money(current.income,current.currency) +
+      "\nPengeluaran bulan ini: " + money(current.expense,current.currency) +
+      (context.netWorthComplete === false ? "\nSebagian nilai aset atau kurs konversi belum lengkap; jumlah mata uang berbeda tidak dijumlahkan." : "");
   }
   if (/saldo|dompet|net worth|kekayaan|total aset|nilai aset/.test(q) && !/investasi|emas|perak/.test(q)) {
-    return "Ringkasan saldo per " + context.asOf + ":\n" +
-      context.wallets.map(wallet => "- " + wallet.name + ": " + (wallet.balance === null ? "nilai belum diketahui" : money(wallet.balance))).join("\n") +
-      "\nTotal aset terhitung: " + money(context.netWorth) +
-      (context.netWorthComplete ? "" : "\nCatatan: ada aset investasi yang basis nilainya belum diketahui, sehingga total ini belum mencakup seluruh nilai aset.");
+    return "Ringkasan saldo per " + context.asOf + " (" + context.timeZone + "):\n" +
+      (context.wallets||[]).map(wallet => "- " + wallet.name + ": " +
+        (wallet.balance === null ? "nilai belum diketahui" : money(wallet.balance,wallet.currency))).join("\n") +
+      "\nTotal aset: " + (context.mixedCurrency
+        ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
+        : money(context.netWorth,context.netWorthCurrency)) +
+      (context.netWorthComplete ? "" : "\nCatatan: sebagian nilai belum diketahui atau denominasi berbeda sehingga total gabungan tidak ditampilkan.");
   }
   if (/investasi|emas|perak|gram|portofolio|portfolio/.test(q)) {
     if (!context.investments?.length) return "Belum ada aset investasi emas atau perak yang tercatat pada data akun ini.";
     return "Ringkasan aset investasi:\n" + context.investments.map(item =>
-      "- " + item.name + ": " + item.grams.toLocaleString("id-ID") + " gram " + item.metal +
-      "; nilai " + (item.currentValue === null ? "belum dapat dinilai" : money(item.currentValue)) +
-      "; realized P/L " + (item.realizedProfitLoss === null ? "belum dapat dihitung" : money(item.realizedProfitLoss))
+      "- " + item.name + ": " + item.grams.toLocaleString(context.locale || "id-ID") + " gram " + item.metal +
+      "; mata uang " + item.currency +
+      "; nilai " + (item.currentValue === null ? "belum dapat dinilai" : money(item.currentValue,item.currency)) +
+      "; realized P/L " + (item.realizedProfitLoss === null ? "belum dapat dihitung" : money(item.realizedProfitLoss,item.currency))
     ).join("\n");
   }
   if (/anggaran|budget|limit/.test(q)) {
     if (!context.budgets?.length) return "Belum ada anggaran yang dapat saya ringkas dari data akun ini.";
     return "Ringkasan anggaran:\n" + context.budgets.map(item =>
-      "- " + item.name + ": terpakai " + money(item.spent) + " dari batas " + money(item.limit)
+      "- " + item.name + ": terpakai " + money(item.spent,item.currency) + " dari batas " + money(item.limit,item.currency)
     ).join("\n");
   }
   if (/pemasukan|pengeluaran|cashflow|arus kas/.test(q)) {
-    const m = context.currentMonth;
-    return "Ringkasan " + m.month + ":\nPemasukan: " + money(m.income) +
-      "\nPengeluaran: " + money(m.expense) +
-      "\nArus kas bersih: " + money(m.netCashflow) +
+    const m = context.currentMonth || {};
+    return "Ringkasan " + m.month + " (" + context.timeZone + "):\nPemasukan: " + money(m.income,m.currency) +
+      "\nPengeluaran: " + money(m.expense,m.currency) +
+      "\nArus kas bersih: " + money(m.netCashflow,m.currency) +
       "\nTransfer internal tidak dihitung sebagai pemasukan/pengeluaran, kecuali biaya admin.";
   }
   if (/kebiasaan|pola keuangan|perilaku keuangan/.test(q)) {
-    const categories = Object.entries(context.expenseByCategory || {}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    const categories = Object.entries(context.expenseByCategory||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
     return categories.length ? "Pola pengeluaran bulan ini berdasarkan kategori:\n" +
-      categories.map(([name,value])=>"- "+name+": "+money(value)).join("\n") +
+      categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\n") +
       "\nIni ringkasan deskriptif, bukan penilaian atau rekomendasi investasi." :
-      "Data kategori pengeluaran bulan ini belum cukup untuk mengidentifikasi pola.";
+      "Data kategori pengeluaran bulan ini belum cukup atau belum dapat dikonsolidasikan.";
   }
   if (/transaksi|riwayat|histori|catatan/.test(q)) {
     const rows = context.recentTransactions || [];
     return rows.length ? "Transaksi terbaru (maksimal 12):\n" + rows.slice(0,12).map(item =>
-      "- " + item.date + " · " + item.type + " · " + money(item.amount) + " · " + (item.note || item.category || "Tanpa catatan")
+      "- " + item.date + " · " + item.type + " · " + money(item.amount,item.currency) +
+      (item.destinationCurrency && item.destinationCurrency!==item.currency
+        ? " → " + money(item.destinationAmount,item.destinationCurrency) : "") +
+      " · " + (item.note || item.category || "Tanpa catatan")
     ).join("\n") : "Belum ada transaksi yang dapat ditampilkan.";
   }
-  return "Analisis lokal YUFA tersedia untuk ringkasan saldo, arus kas bulan berjalan, investasi, anggaran, dan riwayat transaksi. Untuk pertanyaan yang membutuhkan analisis lebih mendalam, layanan AI eksternal perlu diaktifkan.";
+  return "Analisis lokal YUFA tersedia untuk ringkasan saldo, arus kas bulan berjalan, investasi, anggaran, dan riwayat transaksi. Pertanyaan mengikuti mata uang, tanggal, serta zona waktu akun yang tersimpan.";
 }
-
 function parseLocalTransaction(text, today, wallets) {
   const original = String(text || "").trim();
   let working = original;
