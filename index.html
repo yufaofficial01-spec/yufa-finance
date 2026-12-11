@@ -6781,6 +6781,20 @@
         }
       }
       const feeReportingConversion = input.feeReportingConversion ?? existing?.feeReportingConversion ?? null;
+      if (feeReportingConversion !== null && adminFeeCheck.value > 0) {
+        const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+        if (!_isPlainObject(feeReportingConversion) ||
+            feeReportingConversion.originalCurrency !== sourceCurrency ||
+            feeReportingConversion.conversionCurrency !== reportingCurrency ||
+            !Number.isFinite(Number(feeReportingConversion.originalAmount)) ||
+            Math.abs(Number(feeReportingConversion.originalAmount) - adminFeeCheck.value) > Math.max(0.00000001, adminFeeCheck.value * 1e-10) ||
+            !Number.isFinite(Number(feeReportingConversion.conversionAmount)) ||
+            !Number.isFinite(Number(feeReportingConversion.exchangeRate)) || Number(feeReportingConversion.exchangeRate) <= 0 ||
+            !_isValidIsoTimestamp(feeReportingConversion.rateTimestamp) ||
+            typeof feeReportingConversion.rateSource !== 'string' || !feeReportingConversion.rateSource.trim()) {
+          return { ok:false, error:'Snapshot konversi biaya transfer tidak valid.' };
+        }
+      }
       const existingSourceWallet = existing
         ? (state.wallets || []).find(wallet => String(wallet.id) === String(existing.walletId))
         : null;
@@ -6810,6 +6824,7 @@
         const investmentWallet = (state.wallets || []).find(w => String(w.id) === investmentWalletId);
         if (!investmentWallet || investmentWallet.type !== 'investment' || investmentWallet.investmentMetal !== metal) return { ok:false, error:'Dompet investasi tidak ditemukan atau jenis logamnya tidak cocok.' };
         if (source.type === 'investment') return { ok:false, error:'Pilih dompet uang tunai/bank untuk pembayaran atau penerimaan hasil investasi.' };
+        if (sourceCurrency !== 'IDR') return { ok:false, error:'Transaksi investasi emas/perak saat ini menggunakan IDR. Pilih dompet IDR untuk pembayaran atau penerimaan hasil investasi.' };
         const grams = Number(String(rawAsset.grams ?? '').replace(',', '.'));
         const pricePerGram = Number(String(rawAsset.pricePerGram ?? '').replace(/\s/g,'').replace(',', '.'));
         const totalPrice = Number(String(rawAsset.totalPrice ?? '').replace(/\s/g,'').replace(',', '.'));
@@ -6854,6 +6869,7 @@
           ...(exchangeSnapshot ? { exchangeSnapshot } : {})
         } : {}),
         ...(reportingConversion ? { reportingConversion } : {}),
+        reportingConversionStatus: reportingConversion ? (reportingConversion.rateStatus || 'snapshot') : String(input.reportingConversionStatus || existing?.reportingConversionStatus || 'pending'),
         ...(feeReportingConversion ? { feeReportingConversion } : {}),
         adminFee: type === 'transfer' ? adminFeeCheck.value : 0,
         ...(investmentAsset ? { investmentWalletId, investmentAsset } : {}),
