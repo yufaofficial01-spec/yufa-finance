@@ -55,7 +55,7 @@ assert.match(auth, /field\.type = reveal \? 'text' : 'password'/);
 assert.match(auth, /toggle\.setAttribute\('aria-pressed', reveal \? 'true' : 'false'\)/);
 assert.match(auth, /toggle\.setAttribute\('aria-label', reveal \? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'\)/);
 assert.match(css, /\.yufa-auth-hint\s*\{[^}]*display:\s*block;[^}]*width:\s*100%/);
-assert.match(auth, /password\.parentNode\.appendChild\(passwordHint\)/);
+assert.match(auth, /password\.parentNode\.parentNode\.appendChild\(passwordHint\)/);
 console.log('auth-signup-password-field-layout: 5 assertions passed');
 
 

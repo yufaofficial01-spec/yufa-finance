@@ -290,7 +290,7 @@
       if (mode !== 'reset') password = input('Kata sandi', 'password', 'password', mode === 'login' ? 'current-password' : 'new-password', (mode === 'signup' || mode === 'update-password') ? 8 : 0);
       if (password && (mode === 'signup' || mode === 'update-password')) {
         const passwordHint = el('small', { className: 'yufa-auth-hint' }, 'Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.');
-        password.parentNode.appendChild(passwordHint);
+        password.parentNode.parentNode.appendChild(passwordHint);
       }
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 8);
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
