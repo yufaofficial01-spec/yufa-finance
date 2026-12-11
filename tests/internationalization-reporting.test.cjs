@@ -97,7 +97,7 @@ test('period reports withhold every consolidated total when any required histori
 });
 
 test('daily budget status does not combine budgets denominated in unrelated currencies',()=>{
-  const fn=runFunction('calculateDailySpendingStatus','calculateDreamProgress');
+  const fn=runFunction('calculateDailySpendingStatus','calculateDreamETA');
   const state={
     settings:{accountBaseCurrency:'IDR'},
     wallets:[{id:'idr',currency:'IDR'}],
@@ -117,7 +117,7 @@ test('daily budget status does not combine budgets denominated in unrelated curr
 });
 
 test('daily budget can use an explicitly supplied reporting-currency override',()=>{
-  const fn=runFunction('calculateDailySpendingStatus','calculateDreamProgress');
+  const fn=runFunction('calculateDailySpendingStatus','calculateDreamETA');
   const state={
     settings:{accountBaseCurrency:'IDR'},
     wallets:[{id:'idr',currency:'IDR'}],
