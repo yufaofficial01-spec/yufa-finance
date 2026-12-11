@@ -71,13 +71,48 @@ begin
     )
     values (
       new.id,
+      case
+        when new.email_confirmed_at is not null
+         and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
+          then 'approved'
+        else 'pending_email_verification'
+      end,
+      case
+        when new.email_confirmed_at is not null
+         and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
+          then new.email_confirmed_at
+        else null
+      end,
+      null,
+      coalesce(new.created_at, pg_catalog.now()),
+      pg_catalog.now()
+    )
+    on conflict (user_id) do nothing;
+    return new;
+  end if;
+
+  -- A changed address is a new identity-verification event. Never carry approval
+  -- across email addresses, even if Auth temporarily retains the old confirmation timestamp.
+  if new.email is distinct from old.email then
+    insert into public.yufa_account_approvals (
+      user_id, status, email_verified_at, approval_requested_at, created_at, updated_at
+    )
+    values (
+      new.id,
       'pending_email_verification',
       null,
       null,
       coalesce(new.created_at, pg_catalog.now()),
       pg_catalog.now()
     )
-    on conflict (user_id) do nothing;
+    on conflict (user_id) do update
+      set status = 'pending_email_verification',
+          email_verified_at = null,
+          approval_requested_at = null,
+          decided_at = null,
+          decided_by = null,
+          decision_reason = null,
+          updated_at = pg_catalog.now();
     return new;
   end if;
 
@@ -88,10 +123,8 @@ begin
     values (
       new.id,
       case
-        when new.email_confirmed_at is not null
-         and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
-          then 'approved'
         when new.email_confirmed_at is null then 'pending_email_verification'
+        when pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com' then 'approved'
         else 'pending_developer_approval'
       end,
       new.email_confirmed_at,
@@ -102,23 +135,18 @@ begin
     on conflict (user_id) do update
       set status = case
             when excluded.email_verified_at is null
-             and public.yufa_account_approvals.status = 'approved'
               then 'pending_email_verification'
-            when excluded.email_verified_at is not null
-             and pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
+            when pg_catalog.lower(new.email) = 'yusrulfalahh@gmail.com'
               then 'approved'
             when public.yufa_account_approvals.status = 'pending_email_verification'
-             and excluded.email_verified_at is not null
               then 'pending_developer_approval'
             else public.yufa_account_approvals.status
           end,
           email_verified_at = excluded.email_verified_at,
           approval_requested_at = case
             when excluded.email_verified_at is null
-             and public.yufa_account_approvals.status = 'approved'
               then null
             when public.yufa_account_approvals.status = 'pending_email_verification'
-             and excluded.email_verified_at is not null
               then coalesce(
                 public.yufa_account_approvals.approval_requested_at,
                 excluded.email_verified_at
@@ -137,7 +165,7 @@ revoke all on function private.yufa_sync_account_approval_from_auth()
 
 drop trigger if exists yufa_sync_account_approval_from_auth on auth.users;
 create trigger yufa_sync_account_approval_from_auth
-  after insert or update of email_confirmed_at on auth.users
+  after insert or update of email, email_confirmed_at on auth.users
   for each row
   execute function private.yufa_sync_account_approval_from_auth();
 
