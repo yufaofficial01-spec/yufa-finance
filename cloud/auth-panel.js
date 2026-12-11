@@ -282,7 +282,7 @@
           href: whatsappUrl,
           target: '_blank',
           rel: 'noopener noreferrer',
-          className: 'mt-4 inline-flex w-full items-center justify-center rounded-xl bg-yufa-primary px-4 py-3 text-sm font-bold text-white'
+          className: 'yufa-auth-whatsapp-button mt-4 inline-flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold'
         }, 'Ajukan persetujuan melalui WhatsApp'));
       } else if (statusValue === 'pending_email_verification' && email !== '—' && typeof cloud.resendSignupConfirmation === 'function') {
         const resend = button('Kirim ulang email verifikasi', async () => {
