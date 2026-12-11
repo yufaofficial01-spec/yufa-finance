@@ -15657,62 +15657,168 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       });
     }
 
+    function _chartsReportingCurrency(state) {
+      const settings = _isPlainObject(state?.settings) ? state.settings : {};
+      return _recordCurrencyCode({ currencyCode:settings.accountBaseCurrency || settings.currency || 'IDR' }, 'IDR');
+    }
+
+    function _chartsConvertAmount(state, tx, amount) {
+      const fromCurrency = _transactionCurrencyCode(tx, state);
+      const toCurrency = _chartsReportingCurrency(state);
+      const snapshot = tx.type === 'transfer' ? tx.feeReportingConversion : tx.reportingConversion;
+      return _toReportingAmount(amount, fromCurrency, toCurrency, snapshot);
+    }
+
     function getMonthlyIncomeExpenseData(state = getState(), range = getChartDateRange()) {
-      const income = new Map(range.months.map(m => [m,0]));
-      const expense = new Map(range.months.map(m => [m,0]));
-      for (const tx of _chartsValidRows(state, range, 'income')) income.set(_engineMonthString(tx.date), income.get(_engineMonthString(tx.date)) + _engineAmount(tx.amount,0));
-      for (const tx of _chartsValidRows(state, range, 'expense')) expense.set(_engineMonthString(tx.date), expense.get(_engineMonthString(tx.date)) + _engineAmount(tx.amount,0));
-      return { labels:range.months.map(_chartsMonthLabel), months:range.months.slice(), income:range.months.map(m=>income.get(m)), expense:range.months.map(m=>expense.get(m)) };
+      const reportingCurrency = _chartsReportingCurrency(state);
+      const income = new Map(range.months.map(month => [month,0]));
+      const expense = new Map(range.months.map(month => [month,0]));
+      const incomplete = new Map(range.months.map(month => [month,0]));
+      const addRows = (rows, kind) => {
+        rows.forEach(tx => {
+          const month = _engineMonthString(tx.date);
+          const amount = _engineAmount(kind === 'fee' ? tx.adminFee : tx.amount,0);
+          if (!(amount > 0)) return;
+          const converted = _chartsConvertAmount(state, kind === 'fee' ? { ...tx, type:'transfer' } : tx, amount);
+          if (converted === null) {
+            incomplete.set(month, (incomplete.get(month) || 0) + 1);
+            return;
+          }
+          const target = kind === 'income' ? income : expense;
+          target.set(month, (target.get(month) || 0) + converted);
+        });
+      };
+      addRows(_chartsValidRows(state,range,'income'),'income');
+      addRows(_chartsValidRows(state,range,'expense'),'expense');
+      addRows(_chartsValidRows(state,range,'transfer').filter(tx => _engineAmount(tx.adminFee,0)>0),'fee');
+      let conversionIncompleteCount = 0;
+      for (const month of range.months) {
+        const count = incomplete.get(month) || 0;
+        conversionIncompleteCount += count;
+        if (count > 0) {
+          income.set(month,null);
+          expense.set(month,null);
+        }
+      }
+      return {
+        labels:range.months.map(_chartsMonthLabel),
+        months:range.months.slice(),
+        income:range.months.map(month=>income.get(month)),
+        expense:range.months.map(month=>expense.get(month)),
+        currency:reportingCurrency,
+        conversionComplete:conversionIncompleteCount===0,
+        conversionIncompleteCount,
+        incompleteByMonth:range.months.map(month=>({month,count:incomplete.get(month)||0}))
+      };
     }
 
     function getCashFlowTrendData(state = getState(), range = getChartDateRange()) {
-      const monthly = getMonthlyIncomeExpenseData(state, range);
-      const net = monthly.income.map((value,index)=>value-monthly.expense[index]);
+      const monthly = getMonthlyIncomeExpenseData(state,range);
+      const net = monthly.income.map((income,index) =>
+        Number.isFinite(income) && Number.isFinite(monthly.expense[index])
+          ? income-monthly.expense[index] : null
+      );
       return { ...monthly, net };
     }
 
     function getExpenseCategoryData(state = getState(), range = getChartDateRange()) {
+      const reportingCurrency = _chartsReportingCurrency(state);
       const totals = new Map();
-      for (const tx of _chartsValidRows(state, range, 'expense')) {
-        const category = String(tx.category || '').trim() || 'Lainnya';
-        totals.set(category, (totals.get(category)||0) + _engineAmount(tx.amount,0));
+      let conversionIncompleteCount = 0;
+      const addCategory = (tx, amount, label) => {
+        const converted = _chartsConvertAmount(state, label === 'fee' ? { ...tx, type:'transfer' } : tx, amount);
+        if (converted === null) { conversionIncompleteCount += 1; return; }
+        const category = label === 'fee' ? 'Biaya Admin Transfer' : (String(tx.category || '').trim() || 'Lainnya');
+        totals.set(category,(totals.get(category)||0)+converted);
+      };
+      _chartsValidRows(state,range,'expense').forEach(tx=>addCategory(tx,_engineAmount(tx.amount,0),'expense'));
+      _chartsValidRows(state,range,'transfer').filter(tx=>_engineAmount(tx.adminFee,0)>0)
+        .forEach(tx=>addCategory(tx,_engineAmount(tx.adminFee,0),'fee'));
+      if (conversionIncompleteCount > 0) {
+        return { currency:reportingCurrency,total:null,rows:[],largest:null,labels:[],values:[],percentages:[],conversionComplete:false,conversionIncompleteCount };
       }
       const total = Array.from(totals.values()).reduce((sum,value)=>sum+value,0);
-      const rows = Array.from(totals, ([category,amount])=>({category,amount,percentage:total>0?amount/total*100:0}))
+      const rows = Array.from(totals,([category,amount])=>({category,amount,percentage:total>0?amount/total*100:0}))
         .filter(row=>row.amount>0).sort((a,b)=>b.amount-a.amount);
-      return { total, rows, largest:rows[0] || null, labels:rows.map(row=>row.category), values:rows.map(row=>row.amount), percentages:rows.map(row=>row.percentage) };
+      return {
+        currency:reportingCurrency,total,rows,largest:rows[0]||null,
+        labels:rows.map(row=>row.category),values:rows.map(row=>row.amount),percentages:rows.map(row=>row.percentage),
+        conversionComplete:true,conversionIncompleteCount:0
+      };
     }
 
     function getBudgetActualData(state = getState(), month = _chartsSelectedMonth) {
       const source = _isPlainObject(state) ? state : getState();
       const targetMonth = _stage9NormalizeMonth(month) || getCurrentMonthString();
-      const overview = getBudgetOverview(source, targetMonth);
-      const rows = overview.filter(row => row.active !== false && row.isArchived !== true)
-        .map(row=>({ id:row.id, category:row.category, limit:Math.max(0,Number(row.limit)||0), actual:Math.max(0,Number(row.spent)||0), remaining:Number(row.remaining)||0, status:row.status, utilization:Number(row.usagePercentage)||0 }));
-      return { month:targetMonth, rows, labels:rows.map(row=>row.category), limits:rows.map(row=>row.limit), actuals:rows.map(row=>row.actual), archivedOrInactiveCount:overview.length-rows.length };
+      const overview = getBudgetOverview(source,targetMonth);
+      const rows = overview.filter(row=>row.active!==false&&row.isArchived!==true).map(row=>({
+        id:row.id,category:row.category,currencyCode:_recordCurrencyCode(row,'IDR'),
+        limit:Math.max(0,Number(row.limit)||0),
+        actual:Number.isFinite(row.spent)?Math.max(0,row.spent):null,
+        remaining:Number.isFinite(row.remaining)?row.remaining:null,
+        status:row.status,
+        utilization:Number.isFinite(row.usagePercentage)?row.usagePercentage:null,
+        conversionComplete:row.conversionComplete!==false
+      }));
+      const currencies=Array.from(new Set(rows.map(row=>row.currencyCode)));
+      const mixedCurrency=currencies.length>1;
+      const conversionComplete=rows.every(row=>row.conversionComplete&&row.actual!==null&&row.remaining!==null);
+      const chartable=rows.length>0&&!mixedCurrency&&conversionComplete;
+      return {
+        month:targetMonth,rows,currencies,mixedCurrency,conversionComplete,chartable,
+        currency:currencies.length===1?currencies[0]:null,
+        labels:chartable?rows.map(row=>row.category):[],
+        limits:chartable?rows.map(row=>row.limit):[],
+        actuals:chartable?rows.map(row=>row.actual):[],
+        archivedOrInactiveCount:overview.length-rows.length
+      };
     }
 
     function getWalletBalanceData(state = getState(), asOf = getTodayDateString()) {
       const source = _isPlainObject(state) ? state : getState();
-      const allRows = getWalletOverview(source, asOf)
-        .filter(wallet => wallet.isActive !== false && wallet.deleted !== true && wallet.isDeleted !== true);
-      const unvaluedWalletCount = allRows.filter(wallet => !Number.isFinite(wallet.currentBalance)).length;
-      const rows = allRows.filter(wallet => Number.isFinite(wallet.currentBalance))
-        .map(wallet=>({ id:wallet.id, name:String(wallet.name||'Dompet'), type:wallet.type, balance:wallet.currentBalance, color:wallet.color || null }));
-      return {rows,labels:rows.map(row=>row.name),balances:rows.map(row=>row.balance),unvaluedWalletCount,valuationComplete:unvaluedWalletCount===0};
+      const allRows = getWalletOverview(source,asOf)
+        .filter(wallet=>wallet.isActive!==false&&wallet.deleted!==true&&wallet.isDeleted!==true);
+      const unvaluedWalletCount=allRows.filter(wallet=>!Number.isFinite(wallet.currentBalance)).length;
+      const rows=allRows.filter(wallet=>Number.isFinite(wallet.currentBalance)).map(wallet=>({
+        id:wallet.id,name:String(wallet.name||'Dompet'),type:wallet.type,
+        balance:wallet.currentBalance,currencyCode:getWalletCurrency(wallet),color:wallet.color||null
+      }));
+      const totals=new Map();
+      rows.forEach(row=>totals.set(row.currencyCode,(totals.get(row.currencyCode)||0)+row.balance));
+      const currencyBreakdown=Array.from(totals.entries()).map(([currency,amount])=>({currency,amount}));
+      const mixedCurrency=currencyBreakdown.length>1;
+      const chartable=rows.length>0&&!mixedCurrency;
+      return {
+        rows,
+        labels:chartable?rows.map(row=>row.name):[],
+        balances:chartable?rows.map(row=>row.balance):[],
+        currency:currencyBreakdown.length===1?currencyBreakdown[0].currency:null,
+        currencyBreakdown,mixedCurrency,chartable,
+        unvaluedWalletCount,valuationComplete:unvaluedWalletCount===0
+      };
     }
 
     function getFinancialChartsViewModel(state = getState(), period = _chartsPeriod, selectedMonth = _chartsSelectedMonth, now = new Date()) {
-      const range = getChartDateRange(period, selectedMonth, now);
-      const monthly = getMonthlyIncomeExpenseData(state, range);
-      const cashflow = getCashFlowTrendData(state, range);
-      const categories = getExpenseCategoryData(state, range);
-      const budgetMonth = period === 'previous' ? range.endMonth : (period === 'month' ? range.endMonth : _chartsMonthKey(now.getFullYear(), now.getMonth()));
-      const budget = getBudgetActualData(state, budgetMonth);
-      const wallets = getWalletBalanceData(state, getTodayDateString());
-      const totalIncome = monthly.income.reduce((sum,value)=>sum+value,0);
-      const totalExpense = monthly.expense.reduce((sum,value)=>sum+value,0);
-      return { range, monthly, cashflow, categories, budget, wallets, summary:{income:totalIncome,expense:totalExpense,net:totalIncome-totalExpense} };
+      const range=getChartDateRange(period,selectedMonth,now);
+      const monthly=getMonthlyIncomeExpenseData(state,range);
+      const cashflow=getCashFlowTrendData(state,range);
+      const categories=getExpenseCategoryData(state,range);
+      const budgetMonth=period==='previous'?range.endMonth:(period==='month'?range.endMonth:_chartsMonthKey(now.getFullYear(),now.getMonth()));
+      const budget=getBudgetActualData(state,budgetMonth);
+      const wallets=getWalletBalanceData(state,getTodayDateString());
+      const conversionComplete=monthly.conversionComplete;
+      const totalIncome=conversionComplete?monthly.income.reduce((sum,value)=>sum+value,0):null;
+      const totalExpense=conversionComplete?monthly.expense.reduce((sum,value)=>sum+value,0):null;
+      return {
+        range,monthly,cashflow,categories,budget,wallets,
+        summary:{
+          currency:monthly.currency,
+          income:totalIncome,expense:totalExpense,
+          net:conversionComplete?totalIncome-totalExpense:null,
+          conversionComplete,
+          conversionIncompleteCount:monthly.conversionIncompleteCount
+        }
+      };
     }
 
     function _chartsMoney(value) {
