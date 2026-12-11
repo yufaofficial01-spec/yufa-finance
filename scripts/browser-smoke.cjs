@@ -613,7 +613,7 @@ async function main() {
       ['menu', 'Semua Menu'],
       ['calendar', 'Kalender'],
       ['reports', 'Laporan Keuangan'],
-      ['settings', 'Akun & keamanan']
+      ['settings', 'Profil dan Keamanan Akun']
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
