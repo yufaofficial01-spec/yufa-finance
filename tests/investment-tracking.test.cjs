@@ -322,7 +322,9 @@ test('saving an investment trade refreshes the inventory only when the inventory
 
 test('investment assets retain their own currency and never aggregate mixed currencies directly',()=>{
   assert.match(html,/wallet-editor-currency/);
-  assert.match(html,/data-investment-purchase-currency-label/);\n  assert.match(html,/data-investment-valuation-currency-label/);\n  assert.match(html,/wallet-investment-valuation-currency/);
+  assert.match(html,/data-investment-purchase-currency-label/);
+  assert.match(html,/data-investment-valuation-currency-label/);
+  assert.match(html,/wallet-investment-valuation-currency/);
   assert.doesNotMatch(html,/if \(currencyInput && active\) currencyInput\.value = 'IDR'/);
   assert.match(html,/const investmentCurrency = getWalletCurrency\(assetWallet\)/);
   assert.match(html,/getWalletCurrency\(wallet\) === investmentCurrency/);
