@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_VERSION="$(node -e 'const fs=require("node:fs");const html=fs.readFileSync("index.html","utf8");const match=html.match(/const APP_VERSION = '\''([^'\'']+)'\''/);if(!match){console.error("APP_VERSION not found in index.html");process.exit(1)}process.stdout.write(match[1])')"
+          APP_VERSION="$(node -e "const fs=require('node:fs');const html=fs.readFileSync('index.html','utf8');const match=html.match(/const APP_VERSION = '([^']+)'/);if(!match){console.error('APP_VERSION not found in index.html');process.exit(1)}process.stdout.write(match[1])")"
           ARTIFACT_NAME="YUFA_Finance_${APP_VERSION}"
           mkdir -p dist
           git archive --format=zip --prefix="${ARTIFACT_NAME}/" HEAD > "dist/${ARTIFACT_NAME}.zip"
