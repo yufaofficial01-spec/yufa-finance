@@ -18,6 +18,9 @@ function loadValidator() {
   const metadataSource = html.slice(metadataStart, metadataEnd);
   const context = {
     _isPlainObject: value => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+    getWalletCurrency: wallet => String(wallet?.currency || 'IDR').toUpperCase(),
+    _engineAmount: (value,fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    _isValidIsoTimestamp: value => typeof value === 'string' && Number.isFinite(Date.parse(value)),
     validateFinancialAmount: (value, options = {}) => {
       const amount = Number(value);
       const valid = Number.isFinite(amount) && amount <= 999999999999999 &&
