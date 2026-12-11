@@ -295,23 +295,18 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
   display: block;
   width: 100%;
   min-width: 0;
-  padding-right: 92px;
+  padding-right: 140px;
 }
 .yufa-auth-panel .yufa-auth-password-toggle {
   position: absolute;
-  top: 50%;
-  right: 7px;
-  bottom: auto;
+  top: 2px;
+  right: 4px;
+  bottom: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 68px;
-  min-height: 36px;
   margin: 0;
-  padding: 6px 9px;
-  transform: translateY(-50%);
-  line-height: 1;
-  border-radius: 9px;
+  white-space: nowrap;
 }
 .yufa-auth-panel .yufa-auth-hint {
   display: block;
