@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('cloud/auth-panel.js');
 const adapter = read('cloud/supabase-cloud-adapter.js');
-const migration = read('supabase/migrations/20261211145600_yufa_open_signup_account_approval.sql');
+const migration = read('supabase/migrations/20261211085655_yufa_open_signup_account_approval.sql');
 const html = read('index.html');
 
 assert.match(panel, /input\('Nama lengkap', 'name', 'text', 'name'\)/);

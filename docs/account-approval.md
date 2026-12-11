@@ -47,7 +47,7 @@ Account deletion requires a separate confirmation and exact typed email. The dat
 
 ## Database and release
 
-Migration: `20261211145600_yufa_open_signup_account_approval.sql`.
+Migration: `20261211085655_yufa_open_signup_account_approval.sql`.
 
 This migration is recorded in staging as version `20261211085655` and was verified after application: one existing Auth user remained approved, the existing finance row count remained unchanged, the approval gate returned `true` for the approved account and `false` for an unknown/pending identity, and the approval-status RPC returned `approved`. The staging project currently has no account using the allowlisted administrator email; that account must be registered and email-verified in the staging app to complete live Admin Center tests. No migration has been applied to development or production. Before production release, test the complete signup/email confirmation/WhatsApp/approval/revocation/deletion journey in staging, review security-advisor findings, and obtain separate approval for production migration and deployment.
 
