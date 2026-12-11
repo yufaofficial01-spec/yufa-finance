@@ -36,6 +36,9 @@ assert.match(migration, /create table if not exists public\.yufa_account_approva
 assert.match(migration, /pending_email_verification/);
 assert.match(migration, /pending_developer_approval/);
 assert.match(migration, /after insert or update of email_confirmed_at on auth\.users/i);
+assert.match(migration, /excluded\.email_verified_at is null[\s\S]*?then 'pending_email_verification'/i);
+assert.match(migration, /status = 'approved'[\s\S]*?then 'pending_email_verification'/i);
+assert.match(migration, /then 'pending_developer_approval'/i);
 assert.match(migration, /'approved'/);
 assert.match(migration, /on conflict \(user_id\) do nothing/i);
 assert.match(migration, /alter table public\.yufa_user_data enable row level security/i);

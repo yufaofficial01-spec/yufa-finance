@@ -80,6 +80,27 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function fetchAllApprovedUserIds(db: any): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const pageSize = 1000;
+  const maximumRows = 20000;
+  for (let offset = 0; offset < maximumRows; offset += pageSize) {
+    const { data, error } = await db.from("yufa_account_approvals")
+      .select("user_id")
+      .eq("status", "approved")
+      .order("user_id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = (data || []) as Array<{ user_id: string }>;
+    for (const row of page) {
+      const userId = String(row.user_id || "");
+      if (userId) ids.add(userId);
+    }
+    if (page.length < pageSize) return ids;
+  }
+  throw new Error("APPROVED_ACCOUNT_SCAN_CAP_REACHED");
+}
+
 async function fetchAllAgendaCandidates(db: any): Promise<AgendaCandidate[]> {
   const rows: AgendaCandidate[] = [];
   const pageSize = 1000;
@@ -292,6 +313,13 @@ Deno.serve(async (req: Request) => {
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  let approvedUserIds: Set<string>;
+  try {
+    approvedUserIds = await fetchAllApprovedUserIds(db);
+  } catch (_) {
+    // Approval metadata is a mandatory authorization dependency. Fail closed.
+    return json({ error: "ACCOUNT_APPROVAL_SCAN_FAILED" }, 503);
+  }
   const now = Date.now();
   // Cron runs once per minute. The extra minute permits recovery of a stale
   // pending claim after a transient function interruption.
@@ -302,13 +330,15 @@ Deno.serve(async (req: Request) => {
 
   let agendaRows: AgendaCandidate[];
   try {
-    agendaRows = await fetchAllAgendaCandidates(db);
+    agendaRows = (await fetchAllAgendaCandidates(db))
+      .filter((row) => approvedUserIds.has(String(row.user_id || "")));
   } catch (_) {
     return json({ error: "AGENDA_SCAN_FAILED" }, 503);
   }
   let subscriptions: StoredSubscription[];
   try {
-    subscriptions = await fetchAllSubscriptions(db);
+    subscriptions = (await fetchAllSubscriptions(db))
+      .filter((row) => approvedUserIds.has(String(row.user_id || "")));
   } catch (_) {
     return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
   }
@@ -415,7 +445,8 @@ Deno.serve(async (req: Request) => {
   let financialScanFailed = false;
   let financialScanned = 0, financialSent = 0, financialSkipped = 0, financialFailed = 0;
   try {
-    financialCandidates = await fetchAllFinancialCandidates(db);
+    financialCandidates = (await fetchAllFinancialCandidates(db))
+      .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
   } catch (_) {
     financialScanFailed = true;
     financialFailed += 1;
@@ -480,7 +511,8 @@ Deno.serve(async (req: Request) => {
 
   let activityCandidates: ActivityCandidate[] = [];
   try {
-    activityCandidates = await fetchAllActivityCandidates(db);
+    activityCandidates = (await fetchAllActivityCandidates(db))
+      .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
   } catch (_) {
     activityScanFailed = true;
     activityFailed += 1;

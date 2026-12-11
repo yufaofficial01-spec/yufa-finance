@@ -98,6 +98,9 @@ begin
     )
     on conflict (user_id) do update
       set status = case
+            when excluded.email_verified_at is null
+             and public.yufa_account_approvals.status = 'approved'
+              then 'pending_email_verification'
             when public.yufa_account_approvals.status = 'pending_email_verification'
              and excluded.email_verified_at is not null
               then 'pending_developer_approval'
@@ -105,6 +108,9 @@ begin
           end,
           email_verified_at = excluded.email_verified_at,
           approval_requested_at = case
+            when excluded.email_verified_at is null
+             and public.yufa_account_approvals.status = 'approved'
+              then null
             when public.yufa_account_approvals.status = 'pending_email_verification'
              and excluded.email_verified_at is not null
               then coalesce(

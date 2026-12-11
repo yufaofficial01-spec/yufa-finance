@@ -46,5 +46,7 @@ test('dispatcher uses active subscriptions, delivery ledger and bounded retry', 
   assert.match(edge, /status === "sent" \|\| existing\.status === "expired"/);
   assert.match(edge, /financialScanned, financialSent, financialSkipped, financialFailed/);
   assert.match(edge, /candidate\.body/);
+  assert.match(edge, /fetchAllApprovedUserIds/);
+  assert.match(edge, /approvedUserIds\.has\(String\(candidate\.user_id \|\| ""\)\)/);
   assert.match(edge, /TTL: 86400/);
 });

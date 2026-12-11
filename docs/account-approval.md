@@ -39,6 +39,8 @@ Account deletion requires a separate confirmation and exact typed email. The dat
 - `public.yufa_account_approval_audit` is RLS enabled and not directly exposed to authenticated users.
 - The central `public.yufa_user_data` table receives an additional restrictive RLS policy that requires a verified email and `approved` status, alongside existing account/device/owner policies.
 - The app checks approval before device registration and before cloud finance hydration. It rechecks approval during the existing device heartbeat so a revoked/suspended account is returned to the locked gate without deleting data.
+- If an already-approved user loses email verification (for example, after an email-address change), the Auth trigger returns the account to `pending_email_verification`; after re-verification, it moves to `pending_developer_approval` so the developer must approve the newly verified address again.
+- The server-side push dispatcher reads the approved-account list from the approval table and filters agenda, financial-reminder, active subscriptions, and cross-device activity notifications. If approval metadata cannot be read, dispatch fails closed with HTTP 503 rather than sending notifications.
 - A network failure never clears local persistent data or signs out the account. Access remains fail-closed until server status can be verified.
 - No Supabase service-role key is placed in the browser or repository.
 - No payment gateway, payment webhook, membership activation, license grant, or invitation system is part of this design.
