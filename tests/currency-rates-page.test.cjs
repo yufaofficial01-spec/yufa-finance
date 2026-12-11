@@ -23,7 +23,7 @@ test('currency rates page is reachable from International Settings and preserves
   assert.match(html, /const allowed = \[[^\]]*'currency-rates'/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
   const investmentStart = html.indexOf('function renderInvestmentsPage(');
-  const investmentEnd = html.indexOf('function renderDebtsPage(', investmentStart);
+  const investmentEnd = html.indexOf('async function confirmDeleteWallet(', investmentStart);
   assert.ok(investmentStart >= 0 && investmentEnd > investmentStart);
   assert.match(html.slice(investmentStart, investmentEnd), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('menu'\)/);
   assert.match(pageSource(), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('settings'\)/);
