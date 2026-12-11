@@ -432,19 +432,19 @@ function aiValidTransaction(tx, walletIds, today) {
   return true;
 }
 
-function aiAccountTimeZone(state) {
+function aiAccountTimeZone(state, deviceTimeZone) {
   const prefs = state?.settings?.internationalization;
-  const candidate = String(prefs?.timezone || "").trim();
   const mode = prefs?.timezoneMode === "manual" ? "manual" : "auto";
-  if (candidate) {
+  const candidates = mode === "manual" ? [prefs?.timezone] : [deviceTimeZone, prefs?.timezone];
+  for (const value of candidates) {
+    const candidate = String(value || "").trim();
+    if (!candidate) continue;
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: candidate }).format(new Date());
       return candidate;
     } catch (_) {}
   }
-  // Legacy accounts had a documented Jakarta-local calendar. For auto mode,
-  // the browser syncs the latest valid device IANA zone into this same profile.
-  return mode === "manual" ? "Asia/Jakarta" : "Asia/Jakarta";
+  return "Asia/Jakarta";
 }
 
 function aiDateStringInZone(value, timeZone) {
@@ -481,8 +481,8 @@ function aiToReportingAmount(amount, fromCurrency, reportingCurrency, snapshot) 
   return aiValidFxSnapshot(snapshot,amount,fromCurrency,reportingCurrency);
 }
 
-function buildAiFinancialContext(state, question) {
-  const timeZone = aiAccountTimeZone(state);
+function buildAiFinancialContext(state, question, deviceTimeZone) {
+  const timeZone = aiAccountTimeZone(state, deviceTimeZone);
   const today = aiDateStringInZone(Date.now(),timeZone) || jakartaDateString();
   const month = today.slice(0,7);
   const settings = state?.settings && typeof state.settings === "object" ? state.settings : {};
@@ -950,6 +950,7 @@ async function handleYufaAiRequest(request, env) {
   const messages = Array.isArray(body.messages) ? body.messages.slice(-6).filter(item =>
     item && ["user","assistant"].includes(item.role) && typeof item.content === "string" && item.content.length <= 1200
   ).map(item => ({role:item.role,content:item.content})) : [];
+  const clientTimeZone = typeof body.deviceTimeZone === "string" ? body.deviceTimeZone.trim().slice(0,100) : "";
   const authenticated = await readAuthenticatedFinancialState(request,env);
   if (authenticated.error) {
     const headers = {"Cache-Control":"no-store"};
@@ -967,7 +968,7 @@ async function handleYufaAiRequest(request, env) {
     ? [question,...messages.filter(item=>item.role === "user").map(item=>item.content)].join(" ")
     : mode === "receipt-scan" ? "scan struk transaksi dompet kategori" : question + " dompet";
   let context;
-  try { context = buildAiFinancialContext(authenticated.state,contextIntent); }
+  try { context = buildAiFinancialContext(authenticated.state,contextIntent,clientTimeZone); }
   catch (_) { return secureJson({code:"FINANCIAL_CONTEXT_UNAVAILABLE",message:"Data keuangan akun belum dapat dianalisis saat ini."},{status:503,headers:{"Cache-Control":"no-store"}}); }
 
   if (mode === "receipt-scan") {
@@ -1384,7 +1385,7 @@ function buildSmartFinanceActionContext(state, baseContext) {
 const YUFA_FINANCE_ACTION_TOOL = Object.freeze({
   type:"function",
   name:"propose_finance_action",
-  description:"Propose exactly one YUFA Finance action only when the user clearly asks to create or update an item. Never execute it. If required information is missing or ambiguous, do not call this function; ask one concise clarification in normal text. Do not infer amounts, categories, wallets, or dates. For relative dates, calculate the exact YYYY-MM-DD from the supplied Asia/Jakarta date/time.",
+  description:"Propose exactly one YUFA Finance action only when the user clearly asks to create or update an item. Never execute it. If required information is missing or ambiguous, do not call this function; ask one concise clarification in normal text. Do not infer amounts, categories, wallets, or dates. For relative dates, calculate the exact YYYY-MM-DD using the verified asOf date and IANA timeZone included in the supplied financial context; never assume Jakarta when another timeZone is supplied.",
   parameters:{
     type:"object",
     properties:{
@@ -1539,7 +1540,7 @@ async function callGeminiActionGenerateContent(env,input) {
     question:String(input.question||"").slice(0,1800),
     authenticatedProfile:{displayName:normalizeAiDisplayName(input.displayName)},
     verifiedFinancialContext:input.context,
-    localDateTime:new Date().toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})
+    localDateTime:new Date().toLocaleString(input.context?.locale || "id-ID",{timeZone:String(input.context?.timeZone || "Asia/Jakarta")})
   })}]});
 
   const providerStartedAt=Date.now();
