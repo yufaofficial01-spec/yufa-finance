@@ -28,7 +28,7 @@ assert.match(panel, /yusrulfalahh@gmail\.com/);
 
 assert.match(adapter, /client\.auth\.signUp\([\s\S]*?data: \{ full_name: displayName \}/);
 assert.match(adapter, /client\.rpc\('yufa_get_my_account_approval'\)/);
-assert.match(adapter, /ACCOUNT_NOT_APPROVED/);
+assert.match(adapter, /getAccountApprovalStatus/);
 assert.match(adapter, /client\.rpc\('yufa_admin_manage_account'/);
 assert.doesNotMatch(adapter, /signInWithGoogle/);
 

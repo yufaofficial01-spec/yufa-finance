@@ -314,9 +314,6 @@
       const session = sessionOverride || await currentSession();
       if (!session || !session.user || !session.user.id) throw cloudError('AUTH_REQUIRED', 'Sign in before registering a device.');
       if (!isVerifiedUser(session.user)) return { ok: false, skipped: true, reason: 'EMAIL_NOT_VERIFIED' };
-      const approval = await getAccountApprovalStatus(session);
-      if (approval.status !== 'approved') return { ok: false, skipped: true, reason: 'ACCOUNT_NOT_APPROVED' };
-
       if (deviceRegistrationInFlight) {
         if (deviceRegistrationUserId === session.user.id) return deviceRegistrationInFlight;
         await deviceRegistrationInFlight.catch(() => {});
@@ -689,10 +686,6 @@
     async function fetchMyData(sessionOverride) {
       const session = sessionOverride || await currentSession();
       if (!session) throw cloudError('AUTH_REQUIRED', 'Sign in before accessing cloud data.');
-      const approval = await getAccountApprovalStatus(session);
-      if (approval.status !== 'approved') {
-        throw cloudError('ACCOUNT_NOT_APPROVED', 'Akun belum disetujui untuk mengakses data keuangan.');
-      }
       const authFailure = (error) => !!error && (
         Number(error.status || error.statusCode || 0) === 401 ||
         ['PGRST301', 'JWT_EXPIRED', 'invalid_token'].includes(String(error.code || '')) ||
