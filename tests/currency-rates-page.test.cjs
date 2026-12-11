@@ -25,8 +25,10 @@ test('currency rates page is reachable from International Settings and preserves
   const investmentStart = html.indexOf('function renderInvestmentsPage(');
   const investmentEnd = html.indexOf('async function confirmDeleteWallet(', investmentStart);
   assert.ok(investmentStart >= 0 && investmentEnd > investmentStart);
-  assert.match(html.slice(investmentStart, investmentEnd), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('menu'\)/);
-  assert.match(pageSource(), /data-yufa-menu-back[\\s\\S]*?navigateToPage\('settings'\)/);
+  const investmentPage = html.slice(investmentStart, investmentEnd);
+  assert.ok(investmentPage.includes('data-yufa-menu-back') && investmentPage.includes("navigateToPage('menu')"));
+  const currencyPage = pageSource();
+  assert.ok(currencyPage.includes('data-yufa-menu-back') && currencyPage.includes("navigateToPage('settings')"));
 });
 
 test('currency converter uses validated ISO currency precision and the existing FX cache', () => {
