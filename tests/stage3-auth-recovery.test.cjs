@@ -42,6 +42,38 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.deepEqual(calls[4][1], { password: '12345678' });
   assert.deepEqual(calls[5][1], { password: 'abcdefgh' });
   await assert.rejects(() => cloud.updatePassword({ password: '1234567' }), e => e.code === 'INVALID_PASSWORD');
+
+  let reauthSession = { user: { id: 'owner-1', email: 'owner@example.test', email_confirmed_at: '2026-12-11T00:00:00Z' } };
+  const reauthCalls = [];
+  const reauthClient = {
+    auth: {
+      getSession: async () => ({ data: { session: reauthSession }, error: null }),
+      signInWithPassword: async args => {
+        reauthCalls.push(['reauth', args.email, args.password]);
+        if (args.password !== 'current-pass') return { data: { session: null }, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } };
+        reauthSession = { user: { id: 'owner-1', email: args.email, email_confirmed_at: '2026-12-11T00:00:00Z' } };
+        return { data: { user: reauthSession.user, session: reauthSession }, error: null };
+      },
+      updateUser: async args => { reauthCalls.push(['update', args.password]); return { data: { user: { id: 'owner-1' } }, error: null }; },
+      signOut: async () => ({ error: null })
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  const reauthAdapter = adapter.create(reauthClient);
+  await assert.rejects(
+    () => reauthAdapter.changePassword({ currentPassword: 'wrong-pass', newPassword: 'new-pass-123' }),
+    error => error.code === 'CURRENT_PASSWORD_INVALID'
+  );
+  assert.equal(reauthCalls.some(call => call[0] === 'update'), false, 'wrong current password must stop before updateUser');
+  const changedPassword = await reauthAdapter.changePassword({ currentPassword: 'current-pass', newPassword: 'new-pass-123' });
+  assert.equal(changedPassword.verified, true);
+  assert.equal(reauthCalls.filter(call => call[0] === 'reauth').length, 2);
+  assert.equal(reauthCalls[1][1], 'owner@example.test', 'reauthentication uses the verified session email, not a profile email');
+  assert.equal(reauthCalls[1][2], 'current-pass');
+  assert.deepEqual(reauthCalls.find(call => call[0] === 'update'), ['update', 'new-pass-123']);
+  assert.equal(changedPassword.user.id, 'owner-1', 'password update must remain bound to the original account');
+
   assert.match(panelSource, /Kata sandi minimal 8 karakter/);
   assert.doesNotMatch(panelSource, /Minimal 12 karakter|secret.length < 12/);
   assert.match(panelSource, /change\.event === 'PASSWORD_RECOVERY'/);
@@ -68,6 +100,8 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.match(panelSource, /mode === 'update-password' \? null : input\('Email'/);
   assert.ok(panelSource.includes("const defaultAuthRedirect = /^https?:\\/\\//i.test(pageOrigin) ? pageOrigin : undefined;"));
   assert.match(integration, /persistSession:true, autoRefreshToken:true, detectSessionInUrl:true/);
+  assert.match(panelSource, /async syncNow\(\)/);
+  assert.match(integration, /function syncNow\(\)/);
   assert.doesNotMatch(panelSource, /signInWithGoogle/);
   assert.ok(panelSource.includes('Verifikasi email hanya diperlukan satu kali saat membuat akun baru'));
   assert.equal(cloud.signInWithGoogle, undefined);
