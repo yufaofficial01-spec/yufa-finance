@@ -325,7 +325,7 @@ async function runAuthGateRecoverySmoke(browser) {
 }
 
 async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
   const runtimeErrors = [];
   const consoleErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
@@ -550,7 +550,7 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     await runAuthGateRecoverySmoke(browser);
     await runAuthGateInitialBaselineBootstrapSmoke(browser);
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
     const runtimeErrors = [];
     const consoleErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
