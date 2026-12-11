@@ -7167,12 +7167,22 @@
       const rows = dateFilteredRows.filter(tx =>
         hasActiveFilters || _transactionFilters.showAll || tx.date === getTodayDateString()
       );
-      const income = rows.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-      const expense = rows.reduce((sum, tx) => sum + (tx.type === 'expense' ? Number(tx.amount || 0) : tx.type === 'transfer' ? Number(tx.adminFee || 0) : 0), 0);
+      const incomeByCurrency = new Map();
+      const expenseByCurrency = new Map();
+      rows.forEach(tx => {
+        const sourceWallet = wallets.find(wallet => String(wallet.id) === String(tx.walletId));
+        const currency = String(tx.currencyCode || getWalletCurrency(sourceWallet || {}));
+        if (tx.type === 'income') incomeByCurrency.set(currency,(incomeByCurrency.get(currency) || 0) + Number(tx.amount || 0));
+        if (tx.type === 'expense') expenseByCurrency.set(currency,(expenseByCurrency.get(currency) || 0) + Number(tx.amount || 0));
+        if (tx.type === 'transfer' && Number(tx.adminFee || 0) > 0) expenseByCurrency.set(currency,(expenseByCurrency.get(currency) || 0) + Number(tx.adminFee || 0));
+      });
+      const renderCurrencyTotals = (map) => Array.from(map.entries()).map(([code,value]) =>
+        '<span class="block">' + escapeHTML(formatMoneyLocalized(value,code)) + '</span>'
+      ).join('') || '—';
       container.innerHTML = DOMPurify.sanitize(`
         <div class="grid grid-cols-2 gap-2">
-          <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${formatRupiah(income)}</p></div>
-          <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${formatRupiah(expense)}</p></div>
+          <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${renderCurrencyTotals(incomeByCurrency)}</p></div>
+          <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-3"><p class="text-[11px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${renderCurrencyTotals(expenseByCurrency)}</p></div>
         </div>
         ${wallets.length ? '' : `<div class="rounded-xl border border-yufa-warning/30 bg-yufa-warning-soft p-3 text-xs text-yufa-warning">Tambahkan dompet pada Tahap 6 sebelum mencatat transaksi.</div>`}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
@@ -7205,9 +7215,14 @@
           const label = tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer';
           const sign = tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄';
           const color = tx.type === 'income' ? 'text-yufa-emerald' : tx.type === 'expense' ? 'text-yufa-danger' : 'text-yufa-info';
+          const sourceCurrency = getWalletCurrency(source || {});
+          const targetCurrency = getWalletCurrency(target || {});
+          const amountMarkup = tx.type === 'transfer' && sourceCurrency !== targetCurrency
+            ? formatMoneyLocalized(tx.amount,sourceCurrency) + ' → ' + formatMoneyLocalized(tx.destinationAmount ?? tx.exchangeSnapshot?.conversionAmount,targetCurrency)
+            : formatMoneyLocalized(tx.amount,tx.currencyCode || sourceCurrency);
           return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 flex items-start gap-3">
             <span class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
-            <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(tx.note || tx.category || label)}</p><p class="text-xs font-bold font-numeric ${color} whitespace-nowrap">${sign} ${formatRupiah(tx.amount)}</p></div>
+            <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(tx.note || tx.category || label)}</p><p class="text-xs font-bold font-numeric ${color} whitespace-nowrap">${sign} ${amountMarkup}</p></div>
               <p class="mt-1 text-[11px] text-yufa-secondary">${escapeHTML(formatDateID(tx.date))} · ${escapeHTML(label)} · ${escapeHTML(tx.category || '')}</p>
               <p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type==='transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
               <div class="mt-2 flex gap-2"><button type="button" data-tx-edit="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg border border-yufa-border text-[11px] font-semibold text-yufa-primary">${renderIcon('edit','w-3 h-3 inline mr-1')}Edit</button><button type="button" data-tx-delete="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg bg-yufa-danger-soft text-yufa-danger text-[11px] font-semibold">${renderIcon('trash','w-3 h-3 inline mr-1')}Hapus</button></div>
@@ -7410,7 +7425,8 @@
     async function confirmDeleteTransaction(transactionId) {
       const tx = getState().transactions.find(item => String(item.id) === String(transactionId));
       if (!tx) return showToast('Transaksi tidak ditemukan.', 'error');
-      const confirmed = await openConfirmDialog({ title:'Hapus Transaksi?', message:`Transaksi ${formatRupiah(tx.amount)} tanggal ${formatDateID(tx.date)} akan dihapus dan saldo dompet dihitung ulang.`, confirmLabel:'Hapus Transaksi', variant:'danger' });
+      const txCurrency = getWalletCurrency((getState().wallets || []).find(wallet => String(wallet.id) === String(tx.walletId)) || {});
+      const confirmed = await openConfirmDialog({ title:'Hapus Transaksi?', message:`Transaksi ${formatMoneyLocalized(tx.amount,tx.currencyCode || txCurrency)} tanggal ${formatDateID(tx.date)} akan dihapus dan saldo dompet dihitung ulang.`, confirmLabel:'Hapus Transaksi', variant:'danger' });
       if (!confirmed) return;
       const result = deleteTransaction(transactionId);
       if (!result.ok) return showToast(result.error,'error');
@@ -7422,7 +7438,7 @@
         : null;
       const deletedType = tx.type === 'income' ? 'pemasukan' : tx.type === 'expense' ? 'pengeluaran' : 'transfer antar dompet';
       const deletedDetails = [
-        formatRupiah(Number(tx.amount) || 0),
+        formatMoneyLocalized(Number(tx.amount) || 0,tx.currencyCode || getWalletCurrency(deletedWallet || {})),
         tx.category || null,
         tx.date ? 'Tanggal: ' + formatDateID(tx.date) : null,
         tx.note ? 'Keterangan: ' + tx.note : 'Tanpa keterangan',
