@@ -174,7 +174,7 @@ function getSnapExpiryStart() {
     part("hour") + ":" + part("minute") + ":" + part("second") + " +0700";
 }
 
-async function requestMidtransStatus(config, orderCode, transactionId = "", preferTransactionId = false) {
+export async function requestMidtransStatus(config, orderCode, transactionId = "", preferTransactionId = false) {
   const candidates = preferTransactionId && transactionId
     ? [transactionId, orderCode]
     : [orderCode, ...(transactionId && transactionId !== orderCode ? [transactionId] : [])];
