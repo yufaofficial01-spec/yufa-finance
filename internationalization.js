@@ -167,7 +167,12 @@
     'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.': ['Showing cached data. The update time is shown below.','يتم عرض بيانات مخزنة مؤقتاً. يظهر وقت التحديث أدناه.'],
     'Buka halaman Kurs Mata Uang': ['Open Currency Exchange page','افتح صفحة صرف العملات'],
     'Kembali ke Pengaturan': ['Back to Settings','العودة إلى الإعدادات'],
-    'Konversi & bandingkan kurs': ['Convert and compare exchange rates','حوّل وقارن أسعار الصرف']
+    'Konversi & bandingkan kurs': ['Convert and compare exchange rates','حوّل وقارن أسعار الصرف'],
+    'Harga per gram': ['Price per gram','سعر الغرام'],
+    'Subtotal nilai logam': ['Metal value subtotal','الإجمالي الفرعي لقيمة المعدن'],
+    'Biaya pembelian / penjualan': ['Purchase / sale fee','رسوم الشراء / البيع'],
+    'Ubah gram atau harga untuk menghitung subtotal; biaya dicatat terpisah.': ['Change the grams or price to calculate the subtotal; fees are recorded separately.','غيّر الغرامات أو السعر لحساب المجموع الفرعي؛ تُسجّل الرسوم بشكل منفصل.'],
+    'Pembelian menambah harga perolehan; penjualan mengurangi hasil bersih.': ['Purchases increase cost basis; sales reduce net proceeds.','تزيد المشتريات تكلفة الاقتناء؛ وتقلل المبيعات صافي العائد.']
   });
   const staticTextOriginals = new WeakMap();
   const staticAttributeOriginals = new WeakMap();
