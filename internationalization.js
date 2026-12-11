@@ -219,7 +219,9 @@
       invalidAmount: 'Nominal tidak valid untuk mata uang yang dipilih.',
       rateUnavailable: 'Kurs untuk pasangan mata uang ini belum tersedia.',
       technicalZone: 'Zona waktu',
-      technicalCurrency: 'Kode mata uang'
+      technicalCurrency: 'Kode mata uang',
+      openCurrencyRates: 'Buka halaman Kurs Mata Uang',
+      navigationUnavailable: 'Navigasi tidak tersedia.'
     },
     en: {
       heading: 'International Preferences',
@@ -261,7 +263,9 @@
       invalidAmount: 'The amount is invalid for the selected currency.',
       rateUnavailable: 'The exchange rate for this currency pair is not available.',
       technicalZone: 'Time zone',
-      technicalCurrency: 'Currency code'
+      technicalCurrency: 'Currency code',
+      openCurrencyRates: 'Open Currency Exchange page',
+      navigationUnavailable: 'Navigation is unavailable.'
     },
     ar: {
       heading: 'التفضيلات الدولية',
@@ -303,7 +307,9 @@
       invalidAmount: 'المبلغ غير صالح للعملة المحددة.',
       rateUnavailable: 'سعر الصرف لهذا الزوج غير متاح.',
       technicalZone: 'المنطقة الزمنية',
-      technicalCurrency: 'رمز العملة'
+      technicalCurrency: 'رمز العملة',
+      openCurrencyRates: 'افتح صفحة صرف العملات',
+      navigationUnavailable: 'التنقل غير متاح.'
     }
   });
 
