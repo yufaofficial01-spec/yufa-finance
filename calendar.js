@@ -261,8 +261,10 @@
     }));
 
   }
-  window.addEventListener('yufa:internationalization-changed', () => {
-    if (lastRenderRoot && lastRenderRoot.isConnected) render(lastRenderRoot);
-  });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('yufa:internationalization-changed', () => {
+      if (lastRenderRoot && lastRenderRoot.isConnected) render(lastRenderRoot);
+    });
+  }
   window.YufaCalendar={render,localDateKey,pasaran,hijriParts,hijriMonthSpan,eventsForDate,getActiveTimeZone,getTodayDateKey};
 })();
