@@ -15821,9 +15821,11 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       };
     }
 
-    function _chartsMoney(value) {
-      try { return formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0); }
-      catch (_) { return `Rp ${Math.round(Number(value)||0).toLocaleString('id-ID')}`; }
+    function _chartsMoney(value, currencyCode) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+      const currency = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()), 'IDR');
+      try { return formatMoneyLocalized(Number(value),currency); }
+      catch (_) { return String(currency) + ' ' + Number(value).toLocaleString(); }
     }
 
     function _chartsCard(title, subtitle, canvasId, extra = '') {
@@ -15904,29 +15906,28 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       };
     }
 
-    function _chartsBaseOptions() {
+    function _chartsBaseOptions(currencyCode) {
       const theme = _chartsThemeColors();
+      const code = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()),'IDR');
       return {
         responsive:true, maintainAspectRatio:false, animation:{duration:180},
         interaction:{intersect:false,mode:'index'},
         plugins:{
           legend:{labels:{color:theme.text,usePointStyle:true,boxWidth:8,font:{size:10}}},
           tooltip:{backgroundColor:theme.surface,titleColor:theme.text,bodyColor:theme.text,borderColor:theme.grid,borderWidth:1,padding:10,
-            callbacks:{label:(ctx)=>`${ctx.dataset.label || ctx.label}: ${_chartsMoney(ctx.parsed?.y ?? ctx.parsed ?? 0)}`}}
+            callbacks:{label:(ctx)=>String(ctx.dataset.label || ctx.label)+': '+_chartsMoney(ctx.parsed?.y ?? ctx.parsed ?? 0,code)}}
         },
         scales:{
           x:{ticks:{color:theme.text,font:{size:9},maxRotation:0,autoSkip:true},grid:{display:false}},
-          y:{beginAtZero:true,ticks:{color:theme.text,font:{size:9},callback:value=>_chartsCompactMoney(value)},grid:{color:theme.grid}}
+          y:{beginAtZero:true,ticks:{color:theme.text,font:{size:9},callback:value=>_chartsCompactMoney(value,code)},grid:{color:theme.grid}}
         }
       };
     }
 
-    function _chartsCompactMoney(value) {
-      const n=Number(value)||0, abs=Math.abs(n);
-      if(abs>=1e9)return `Rp ${(n/1e9).toLocaleString('id-ID',{maximumFractionDigits:1})}M`;
-      if(abs>=1e6)return `Rp ${(n/1e6).toLocaleString('id-ID',{maximumFractionDigits:1})}jt`;
-      if(abs>=1e3)return `Rp ${(n/1e3).toLocaleString('id-ID',{maximumFractionDigits:0})}rb`;
-      return `Rp ${n.toLocaleString('id-ID')}`;
+    function _chartsCompactMoney(value, currencyCode) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+      const code = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()),'IDR');
+      return _chartsMoney(Number(value),code);
     }
 
     function destroyFinancialCharts() {
