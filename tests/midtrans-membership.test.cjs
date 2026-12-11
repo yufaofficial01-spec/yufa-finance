@@ -1,6 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
 const {
   amountToIdr,
   isMidtransPaymentSuccessful,
@@ -263,4 +266,17 @@ test('billing routes reject unexpected HTTP methods and paths', async () => {
   );
   assert.equal(response.status, 404);
   assert.equal((await response.json()).code, 'NOT_FOUND');
+});
+
+test('Pages and PWA build include the new membership UI and Worker billing module', () => {
+  const build = fs.readFileSync(path.join(root, 'scripts/build-pages.sh'), 'utf8');
+  const shell = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+  const workerConfig = fs.readFileSync(path.join(root, 'wrangler.worker.jsonc'), 'utf8');
+  const pagesConfig = fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8');
+  assert.match(build, /membership-billing-ui\.js/);
+  assert.match(build, /membership-billing\.mjs/);
+  assert.match(shell, /yufa-finance-shell-v62/);
+  assert.match(shell, /\.\/membership-billing-ui\.js/);
+  assert.match(workerConfig, /"\/billing\/\*"/);
+  assert.match(pagesConfig, /"\/billing\/\*"/);
 });
