@@ -49,6 +49,7 @@ async function supabaseFetch(path, init = {}, token = "", serviceRoleKey = "") {
   const headers = new Headers(init.headers || {});
   headers.set("apikey", serviceRoleKey || SUPABASE_PUBLISHABLE_KEY);
   if (token) headers.set("Authorization", "Bearer " + token);
+  else if (serviceRoleKey) headers.set("Authorization", "Bearer " + serviceRoleKey);
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(SUPABASE_ORIGIN + path, { ...init, headers });
@@ -308,7 +309,7 @@ async function handleOverview(request) {
   const [catalog, entitlements, orders] = await Promise.all([
     callUserRpc("yufa_membership_catalog", {}, token),
     readOwnRows("/rest/v1/yufa_membership_entitlements?select=package_code,status,starts_at,expires_at,source_order_id,updated_at&limit=1", token),
-    readOwnRows("/rest/v1/yufa_membership_orders?select=order_code,package_code,package_name_snapshot,amount_idr_snapshot,currency,status,checkout_url,expires_at,paid_at,created_at&order=created_at.desc&limit=20", token)
+    readOwnRows("/rest/v1/yufa_membership_orders?select=order_code,package_code,package_name_snapshot,amount_idr_snapshot,currency,status,provider,checkout_url,expires_at,paid_at,created_at&order=created_at.desc&limit=20", token)
   ]);
   return json({
     ok: true,
@@ -410,6 +411,11 @@ export async function handleMembershipBillingRequest(request, env) {
   try {
     if (url.pathname === "/billing/membership/overview" && request.method === "GET") {
       return await handleOverview(request);
+    }
+    if (url.pathname === "/billing/admin/reviews" && request.method === "GET") {
+      const { token } = await getAuthenticatedUser(request);
+      const reviews = await callUserRpc("yufa_membership_admin_review_queue", {}, token);
+      return json({ ok: true, reviews: Array.isArray(reviews) ? reviews : [] });
     }
     if (url.pathname === "/billing/midtrans/orders" && request.method === "POST") {
       return await handleCreateOrder(request, env);
