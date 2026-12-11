@@ -77,7 +77,7 @@ test('membership checkout requires a valid signed-in user before any order creat
     );
     assert.equal(response.status, 401);
     assert.equal((await response.json()).code, 'AUTH_REQUIRED');
-    assert.equal(fetchCalls, 1);
+    assert.equal(fetchCalls, 0);
   } finally {
     global.fetch = oldFetch;
   }
