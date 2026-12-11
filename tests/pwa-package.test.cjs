@@ -19,7 +19,7 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v62/);
+assert.match(sw, /yufa-finance-shell-v63/);
 assert.match(sw, /calendar\.js/);
 assert.match(sw, /investment-transaction-ledger\.js/);
 assert.ok(fs.existsSync(path.join(root, 'investment-transaction-ledger.js')));
@@ -51,7 +51,7 @@ assert.match(sw, /url\.pathname\.startsWith\('\/supabase\/'\)/);
 assert.match(config, /window\.location\.origin \+ '\/supabase'/);
 assert.doesNotMatch(config, /supabase\.co/);
 const wranglerConfig = JSON.parse(wrangler);
-assert.deepEqual(wranglerConfig.assets.run_worker_first, ['/healthz', '/billing/*', '/supabase/*', '/market-data/*', '/ai/*']);
+assert.deepEqual(wranglerConfig.assets.run_worker_first, ['/healthz', '/supabase/*', '/market-data/*', '/ai/*']);
 assert.deepEqual(wranglerConfig.triggers && wranglerConfig.triggers.crons, ['* * * * *']);
 assert.ok(wranglerConfig.durable_objects.bindings.some(binding => binding.name === 'YUFA_AI_RATE_LIMITER' && binding.class_name === 'YufaAIRateLimiter'));
 assert.ok(wranglerConfig.migrations.some(migration => migration.tag === 'v2' && migration.new_sqlite_classes.includes('YufaAIRateLimiter')));
