@@ -480,7 +480,8 @@ begin
       'account.deleted', v_old_status, null,
       coalesce(nullif(v_reason, ''), 'Deleted by authorized administrator after typed-email confirmation.'),
       'success'
-    );
+    )
+    returning id into v_audit_id;
 
     begin
       -- Supabase Auth cascade removes only this user's own finance snapshot,
@@ -493,10 +494,7 @@ begin
           set result = 'blocked',
               action = 'account.delete_blocked',
               reason = 'Deletion blocked by a protected relationship. Transfer ownership or resolve the relationship first.'
-        where target_user_id = p_target_user_id
-          and actor_user_id = v_admin_id
-          and action = 'account.deleted'
-          and occurred_at >= pg_catalog.now() - interval '5 seconds';
+        where id = v_audit_id;
         return pg_catalog.jsonb_build_object(
           'ok', false,
           'code', 'ACCOUNT_DELETE_RESTRICTED',
