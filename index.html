@@ -5599,6 +5599,7 @@
         balances.set(String(wallet.id), safeBase);
         walletDetails.push({
           id:wallet.id, name:String(wallet.name || 'Dompet'), type:String(wallet.type || 'cash'),
+          currency:getWalletCurrency(wallet),
           baseBalance:safeBase, balance:safeBase, isMetalInvestment, investmentMetal:wallet.investmentMetal || null,
           investmentGrams:grams, investmentAverageBuyPricePerGram:averageBuyPrice,
           investmentRemainingCostBasis:ledger ? ledger.remainingCostBasis : fallbackCost,
@@ -6119,6 +6120,7 @@
           const initialBalance = _engineAmount(wallet.balance, _engineAmount(wallet.initialBalance, 0));
           return {
             ...wallet,
+            currency: getWalletCurrency(wallet),
             initialBalance,
             currentBalance: actual ? actual.balance : initialBalance,
             valuationKnown: actual ? actual.valuationKnown !== false : true,
@@ -6208,12 +6210,20 @@
       if (!container) return;
       const wallets = getWalletOverview();
       const valuedWallets = wallets.filter(wallet => Number.isFinite(wallet.currentBalance));
-      const total = valuedWallets.reduce((sum, wallet) => sum + wallet.currentBalance, 0);
+      const totalsByCurrency = new Map();
+      valuedWallets.forEach(wallet => totalsByCurrency.set(wallet.currency, (totalsByCurrency.get(wallet.currency) || 0) + wallet.currentBalance));
+      const totalCurrencies = Array.from(totalsByCurrency.keys());
+      const total = totalCurrencies.length === 1 ? totalsByCurrency.get(totalCurrencies[0]) : null;
       const unvaluedWalletCount = wallets.length - valuedWallets.length;
+      const totalMarkup = total !== null
+        ? formatMoneyLocalized(total,totalCurrencies[0])
+        : totalCurrencies.length
+          ? Array.from(totalsByCurrency.entries()).map(([code,amount]) => formatMoneyLocalized(amount,code)).join(' · ')
+          : '—';
       container.innerHTML = DOMPurify.sanitize(`
         <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3.5">
           <div class="flex items-center justify-between gap-3">
-            <div><p class="text-[11px] text-yufa-secondary">Total aset terukur</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${formatRupiah(total)}</p></div>
+            <div><p class="text-[11px] text-yufa-secondary">Total aset terukur</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${totalMarkup}</p></div>
             <div class="text-right"><p class="text-[11px] text-yufa-secondary">Jumlah dompet</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${wallets.length}</p></div>
           </div>
           ${unvaluedWalletCount ? `<p class="mt-2 text-[10px] text-yufa-warning">${unvaluedWalletCount} dompet investasi belum memiliki valuasi yang dapat diverifikasi; nilainya tidak dimasukkan ke total.</p>` : ''}
@@ -6225,8 +6235,8 @@
               <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(wallet.color || meta.defaultColor)}22;color:${escapeHTML(wallet.color || meta.defaultColor)}">${renderIcon(meta.icon, 'w-5 h-5')}</span>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
-                <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatRupiah(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
-                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatRupiah(wallet.initialBalance)}`} · ${wallet.transactionCount} transaksi terkait</p>
+                <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatMoneyLocalized(wallet.currentBalance,wallet.currency) : 'Valuasi belum tersedia'}</p>
+                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${wallet.transactionCount} transaksi terkait</p>
                 <div class="mt-2 flex gap-2">
                   <button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-elevated border border-yufa-border text-yufa-primary">${renderIcon('edit','w-3.5 h-3.5 inline mr-1')}Edit</button>
                   <button type="button" data-wallet-delete="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-danger-soft text-yufa-danger">${renderIcon('trash','w-3.5 h-3.5 inline mr-1')}Hapus</button>
