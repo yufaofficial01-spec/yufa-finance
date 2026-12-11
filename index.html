@@ -12975,6 +12975,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function renderStage8Page(page = getState().ui.activePage, state = getState()) {
+      if (new URLSearchParams(window.location.search).get("membership") === "return") page = "membership";
       updateStage8Nav(page);
       if (page === 'transactions') return renderTransactionsPage();
       if (page === 'menu') return renderMenuPage();
