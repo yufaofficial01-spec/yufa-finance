@@ -171,6 +171,8 @@ grant execute on function private.yufa_current_account_approved()
 -- The central finance snapshot is the cloud source of truth. A restrictive RLS
 -- policy composes with existing owner and active-device policies, so even direct
 -- PostgREST/RPC access cannot read or mutate finance data before approval.
+alter table public.yufa_user_data enable row level security;
+
 drop policy if exists yufa_user_data_requires_approved_account on public.yufa_user_data;
 create policy yufa_user_data_requires_approved_account
   on public.yufa_user_data

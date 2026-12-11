@@ -26,7 +26,7 @@ assert.match(panel, /cloud\.adminManageAccount\(user\.id, action, reason, confir
 assert.match(panel, /Audit log tindakan admin/);
 assert.match(panel, /yusrulfalahh@gmail\.com/);
 
-assert.match(adapter, /client\.auth\.signUp\([\s\S]*?data: \{ full_name: displayName \}/);
+assert.match(adapter, /options\.data = \{ full_name: displayName \}/);
 assert.match(adapter, /client\.rpc\('yufa_get_my_account_approval'\)/);
 assert.match(adapter, /getAccountApprovalStatus/);
 assert.match(adapter, /client\.rpc\('yufa_admin_manage_account'/);
@@ -52,8 +52,8 @@ assert.match(migration, /delete from auth\.users where id = p_target_user_id/i);
 assert.match(migration, /ACCOUNT_OWNS_FAMILY_WORKSPACE/);
 assert.match(migration, /returning id into v_audit_id/i);
 assert.match(migration, /public\.yufa_account_approval_audit/);
-assert.match(migration, /revoke all on function public\.yufa_admin_manage_account\(uuid, text, text, text\) from public, anon/i);
-assert.match(migration, /grant execute on function public\.yufa_admin_manage_account\(uuid, text, text, text\) to authenticated/i);
+assert.match(migration, /revoke all on function public\.yufa_admin_manage_account\(uuid, text, text, text\)\s+from public, anon/i);
+assert.match(migration, /grant execute on function public\.yufa_admin_manage_account\(uuid, text, text, text\)\s+to authenticated/i);
 
 assert.doesNotMatch(html, /membership-billing-ui\.js|Paket & Membership|renderMembershipPage/);
 console.log('account-approval-workflow: static security and flow assertions passed');
