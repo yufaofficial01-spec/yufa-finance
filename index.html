@@ -5950,7 +5950,7 @@
         if (!_isPlainObject(budget) || budget.active === false || budget.isArchived === true) return sum;
         const period = budget.month || budget.period;
         if (period && period !== month) return sum;
-        const currency = String(budget.currency || reportingCurrency).toUpperCase();
+        const currency = _recordCurrencyCode(budget, 'IDR');
         if (currency !== reportingCurrency) return sum;
         const limit = _engineAmount(budget.limit, _engineAmount(budget.amount, 0));
         return sum + Math.max(0, limit);
@@ -6126,10 +6126,13 @@
         _isPlainObject(b) && b.active !== false && b.isArchived !== true &&
         (!b.month && !b.period || b.month === month || b.period === month)
       );
-      const budgetLimit = budgetRows.reduce((sum, b) => sum + Math.max(0, _engineAmount(b.limit, _engineAmount(b.amount, 0))), 0);
+      const reportingCurrency = _recordCurrencyCode({ currencyCode:monthly.currency }, 'IDR');
+      const budgetCurrencyComplete = budgetRows.every(b => _recordCurrencyCode(b, 'IDR') === reportingCurrency);
+      const comparableBudgetRows = budgetRows.filter(b => _recordCurrencyCode(b, 'IDR') === reportingCurrency);
+      const budgetLimit = comparableBudgetRows.reduce((sum, b) => sum + Math.max(0, _engineAmount(b.limit, _engineAmount(b.amount, 0))), 0);
       const savingsRate = lifetime.savingsRate;
       const savingsScore = savingsRate === null ? null : Math.max(0, Math.min(50, ((savingsRate + 20) / 40) * 50));
-      const expenseRatio = budgetLimit > 0 && monthly.conversionComplete ? monthly.expense / budgetLimit : null;
+      const expenseRatio = budgetLimit > 0 && monthly.conversionComplete && budgetCurrencyComplete ? monthly.expense / budgetLimit : null;
       let budgetScore = null;
       if (expenseRatio !== null) {
         if (expenseRatio <= 0.8) budgetScore = 30;
@@ -6142,7 +6145,7 @@
       const availableWeight = (savingsScore === null ? 0 : 50) + (budgetScore === null ? 0 : 30) + (billsScore === null ? 0 : 20);
       const weightedScore = (savingsScore || 0) + (budgetScore || 0) + (billsScore || 0);
       const netWorth = calculateNetWorth({ state, asOf });
-      const currencyComplete = monthly.conversionComplete && lifetime.conversionComplete && !netWorth.mixedCurrency;
+      const currencyComplete = monthly.conversionComplete && lifetime.conversionComplete && !netWorth.mixedCurrency && budgetCurrencyComplete;
       const hasMeasuredIndicators = availableWeight > 0 && currencyComplete;
       const score = hasMeasuredIndicators
         ? Math.round(Math.max(0, Math.min(100, (weightedScore / availableWeight) * 100)))
@@ -6179,20 +6182,26 @@
       const expenseByCategory = Object.entries(lifetime.expenseByCategory).map(([category,value]) => ({
         category, value, percent:lifetime.expense > 0 ? value / lifetime.expense * 100 : 0
       })).sort((a,b) => b.value - a.value);
-      const activeBillTotal = activeBills.reduce((sum,bill) => sum + Math.max(0,_engineAmount(bill.amount,0)),0);
+      const activeBillAmountsByCurrency = _groupAmountsByCurrency(activeBills.map(bill => ({
+        currencyCode: bill.currencyCode || getWalletCurrency((state.wallets || []).find(wallet => String(wallet.id) === String(bill.walletId))),
+        amount: Math.max(0,_engineAmount(bill.amount,0))
+      })), 'amount');
+      const activeBillTotal = activeBillAmountsByCurrency.length <= 1
+        ? (activeBillAmountsByCurrency[0]?.amount || 0)
+        : null;
       return {
         score, maxScore:100, label, month, asOf, coverage, isProvisional: !hasMeasuredIndicators,
         components: {
           savings:{ score:savingsScore, max:50, savingsRate, income:lifetime.income, expense:lifetime.expense, netCashflow:lifetime.netCashflow, transactionCount:lifetime.transactionCount },
           budget:{ score:budgetScore, max:30, expenseRatio, budgetLimit, monthlyExpense:monthly.expense, budgetCount:budgetRows.length },
-          bills:{ score:billsScore, max:20, activeCount:activeBills.length, overdueCount:overdueBills, activeAmount:activeBillTotal }
+          bills:{ score:billsScore, max:20, activeCount:activeBills.length, overdueCount:overdueBills, activeAmount:activeBillTotal, activeAmountsByCurrency:activeBillAmountsByCurrency }
         },
         monthlySummary:monthly,
         lifetimeSummary:lifetime,
         financialComposition:{
           assets:{ total:assetTotal, byType:assetByType, currencyBreakdown:assetCurrencyBreakdown, mixedCurrency:mixedAssetCurrency, valuationComplete:assetValuationComplete, unvaluedWalletCount },
           expenses:{ total:lifetime.expense, byCategory:expenseByCategory },
-          bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal }
+          bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal, totalAmountsByCurrency:activeBillAmountsByCurrency }
         },
         dailySpending:dailyBudgetState
       };
@@ -13458,8 +13467,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         size: 'sm',
         contentHtml: `<form id="stage9-contribution-form" class="space-y-4">
           <div class="rounded-xl bg-yufa-emerald-soft border border-yufa-emerald/20 p-3">
-            <p class="text-[11px] text-yufa-secondary">Dana terkumpul saat ini</p>
-            <p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${escapeHTML(_stage9Money(dream.currentAmount))}</p>
+            <p class="text-[11px] text-yufa-secondary">Dana terkumpul saat ini · ${escapeHTML(_recordCurrencyCode(dream, 'IDR'))}</p>
+            <p class="mt-1 text-lg font-bold font-numeric text-yufa-emerald">${escapeHTML(_stage9Money(dream.currentAmount, dream.currencyCode))}</p>
           </div>
           <div>
             <label for="stage9-contribution-amount" class="block text-xs font-semibold text-yufa-secondary mb-1.5">Tambahan progres</label>
@@ -13697,7 +13706,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <div><span class="text-yufa-secondary">Sisa anggaran</span><p class="mt-1 font-semibold ${isNegative ? 'text-yufa-danger' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining, row.currencyCode))}</p></div>
           <div><span class="text-yufa-secondary">Transaksi</span><p class="mt-1 font-semibold text-yufa-primary">${row.transactionCount} transaksi</p></div>
         </div>
-        ${row.status === 'exceeded' ? `<div class="mt-3 rounded-lg bg-yufa-danger-soft border border-yufa-danger/20 px-3 py-2 text-[11px] text-yufa-danger font-semibold">Anggaran terlampaui ${escapeHTML(_stage9Money(Math.abs(row.remaining)))}.</div>` : ''}
+        ${row.status === 'currency-data-incomplete' ? '<p class="mt-3 text-[10px] text-yufa-warning">Sebagian transaksi tidak memiliki snapshot kurs historis yang valid. Realisasi dan sisa tidak dihitung agar mata uang tidak tercampur.</p>' : row.status === 'exceeded' ? `<div class="mt-3 rounded-lg bg-yufa-danger-soft border border-yufa-danger/20 px-3 py-2 text-[11px] text-yufa-danger font-semibold">Anggaran terlampaui ${escapeHTML(_stage9Money(Math.abs(row.remaining), row.currencyCode))}.</div>` : ''}
         <div class="mt-4 flex flex-wrap gap-2">
           <button type="button" data-stage9-budget-edit="${escapeHTML(row.id)}" class="min-h-[38px] px-3 rounded-lg bg-yufa-elevated border border-yufa-border text-yufa-primary text-[11px] font-semibold">${renderIcon('edit','w-3.5 h-3.5 inline mr-1')}Edit</button>
           <button type="button" data-stage9-budget-archive="${escapeHTML(row.id)}" class="min-h-[38px] px-3 rounded-lg ${row.isArchived ? 'yufa-btn-primary' : 'bg-yufa-warning-soft text-yufa-warning'} text-[11px] font-semibold">${row.isArchived ? renderIcon('check','w-3.5 h-3.5 inline mr-1') + 'Aktifkan' : renderIcon('inbox','w-3.5 h-3.5 inline mr-1') + 'Arsipkan'}</button>
@@ -13751,7 +13760,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Batas aktif</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-primary">${_renderCurrencyAmountGroups(limitGroups)}</p></div>
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-danger">${_renderCurrencyAmountGroups(spentGroups)}</p></div>
-          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${totalRemaining < 0 ? 'text-yufa-danger' : 'text-yufa-emerald'}">${_renderCurrencyAmountGroups(remainingGroups)}</p></div>
+          <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Sisa</p><p class="mt-1 text-sm font-bold yufa-stage9-number text-yufa-emerald">${_renderCurrencyAmountGroups(remainingGroups)}</p></div>
           <div class="yufa-stage9-card p-3"><p class="text-[10px] text-yufa-secondary">Aktif</p><p class="mt-1 text-lg font-bold yufa-stage9-number text-yufa-primary">${activeRows.length}</p></div>
         </div>
         ${rows.length ? `<div class="grid grid-cols-1 gap-3">${rows.map(_stage9BudgetCard).join('')}</div>` : YUFA_UI.emptyState({ icon:'barChart', title:'Belum Ada Anggaran', description:'Buat anggaran untuk kategori pengeluaran pada bulan yang dipilih. Realisasi diambil dari transaksi pengeluaran valid.' })}
