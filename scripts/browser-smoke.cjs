@@ -14,6 +14,81 @@ const mime = {
   '.png': 'image/png', '.woff2': 'font/woff2'
 };
 
+async function runAuthPasswordToggleResponsiveSmoke(page) {
+  const widths = [320, 390, 768, 1440];
+  for (const formMode of ['login', 'signup']) {
+    if (formMode === 'signup') {
+      await page.locator('.yufa-auth-nav button').filter({ hasText: 'Buat akun' }).click();
+      await page.waitForSelector('.yufa-auth-password-control input[name="password"]');
+    }
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 });
+      const field = page.locator('.yufa-auth-password-control input[name="password"]');
+      const toggle = page.locator('.yufa-auth-password-toggle');
+      await field.fill('YUFA-test-password-123');
+      const before = await page.evaluate(() => {
+        const input = document.querySelector('.yufa-auth-password-control input[name="password"]');
+        const button = document.querySelector('.yufa-auth-password-toggle');
+        const ir = input.getBoundingClientRect();
+        const br = button.getBoundingClientRect();
+        return {
+          type: input.type,
+          value: input.value,
+          label: button.textContent.trim(),
+          width: br.width,
+          height: br.height,
+          left: br.left,
+          top: br.top,
+          within: br.left >= ir.left + 1 && br.right <= ir.right - 1 &&
+            br.top >= ir.top + 1 && br.bottom <= ir.bottom - 1,
+          centerDelta: Math.abs((br.top + br.bottom) / 2 - (ir.top + ir.bottom) / 2),
+          textFits: button.scrollWidth <= button.clientWidth + 1
+        };
+      });
+      if (before.type !== 'password' || before.label !== 'Lihat' ||
+          Math.abs(before.width - 112) > 0.5 || Math.abs(before.height - 42) > 0.5 ||
+          !before.within || before.centerDelta > 0.5 || !before.textFits) {
+        throw new Error('Initial password toggle geometry failed (' + formMode + ', ' + width + 'px): ' + JSON.stringify(before));
+      }
+      for (let cycle = 0; cycle < 6; cycle++) {
+        await toggle.click();
+        const after = await page.evaluate(() => {
+          const input = document.querySelector('.yufa-auth-password-control input[name="password"]');
+          const button = document.querySelector('.yufa-auth-password-toggle');
+          const ir = input.getBoundingClientRect();
+          const br = button.getBoundingClientRect();
+          return {
+            type: input.type,
+            value: input.value,
+            label: button.textContent.trim(),
+            width: br.width,
+            height: br.height,
+            left: br.left,
+            top: br.top,
+            within: br.left >= ir.left + 1 && br.right <= ir.right - 1 &&
+              br.top >= ir.top + 1 && br.bottom <= ir.bottom - 1,
+            centerDelta: Math.abs((br.top + br.bottom) / 2 - (ir.top + ir.bottom) / 2),
+            textFits: button.scrollWidth <= button.clientWidth + 1
+          };
+        });
+        const revealed = cycle % 2 === 0;
+        if (after.type !== (revealed ? 'text' : 'password') ||
+            after.label !== (revealed ? 'Sembunyikan' : 'Lihat') ||
+            after.value !== 'YUFA-test-password-123' ||
+            Math.abs(after.width - before.width) > 0.5 ||
+            Math.abs(after.height - before.height) > 0.5 ||
+            Math.abs(after.left - before.left) > 0.5 ||
+            Math.abs(after.top - before.top) > 0.5 ||
+            !after.within || after.centerDelta > 0.5 || !after.textFits) {
+          throw new Error('Password toggle changed size/position or lost functionality (' +
+            formMode + ', ' + width + 'px, cycle ' + (cycle + 1) + '): ' + JSON.stringify(after));
+        }
+      }
+    }
+  }
+  console.log('PASS password visibility toggle: login and signup remain centered, inside the field, and dimensionally identical at 320/390/768/1440px');
+}
+
 async function runAuthGateRecoverySmoke(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const runtimeErrors = [];
@@ -222,6 +297,7 @@ async function runAuthGateRecoverySmoke(browser) {
       throw new Error('Expired session did not fall back to email/password login: ' + JSON.stringify(invalidFallback));
     }
     console.log('PASS auth gate fallback: expired refresh token shows email/password login without leaving a logout-only state');
+    await runAuthPasswordToggleResponsiveSmoke(page);
 
     await page.evaluate(() => window.__authGateFixture.api.destroy());
     await page.evaluate(() => window.__mountAuthGateFixture('logout'));

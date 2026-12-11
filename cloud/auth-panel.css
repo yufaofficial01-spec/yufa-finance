@@ -290,23 +290,41 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
   position: relative;
   display: block;
   width: 100%;
+  height: 50px;
+  min-height: 50px;
 }
 .yufa-auth-panel .yufa-auth-password-control input {
   display: block;
   width: 100%;
+  height: 50px;
+  min-height: 50px;
+  box-sizing: border-box;
   min-width: 0;
   padding-right: 140px;
 }
 .yufa-auth-panel .yufa-auth-password-toggle {
   position: absolute;
-  top: 2px;
+  top: 50%;
   right: 4px;
-  bottom: 2px;
+  bottom: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+  height: 42px;
+  min-height: 42px;
+  max-height: 42px;
   margin: 0;
+  padding: 0 6px;
+  line-height: 1;
   white-space: nowrap;
+  transform: translateY(-50%);
+}
+.yufa-auth-panel .yufa-auth-password-toggle:focus-visible {
+  outline-offset: -3px;
 }
 .yufa-auth-panel .yufa-auth-hint {
   display: block;

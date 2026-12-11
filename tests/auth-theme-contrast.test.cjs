@@ -48,7 +48,7 @@ console.log('auth-modern-minimalist-responsive-ui: 9 assertions passed');
 // PR #114: the signup password field remains full width and helper text stacks below.
 assert.match(css, /\.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*display:\s*block;[^}]*width:\s*100%/);
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*width:\s*100%/);
-assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*2px;[^}]*right:\s*4px;[^}]*bottom:\s*2px;[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*white-space:\s*nowrap/);
+assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*4px;[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*width:\s*112px;[^}]*height:\s*42px;[^}]*white-space:\s*nowrap;[^}]*transform:\s*translateY\(-50%\)/);
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*padding-right:\s*140px/);
 assert.match(auth, /const reveal = field\.type === 'password'/);
 assert.match(auth, /field\.type = reveal \? 'text' : 'password'/);
@@ -67,4 +67,12 @@ assert.ok(auth.includes("className: 'yufa-auth-google-logo'"), 'Google action in
 assert.ok(auth.includes("fill: '#4285F4'") && auth.includes("fill: '#34A853'") && auth.includes("fill: '#FBBC05'") && auth.includes("fill: '#EA4335'"), 'Google mark uses the four official brand colors');
 console.log('auth-google-login-order-and-branding: 5 assertions passed');
 
-console.log('auth-password-toggle-vertical-alignment-and-accessibility: 4 assertions passed');
+// Password visibility control: the long and short labels share one fixed box.
+assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*width:\s*100%;[^}]*height:\s*50px;[^}]*min-height:\s*50px/);
+assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*4px;[^}]*width:\s*112px;[^}]*min-width:\s*112px;[^}]*max-width:\s*112px;[^}]*height:\s*42px;[^}]*min-height:\s*42px;[^}]*max-height:\s*42px;[^}]*transform:\s*translateY\(-50%\)/);
+assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-toggle:focus-visible\s*\{[^}]*outline-offset:\s*-3px/);
+assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*padding-right:\s*140px/);
+assert.match(auth, /const reveal = field\.type === 'password'/);
+assert.match(auth, /field\.type = reveal \? 'text' : 'password'/);
+assert.match(auth, /toggle\.setAttribute\('aria-pressed', reveal \? 'true' : 'false'\)/);
+console.log('auth-password-toggle-fixed-geometry-and-visibility: 7 assertions passed');
