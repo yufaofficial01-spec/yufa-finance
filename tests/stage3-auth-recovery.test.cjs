@@ -32,7 +32,16 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.equal(calls.find(x => x[0] === 'signUp')[1].password, 'abcdefgh', 'signup accepts an eight-character password without complexity requirements');
   await cloud.signIn({ email: 'test@example.test', password: 'abcdefgh' });
   await cloud.resendSignupConfirmation({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
-  await cloud.requestPasswordReset({ email: 'test@example.test', redirectTo: 'https://app.example.test/' });
+  await cloud.requestPasswordReset({ email: '  test@example.test  ', redirectTo: 'https://app.example.test/' });
+  await assert.rejects(
+    () => cloud.requestPasswordReset({ email: '   ' }),
+    error => error.code === 'MISSING_EMAIL'
+  );
+  assert.deepEqual(
+    calls[3],
+    ['resetPasswordForEmail', 'test@example.test', { redirectTo: 'https://app.example.test/' }],
+    'password reset trims surrounding whitespace and forwards the configured redirect'
+  );
   await cloud.updatePassword({ password: '12345678' });
   await cloud.updatePassword({ password: 'abcdefgh' });
   await cloud.signOut();
@@ -42,6 +51,35 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.deepEqual(calls[4][1], { password: '12345678' });
   assert.deepEqual(calls[5][1], { password: 'abcdefgh' });
   await assert.rejects(() => cloud.updatePassword({ password: '1234567' }), e => e.code === 'INVALID_PASSWORD');
+
+  const rateLimitCause = { status: 429, code: 'over_email_send_rate_limit', message: '429: email rate limit exceeded' };
+  const rateLimitedClient = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      resetPasswordForEmail: async () => ({ data: null, error: rateLimitCause })
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  await assert.rejects(
+    () => adapter.create(rateLimitedClient).requestPasswordReset({ email: 'test@example.test' }),
+    error => error.code === 'PASSWORD_RESET_RATE_LIMIT' &&
+      error.cause === rateLimitCause &&
+      !error.message.includes('email rate limit exceeded')
+  );
+
+  const networkFailureClient = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      resetPasswordForEmail: async () => { throw new TypeError('Failed to fetch'); }
+    },
+    from: () => ({}),
+    rpc: async () => ({ data: null, error: null })
+  };
+  await assert.rejects(
+    () => adapter.create(networkFailureClient).requestPasswordReset({ email: 'test@example.test' }),
+    error => error.code === 'PASSWORD_RESET_NETWORK_FAILED'
+  );
 
   let reauthSession = { user: { id: 'owner-1', email: 'owner@example.test', email_confirmed_at: '2026-12-11T00:00:00Z' } };
   const reauthCalls = [];
@@ -75,6 +113,9 @@ const integration = fs.readFileSync(path.join(root, 'cloud/cloud-auth-integratio
   assert.equal(changedPassword.user.id, 'owner-1', 'password update must remain bound to the original account');
 
   assert.match(panelSource, /Kata sandi minimal 8 karakter/);
+  assert.match(panelSource, /PASSWORD_RESET_RATE_LIMIT/);
+  assert.match(panelSource, /PASSWORD_RESET_NETWORK_FAILED/);
+  assert.match(panelSource, /Pengiriman tautan reset dibatasi sementara/);
   assert.doesNotMatch(panelSource, /Minimal 12 karakter|secret.length < 12/);
   assert.match(panelSource, /change\.event === 'PASSWORD_RECOVERY'/);
   assert.match(panelSource, /mode = 'update-password'/);
