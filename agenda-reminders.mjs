@@ -54,14 +54,17 @@ export function getDueAgendaReminders(agendas, now = Date.now(), options = {}) {
   if (!Array.isArray(agendas)) throw new TypeError("agendas must be an array");
   const nowMs = Number(now);
   if (!Number.isFinite(nowMs)) throw new TypeError("now must be a finite timestamp");
-  const timeZone = options.timeZone || DEFAULT_TIME_ZONE;
+  const fallbackTimeZone = options.timeZone || DEFAULT_TIME_ZONE;
   const bucketStart = Math.floor(nowMs / 60000) * 60000;
   const bucketEnd = bucketStart + 60000;
   const due = [];
 
   for (const agenda of agendas) {
     if (!agenda || typeof agenda !== "object" || !agenda.id || !agenda.time) continue;
-    const startAt = localDateTimeToEpoch(agenda.date, agenda.time, timeZone);
+    const timeZone = agenda.timeZone || fallbackTimeZone;
+    let startAt = null;
+    try { startAt = localDateTimeToEpoch(agenda.date, agenda.time, timeZone); }
+    catch (_) { startAt = null; }
     if (startAt === null) continue;
     for (const reminder of REMINDER_OFFSETS) {
       const dueAt = startAt - reminder.offsetMinutes * 60000;
