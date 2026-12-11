@@ -595,4 +595,70 @@ revoke all on function public.yufa_admin_manage_account(uuid, text, text, text)
 grant execute on function public.yufa_admin_manage_account(uuid, text, text, text)
   to authenticated;
 
+
+-- Legacy Family Workspace tables are retained but must obey the same account gate.
+-- Restrictive policies compose with existing owner/member and device policies.
+alter table public.yufa_family_spaces enable row level security;
+alter table public.yufa_family_members enable row level security;
+alter table public.yufa_family_data enable row level security;
+alter table public.yufa_family_invitations enable row level security;
+
+drop policy if exists yufa_family_spaces_requires_approved_account on public.yufa_family_spaces;
+create policy yufa_family_spaces_requires_approved_account
+  on public.yufa_family_spaces as restrictive for all to authenticated
+  using (private.yufa_current_account_approved())
+  with check (private.yufa_current_account_approved());
+
+drop policy if exists yufa_family_members_requires_approved_account on public.yufa_family_members;
+create policy yufa_family_members_requires_approved_account
+  on public.yufa_family_members as restrictive for all to authenticated
+  using (private.yufa_current_account_approved())
+  with check (private.yufa_current_account_approved());
+
+drop policy if exists yufa_family_data_requires_approved_account on public.yufa_family_data;
+create policy yufa_family_data_requires_approved_account
+  on public.yufa_family_data as restrictive for all to authenticated
+  using (private.yufa_current_account_approved())
+  with check (private.yufa_current_account_approved());
+
+drop policy if exists yufa_family_invitations_requires_approved_account on public.yufa_family_invitations;
+create policy yufa_family_invitations_requires_approved_account
+  on public.yufa_family_invitations as restrictive for all to authenticated
+  using (private.yufa_current_account_approved())
+  with check (private.yufa_current_account_approved());
+
+-- The legacy invitation-acceptance SECURITY DEFINER function bypasses table RLS.
+-- Keep its behavior for approved users while failing closed for other accounts.
+create or replace function private.yufa_family_accept_invitation(p_token_hash text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_invite public.yufa_family_invitations%rowtype;
+begin
+  if auth.uid() is null
+     or not private.yufa_current_account_approved()
+     or not private.yufa_current_device_session_active() then
+    raise exception 'APPROVED_ACCOUNT_AND_ACTIVE_DEVICE_REQUIRED' using errcode = '42501';
+  end if;
+  if p_token_hash !~ '^[a-f0-9]{64}$' then
+    raise exception 'INVITE_INVALID' using errcode = '22023';
+  end if;
+  select * into v_invite
+  from public.yufa_family_invitations
+  where token_hash = p_token_hash and accepted_at is null and expires_at > pg_catalog.now()
+  for update;
+  if not found then raise exception 'INVITE_INVALID_OR_EXPIRED' using errcode = '22023'; end if;
+  insert into public.yufa_family_members(family_id,user_id,role)
+  values(v_invite.family_id,auth.uid(),v_invite.role)
+  on conflict(family_id,user_id) do nothing;
+  update public.yufa_family_invitations
+  set accepted_by = auth.uid(), accepted_at = pg_catalog.now()
+  where id = v_invite.id;
+  return pg_catalog.jsonb_build_object('ok',true,'family_id',v_invite.family_id,'role',v_invite.role);
+end;
+$function$;
+
 commit;
