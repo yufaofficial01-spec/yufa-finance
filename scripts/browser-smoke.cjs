@@ -940,6 +940,10 @@ async function main() {
       const chevronRect = chevron?.getBoundingClientRect();
       return {
         detailsCount: document.querySelectorAll('#app-main details').length,
+        internationalSettings: !!document.querySelector('#yufa-intl-settings-details'),
+        currencyConverter: !!document.querySelector('#yufa-intl-fx-convert'),
+        languageControl: !!document.querySelector('#yufa-intl-language'),
+        timezoneSearch: !!document.querySelector('#yufa-intl-timezone-search'),
         open: details?.open ?? null,
         title: summary?.innerText || '',
         chevronTransform: chevron ? getComputedStyle(chevron).transform : null,
@@ -952,7 +956,9 @@ async function main() {
           summaryRect.right <= containerRect.right + 1)
       };
     });
-    if (initialAccountAccordion.detailsCount !== 5 || initialAccountAccordion.open !== false ||
+    if (initialAccountAccordion.detailsCount !== 6 || !initialAccountAccordion.internationalSettings ||
+        !initialAccountAccordion.currencyConverter || !initialAccountAccordion.languageControl ||
+        !initialAccountAccordion.timezoneSearch || initialAccountAccordion.open !== false ||
         !initialAccountAccordion.title.includes('Profil dan Keamanan Akun') ||
         initialAccountAccordion.chevronTransform !== 'none' ||
         !initialAccountAccordion.chevronTransitionDuration?.includes('0.18s') ||
