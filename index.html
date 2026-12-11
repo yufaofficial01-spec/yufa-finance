@@ -6008,7 +6008,7 @@
       const budgetLimit = budgetRows.reduce((sum, b) => sum + Math.max(0, _engineAmount(b.limit, _engineAmount(b.amount, 0))), 0);
       const savingsRate = lifetime.savingsRate;
       const savingsScore = savingsRate === null ? null : Math.max(0, Math.min(50, ((savingsRate + 20) / 40) * 50));
-      const expenseRatio = budgetLimit > 0 ? monthly.expense / budgetLimit : null;
+      const expenseRatio = budgetLimit > 0 && monthly.conversionComplete ? monthly.expense / budgetLimit : null;
       let budgetScore = null;
       if (expenseRatio !== null) {
         if (expenseRatio <= 0.8) budgetScore = 30;
@@ -6020,7 +6020,9 @@
       const billsScore = activeBills.length ? ((activeBills.length - overdueBills) / activeBills.length) * 20 : null;
       const availableWeight = (savingsScore === null ? 0 : 50) + (budgetScore === null ? 0 : 30) + (billsScore === null ? 0 : 20);
       const weightedScore = (savingsScore || 0) + (budgetScore || 0) + (billsScore || 0);
-      const hasMeasuredIndicators = availableWeight > 0;
+      const netWorth = calculateNetWorth({ state, asOf });
+      const currencyComplete = monthly.conversionComplete && lifetime.conversionComplete && !netWorth.mixedCurrency;
+      const hasMeasuredIndicators = availableWeight > 0 && currencyComplete;
       const score = hasMeasuredIndicators
         ? Math.round(Math.max(0, Math.min(100, (weightedScore / availableWeight) * 100)))
         : 50;
@@ -6030,8 +6032,8 @@
         : score >= 70 ? 'Sehat'
         : score >= 50 ? 'Perlu Perhatian'
         : 'Perlu Perbaikan';
-      const netWorth = calculateNetWorth({ state, asOf });
       const assetByTypeMap = new Map();
+      const assetTotalsByCurrency = new Map();
       let unvaluedWalletCount = 0;
       for (const wallet of netWorth.wallets) {
         if (!Number.isFinite(wallet.balance)) {
@@ -6039,14 +6041,20 @@
           continue;
         }
         const value = Math.max(0, wallet.balance);
-        const key = String(wallet.type || 'other');
+        const currency = getWalletCurrency(wallet);
+        const key = currency + '|' + String(wallet.type || 'other');
         assetByTypeMap.set(key, (assetByTypeMap.get(key) || 0) + value);
+        assetTotalsByCurrency.set(currency, (assetTotalsByCurrency.get(currency) || 0) + value);
       }
-      const assetTotal = [...assetByTypeMap.values()].reduce((sum, value) => sum + value, 0);
-      const assetValuationComplete = unvaluedWalletCount === 0;
-      const assetByType = [...assetByTypeMap.entries()].map(([type,value]) => ({
-        type, value, percent:assetTotal > 0 ? value / assetTotal * 100 : 0
-      })).sort((a,b) => b.value - a.value);
+      const assetCurrencyBreakdown = Array.from(assetTotalsByCurrency.entries()).map(([currency,value]) => ({currency,value}));
+      const mixedAssetCurrency = assetCurrencyBreakdown.length > 1;
+      const assetTotal = mixedAssetCurrency ? null : (assetCurrencyBreakdown[0]?.value || 0);
+      const assetValuationComplete = unvaluedWalletCount === 0 && !mixedAssetCurrency;
+      const assetByType = [...assetByTypeMap.entries()].map(([key,value]) => {
+        const [currency,type] = key.split('|');
+        const currencyTotal = assetTotalsByCurrency.get(currency) || 0;
+        return { type, currency, value, percent:currencyTotal > 0 ? value / currencyTotal * 100 : 0 };
+      }).sort((a,b) => a.currency.localeCompare(b.currency) || b.value - a.value);
       const expenseByCategory = Object.entries(lifetime.expenseByCategory).map(([category,value]) => ({
         category, value, percent:lifetime.expense > 0 ? value / lifetime.expense * 100 : 0
       })).sort((a,b) => b.value - a.value);
@@ -6061,7 +6069,7 @@
         monthlySummary:monthly,
         lifetimeSummary:lifetime,
         financialComposition:{
-          assets:{ total:assetTotal, byType:assetByType, valuationComplete:assetValuationComplete, unvaluedWalletCount },
+          assets:{ total:assetTotal, byType:assetByType, currencyBreakdown:assetCurrencyBreakdown, mixedCurrency:mixedAssetCurrency, valuationComplete:assetValuationComplete, unvaluedWalletCount },
           expenses:{ total:lifetime.expense, byCategory:expenseByCategory },
           bills:{ activeCount:activeBills.length, overdueCount:overdueBills, totalAmount:activeBillTotal }
         },
