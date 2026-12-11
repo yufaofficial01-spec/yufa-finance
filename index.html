@@ -9952,7 +9952,9 @@
         const userId = String(session?.user?.id || '');
         if (!userId) throw _smartFinanceSessionExpiredError();
         const freshSession = await _smartFinanceGetAuthenticatedSession(userId);
-        const body = JSON.stringify(payload);
+        const deviceTimeZone = window.YufaTimezone?.getDeviceTimeZone?.() ||
+          Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const body = JSON.stringify({ ...payload, deviceTimeZone });
         const allowAutomaticRetry = payload?.mode !== 'receipt-scan';
         const requestTimeoutMs = payload?.mode === 'receipt-scan' ? 40000 : 22000;
         const send = async accessToken => {
@@ -10088,7 +10090,10 @@
       const title=String(payload.title||"").trim();
       if(title.length<2||title.length>80)return {ok:false,error:"Judul agenda harus 2–80 karakter."};
       const id=_stage9UniqueId(state,"agenda");
-      const agenda={id:id,title:title,date:payload.date,time:payload.time,note:String(payload.note||"").trim().slice(0,180),timeZone:"Asia/Jakarta",createdAt:new Date().toISOString(),source:"smart-finance-assistant"};
+      const preferredZone = window.YufaInternationalization?.getTimeZone?.();
+      const deviceZone = window.YufaTimezone?.getDeviceTimeZone?.();
+      const agendaTimeZone = [preferredZone,deviceZone].find(zone => window.YufaTimezone?.isValidTimeZone?.(zone)) || "UTC";
+      const agenda={id:id,title:title,date:payload.date,time:payload.time,note:String(payload.note||"").trim().slice(0,180),timeZone:agendaTimeZone,createdAt:new Date().toISOString(),source:"smart-finance-assistant"};
       if(!updateState({calendarAgendas:rows.concat([agenda])},{reason:"smart-ai-agenda-create"}))return {ok:false,error:"Agenda gagal tersimpan ke state dan Cloud Sync."};
       try { window.YUFA_NOTIFY_DEVICE&&window.YUFA_NOTIFY_DEVICE("YUFA Finance","Agenda ditambahkan: "+title+" · "+formatDateID(payload.date)+" pukul "+payload.time,"yufa-agenda-"+id); } catch(_) {}
       return {ok:true,id:id,record:agenda};
@@ -10100,7 +10105,7 @@
     function _smartFinanceActionRecordUnchanged(kind,current,snapshot) {
       if(!current||!snapshot)return false;
       if(snapshot.updatedAt&&String(current.updatedAt||"")!==String(snapshot.updatedAt))return false;
-      if(kind==="create_agenda")return ["title","date","time","note"].every(key=>String(current[key]||"")===String(snapshot[key]||""));
+      if(kind==="create_agenda")return ["title","date","time","timeZone","note"].every(key=>String(current[key]||"")===String(snapshot[key]||""));
       if(kind==="create_debt")return ["kind","counterparty","description","amount","dueDate","notes"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
       if(kind==="upsert_budget")return ["category","limit","month","period","active","isArchived"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
       if(kind==="create_bill")return ["title","amount","category","walletId","frequency","nextDueDate","startDate","endDate","isActive","note"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
