@@ -155,7 +155,9 @@ export function toIsoOrNull(value) {
   const raw = String(value).trim();
   // Midtrans transaction_time is documented in GMT+7. Worker runtimes are UTC,
   // so explicitly attach the merchant timezone when the provider omits an offset.
-  const jakartaTime = /^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(raw)
+  const hasExplicitOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const hasMidtransWallClock = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw);
+  const jakartaTime = hasMidtransWallClock && !hasExplicitOffset
     ? raw.replace(" ", "T") + "+07:00"
     : raw;
   const date = new Date(jakartaTime);
