@@ -8586,8 +8586,11 @@
     let _dashboardStateUnsubscribe = null;
     let _dashboardBalanceVisible = true;
 
-    function _dashboardMoney(value) {
-      return _dashboardBalanceVisible ? formatRupiah(Number.isFinite(Number(value)) ? Number(value) : 0) : '••••••';
+    function _dashboardMoney(value, currencyCode = 'IDR') {
+      if (!_dashboardBalanceVisible) return '••••••';
+      if (value === null || value === undefined || value === '') return '—';
+      const amount = Number(value);
+      return Number.isFinite(amount) ? formatMoneyLocalized(amount,currencyCode) : '—';
     }
 
     function _dashboardPercent(value) {
@@ -8645,6 +8648,20 @@
       const spendingRatio = vm.daily.utilization === null ? 0 : Math.min(100, Math.max(0, vm.daily.utilization));
       const netPositive = vm.monthly.netCashflow >= 0;
       const savingsText = vm.monthly.savingsRate === null ? '—' : _dashboardPercent(vm.monthly.savingsRate);
+      const mixedCurrencyMarkup = vm.netWorth.mixedCurrency
+        ? '<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+          vm.netWorth.currencyBreakdown.map(item =>
+            '<div class="rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2">' +
+            '<p class="text-[10px] text-yufa-secondary">' + escapeHTML(item.currency) + '</p>' +
+            '<p class="mt-1 text-sm font-bold text-yufa-primary">' + escapeHTML(item.amount === null ? 'Valuasi belum tersedia' : _dashboardMoney(item.amount,item.currency)) + '</p></div>'
+          ).join('') + '</div>'
+        : '';
+      const netWorthLabel = vm.netWorth.mixedCurrency
+        ? 'Saldo per mata uang · tidak dijumlahkan langsung'
+        : vm.netWorth.valuationComplete ? 'Total Kekayaan Bersih' : 'Total aset terukur';
+      const netWorthText = vm.netWorth.mixedCurrency
+        ? 'Tampilkan rincian per mata uang'
+        : _dashboardMoney(vm.netWorth.valuationComplete ? vm.netWorth.netWorth : vm.netWorth.knownAssetTotal,vm.netWorth.currency || 'IDR');
 
       return `
         <div class="space-y-4 animate-yufa-in">
@@ -8660,13 +8677,15 @@
               </button>
             </div>
             <div class="mt-5">
-              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">${vm.netWorth.valuationComplete ? 'Total Kekayaan Bersih' : 'Total aset terukur'}</p>
-              <p id="dashboard-net-worth" class="mt-1 text-3xl sm:text-4xl font-extrabold yufa-dashboard-number ${!vm.netWorth.valuationComplete ? 'text-yufa-secondary' : vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.netWorth.valuationComplete ? vm.netWorth.netWorth : vm.netWorth.knownAssetTotal)}</p>
+              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">${netWorthLabel}</p>
+              <p id="dashboard-net-worth" class="mt-1 text-xl sm:text-2xl font-extrabold yufa-dashboard-number ${vm.netWorth.mixedCurrency || !vm.netWorth.valuationComplete ? 'text-yufa-secondary' : vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${netWorthText}</p>
+              ${mixedCurrencyMarkup}
               <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
                 <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">${vm.netWorth.walletCount} dompet aktif</span>
                 <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">Aset dengan valuasi tersedia</span>
               </div>
-              ${vm.netWorth.valuationComplete ? '' : `<p class="mt-2 text-[10px] text-yufa-warning">${vm.netWorth.unvaluedWalletCount} dompet investasi belum memiliki valuasi. Angka di atas belum mencakup aset tersebut dan bukan total kekayaan bersih lengkap.</p>`}
+              ${vm.netWorth.unvaluedWalletCount ? `<p class="mt-2 text-[10px] text-yufa-warning">${vm.netWorth.unvaluedWalletCount} dompet belum memiliki valuasi. Nilainya tidak dimasukkan ke ringkasan mata uang.</p>` : ''}
+              ${vm.netWorth.invalidCurrencyTransactionCount ? `<p class="mt-2 text-[10px] text-yufa-danger">${vm.netWorth.invalidCurrencyTransactionCount} transaksi tidak diterapkan karena metadata mata uang tidak valid.</p>` : ''}
             </div>
           </section>
 
