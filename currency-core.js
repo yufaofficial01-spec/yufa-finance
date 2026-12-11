@@ -102,6 +102,28 @@
     return text;
   }
 
+  function decimalTextForLocale(value, locale) {
+    if (typeof value === 'number') return decimalText(value);
+    if (typeof value !== 'string') return null;
+    let text = value.trim();
+    if (!text) return null;
+    text = text.replace(/[−–—]/g, '-');
+    let group = ',', decimal = '.';
+    try {
+      const parts = new Intl.NumberFormat(locale || 'en-US').formatToParts(12345.6);
+      group = parts.find(part => part.type === 'group')?.value || group;
+      decimal = parts.find(part => part.type === 'decimal')?.value || decimal;
+    } catch (_) {}
+    text = text.replace(/[\u00a0\u202f\s]/g, '');
+    if (group) text = text.split(group).join('');
+    if (decimal && decimal !== '.') {
+      const index = text.lastIndexOf(decimal);
+      if (index >= 0) text = text.slice(0,index) + '.' + text.slice(index + decimal.length).replaceAll(decimal,'');
+    }
+    if (!/^[+-]?(?:\d+|\d*\.\d+)$/.test(text)) return null;
+    return text;
+  }
+
   function roundDivideHalfUp(numerator, denominator) {
     if (denominator <= 0n) throw new RangeError('denominator must be positive');
     const negative = numerator < 0n;
@@ -123,10 +145,10 @@
     return scaled > 0n ? scaled : null;
   }
 
-  function toMinorUnits(value, code) {
-    const meta = currencyMeta(code, 'en');
+  function toMinorUnits(value, code, locale) {
+    const meta = currencyMeta(code, locale || 'en');
     if (!meta) return { ok: false, code: 'UNSUPPORTED_CURRENCY' };
-    const text = decimalText(value);
+    const text = locale ? decimalTextForLocale(value, locale) : decimalText(value);
     if (text === null) return { ok: false, code: 'INVALID_AMOUNT' };
     const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
     if (!match) return { ok: false, code: 'INVALID_AMOUNT' };
@@ -285,10 +307,10 @@
     }
   }
 
-  function createConversionSnapshot(amount, fromCurrency, toCurrency, rates) {
+  function createConversionSnapshot(amount, fromCurrency, toCurrency, rates, locale) {
     const from = normalizeCode(fromCurrency);
     const to = normalizeCode(toCurrency);
-    const source = toMinorUnits(amount, from);
+    const source = toMinorUnits(amount, from, locale);
     if (!source.ok) return source;
     const converted = convertMinorUnits(source.minorUnits, from, to, rates);
     if (!converted.ok) return converted;
