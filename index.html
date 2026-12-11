@@ -5850,25 +5850,55 @@
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const date = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
-      const month = date.slice(0, 7);
-      const dayNumber = Number(date.slice(8, 10));
+      const month = date.slice(0,7);
+      const dayNumber = Number(date.slice(8,10));
       const daysInMonth = _engineDaysInMonth(month);
+      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
       const budgets = Array.isArray(state.budgets) ? state.budgets : [];
       const monthlyBudget = budgets.reduce((sum, budget) => {
         if (!_isPlainObject(budget) || budget.active === false || budget.isArchived === true) return sum;
         const period = budget.month || budget.period;
         if (period && period !== month) return sum;
+        const currency = String(budget.currency || reportingCurrency).toUpperCase();
+        if (currency !== reportingCurrency) return sum;
         const limit = _engineAmount(budget.limit, _engineAmount(budget.amount, 0));
         return sum + Math.max(0, limit);
       }, 0);
       const explicitDailyBudget = _engineAmount(opts.dailyBudget, -1);
       const dailyBudget = explicitDailyBudget >= 0 ? explicitDailyBudget : (monthlyBudget > 0 ? monthlyBudget / daysInMonth : 0);
-      const todaysExpenses = _engineTransactions(state, (tx) => (tx.type === 'expense' || (tx.type === 'transfer' && _engineAmount(tx.adminFee, 0) > 0)) && _engineDateString(tx.date) === date);
-      const spent = todaysExpenses.reduce((sum, tx) => sum + Math.max(0, _engineAmount(tx.type === 'transfer' ? tx.adminFee : tx.amount, 0)), 0);
-      const remaining = dailyBudget > 0 ? dailyBudget - spent : null;
-      const utilization = dailyBudget > 0 ? (spent / dailyBudget) * 100 : null;
-      const status = dailyBudget <= 0 ? 'no-budget' : spent > dailyBudget ? 'exceeded' : utilization >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100 ? 'warning' : 'healthy';
-      return { date, spent, dailyBudget, remaining, utilization, status, transactionCount: todaysExpenses.length, monthlyBudget, dayNumber, daysInMonth };
+      const todaysExpenses = _engineTransactions(state, tx =>
+        (tx.type === 'expense' || (tx.type === 'transfer' && _engineAmount(tx.adminFee,0) > 0)) &&
+        _engineDateString(tx.date) === date
+      );
+      const byCurrency = new Map();
+      let spentReporting = 0;
+      let conversionIncompleteCount = 0;
+      for (const tx of todaysExpenses) {
+        const currency = _transactionCurrencyCode(tx,state);
+        const amount = Math.max(0,_engineAmount(tx.type === 'transfer' ? tx.adminFee : tx.amount,0));
+        if (!byCurrency.has(currency)) byCurrency.set(currency,0);
+        byCurrency.set(currency,byCurrency.get(currency)+amount);
+        if (amount <= 0) continue;
+        const snapshot = tx.type === 'transfer' ? tx.feeReportingConversion : tx.reportingConversion;
+        const converted = _toReportingAmount(amount,currency,reportingCurrency,snapshot);
+        if (converted === null) conversionIncompleteCount += 1;
+        else spentReporting += converted;
+      }
+      const conversionComplete = conversionIncompleteCount === 0;
+      const spent = conversionComplete ? spentReporting : null;
+      const remaining = dailyBudget > 0 && conversionComplete ? dailyBudget - spent : null;
+      const utilization = dailyBudget > 0 && conversionComplete ? (spent / dailyBudget) * 100 : null;
+      const status = dailyBudget <= 0 ? 'no-budget'
+        : !conversionComplete ? 'currency-data-incomplete'
+          : spent > dailyBudget ? 'exceeded'
+            : utilization >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100 ? 'warning' : 'healthy';
+      return {
+        date, currency:reportingCurrency, spent, dailyBudget,
+        remaining, utilization, status,
+        conversionComplete, conversionIncompleteCount,
+        currencyBreakdown:Array.from(byCurrency.entries()).map(([currency,amount])=>({currency,amount})),
+        transactionCount:todaysExpenses.length, monthlyBudget, dayNumber, daysInMonth
+      };
     }
 
     /**
