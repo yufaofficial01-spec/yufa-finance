@@ -47,6 +47,7 @@ test('investment valuation never falls back to external quotes and uses purchase
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
     getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
@@ -74,6 +75,7 @@ test('per-wallet manual current price overrides live quote and calculates gain p
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
@@ -134,6 +136,7 @@ test('manual current price calculates valuation and profit or loss with purity a
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
