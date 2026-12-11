@@ -364,7 +364,7 @@
     let node;
     while ((node = walker.nextNode())) {
       const parent = node.parentElement;
-      if (!parent || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|OPTION|CODE|PRE)$/.test(parent.tagName)) continue;
+      if (!parent || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|CODE|PRE)$/.test(parent.tagName)) continue;
       const original = staticTextOriginals.has(node) ? staticTextOriginals.get(node) : node.nodeValue;
       if (!staticTextOriginals.has(node)) staticTextOriginals.set(node,original);
       const translated = translateStaticValue(original);
@@ -968,6 +968,8 @@
     getTimeZone: getTimeZone,
     getPreferences: readPreferences,
     t: translate,
+    translateUiText: translateStaticValue,
+    applyStaticDomTranslations: applyStaticDomTranslations,
     formatDate: formatDate,
     formatDateTime: formatDateTime,
     formatTime: formatTime,
