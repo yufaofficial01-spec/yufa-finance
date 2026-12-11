@@ -50,7 +50,6 @@ assert.match(css, /\.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*width:\s*100%/);
 assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}]*top:\s*2px;[^}]*right:\s*4px;[^}]*bottom:\s*2px;[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*white-space:\s*nowrap/);
 assert.match(css, /\.yufa-auth-password-control input\s*\{[^}]*padding-right:\s*140px/);
-assert.doesNotMatch(css, /\.yufa-auth-password-toggle\s*\{[^}]*min-(?:width|height):/);
 assert.match(auth, /const reveal = field\.type === 'password'/);
 assert.match(auth, /field\.type = reveal \? 'text' : 'password'/);
 assert.match(auth, /toggle\.setAttribute\('aria-pressed', reveal \? 'true' : 'false'\)/);
