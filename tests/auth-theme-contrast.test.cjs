@@ -34,8 +34,9 @@ assert.match(css, /\.yufa-auth-panel \.yufa-auth-status\[data-state="error"\]\s*
 // PR #113: Modern Minimalist login hierarchy and responsive blue identity.
 assert.match(css, /width:\s*min\(100%,\s*460px\)/);
 assert.match(css, /\.yufa-auth-panel h2::before/);
-assert.match(css, /\.yufa-auth-nav:has\(> button:nth-child\(3\)\)/);
-assert.match(css, /content:\s*"ATAU DENGAN EMAIL"/);
+assert.match(css, /\.yufa-auth-nav\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+assert.match(css, /\.yufa-auth-google-button\s*\{[^}]*width:\s*100%/);
+assert.match(css, /\.yufa-auth-google-logo\s*\{[^}]*width:\s*20px/);
 assert.match(css, /\.yufa-auth-panel form > button\s*\{[^}]*background:\s*#2563eb/);
 assert.match(css, /@media \(max-width:\s*480px\)/);
 assert.match(auth, /signInWithGoogle/);
@@ -51,3 +52,12 @@ assert.match(css, /\.yufa-auth-password-toggle\s*\{[^}]*position:\s*absolute;[^}
 assert.match(css, /\.yufa-auth-hint\s*\{[^}]*display:\s*block;[^}]*width:\s*100%/);
 assert.match(auth, /password\.parentNode\.appendChild\(passwordHint\)/);
 console.log('auth-signup-password-field-layout: 5 assertions passed');
+
+
+// PR #115: Google sign-in follows email login and recovery actions.
+assert.ok(auth.indexOf("panel.appendChild(form)") < auth.indexOf("panel.appendChild(nav)"), 'email submit is placed before account links');
+assert.ok(auth.indexOf("panel.appendChild(nav)") < auth.indexOf("panel.appendChild(googleArea)"), 'Google sign-in is placed after account links');
+assert.ok(auth.includes("className: 'yufa-auth-google-button'"), 'Google action has a dedicated accessible button');
+assert.ok(auth.includes("className: 'yufa-auth-google-logo'"), 'Google action includes its branded mark');
+assert.ok(auth.includes("fill: '#4285F4'") && auth.includes("fill: '#34A853'") && auth.includes("fill: '#FBBC05'") && auth.includes("fill: '#EA4335'"), 'Google mark uses the four official brand colors');
+console.log('auth-google-login-order-and-branding: 5 assertions passed');
