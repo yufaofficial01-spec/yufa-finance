@@ -268,6 +268,7 @@
       busy = value;
       submit.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
+      Array.from(googleArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
       retryCloudButton.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
