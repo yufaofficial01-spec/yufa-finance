@@ -3509,7 +3509,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.21';
+    const APP_VERSION = '1.4.22';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
@@ -15255,10 +15255,23 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       mountYufaAuthPanel();
     }
 
+    // A narrow bridge lets separately tested internationalization modules reuse
+    // the existing single appState, persistence and revision-controlled cloud sync.
+    // No second profile store or financial-data store is introduced.
+    window.YUFA_INTL_BRIDGE = Object.freeze({
+      getState: () => _deepClone(getState()),
+      updateState: (partial, options = {}) => updateState(partial, options),
+      subscribe: (listener, options = {}) => subscribe(listener, options),
+      showToast: (message, type) => showToast(message, type)
+    });
+
     window.runStage14AutomatedTests = runStage14AutomatedTests;
     document.addEventListener('DOMContentLoaded', initApp);
   </script>
   <script src="./calendar.js"></script>
+  <script src="./currency-core.js"></script>
+  <script src="./timezone-core.js"></script>
+  <script src="./internationalization.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       let yufaSwRefreshing = false;
