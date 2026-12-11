@@ -734,6 +734,37 @@
     }
   }
 
+  let lastAutoZoneSync = '';
+
+  async function syncAutoTimeZone() {
+    const api = bridge();
+    if (!api || !root.YufaTimezone) return false;
+    const state = api.getState();
+    const settings = state && state.settings && typeof state.settings === 'object' ? state.settings : {};
+    const saved = settings.internationalization;
+    if (!saved || saved.timezoneMode === 'manual') return false;
+    const deviceZone = root.YufaTimezone.getDeviceTimeZone();
+    if (!root.YufaTimezone.isValidTimeZone(deviceZone) || saved.timezone === deviceZone) return false;
+    const key = deviceZone + '|' + String(state.meta?.updatedAt || '');
+    if (lastAutoZoneSync === key) return false;
+    lastAutoZoneSync = key;
+    const updated = api.updateState({
+      settings: { internationalization: Object.assign({},saved,{timezoneMode:'auto',timezone:deviceZone}) }
+    }, {
+      persist:true, immediate:true, reason:'automatic-time-zone-updated'
+    });
+    if (!updated) return false;
+    const connected = root.YUFA_AUTH_SIGNED_IN === true && root.YUFA_CLOUD_CONNECTED === true &&
+      root.YufaCloudAccount && typeof root.YufaCloudAccount.syncNow === 'function';
+    if (connected) {
+      try {
+        const result = await root.YufaCloudAccount.syncNow();
+        return Boolean(result && result.ok === true);
+      } catch (_) { return false; }
+    }
+    return true;
+  }
+
   function onStateChange() {
     applyDirection();
     const section = root.document && root.document.getElementById('yufa-intl-settings-section');
@@ -761,7 +792,8 @@
     formatDateTime: formatDateTime,
     formatTime: formatTime,
     apply: applyDirection,
-    mount: mount
+    mount: mount,
+    syncAutoTimeZone: syncAutoTimeZone
   });
   root.YufaInternationalization = api;
 
@@ -781,6 +813,11 @@
       }
       root.addEventListener('yufa:cloud-connection-state', onStateChange);
       root.addEventListener('yufa:supabase-sdk-ready', onStateChange);
+      root.addEventListener('focus', function () { syncAutoTimeZone().catch(function () {}); });
+      root.document.addEventListener('visibilitychange', function () {
+        if (!root.document.hidden) syncAutoTimeZone().catch(function () {});
+      });
+      syncAutoTimeZone().catch(function () {});
     };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start, { once: true });
     else start();
