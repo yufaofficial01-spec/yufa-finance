@@ -41,7 +41,7 @@ test('currency rates page distinguishes fresh, cache, stale cache and unavailabl
   assert.match(page, /updatedAt/);
   assert.match(page, /provider/);
   assert.match(page, /attribution/);
-  assert.match(page, /not real-time/);
+  assert.match(i18n, /bukan real-time/);
 });
 
 test('currency rates page controls are wired and comparison search is functional', () => {
