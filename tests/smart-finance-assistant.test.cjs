@@ -58,7 +58,9 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /aria-label=\"Batalkan draft\"/);
   assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
   assert.match(html, /Array.isArray\(result\.drafts\)/);
-  assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
+  assert.match(html, /createTransaction\(payload\)/);
+  assert.match(html, /currencyCode:sourceCurrency/);
+  assert.match(html, /createCurrencySnapshot\(d\.amount,sourceCurrency,destinationCurrency\)/);
 });
 
 
@@ -739,7 +741,7 @@ test('receipt file fingerprint is computed locally with SHA-256 and fails open w
 
 test('receipt fingerprint and merchant are forwarded into the normal transaction mutation path', () => {
   assert.ok(html.includes('..._normalizeSmartReceiptMetadata(input,existing)'));
-  assert.ok(html.includes('merchant:d.merchant, receiptFingerprint:d.receiptFingerprint'));
+  assert.ok(html.includes('merchant:d.merchant,receiptFingerprint:d.receiptFingerprint'));
   assert.ok(html.includes('receiptFingerprint=await _fingerprintSmartReceiptFile(file)'));
 });
 
