@@ -1132,6 +1132,7 @@
               return;
             }
             hideApprovalGate();
+            intro.textContent = 'Akun YUFA Finance terhubung. Persetujuan aktif; data keuangan dimuat dari cloud.';
           } catch (approvalError) {
             renderApprovalGate(null, session, approvalError);
             if (typeof options.onSessionChange === 'function') options.onSessionChange(false, session);
