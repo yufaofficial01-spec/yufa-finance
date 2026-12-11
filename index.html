@@ -6235,9 +6235,15 @@
       const incomeRows = allRows.filter(tx => tx.type === 'income');
       const expenseRows = allRows.filter(tx => tx.type === 'expense');
       const transfers = allRows.filter(tx => tx.type === 'transfer');
-      const byCategory = {};
-      expenseRows.forEach(tx => { const key = String(tx.category || 'Tanpa kategori'); byCategory[key] = (byCategory[key] || 0) + Number(tx.amount || 0); });
-      const topExpense = Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0];
+      const lifetimeSummary = health && health.lifetimeSummary
+        ? health.lifetimeSummary
+        : calculateLifetimeFinancialSummary({ state:source, date:asOf });
+      const byCategory = lifetimeSummary.conversionComplete
+        ? (lifetimeSummary.expenseByCategory || {})
+        : {};
+      const topExpense = lifetimeSummary.conversionComplete
+        ? Object.entries(byCategory).sort((a,b) => b[1]-a[1])[0]
+        : null;
       const wallets = Array.isArray(source.wallets) ? source.wallets : [];
       const dreams = Array.isArray(source.dreams) ? source.dreams.filter(d => d.isArchived !== true && d.status !== 'completed') : [];
       const budgets = (Array.isArray(source.budgets) ? source.budgets : []).filter(b => b.active !== false && b.isArchived !== true && (!b.month || b.month === month));
@@ -6265,7 +6271,8 @@
       } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
       if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
       else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
-      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatRupiah(topExpense[1]) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
+      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatMoneyLocalized(topExpense[1], lifetimeSummary.currency) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
+      else if (!lifetimeSummary.conversionComplete && expenseRows.length) tips.push('Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.');
       if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.');
       if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
       if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
