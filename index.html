@@ -5961,21 +5961,29 @@
       const month = date.slice(0,7);
       const dayNumber = Number(date.slice(8,10));
       const daysInMonth = _engineDaysInMonth(month);
-      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      const reportingCurrency = String(state.settings?.accountBaseCurrency || state.settings?.currency || 'IDR').toUpperCase();
       const budgets = Array.isArray(state.budgets) ? state.budgets : [];
-      const monthlyBudget = budgets.reduce((sum, budget) => {
-        if (!_isPlainObject(budget) || budget.active === false || budget.isArchived === true) return sum;
+      const activeBudgets = budgets.filter(budget => {
+        if (!_isPlainObject(budget) || budget.active === false || budget.isArchived === true) return false;
         const period = budget.month || budget.period;
-        if (period && period !== month) return sum;
-        const currency = _recordCurrencyCode(budget, 'IDR');
-        if (currency !== reportingCurrency) return sum;
-        const limit = _engineAmount(budget.limit, _engineAmount(budget.amount, 0));
-        return sum + Math.max(0, limit);
-      }, 0);
-      const explicitDailyBudget = _engineAmount(opts.dailyBudget, -1);
-      const dailyBudget = explicitDailyBudget >= 0 ? explicitDailyBudget : (monthlyBudget > 0 ? monthlyBudget / daysInMonth : 0);
-      const todaysExpenses = _engineTransactions(state, tx =>
-        (tx.type === 'expense' || (tx.type === 'transfer' && _engineAmount(tx.adminFee,0) > 0)) &&
+        return !period || period === month;
+      });
+      const incompatibleBudgetCount = activeBudgets.filter(budget =>
+        _recordCurrencyCode(budget,'IDR') !== reportingCurrency
+      ).length;
+      const monthlyBudgetComplete = incompatibleBudgetCount === 0;
+      const monthlyBudget = activeBudgets.reduce((sum,budget) => {
+        if (_recordCurrencyCode(budget,'IDR') !== reportingCurrency) return sum;
+        const limit = _engineAmount(budget.limit,_engineAmount(budget.amount,0));
+        return sum + Math.max(0,limit);
+      },0);
+      const explicitDailyBudget = _engineAmount(opts.dailyBudget,-1);
+      const hasExplicitDailyBudget = explicitDailyBudget >= 0;
+      const dailyBudget = hasExplicitDailyBudget
+        ? explicitDailyBudget
+        : monthlyBudgetComplete && monthlyBudget > 0 ? monthlyBudget / daysInMonth : null;
+      const todaysExpenses = _engineTransactions(state,tx =>
+        (tx.type === 'expense' || (tx.type === 'transfer' && _engineAmount(tx.adminFee,0)>0)) &&
         _engineDateString(tx.date) === date
       );
       const byCurrency = new Map();
@@ -5993,26 +6001,27 @@
         else spentReporting += converted;
       }
       const conversionComplete = conversionIncompleteCount === 0;
+      const budgetCurrencyComplete = monthlyBudgetComplete || hasExplicitDailyBudget;
       const spent = conversionComplete ? spentReporting : null;
-      const remaining = dailyBudget > 0 && conversionComplete ? dailyBudget - spent : null;
-      const utilization = dailyBudget > 0 && conversionComplete ? (spent / dailyBudget) * 100 : null;
-      const status = dailyBudget <= 0 ? 'no-budget'
-        : !conversionComplete ? 'currency-data-incomplete'
-          : spent > dailyBudget ? 'exceeded'
-            : utilization >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100 ? 'warning' : 'healthy';
+      const remaining = dailyBudget !== null && dailyBudget > 0 && conversionComplete && budgetCurrencyComplete
+        ? dailyBudget - spent : null;
+      const utilization = dailyBudget !== null && dailyBudget > 0 && conversionComplete && budgetCurrencyComplete
+        ? (spent / dailyBudget) * 100 : null;
+      const status = !budgetCurrencyComplete ? 'currency-data-incomplete'
+        : dailyBudget === null || dailyBudget <= 0 ? 'no-budget'
+          : !conversionComplete ? 'currency-data-incomplete'
+            : spent > dailyBudget ? 'exceeded'
+              : utilization >= FINANCIAL_ENGINE_CONFIG.warningUtilization * 100 ? 'warning' : 'healthy';
       return {
-        date, currency:reportingCurrency, spent, dailyBudget,
-        remaining, utilization, status,
-        conversionComplete, conversionIncompleteCount,
+        date,currency:reportingCurrency,spent,dailyBudget,
+        remaining,utilization,status,
+        conversionComplete,conversionIncompleteCount,
+        budgetCurrencyComplete,incompatibleBudgetCount,
         currencyBreakdown:Array.from(byCurrency.entries()).map(([currency,amount])=>({currency,amount})),
-        transactionCount:todaysExpenses.length, monthlyBudget, dayNumber, daysInMonth
+        transactionCount:todaysExpenses.length,monthlyBudget:monthlyBudgetComplete?monthlyBudget:null,
+        dayNumber,daysInMonth
       };
     }
-
-    /**
-     * Estimasi waktu pencapaian target impian dengan asumsi setoran bulanan tetap.
-     * Tidak menambahkan currentAmount ke aset bersih karena merupakan alokasi dari aset yang ada.
-     */
     function calculateDreamETA(dreamOrId, options = {}) {
       const state = _engineState(options.state);
       let dream = dreamOrId;
