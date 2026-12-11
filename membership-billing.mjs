@@ -150,9 +150,16 @@ export function isMidtransPaymentSuccessful(status) {
   return transactionStatus === "capture" && String(status.fraud_status || "").toLowerCase() === "accept";
 }
 
-function toIsoOrNull(value) {
-  const date = value ? new Date(value) : null;
-  return date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+export function toIsoOrNull(value) {
+  if (!value) return null;
+  const raw = String(value).trim();
+  // Midtrans transaction_time is documented in GMT+7. Worker runtimes are UTC,
+  // so explicitly attach the merchant timezone when the provider omits an offset.
+  const jakartaTime = /^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(raw)
+    ? raw.replace(" ", "T") + "+07:00"
+    : raw;
+  const date = new Date(jakartaTime);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
 function getSnapExpiryStart() {
@@ -167,9 +174,10 @@ function getSnapExpiryStart() {
     part("hour") + ":" + part("minute") + ":" + part("second") + " +0700";
 }
 
-async function requestMidtransStatus(config, orderCode, transactionId = "") {
-  const candidates = [orderCode];
-  if (transactionId && transactionId !== orderCode) candidates.push(transactionId);
+async function requestMidtransStatus(config, orderCode, transactionId = "", preferTransactionId = false) {
+  const candidates = preferTransactionId && transactionId
+    ? [transactionId, orderCode]
+    : [orderCode, ...(transactionId && transactionId !== orderCode ? [transactionId] : [])];
   const authorization = "Basic " + btoa(config.serverKey + ":");
   let lastResponse = null;
   for (const identifier of candidates) {
@@ -365,7 +373,25 @@ async function handleRefreshOrder(request, orderCode, env) {
   if (order.provider !== "midtrans" || !order.provider_order_id) {
     return json({ ok: false, code: "CHECKOUT_NOT_CREATED", order }, 409);
   }
-  const result = await refreshOrderStatus(order, config);
+  const paymentRows = await readOwnRows(
+    "/rest/v1/yufa_membership_payments?select=provider_transaction_id,payment_type&order_id=eq." +
+      encodeURIComponent(order.id) + "&order=created_at.desc&limit=1",
+    token
+  );
+  const latestPayment = paymentRows[0] || null;
+  const status = await requestMidtransStatus(
+    config,
+    order.provider_order_id || order.order_code,
+    latestPayment?.provider_transaction_id || "",
+    String(latestPayment?.payment_type || "").toLowerCase() === "dana"
+  );
+  const valid = await verifyStatusApiResponse(status, config, order.order_code);
+  if (!valid) {
+    throw Object.assign(new Error("Midtrans status response could not be verified"), { status: 502, code: "MIDTRANS_STATUS_SIGNATURE_INVALID" });
+  }
+  const digest = await sha256Hex(JSON.stringify(status));
+  const processed = await processVerifiedMidtransStatus(status, config, digest);
+  const result = { order: processed, verifiedStatus: status };
   const refreshedOrder = await getOrderForUser(orderCode, token);
   return json({ ok: true, order: refreshedOrder, verification: result.order });
 }
@@ -392,7 +418,12 @@ async function handleNotification(request, env) {
 
   // Query the authenticated Midtrans status API. A signed notification alone is not
   // sufficient to grant membership; the API response must independently verify.
-  const status = await requestMidtransStatus(config, orderCode, String(notification.transaction_id || ""));
+  const status = await requestMidtransStatus(
+    config,
+    orderCode,
+    String(notification.transaction_id || ""),
+    String(notification.payment_type || "").toLowerCase() === "dana"
+  );
   if (!await verifyStatusApiResponse(status, config, orderCode)) {
     throw Object.assign(new Error("Midtrans status response could not be verified"), { status: 502, code: "MIDTRANS_STATUS_SIGNATURE_INVALID" });
   }
