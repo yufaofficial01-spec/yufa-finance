@@ -458,19 +458,81 @@
       const zoneSelect = section.querySelector('#yufa-intl-timezone');
       const saveButton = section.querySelector('#yufa-intl-settings-save');
       const status = section.querySelector('#yufa-intl-settings-status');
+      let exchangeControls = null;
+
       languageSelect.value = current.language;
       countryInput.value = current.country;
       modeSelect.value = current.timezoneMode;
       zoneSearch.value = '';
+
+      const setLabel = function (selector, key) {
+        const control = section.querySelector(selector);
+        const parent = control && control.closest('label');
+        if (!parent) return;
+        const textNode = Array.from(parent.childNodes).find(function (node) { return node.nodeType === 3; });
+        if (textNode) textNode.nodeValue = translate(key) + ' ';
+      };
+
+      const refreshLabels = function () {
+        const summary = section.querySelector('#yufa-intl-settings-details summary');
+        if (summary) {
+          const title = summary.querySelector('strong');
+          const subtitle = summary.querySelector('small');
+          if (title) title.textContent = translate('heading');
+          if (subtitle) subtitle.textContent = translate('description');
+        }
+        setLabel('#yufa-intl-language', 'language');
+        setLabel('#yufa-intl-country', 'country');
+        setLabel('#yufa-intl-timezone-mode', 'timezoneMode');
+        setLabel('#yufa-intl-timezone-search', 'timezoneSearch');
+        setLabel('#yufa-intl-timezone', 'timezone');
+        setLabel('#yufa-intl-fx-amount', 'amount');
+        setLabel('#yufa-intl-fx-from', 'from');
+        setLabel('#yufa-intl-fx-to', 'to');
+
+        const country = section.querySelector('#yufa-intl-country');
+        if (country) country.placeholder = translate('countryHint');
+        if (zoneSearch) zoneSearch.placeholder = translate('timezoneSearch');
+        const mode = section.querySelector('#yufa-intl-timezone-mode');
+        if (mode) {
+          const auto = mode.querySelector('option[value="auto"]');
+          const manual = mode.querySelector('option[value="manual"]');
+          if (auto) auto.textContent = translate('auto');
+          if (manual) manual.textContent = translate('manual');
+        }
+        const previewLabel = section.querySelector('.yufa-intl-timezone-preview > p');
+        if (previewLabel) previewLabel.textContent = translate('preview');
+        if (saveButton && !saveButton.disabled) saveButton.textContent = translate('save');
+
+        const converter = section.querySelector('#yufa-intl-fx-amount')?.closest('section');
+        if (converter) {
+          const heading = converter.querySelector('h3');
+          const description = converter.querySelector('h3 + p');
+          if (heading) heading.textContent = translate('converter');
+          if (description) description.textContent = translate('converterDescription');
+        }
+        const convert = section.querySelector('#yufa-intl-fx-convert');
+        if (convert) convert.textContent = translate('convert');
+        const resultLabel = section.querySelector('#yufa-intl-fx-result')?.previousElementSibling;
+        if (resultLabel) resultLabel.textContent = translate('result');
+
+        const fxStatus = section.querySelector('#yufa-intl-fx-status');
+        if (fxStatus?.dataset.translationKey) fxStatus.textContent = translate(fxStatus.dataset.translationKey);
+        if (status?.dataset.translationKey) status.textContent = translate(status.dataset.translationKey);
+        exchangeControls?.setLocale(LANGUAGE_LOCALES[getLanguage()]);
+      };
+
       const fillZones = function (query) {
-        const zones = root.YufaTimezone.searchTimeZones(query, LANGUAGE_LOCALES[languageSelect.value] || 'en', 500);
-        const selected = zoneSelect.value || current.timezone;
+        const selected = zoneSelect.value || current.timezone || root.YufaTimezone.getDeviceTimeZone();
+        const zones = root.YufaTimezone.searchTimeZones(query, LANGUAGE_LOCALES[getLanguage()] || 'en', 500);
         zoneSelect.replaceChildren();
         if (selected && !zones.some(function (item) { return item.id === selected; })) {
+          const offset = root.YufaTimezone.getOffsetMinutes(Date.now(), selected);
           zones.unshift({
-            id: selected, city: selected.split('/').slice(-1)[0].replace(/_/g, ' '),
-            offsetMinutes: root.YufaTimezone.getOffsetMinutes(Date.now(), selected),
-            offsetLabel: root.YufaTimezone.formatOffset(root.YufaTimezone.getOffsetMinutes(Date.now(), selected)),
+            id: selected,
+            city: selected.split('/').slice(-1)[0].replace(/_/g, ' '),
+            offsetMinutes: offset,
+            offsetLabel: root.YufaTimezone.formatOffset(offset),
             label: selected
           });
         }
@@ -480,6 +542,7 @@
         zoneSelect.value = selected;
         if (!zoneSelect.value && zones.length) zoneSelect.value = zones[0].id;
       };
+
       fillZones('');
       const setModeEnabled = function () {
         const manual = modeSelect.value === 'manual';
@@ -487,27 +550,37 @@
         zoneSelect.disabled = !manual;
       };
       setModeEnabled();
-      modeSelect.addEventListener('change', setModeEnabled);
+      modeSelect.addEventListener('change', function () {
+        setModeEnabled();
+        updatePreview();
+      });
       zoneSearch.addEventListener('input', function () { fillZones(zoneSearch.value); });
+      zoneSelect.addEventListener('change', function () { updatePreview(); });
+
       const updatePreview = function () {
-          const chosenZone = modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone();
+        const chosenZone = modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone();
         const activeZone = root.YufaTimezone.isValidTimeZone(chosenZone) ? chosenZone : root.YufaTimezone.getDeviceTimeZone();
         const now = new Date();
         const clock = section.querySelector('#yufa-intl-timezone-clock');
         const offset = section.querySelector('#yufa-intl-timezone-offset');
-        if (clock) clock.textContent = root.YufaTimezone.formatDateTime(now, activeZone, LANGUAGE_LOCALES[languageSelect.value], { dateStyle: 'full', timeStyle: 'medium' });
+        if (clock) clock.textContent = root.YufaTimezone.formatDateTime(
+          now, activeZone, LANGUAGE_LOCALES[getLanguage()], { dateStyle: 'full', timeStyle: 'medium' }
+        );
         if (offset) offset.textContent = activeZone + ' · ' + root.YufaTimezone.formatOffset(root.YufaTimezone.getOffsetMinutes(now, activeZone));
       };
+
       updatePreview();
       const previewTimer = root.setInterval(function () {
         if (!section.isConnected) { root.clearInterval(previewTimer); return; }
         updatePreview();
       }, 15000);
-      const refreshLabels = function () {
-        applyDataI18n(section);
-        applyStaticLabels();
-        exchangeControls?.setLocale(LANGUAGE_LOCALES[getLanguage()]);
-      };
+
+      exchangeControls = mountExchangePanel(section, Object.assign({}, current, {
+        baseCurrency: 'IDR',
+        wealthCurrency: 'USD'
+      }));
+      refreshLabels();
+
       languageSelect.addEventListener('change', function () {
         previewLanguage = safeLanguage(languageSelect.value);
         refreshLabels();
@@ -515,11 +588,13 @@
         fillZones(zoneSearch.value);
         updatePreview();
       });
+
       const reapply = function () {
         applyDirection();
         updatePreview();
       };
       root.addEventListener('yufa:internationalization-changed', reapply);
+
       saveButton.addEventListener('click', async function () {
         if (saveButton.disabled) return;
         const api = bridge();
@@ -532,34 +607,41 @@
           language: safeLanguage(languageSelect.value),
           country: String(countryInput.value || '').trim().slice(0, 80),
           timezoneMode: modeSelect.value === 'manual' ? 'manual' : 'auto',
-          timezone: root.YufaTimezone.isValidTimeZone(zoneSelect.value) ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()
+          timezone: modeSelect.value === 'manual' && root.YufaTimezone.isValidTimeZone(zoneSelect.value)
+            ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()
         };
         saveButton.disabled = true;
         saveButton.textContent = translate('saving');
         status.textContent = '';
-        const patch = {
+        delete status.dataset.translationKey;
+
+        const updated = api.updateState({
           settings: {
             internationalization: next,
             locale: LANGUAGE_LOCALES[next.language]
           },
           ui: { locale: LANGUAGE_LOCALES[next.language] }
-        };
-        const updated = api.updateState(patch, {
+        }, {
           persist: true, immediate: true, reason: 'international-preferences-updated'
         });
+
         if (!updated) {
           previewLanguage = null;
+          languageSelect.value = readPreferences().language;
           applyDirection();
           status.dataset.translationKey = 'saveFailed';
           status.textContent = translate('saveFailed');
           saveButton.disabled = false;
-          saveButton.textContent = translate('save');
+          refreshLabels();
           return;
         }
+
         previewLanguage = null;
         applyDirection();
-        const cloudAvailable = root.YUFA_AUTH_SIGNED_IN === true && root.YUFA_CLOUD_CONNECTED === true &&
-          root.YufaCloudAccount && typeof root.YufaCloudAccount.syncNow === 'function';
+        const cloudAvailable = root.YUFA_AUTH_SIGNED_IN === true &&
+          root.YUFA_CLOUD_CONNECTED === true &&
+          root.YufaCloudAccount &&
+          typeof root.YufaCloudAccount.syncNow === 'function';
         if (cloudAvailable) {
           try {
             const syncResult = await root.YufaCloudAccount.syncNow();
@@ -570,23 +652,19 @@
             status.textContent = translate('saved');
           } catch (_) {
             status.dataset.translationKey = 'localSaved';
-            status.dataset.translationKey = 'localSaved';
-          status.textContent = translate('localSaved');
+            status.textContent = translate('localSaved');
           }
         } else {
+          status.dataset.translationKey = 'localSaved';
           status.textContent = translate('localSaved');
         }
+
         saveButton.disabled = false;
-        saveButton.textContent = translate('save');
+        refreshLabels();
         root.dispatchEvent(new CustomEvent('yufa:international-preferences-saved', { detail: next }));
         fillZones(zoneSearch.value);
         updatePreview();
       });
-      exchangeControls = mountExchangePanel(section, Object.assign({}, current, {
-        baseCurrency: 'IDR',
-        wealthCurrency: 'USD'
-      }));
-      refreshLabels();
       root.YufaInternationalizationSection = section;
     }
   }
