@@ -12,7 +12,7 @@ test('device notifications carry the actual successful activity message', () => 
 });
 
 test('transaction notifications identify amount, category, description, date, and wallet source', () => {
-  assert.match(html, /formatRupiah\(Number\(payload\.amount\) \|\| 0\)/);
+  assert.match(html, /formatMoneyLocalized\(amountValue,sourceCurrency\)/);
   assert.match(html, /payload\.category \|\| null/);
   assert.match(html, /'Keterangan: ' \+ payload\.note/);
   assert.match(html, /'Sumber: ' \+ sourceWallet\.name/);
@@ -21,7 +21,7 @@ test('transaction notifications identify amount, category, description, date, an
 
 test('deletion and batch-import notifications summarize the affected financial activity', () => {
   assert.match(html, /Transaksi ' \+ deletedType \+ ' dihapus/);
-  assert.match(html, /formatRupiah\(Number\(tx\.amount\) \|\| 0\)/);
+  assert.match(html, /formatMoneyLocalized\(Number\(tx\.amount\) \|\| 0,tx\.currencyCode \|\| getWalletCurrency\(deletedWallet \|\| \{\}\)\)/);
   assert.match(html, /pemasukan \$\{formatRupiah\(summary\.income\)\}/);
   assert.match(html, /pengeluaran \$\{formatRupiah\(summary\.expense\)\}/);
 });
