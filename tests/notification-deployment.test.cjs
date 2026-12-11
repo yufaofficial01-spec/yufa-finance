@@ -9,11 +9,10 @@ const config = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.worker.jsonc
 
 test('production release deploys Cloudflare Worker assets without mutating Supabase', () => {
   const assets = workflow.indexOf('Build production Worker assets');
-  const pagesDeploy = workflow.indexOf('Deploy the public YUFA Finance application to Cloudflare Pages');
   const workerDeploy = workflow.indexOf('Deploy Cloudflare Worker backend and minute-boundary Durable Object');
-  assert.ok(assets >= 0 && pagesDeploy > assets && workerDeploy > pagesDeploy);
-  assert.ok(workflow.includes('wrangler pages deploy dist --project-name yufa-finance-access'));
-  assert.ok(workflow.includes('https://yufa-finance-access.pages.dev'));
+  assert.ok(assets >= 0 && workerDeploy > assets);
+  assert.ok(!workflow.includes('wrangler pages deploy'));
+  assert.ok(workflow.includes('Cloudflare Pages deploys the public app directly from its connected GitHub main branch'));
   assert.ok(workflow.includes('wrangler deploy --config wrangler.worker.jsonc --keep-vars'));
   assert.ok(workflow.includes('scripts/build-pages.sh'));
   assert.ok(workflow.includes('scripts/build-worker-assets.sh'));
