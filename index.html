@@ -2039,6 +2039,83 @@
         : raw === 'IDR' ? 'IDR' : 'IDR';
     }
 
+    let _dashboardWealthRenderToken = 0;
+    async function updateDashboardWealthDisplay(state = getState()) {
+      const token = ++_dashboardWealthRenderToken;
+      const amountNode = document.getElementById('dashboard-net-worth');
+      const labelNode = document.getElementById('dashboard-net-worth-label');
+      const statusNode = document.getElementById('dashboard-wealth-rate-status');
+      if (!amountNode || !labelNode || !statusNode || !_dashboardBalanceVisible) return;
+      const currency = window.YufaCurrency;
+      if (!currency) return;
+      const netWorth = calculateNetWorth({ state, asOf:getTodayDateString() });
+      const targetCurrency = currency.normalizeCode(state.settings?.wealthDisplayCurrency || state.settings?.accountBaseCurrency || state.settings?.currency || 'IDR');
+      if (!targetCurrency) return;
+      if (netWorth.unvaluedWalletCount > 0 || netWorth.invalidCurrencyTransactionCount > 0) {
+        statusNode.textContent = 'Total tampilan belum lengkap: periksa dompet yang belum memiliki valuasi atau transaksi dengan metadata mata uang tidak valid.';
+        return;
+      }
+      const breakdown = Array.isArray(netWorth.currencyBreakdown) && netWorth.currencyBreakdown.length
+        ? netWorth.currencyBreakdown
+        : netWorth.currency && Number.isFinite(netWorth.netWorth)
+          ? [{ currency:netWorth.currency, amount:netWorth.netWorth }]
+          : [];
+      if (!breakdown.length || breakdown.some(item => !Number.isFinite(item.amount))) return;
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const needsRates = breakdown.some(item => item.currency !== targetCurrency);
+      let rates = null;
+      if (needsRates) {
+        rates = await currency.fetchLatestRates(targetCurrency);
+        if (token !== _dashboardWealthRenderToken || !amountNode.isConnected) return;
+        if (!rates || !rates.ok) {
+          statusNode.textContent = 'Kurs ' + targetCurrency + ' belum tersedia. Rincian saldo per mata uang tetap ditampilkan tanpa penjumlahan.';
+          labelNode.textContent = 'Rincian saldo per mata uang';
+          amountNode.textContent = 'Tidak dapat dikonsolidasikan';
+          return;
+        }
+      }
+      let totalMinor = 0n;
+      for (const item of breakdown) {
+        const source = currency.normalizeCode(item.currency);
+        const parsed = currency.toMinorUnits(item.amount,source,locale);
+        if (!parsed.ok) {
+          statusNode.textContent = 'Konversi tampilan gagal karena nominal atau presisi mata uang tidak valid.';
+          return;
+        }
+        if (source === targetCurrency) {
+          totalMinor += BigInt(parsed.minorUnits);
+          continue;
+        }
+        const converted = currency.convertMinorUnits(parsed.minorUnits,source,targetCurrency,rates);
+        if (!converted.ok) {
+          statusNode.textContent = 'Kurs untuk ' + source + ' ke ' + targetCurrency + ' belum tersedia. Rincian per mata uang tetap ditampilkan.';
+          labelNode.textContent = 'Rincian saldo per mata uang';
+          amountNode.textContent = 'Tidak dapat dikonsolidasikan';
+          return;
+        }
+        totalMinor += BigInt(converted.targetMinorUnits);
+      }
+      if (token !== _dashboardWealthRenderToken || !amountNode.isConnected) return;
+      const exact = currency.fromMinorUnits(totalMinor,targetCurrency);
+      const numeric = Number(exact);
+      if (!Number.isFinite(numeric)) {
+        statusNode.textContent = 'Total kekayaan melebihi rentang angka yang dapat ditampilkan secara aman.';
+        return;
+      }
+      amountNode.textContent = currency.formatMoney(numeric,targetCurrency,locale);
+      labelNode.textContent = 'Total kekayaan · ' + targetCurrency;
+      if (!needsRates) {
+        statusNode.textContent = 'Semua saldo menggunakan ' + targetCurrency + '. Tidak diperlukan konversi kurs.';
+      } else {
+        const freshness = rates.status === 'fresh' ? 'kurs yang baru diperbarui'
+          : rates.status === 'stale-cache' || rates.stale ? 'cache kurs yang sudah melewati batas kesegaran'
+            : 'cache kurs terakhir yang tersedia';
+        const stamp = window.YufaInternationalization?.formatDateTime?.(rates.updatedAt) || rates.updatedAt;
+        statusNode.textContent = 'Tampilan dikonversi ke ' + targetCurrency + ' menggunakan ' + freshness +
+          ' · ' + rates.provider + ' · pembaruan sumber: ' + stamp + '.';
+      }
+    }
+
     function createCurrencyIdentitySnapshot(amount, currencyCode) {
       const currency = window.YufaCurrency;
       const code = currency?.normalizeCode?.(currencyCode);
@@ -9021,9 +9098,10 @@
               </button>
             </div>
             <div class="mt-5">
-              <p class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">${netWorthLabel}</p>
+              <p id="dashboard-net-worth-label" class="text-[11px] uppercase tracking-[.14em] font-bold text-yufa-secondary">${netWorthLabel}</p>
               <p id="dashboard-net-worth" class="mt-1 text-xl sm:text-2xl font-extrabold yufa-dashboard-number ${vm.netWorth.mixedCurrency || !vm.netWorth.valuationComplete ? 'text-yufa-secondary' : vm.netWorth.netWorth >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${netWorthText}</p>
               ${mixedCurrencyMarkup}
+              <p id="dashboard-wealth-rate-status" class="mt-2 text-[10px] text-yufa-secondary" aria-live="polite"></p>
               <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
                 <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">${vm.netWorth.walletCount} dompet aktif</span>
                 <span class="rounded-full px-2.5 py-1 bg-yufa-surface border border-yufa-border text-yufa-secondary">Aset dengan valuasi tersedia</span>
@@ -9237,6 +9315,11 @@
       const main = document.getElementById('app-main');
       if (!main) return;
       main.innerHTML = DOMPurify.sanitize(buildDashboardHTML(state), { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ALLOW_DATA_ATTR: true, ALLOW_ARIA_ATTR: true });
+      updateDashboardWealthDisplay(state).catch(error => {
+        const status = main.querySelector('#dashboard-wealth-rate-status');
+        if (status) status.textContent = 'Konversi tampilan belum dapat dimuat. Rincian per mata uang tetap tersedia.';
+        console.warn('[YUFA Finance] Wealth display conversion unavailable:', error);
+      });
       main.querySelector('#dashboard-balance-toggle')?.addEventListener('click', () => {
         _dashboardBalanceVisible = !_dashboardBalanceVisible;
         renderDashboardPage(getState());
