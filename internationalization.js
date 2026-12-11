@@ -4,6 +4,142 @@
   const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' });
   const LANGUAGE_NAMES = Object.freeze({ id: 'Bahasa Indonesia', en: 'English', ar: 'العربية' });
   const COMMON_CURRENCIES = Object.freeze(['USD','IDR','MAD','EGP','LBP','EUR','GBP','SAR','AED','JPY','MYR','AUD']);
+  const STATIC_TEXT = Object.freeze({
+    'Beranda': ['Home','الرئيسية'],
+    'Transaksi': ['Transactions','المعاملات'],
+    'Impian': ['Goals','الأهداف'],
+    'Analisis': ['Analysis','التحليلات'],
+    'Analisis Keuangan': ['Financial Analysis','التحليل المالي'],
+    'Menu': ['Menu','القائمة'],
+    'Dompet': ['Wallets','المحافظ'],
+    'Kelola Dompet': ['Manage Wallets','إدارة المحافظ'],
+    'Anggaran': ['Budgets','الميزانيات'],
+    'Tagihan': ['Bills','الفواتير'],
+    'Laporan': ['Reports','التقارير'],
+    'Kategori': ['Categories','الفئات'],
+    'Kalender': ['Calendar','التقويم'],
+    'Investasi': ['Investments','الاستثمارات'],
+    'Utang & Piutang': ['Debts & Receivables','الديون والمستحقات'],
+    'Pengaturan': ['Settings','الإعدادات'],
+    'Profil': ['Profile','الملف الشخصي'],
+    'Profil dan Keamanan Akun': ['Profile & Account Security','الملف الشخصي وأمان الحساب'],
+    'Keamanan Akun': ['Account Security','أمان الحساب'],
+    'Akun dan Keamanan': ['Account & Security','الحساب والأمان'],
+    'Tampilan': ['Appearance','المظهر'],
+    'Tema': ['Theme','السمة'],
+    'Mode tampilan': ['Display mode','وضع العرض'],
+    'Sistem (ikuti perangkat)': ['System (follow device)','النظام (حسب الجهاز)'],
+    'Terang': ['Light','فاتح'],
+    'Gelap': ['Dark','داكن'],
+    'Warna aksen': ['Accent color','لون التمييز'],
+    'Notifikasi perangkat': ['Device notifications','إشعارات الجهاز'],
+    'Backup, Export & Restore': ['Backup, Export & Restore','النسخ الاحتياطي والتصدير والاستعادة'],
+    'Informasi aplikasi': ['App information','معلومات التطبيق'],
+    'Masuk': ['Sign in','تسجيل الدخول'],
+    'Daftar': ['Sign up','إنشاء حساب'],
+    'Buat akun': ['Create account','إنشاء حساب'],
+    'Nama pengguna': ['Display name','اسم العرض'],
+    'Email': ['Email','البريد الإلكتروني'],
+    'Kata sandi': ['Password','كلمة المرور'],
+    'Kata sandi sekarang': ['Current password','كلمة المرور الحالية'],
+    'Kata sandi baru': ['New password','كلمة المرور الجديدة'],
+    'Konfirmasi kata sandi baru': ['Confirm new password','تأكيد كلمة المرور الجديدة'],
+    'Tampilkan kata sandi': ['Show password','إظهار كلمة المرور'],
+    'Sembunyikan kata sandi': ['Hide password','إخفاء كلمة المرور'],
+    'Lihat': ['Show','إظهار'],
+    'Sembunyikan': ['Hide','إخفاء'],
+    'Lupa kata sandi?': ['Forgot password?','هل نسيت كلمة المرور؟'],
+    'Reset Kata Sandi': ['Reset Password','إعادة تعيين كلمة المرور'],
+    'Kirim tautan reset': ['Send reset link','إرسال رابط إعادة التعيين'],
+    'Keluar dari akun': ['Sign out','تسجيل الخروج'],
+    'Keluar': ['Sign out','تسجيل الخروج'],
+    'Simpan': ['Save','حفظ'],
+    'Simpan Perubahan': ['Save changes','حفظ التغييرات'],
+    'Batal': ['Cancel','إلغاء'],
+    'Hapus': ['Delete','حذف'],
+    'Edit': ['Edit','تعديل'],
+    'Tambah': ['Add','إضافة'],
+    'Tambah Dompet': ['Add Wallet','إضافة محفظة'],
+    'Tambah Transaksi': ['Add Transaction','إضافة معاملة'],
+    'Tambah Anggaran': ['Add Budget','إضافة ميزانية'],
+    'Tambah Tagihan': ['Add Bill','إضافة فاتورة'],
+    'Tambah Impian': ['Add Goal','إضافة هدف'],
+    'Pemasukan': ['Income','دخل'],
+    'Pengeluaran': ['Expense','مصروف'],
+    'Transfer': ['Transfer','تحويل'],
+    'Transfer Antar Dompet': ['Wallet Transfer','تحويل بين المحافظ'],
+    'Nominal': ['Amount','المبلغ'],
+    'Jumlah': ['Amount','المبلغ'],
+    'Saldo': ['Balance','الرصيد'],
+    'Saldo awal': ['Opening balance','الرصيد الافتتاحي'],
+    'Tanggal': ['Date','التاريخ'],
+    'Waktu': ['Time','الوقت'],
+    'Kategori transaksi': ['Transaction category','فئة المعاملة'],
+    'Pilih kategori': ['Choose category','اختر الفئة'],
+    'Dompet sumber': ['Source wallet','محفظة المصدر'],
+    'Dompet tujuan': ['Destination wallet','محفظة الوجهة'],
+    'Catatan': ['Note','ملاحظة'],
+    'Keterangan': ['Description','الوصف'],
+    'Cari': ['Search','بحث'],
+    'Cari transaksi': ['Search transactions','البحث عن المعاملات'],
+    'Semua': ['All','الكل'],
+    'Hari ini': ['Today','اليوم'],
+    'Kemarin': ['Yesterday','أمس'],
+    'Minggu ini': ['This week','هذا الأسبوع'],
+    'Bulan ini': ['This month','هذا الشهر'],
+    'Tahun ini': ['This year','هذا العام'],
+    'Total Kekayaan Bersih': ['Total net worth','إجمالي صافي الثروة'],
+    'Total aset terukur': ['Measured assets','الأصول المقاسة'],
+    'Arus Kas Bulan Ini': ['Cash flow this month','التدفق النقدي لهذا الشهر'],
+    'Belum Ada Transaksi': ['No transactions yet','لا توجد معاملات بعد'],
+    'Belum ada transaksi': ['No transactions yet','لا توجد معاملات بعد'],
+    'Belum ada dompet': ['No wallets yet','لا توجد محافظ بعد'],
+    'Belum ada data': ['No data yet','لا توجد بيانات بعد'],
+    'Memuat…': ['Loading…','جارٍ التحميل…'],
+    'Memuat...': ['Loading...','جارٍ التحميل...'],
+    'Sedang memuat…': ['Loading…','جارٍ التحميل…'],
+    'Tidak tersedia': ['Unavailable','غير متاح'],
+    'Belum ditentukan': ['Not set','غير محدد'],
+    'Pilih dompet': ['Choose a wallet','اختر محفظة'],
+    'Pilih tanggal': ['Choose a date','اختر تاريخاً'],
+    'Impor': ['Import','استيراد'],
+    'Ekspor': ['Export','تصدير'],
+    'Pulihkan': ['Restore','استعادة'],
+    'Backup lengkap': ['Full backup','نسخة احتياطية كاملة'],
+    'Status sinkronisasi': ['Sync status','حالة المزامنة'],
+    'Tersinkronisasi': ['Synced','تمت المزامنة'],
+    'Offline': ['Offline','غير متصل'],
+    'Coba lagi': ['Try again','حاول مرة أخرى'],
+    'Koneksi internet tidak tersedia': ['No internet connection','لا يوجد اتصال بالإنترنت'],
+    'Hari sebelumnya': ['Previous day','اليوم السابق'],
+    'Bulan sebelumnya': ['Previous month','الشهر السابق'],
+    'Bulan berikutnya': ['Next month','الشهر التالي'],
+    'Agenda Saya': ['My agenda','جدولي'],
+    'Hari Besar': ['Observances','المناسبات'],
+    'Tambah agenda': ['Add agenda','إضافة موعد'],
+    'Simpan Agenda': ['Save agenda','حفظ الموعد'],
+    'Judul agenda': ['Agenda title','عنوان الموعد'],
+    'Sepanjang hari': ['All day','طوال اليوم'],
+    'Aset': ['Assets','الأصول'],
+    'Kewajiban': ['Liabilities','الالتزامات'],
+    'Nilai investasi': ['Investment value','قيمة الاستثمار'],
+    'Emas': ['Gold','ذهب'],
+    'Perak': ['Silver','فضة'],
+    'Kurs Mata Uang': ['Currency Exchange','صرف العملات'],
+    'Mata uang': ['Currency','العملة'],
+    'Mata uang dompet': ['Wallet currency','عملة المحفظة'],
+    'Mata uang dasar akun': ['Account base currency','العملة الأساسية للحساب'],
+    'Mata uang tampilan': ['Display currency','عملة العرض'],
+    'Biaya Admin Transfer': ['Transfer fee','رسوم التحويل'],
+    'Biaya transfer': ['Transfer fee','رسوم التحويل'],
+    'Pemasukan bulan ini': ['Income this month','الدخل هذا الشهر'],
+    'Pengeluaran bulan ini': ['Expenses this month','المصروفات هذا الشهر'],
+    'Arus kas bersih': ['Net cash flow','صافي التدفق النقدي']
+  });
+  const staticTextOriginals = new WeakMap();
+  const staticAttributeOriginals = new WeakMap();
+  const STATIC_TRANSLATABLE_ATTRIBUTES = Object.freeze(['placeholder','title','aria-label']);
+
   const MESSAGES = Object.freeze({
     id: {
       heading: 'Preferensi Internasional',
@@ -205,6 +341,49 @@
     return value;
   }
 
+  function translateStaticValue(original) {
+    const language = getLanguage();
+    if (language === 'id') return original;
+    const entry = STATIC_TEXT[String(original || '').trim()];
+    const translated = entry && entry[language === 'ar' ? 1 : 0];
+    if (!translated) return original;
+    const raw = String(original);
+    const trimmed = raw.trim();
+    const leading = raw.slice(0,raw.indexOf(trimmed));
+    const trailing = raw.slice(raw.indexOf(trimmed)+trimmed.length);
+    return leading + translated + trailing;
+  }
+
+  function applyStaticDomTranslations(scope) {
+    const container = scope || (root.document && root.document.body);
+    if (!container || !root.document) return;
+    const rootNode = container.nodeType === 9 ? container.body || container.documentElement : container;
+    if (!rootNode || !rootNode.ownerDocument && rootNode !== root.document.body) return;
+    const doc = rootNode.ownerDocument || root.document;
+    const walker = doc.createTreeWalker(rootNode, 4);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|OPTION|CODE|PRE)$/.test(parent.tagName)) continue;
+      const original = staticTextOriginals.has(node) ? staticTextOriginals.get(node) : node.nodeValue;
+      if (!staticTextOriginals.has(node)) staticTextOriginals.set(node,original);
+      const translated = translateStaticValue(original);
+      if (node.nodeValue !== translated) node.nodeValue = translated;
+    }
+
+    const elements = rootNode.querySelectorAll ? rootNode.querySelectorAll('*') : [];
+    for (const element of elements) {
+      let originals = staticAttributeOriginals.get(element);
+      if (!originals) { originals = Object.create(null); staticAttributeOriginals.set(element,originals); }
+      for (const attribute of STATIC_TRANSLATABLE_ATTRIBUTES) {
+        if (!element.hasAttribute(attribute)) continue;
+        if (!Object.prototype.hasOwnProperty.call(originals,attribute)) originals[attribute] = element.getAttribute(attribute);
+        const translated = translateStaticValue(originals[attribute]);
+        if (element.getAttribute(attribute) !== translated) element.setAttribute(attribute,translated);
+      }
+    }
+  }
+
   function applyDirection() {
     const language = getLanguage();
     const locale = LANGUAGE_LOCALES[language];
@@ -215,6 +394,7 @@
     html.dir = direction;
     html.dataset.locale = language;
     html.dataset.yufaDirection = direction;
+    applyStaticDomTranslations(root.document.body);
     const styleId = 'yufa-international-direction-style';
     if (!root.document.getElementById(styleId)) {
       const style = root.document.createElement('style');
@@ -813,6 +993,16 @@
       }
       root.addEventListener('yufa:cloud-connection-state', onStateChange);
       root.addEventListener('yufa:supabase-sdk-ready', onStateChange);
+      if (typeof MutationObserver === 'function' && root.document.body) {
+        const uiTranslator = new MutationObserver(function () {
+          applyStaticDomTranslations(root.document.body);
+        });
+        uiTranslator.observe(root.document.body, {
+          childList:true,subtree:true,characterData:true,attributes:true,
+          attributeFilter:['placeholder','title','aria-label']
+        });
+      }
+      applyStaticDomTranslations(root.document.body);
       root.addEventListener('focus', function () { syncAutoTimeZone().catch(function () {}); });
       root.document.addEventListener('visibilitychange', function () {
         if (!root.document.hidden) syncAutoTimeZone().catch(function () {});
