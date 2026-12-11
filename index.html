@@ -8932,6 +8932,7 @@
       if (status === 'healthy') return { label: 'Dalam batas wajar', icon: 'checkCircle', className: 'text-yufa-emerald', bg: 'bg-yufa-emerald-soft', border: 'border-yufa-emerald/20' };
       if (status === 'warning') return { label: 'Mendekati batas', icon: 'alertTriangle', className: 'text-yufa-warning', bg: 'bg-yufa-warning-soft', border: 'border-yufa-warning/20' };
       if (status === 'exceeded') return { label: 'Melebihi batas', icon: 'alertCircle', className: 'text-yufa-danger', bg: 'bg-yufa-danger-soft', border: 'border-yufa-danger/20' };
+      if (status === 'currency-data-incomplete') return { label: 'Data kurs belum lengkap', icon: 'info', className: 'text-yufa-warning', bg: 'bg-yufa-warning-soft', border: 'border-yufa-warning/20' };
       return { label: 'Batas belum ditentukan', icon: 'info', className: 'text-yufa-secondary', bg: 'bg-yufa-elevated', border: 'border-yufa-border' };
     }
 
@@ -8949,7 +8950,7 @@
       const dailyMeta = _dashboardStatusMeta(vm.daily.status);
       const healthMeta = _dashboardHealthMeta(vm.health.score, vm.health.isProvisional);
       const spendingRatio = vm.daily.utilization === null ? 0 : Math.min(100, Math.max(0, vm.daily.utilization));
-      const netPositive = vm.monthly.netCashflow >= 0;
+      const netPositive = vm.monthly.netCashflow !== null && vm.monthly.netCashflow >= 0;
       const savingsText = vm.monthly.savingsRate === null ? '—' : _dashboardPercent(vm.monthly.savingsRate);
       const mixedCurrencyMarkup = vm.netWorth.mixedCurrency
         ? '<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">' +
@@ -8965,6 +8966,16 @@
       const netWorthText = vm.netWorth.mixedCurrency
         ? 'Tampilkan rincian per mata uang'
         : _dashboardMoney(vm.netWorth.valuationComplete ? vm.netWorth.netWorth : vm.netWorth.knownAssetTotal,vm.netWorth.currency || 'IDR');
+      const monthlyCurrencyMarkup = (vm.monthly.mixedCurrency || !vm.monthly.conversionComplete)
+        ? '<section class="col-span-2 yufa-dashboard-card p-3"><p class="text-[10px] font-semibold text-yufa-secondary">Rincian nominal asli per mata uang</p>' +
+          vm.monthly.currencyBreakdown.map(item =>
+            '<div class="mt-2 flex items-center justify-between gap-3 text-[10px]"><span class="font-semibold text-yufa-primary">' + escapeHTML(item.currency) + '</span>' +
+            '<span class="text-right text-yufa-secondary">Masuk ' + escapeHTML(formatMoneyLocalized(item.income,item.currency)) +
+            ' · Keluar ' + escapeHTML(formatMoneyLocalized(item.expense,item.currency)) + '</span></div>'
+          ).join('') +
+          (!vm.monthly.conversionComplete ? '<p class="mt-2 text-[10px] text-yufa-warning">Beberapa transaksi belum memiliki snapshot kurs historis untuk mata uang dasar. Total gabungan ditahan agar tidak salah hitung.</p>' : '') +
+          '</section>'
+        : '';
 
       return `
         <div class="space-y-4 animate-yufa-in">
@@ -8998,7 +9009,7 @@
                 <p class="text-[11px] font-semibold text-yufa-secondary">Pemasukan ${escapeHTML(monthLabel)}</p>
                 <span class="w-8 h-8 rounded-lg bg-yufa-emerald-soft text-yufa-emerald flex items-center justify-center">${renderIcon('arrowDownLeft','w-4 h-4')}</span>
               </div>
-              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-emerald">${_dashboardMoney(vm.monthly.income)}</p>
+              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-emerald">${_dashboardMoney(vm.monthly.income,vm.monthly.currency || 'IDR')}</p>
               <p class="mt-1 text-[10px] text-yufa-secondary">${vm.monthly.incomeCount} transaksi valid</p>
             </article>
             <article class="yufa-dashboard-card p-3.5">
@@ -9006,9 +9017,10 @@
                 <p class="text-[11px] font-semibold text-yufa-secondary">Pengeluaran ${escapeHTML(monthLabel)}</p>
                 <span class="w-8 h-8 rounded-lg bg-yufa-danger-soft text-yufa-danger flex items-center justify-center">${renderIcon('arrowUpRight','w-4 h-4')}</span>
               </div>
-              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-danger">${_dashboardMoney(vm.monthly.expense)}</p>
+              <p class="mt-2 text-lg sm:text-xl font-bold yufa-dashboard-number text-yufa-danger">${_dashboardMoney(vm.monthly.expense,vm.monthly.currency || 'IDR')}</p>
               <p class="mt-1 text-[10px] text-yufa-secondary">${vm.monthly.expenseCount} transaksi valid</p>
             </article>
+            ${monthlyCurrencyMarkup}
           </section>
 
           <section class="yufa-dashboard-card p-4">
@@ -9017,11 +9029,11 @@
                 <p class="text-xs font-bold text-yufa-primary">Arus Kas Bulan Ini</p>
                 <p class="mt-0.5 text-[11px] text-yufa-secondary">Transfer internal dan transaksi tidak valid dikecualikan.</p>
               </div>
-              <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${netPositive ? 'bg-yufa-emerald-soft text-yufa-emerald' : 'bg-yufa-danger-soft text-yufa-danger'}">${netPositive ? 'Surplus' : 'Defisit'}</span>
+              <span class="rounded-full px-2.5 py-1 text-[10px] font-bold ${!vm.monthly.conversionComplete ? 'bg-yufa-warning-soft text-yufa-warning' : netPositive ? 'bg-yufa-emerald-soft text-yufa-emerald' : 'bg-yufa-danger-soft text-yufa-danger'}">${!vm.monthly.conversionComplete ? 'Belum lengkap' : netPositive ? 'Surplus' : 'Defisit'}</span>
             </div>
             <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div><p class="text-[10px] text-yufa-secondary">Selisih</p><p class="mt-1 text-sm font-bold yufa-dashboard-number ${netPositive ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.monthly.netCashflow)}</p></div>
-              <div><p class="text-[10px] text-yufa-secondary">Rasio pengeluaran</p><p class="mt-1 text-sm font-bold yufa-dashboard-number text-yufa-primary">${vm.monthly.income > 0 ? _dashboardPercent((vm.monthly.expense / vm.monthly.income) * 100) : '—'}</p></div>
+              <div><p class="text-[10px] text-yufa-secondary">Selisih</p><p class="mt-1 text-sm font-bold yufa-dashboard-number ${netPositive ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.monthly.netCashflow,vm.monthly.currency || 'IDR')}</p></div>
+              <div><p class="text-[10px] text-yufa-secondary">Rasio pengeluaran</p><p class="mt-1 text-sm font-bold yufa-dashboard-number text-yufa-primary">${vm.monthly.conversionComplete && vm.monthly.income > 0 ? _dashboardPercent((vm.monthly.expense / vm.monthly.income) * 100) : '—'}</p></div>
               <div><p class="text-[10px] text-yufa-secondary">Savings rate</p><p class="mt-1 text-sm font-bold yufa-dashboard-number ${vm.monthly.savingsRate !== null && vm.monthly.savingsRate < 0 ? 'text-yufa-danger' : 'text-yufa-primary'}">${savingsText}</p></div>
             </div>
           </section>
@@ -9032,11 +9044,11 @@
                 <div><p class="text-xs font-bold text-yufa-primary">Pengeluaran Hari Ini</p><p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeHTML(formatDateID(vm.daily.date))}</p></div>
                 <span class="w-8 h-8 rounded-lg ${dailyMeta.bg} ${dailyMeta.className} flex items-center justify-center">${renderIcon(dailyMeta.icon,'w-4 h-4')}</span>
               </div>
-              <p class="mt-3 text-xl font-bold yufa-dashboard-number text-yufa-primary">${_dashboardMoney(vm.daily.spent)}</p>
+              <p class="mt-3 text-xl font-bold yufa-dashboard-number text-yufa-primary">${_dashboardMoney(vm.daily.spent,vm.daily.currency || 'IDR')}</p>
               <div class="mt-3 ${dailyMeta.bg} ${dailyMeta.border} border rounded-xl p-3">
-                <div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">${vm.daily.dailyBudget > 0 ? 'Batas harian' : 'Anggaran harian'}</span><span class="font-bold ${dailyMeta.className}">${vm.daily.dailyBudget > 0 ? _dashboardMoney(vm.daily.dailyBudget) : 'Belum ditentukan'}</span></div>
+                <div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">${vm.daily.dailyBudget > 0 ? 'Batas harian' : 'Anggaran harian'}</span><span class="font-bold ${dailyMeta.className}">${vm.daily.dailyBudget > 0 ? _dashboardMoney(vm.daily.dailyBudget,vm.daily.currency || 'IDR') : 'Belum ditentukan'}</span></div>
                 ${vm.daily.dailyBudget > 0 ? `<div class="mt-2 yufa-dashboard-progress"><span style="width:${spendingRatio}%;background:var(--yufa-${vm.daily.status === 'exceeded' ? 'danger' : vm.daily.status === 'warning' ? 'warning' : 'emerald'});"></span></div>
-                <div class="mt-2 flex justify-between gap-2 text-[10px]"><span class="${dailyMeta.className} font-semibold">${escapeHTML(dailyMeta.label)}</span><span class="text-yufa-secondary">${vm.daily.remaining >= 0 ? `Sisa ${_dashboardMoney(vm.daily.remaining)}` : `Melebihi ${_dashboardMoney(Math.abs(vm.daily.remaining))}`}</span></div>` : `<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada batas pengeluaran harian dari budget yang tersedia.</p>`}
+                <div class="mt-2 flex justify-between gap-2 text-[10px]"><span class="${dailyMeta.className} font-semibold">${escapeHTML(dailyMeta.label)}</span><span class="text-yufa-secondary">${vm.daily.remaining === null ? 'Belum dapat dikonsolidasikan' : vm.daily.remaining >= 0 ? `Sisa ${_dashboardMoney(vm.daily.remaining,vm.daily.currency || 'IDR')}` : `Melebihi ${_dashboardMoney(Math.abs(vm.daily.remaining),vm.daily.currency || 'IDR')}`}</span></div>` : `<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada batas pengeluaran harian dari budget yang tersedia.</p>`}
               </div>
             </article>
 
@@ -9082,18 +9094,18 @@
               <div class="mt-3 border-t border-yufa-border pt-3 space-y-3">
                 <div><p class="text-[11px] font-bold text-yufa-primary">Ringkasan sejak awal pencatatan</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.lifetimeSummary.transactionCount} transaksi valid · ${vm.health.lifetimeSummary.activeMonths} bulan aktif · mulai ${vm.health.lifetimeSummary.firstTransactionDate ? escapeHTML(formatDateID(vm.health.lifetimeSummary.firstTransactionDate)) : 'belum ada transaksi'}</p>
                   <div class="mt-2 grid grid-cols-2 gap-2">
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-xs font-bold text-yufa-emerald yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.income)}</p></div>
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-xs font-bold text-yufa-danger yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.expense)}</p></div>
-                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Surplus / defisit</p><p class="mt-1 text-xs font-bold yufa-dashboard-number ${vm.health.lifetimeSummary.netCashflow >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.health.lifetimeSummary.netCashflow)}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pemasukan</p><p class="mt-1 text-xs font-bold text-yufa-emerald yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.income,vm.health.lifetimeSummary.currency || 'IDR')}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Total pengeluaran</p><p class="mt-1 text-xs font-bold text-yufa-danger yufa-dashboard-number">${_dashboardMoney(vm.health.lifetimeSummary.expense,vm.health.lifetimeSummary.currency || 'IDR')}</p></div>
+                    <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Surplus / defisit</p><p class="mt-1 text-xs font-bold yufa-dashboard-number ${vm.health.lifetimeSummary.netCashflow >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger'}">${_dashboardMoney(vm.health.lifetimeSummary.netCashflow,vm.health.lifetimeSummary.currency || 'IDR')}</p></div>
                     <div class="rounded-lg bg-yufa-elevated p-2"><p class="text-[9px] text-yufa-secondary">Rasio surplus</p><p class="mt-1 text-xs font-bold text-yufa-primary yufa-dashboard-number">${vm.health.lifetimeSummary.savingsRate === null ? '—' : _dashboardPercent(vm.health.lifetimeSummary.savingsRate)}</p></div>
                   </div>
                 </div>
                 <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi aset saat ini</p><p class="mt-1 text-[9px] text-yufa-secondary">Berdasarkan saldo positif dompet dengan valuasi tersedia.</p>
-                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset dengan valuasi tersedia.</p>'}
+                  ${vm.health.financialComposition.assets.byType.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.assets.byType.slice(0,5).map(item => { const meta = getWalletTypeMeta(item.type); return '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">' + escapeHTML(meta.shortLabel || item.type) + '</span><span class="font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value,item.currency) + ' · ' + escapeHTML(item.currency) + '</span></div>'; }).join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada aset dengan valuasi tersedia.</p>'}
                   ${vm.health.financialComposition.assets.valuationComplete ? '' : '<p class="mt-2 text-[10px] text-yufa-warning">' + vm.health.financialComposition.assets.unvaluedWalletCount + ' dompet investasi belum memiliki valuasi dan tidak dimasukkan ke subtotal komposisi.</p>'}
                 </div>
                 <div><p class="text-[11px] font-bold text-yufa-primary">Komposisi pengeluaran sepanjang riwayat</p>
-                  ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value) + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
+                  ${vm.health.financialComposition.expenses.byCategory.length ? '<div class="mt-2 space-y-1.5">' + vm.health.financialComposition.expenses.byCategory.slice(0,5).map(item => '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="min-w-0 truncate text-yufa-secondary">' + escapeHTML(item.category) + '</span><span class="shrink-0 font-semibold text-yufa-primary">' + _dashboardPercent(item.percent) + ' · ' + _dashboardMoney(item.value,vm.health.lifetimeSummary.currency || 'IDR') + '</span></div>').join('') + '</div>' : '<p class="mt-1 text-[10px] text-yufa-secondary">Belum ada pengeluaran tercatat.</p>'}
                 </div>
                 <div><p class="text-[11px] font-bold text-yufa-primary">Tagihan aktif</p><p class="mt-1 text-[10px] text-yufa-secondary">${vm.health.financialComposition.bills.activeCount} tagihan · ${vm.health.financialComposition.bills.overdueCount} terlambat · total nominal ${_dashboardMoney(vm.health.financialComposition.bills.totalAmount)}</p></div>
               </div>
@@ -9150,7 +9162,7 @@
               return `<div class="flex items-center gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
                 <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon,'w-4 h-4')}</span>
                 <div class="min-w-0 flex-1"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · ${wallet.transactionCount} transaksi</p></div>
-                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? _dashboardMoney(wallet.currentBalance) : 'Valuasi belum tersedia'}</p>
+                <p class="text-xs font-bold yufa-dashboard-number text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? _dashboardMoney(wallet.currentBalance,wallet.currency || 'IDR') : 'Valuasi belum tersedia'}</p>
               </div>`;
             }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'wallet', title: 'Belum Ada Dompet', description: 'Tambahkan dompet untuk mulai melihat saldo aktual dan kondisi kekayaan bersih.' })}
                         </div>
@@ -9178,7 +9190,7 @@
               const title = tx.note || tx.category || typeMeta.label;
               return `<div class="flex items-start gap-3 rounded-xl bg-yufa-elevated border border-yufa-border p-3">
                 <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
-                <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(title)}</p><p class="text-xs font-bold yufa-dashboard-number whitespace-nowrap ${typeMeta.key === 'income' ? 'text-yufa-emerald' : typeMeta.key === 'expense' ? 'text-yufa-danger' : 'text-yufa-info'}">${typeMeta.sign} ${_dashboardMoney(tx.amount)}</p></div>
+                <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(title)}</p><p class="text-xs font-bold yufa-dashboard-number whitespace-nowrap ${typeMeta.key === 'income' ? 'text-yufa-emerald' : typeMeta.key === 'expense' ? 'text-yufa-danger' : 'text-yufa-info'}">${typeMeta.sign} ${_dashboardMoney(tx.amount,tx.currencyCode || 'IDR')}</p></div>
                   <p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(meta.type === 'transfer' ? 'Transfer' : typeMeta.label)} · ${escapeHTML(tx.category || '')} · ${escapeHTML(_dashboardDateTime(tx))}</p>
                   <p class="mt-0.5 text-[10px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type === 'transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
                 </div>
