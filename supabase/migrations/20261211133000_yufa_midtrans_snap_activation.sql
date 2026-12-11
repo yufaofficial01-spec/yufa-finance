@@ -29,6 +29,7 @@ grant usage on schema private to service_role;
 -- Idempotent order creation. The client sends a package code and a random request key;
 -- amount and duration are always read and snapshotted from the server-owned catalog.
 create or replace function public.yufa_membership_create_order_v2(
+  p_user_id uuid,
   p_package_code text,
   p_request_key uuid
 ) returns jsonb
@@ -37,12 +38,12 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_user uuid := auth.uid();
+  v_user uuid := p_user_id;
   v_package public.yufa_membership_packages%rowtype;
   v_order public.yufa_membership_orders%rowtype;
 begin
-  if v_user is null then
-    raise exception 'Authentication required' using errcode = '42501';
+  if p_user_id is null then
+    raise exception 'Authenticated user ID required' using errcode = '22023';
   end if;
   if p_request_key is null then
     raise exception 'Idempotency key required' using errcode = '22023';
@@ -106,8 +107,12 @@ begin
 end;
 $function$;
 
-revoke all on function public.yufa_membership_create_order_v2(text,uuid) from public,anon;
-grant execute on function public.yufa_membership_create_order_v2(text,uuid) to authenticated;
+revoke all on function public.yufa_membership_create_order_v2(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.yufa_membership_create_order_v2(uuid,text,uuid) to service_role;
+
+-- Retire the earlier authenticated order-creation RPC. The Worker is now the only
+-- public order-creation entrypoint and supplies a user ID only after Supabase Auth verification.
+revoke all on function public.yufa_membership_create_order(text) from public,anon,authenticated;
 
 -- These mutation RPCs are service-role only. A browser JWT must never be able to call them.
 create or replace function public.yufa_membership_attach_midtrans_checkout(
@@ -394,7 +399,7 @@ begin
 
   if v_status='partial_refund' or (v_status='capture' and v_fraud<>'accept') then
     v_payment_status := 'review';
-    v_order_status := 'pending_payment';
+    v_order_status := case when v_order.paid_at is not null then v_order.status else 'pending_payment' end;
     insert into public.yufa_membership_manual_reviews(order_id,submitted_by,status,user_note,admin_note)
     values(v_order.id,v_order.user_id,'pending','Transaksi memerlukan pemeriksaan manual.',
       case when v_status='capture' then 'Fraud status bukan accept.' else 'Status pembayaran partial refund.' end);
