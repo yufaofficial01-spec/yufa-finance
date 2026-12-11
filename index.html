@@ -2043,7 +2043,8 @@
       const currency = window.YufaCurrency;
       const code = currency?.normalizeCode?.(currencyCode);
       if (!currency || !code) return null;
-      const parsed = currency.toMinorUnits(amount, code);
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const parsed = currency.toMinorUnits(amount, code, locale);
       if (!parsed.ok) return null;
       const originalAmount = Number(currency.fromMinorUnits(parsed.minorUnits, code));
       if (!Number.isFinite(originalAmount)) return null;
@@ -2075,7 +2076,8 @@
       let rates = suppliedRates;
       if (!rates || !rates.ok) rates = await currency.fetchLatestRates(from);
       if (!rates || !rates.ok || !rates.rates?.[to]) return null;
-      const snapshot = currency.createConversionSnapshot(amount, from, to, rates);
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const snapshot = currency.createConversionSnapshot(amount, from, to, rates, locale);
       return snapshot && snapshot.ok ? snapshot : null;
     }
 
@@ -7166,9 +7168,10 @@
           date:document.getElementById('wb7-date').value, note:document.getElementById('wb7-note').value,
           currencyCode:sourceCurrency
         };
-        const parsedAmount = window.YufaCurrency?.toMinorUnits(amountInput,sourceCurrency);
+        const numberLocale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+        const parsedAmount = window.YufaCurrency?.toMinorUnits(amountInput,sourceCurrency,numberLocale);
         const parsedFee = kind === 'transfer'
-          ? window.YufaCurrency?.toMinorUnits(feeInput,sourceCurrency)
+          ? window.YufaCurrency?.toMinorUnits(feeInput,sourceCurrency,numberLocale)
           : null;
         if (!parsedAmount?.ok || (kind === 'transfer' && !parsedFee?.ok)) {
           if (errorNode) { errorNode.textContent = 'Nominal tidak valid untuk mata uang dompet sumber.'; errorNode.classList.remove('hidden'); }
@@ -7195,23 +7198,23 @@
             payload.feeReportingConversion = tx.feeReportingConversion || null;
           } else {
             if (kind === 'transfer' && sourceCurrency !== destinationCurrency) {
-              const exchangeSnapshot = await createCurrencySnapshot(amountInput,sourceCurrency,destinationCurrency);
+              const exchangeSnapshot = await createCurrencySnapshot(amountValue,sourceCurrency,destinationCurrency);
               if (!exchangeSnapshot) throw new Error('Kurs konversi ' + sourceCurrency + ' ke ' + destinationCurrency + ' belum tersedia. Transfer tidak disimpan agar saldo tujuan tidak dibuat dari kurs yang tidak terverifikasi.');
               payload.exchangeSnapshot = exchangeSnapshot;
               payload.destinationAmount = exchangeSnapshot.conversionAmount;
             }
             let reportingSnapshot = null;
             if (sourceCurrency === reportingCurrency) {
-              reportingSnapshot = createCurrencyIdentitySnapshot(amountInput,sourceCurrency);
+              reportingSnapshot = createCurrencyIdentitySnapshot(amountValue,sourceCurrency);
             } else {
-              reportingSnapshot = await createCurrencySnapshot(amountInput,sourceCurrency,reportingCurrency);
+              reportingSnapshot = await createCurrencySnapshot(amountValue,sourceCurrency,reportingCurrency);
             }
             payload.reportingConversion = reportingSnapshot;
             payload.reportingConversionStatus = reportingSnapshot ? (reportingSnapshot.rateStatus || 'snapshot') : 'pending';
             if (feeValue > 0 && sourceCurrency === reportingCurrency) {
-              payload.feeReportingConversion = createCurrencyIdentitySnapshot(feeInput,sourceCurrency);
+              payload.feeReportingConversion = createCurrencyIdentitySnapshot(feeValue,sourceCurrency);
             } else if (feeValue > 0) {
-              payload.feeReportingConversion = await createCurrencySnapshot(feeInput,sourceCurrency,reportingCurrency);
+              payload.feeReportingConversion = await createCurrencySnapshot(feeValue,sourceCurrency,reportingCurrency);
             }
           }
 
