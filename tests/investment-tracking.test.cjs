@@ -356,3 +356,41 @@ test('investment trade inputs, preview, settlement and history snapshot use the 
   assert.doesNotMatch(editor, /\(Rp\)/);
   assert.doesNotMatch(editor, /formatRupiah\(cashOut\)/);
 });
+
+
+test('investment acquisition and ledger currency are selected per asset instead of hard-coded to IDR', () => {
+  const walletStart = html.indexOf('    function _validateWalletInput(');
+  const walletEnd = html.indexOf('    function _walletDeleteBlockers(', walletStart);
+  assert.ok(walletStart >= 0 && walletEnd > walletStart);
+  const validator = html.slice(walletStart, walletEnd);
+  assert.doesNotMatch(validator, /currency !== 'IDR'/);
+  assert.match(validator, /const currency = typeof window !== 'undefined' && window\.YufaCurrency\?\.normalizeCode/);
+  assert.match(html, /const investmentCurrency = getWalletCurrency\(investmentWallet\)/);
+  assert.match(html, /sourceCurrency !== investmentCurrency/);
+  assert.match(html, /currencyCode:investmentCurrency/);
+});
+
+test('investment valuation currency is independent and converted into the asset wallet currency with an immutable FX snapshot', () => {
+  assert.match(html, /id="wallet-investment-valuation-currency"/);
+  assert.match(html, /investmentManualPriceOriginalPerGram/);
+  assert.match(html, /investmentManualPriceCurrency/);
+  assert.match(html, /investmentManualPriceConversionSnapshot/);
+  assert.match(html, /currencyApi\.createConversionSnapshot\(parsedPrice\.amount, valuationCurrency, assetCurrency, rates, locale\)/);
+  assert.match(html, /snapshot\.originalCurrency !== manualPriceCurrency/);
+  assert.match(html, /snapshot\.conversionCurrency !== currency/);
+  assert.match(html, /snapshot\.rateSource/);
+  assert.match(html, /snapshot\.rateTimestamp/);
+  assert.match(html, /snapshot\.rateStatus === 'stale-cache'/);
+});
+
+test('investment quote is consolidated only after valuation is normalized to the asset wallet currency', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateNetWorth(', start);
+  assert.ok(start >= 0 && end > start);
+  const quote = html.slice(start, end);
+  assert.match(quote, /const assetCurrency = getWalletCurrency\(wallet\)/);
+  assert.match(quote, /const quoteCurrency = String\(wallet\?\.investmentManualPriceCurrency \|\| assetCurrency\)/);
+  assert.match(quote, /originalPricePerGram/);
+  assert.match(quote, /conversionSnapshot/);
+  assert.match(quote, /value:grams \* manualPrice \* purity \/ 999\.9/);
+});
