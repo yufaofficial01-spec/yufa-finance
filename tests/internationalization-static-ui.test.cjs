@@ -45,5 +45,5 @@ test('static localization uses mutation observers and applies translations to dy
   assert.ok(source.includes('new MutationObserver(function ()'));
   assert.ok(source.includes('applyStaticDomTranslations(root.document.body)'));
   assert.ok(source.includes('attributeFilter:[\'placeholder\',\'title\',\'aria-label\']'));
-  assert.ok(source.includes('htmlElement.dir = direction') || source.includes('documentElement.dir = direction') || source.includes("setAttribute('dir', direction)"));
+  assert.ok(source.includes('html.dir = direction'));
 });
