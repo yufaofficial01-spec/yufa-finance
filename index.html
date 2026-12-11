@@ -12309,6 +12309,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             <button type="button" class="yufa-menu-tile" data-yufa-menu="investments"><span class="text-2xl">🪙</span><strong class="text-sm text-yufa-primary">Investasi</strong><span class="text-[10px] text-yufa-secondary">Emas & perak</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="debts"><span class="text-2xl">🤝</span><strong class="text-sm text-yufa-primary">Utang Piutang</strong><span class="text-[10px] text-yufa-secondary">Catatan & pembayaran</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="calendar"><span class="text-2xl">📅</span><strong class="text-sm text-yufa-primary">Kalender</strong><span class="text-[10px] text-yufa-secondary">Agenda & hari besar</span></button>
+            <button type="button" class="yufa-menu-tile" data-yufa-menu="currency-rates"><span class="text-2xl">💱</span><strong class="text-sm text-yufa-primary">Kurs Mata Uang</strong><span class="text-[10px] text-yufa-secondary">Konversi & bandingkan kurs</span></button>
           </div>
         </div>`;
       main.querySelectorAll('[data-yufa-menu]').forEach(tile => tile.addEventListener('click', () => {
@@ -12322,6 +12323,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         else if (target === 'investments') navigateToPage('investments');
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
+        else if (target === 'currency-rates') navigateToPage('currency-rates');
       }));
     }
 
@@ -14155,7 +14157,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function updateStage8Nav(activePage) {
-      const menuPages = ['menu','dreams','budget','wallets','investments','calendar','bills','reports','categories'];
+      const menuPages = ['menu','dreams','budget','wallets','investments','calendar','bills','reports','categories','currency-rates'];
       document.querySelectorAll('[data-nav-page]').forEach((button) => {
         const key = button.getAttribute('data-nav-page');
         const active = key === activePage || (key === 'menu' && menuPages.includes(activePage));
@@ -14207,8 +14209,178 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reset);
     }
 
+    function renderCurrencyRatesPage() {
+      const main = document.getElementById('app-main');
+      const currency = window.YufaCurrency;
+      if (!main || !currency) return;
+      const state = getState();
+      const settings = _isPlainObject(state.settings) ? state.settings : {};
+      const international = _isPlainObject(settings.internationalization) ? settings.internationalization : {};
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const baseCurrency = currency.normalizeCode(settings.accountBaseCurrency || settings.currency || 'IDR') || 'IDR';
+      const displayCurrency = currency.normalizeCode(settings.wealthDisplayCurrency || baseCurrency) || baseCurrency;
+      const defaultFrom = displayCurrency;
+      const defaultTo = baseCurrency !== defaultFrom ? baseCurrency : (defaultFrom === 'USD' ? 'IDR' : 'USD');
+      const catalog = currency.getCurrencyCatalog(locale);
+      const options = selected => catalog.map(item =>
+        '<option value="' + escapeHTML(item.code) + '"' + (item.code === selected ? ' selected' : '') + '>' +
+        escapeHTML(item.name + ' (' + item.code + ')') + '</option>'
+      ).join('');
+      main.innerHTML =
+        '<div class="space-y-4 animate-yufa-in pb-4">' +
+          '<button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary">Kembali ke Menu</button>' +
+          '<section><p class="text-xs text-yufa-secondary">Informasi pasar mata uang</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kurs Mata Uang</h2>' +
+          '<p class="mt-1 text-xs text-yufa-secondary">Konversi dan bandingkan kurs indikatif menggunakan sumber data yang tersedia.</p></section>' +
+          '<section class="yufa-settings-section space-y-3 p-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold text-yufa-primary">Konverter mata uang</h3>' +
+            '<button id="yufa-fx-refresh" type="button" class="yufa-dashboard-action min-h-[40px] px-3 text-xs">Perbarui kurs</button></div>' +
+            '<form id="yufa-fx-form" class="space-y-3">' +
+              '<label class="block text-xs text-yufa-secondary">Nominal<input id="yufa-fx-amount" type="text" inputmode="decimal" maxlength="40" value="1" class="yufa-field mt-1 w-full px-3"></label>' +
+              '<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">' +
+                '<label class="block min-w-0 text-xs text-yufa-secondary">Mata uang sumber<select id="yufa-fx-from" class="yufa-field mt-1 w-full px-2">' + options(defaultFrom) + '</select></label>' +
+                '<button id="yufa-fx-swap" type="button" class="mb-0.5 min-h-[44px] min-w-[44px] rounded-xl border border-yufa-border" aria-label="Tukar mata uang">⇄</button>' +
+                '<label class="block min-w-0 text-xs text-yufa-secondary">Mata uang tujuan<select id="yufa-fx-to" class="yufa-field mt-1 w-full px-2">' + options(defaultTo) + '</select></label>' +
+              '</div>' +
+              '<button type="submit" class="yufa-btn-primary min-h-[44px] w-full rounded-xl text-sm font-bold">Konversi</button>' +
+            '</form>' +
+            '<div class="rounded-xl bg-yufa-elevated p-3">' +
+              '<p class="text-[10px] text-yufa-secondary">Hasil konversi</p><p id="yufa-fx-result" class="mt-1 break-words text-xl font-extrabold text-yufa-primary" dir="auto">—</p>' +
+              '<p id="yufa-fx-rate" class="mt-1 break-words text-xs text-yufa-secondary"></p>' +
+              '<p id="yufa-fx-status" class="mt-2 text-[10px] text-yufa-secondary" role="status" aria-live="polite">Kurs belum dimuat.</p>' +
+            '</div>' +
+          '</section>' +
+          '<section class="yufa-settings-section space-y-3 p-4">' +
+            '<div><h3 class="font-bold text-yufa-primary">Bandingkan kurs</h3><p class="mt-1 text-[10px] text-yufa-secondary">Nilai per satu unit mata uang sumber.</p></div>' +
+            '<label class="block text-xs text-yufa-secondary">Cari mata uang<input id="yufa-fx-search" type="search" class="yufa-field mt-1 w-full px-3" placeholder="Cari kode atau nama mata uang"></label>' +
+            '<div id="yufa-fx-comparison" class="space-y-2"><p class="text-xs text-yufa-secondary">Memuat kurs…</p></div>' +
+          '</section>' +
+          '<section class="rounded-xl border border-yufa-border p-3 text-[10px] leading-5 text-yufa-secondary">' +
+            '<p><strong>Sumber data:</strong> <span id="yufa-fx-provider">—</span></p>' +
+            '<p><strong>Terakhir diperbarui:</strong> <span id="yufa-fx-updated">—</span></p>' +
+            '<p id="yufa-fx-attribution">Kurs bersifat indikatif dan dapat tertunda. Bukan kuotasi transaksi langsung.</p>' +
+          '</section>' +
+        '</div>';
+
+      const from = main.querySelector('#yufa-fx-from');
+      const to = main.querySelector('#yufa-fx-to');
+      const amount = main.querySelector('#yufa-fx-amount');
+      const result = main.querySelector('#yufa-fx-result');
+      const rateLabel = main.querySelector('#yufa-fx-rate');
+      const status = main.querySelector('#yufa-fx-status');
+      const comparison = main.querySelector('#yufa-fx-comparison');
+      const search = main.querySelector('#yufa-fx-search');
+      const refresh = main.querySelector('#yufa-fx-refresh');
+      let rates = null;
+      let requestSerial = 0;
+
+      const activeTimeZone = window.YufaInternationalization?.getTimeZone?.() || 'UTC';
+      const formatUpdatedAt = value => {
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return '—';
+        try {
+          return new Intl.DateTimeFormat(locale, { dateStyle:'medium', timeStyle:'short', timeZone:activeTimeZone }).format(date);
+        } catch (_) { return date.toISOString(); }
+      };
+      const setRateMetadata = data => {
+        main.querySelector('#yufa-fx-provider').textContent = data?.provider || '—';
+        main.querySelector('#yufa-fx-updated').textContent = formatUpdatedAt(data?.updatedAt);
+        main.querySelector('#yufa-fx-attribution').textContent =
+          data?.attribution || 'Kurs bersifat indikatif dan dapat tertunda. Bukan kuotasi transaksi langsung.';
+      };
+      const updateComparison = () => {
+        if (!rates?.ok) {
+          comparison.innerHTML = '<p class="text-xs text-yufa-secondary">Kurs belum tersedia. Perbarui data saat koneksi tersedia.</p>';
+          return;
+        }
+        const query = String(search.value || '').trim().toLocaleLowerCase(locale);
+        const sourceCode = from.value;
+        const unit = currency.toMinorUnits('1', sourceCode, locale);
+        if (!unit.ok) {
+          comparison.textContent = 'Mata uang sumber tidak valid.';
+          return;
+        }
+        const rows = catalog.filter(item => item.code !== sourceCode &&
+          (!query || item.code.toLowerCase().includes(query) || item.name.toLocaleLowerCase(locale).includes(query)))
+          .slice(0, 40);
+        if (!rows.length) {
+          comparison.innerHTML = '<p class="text-xs text-yufa-secondary">Tidak ada mata uang yang cocok.</p>';
+          return;
+        }
+        comparison.innerHTML = rows.map(item => {
+          const converted = currency.convertMinorUnits(unit.minorUnits, sourceCode, item.code, rates);
+          const value = converted.ok ? currency.formatMoney(converted.targetAmount, item.code, locale) : 'Kurs tidak tersedia';
+          return '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-yufa-border py-2 last:border-0">' +
+            '<span class="min-w-0 text-xs text-yufa-primary">' + escapeHTML(item.name) + ' <b dir="ltr">(' + escapeHTML(item.code) + ')</b></span>' +
+            '<b class="text-xs text-yufa-primary" dir="auto">' + escapeHTML(value) + '</b></div>';
+        }).join('');
+      };
+      const calculate = () => {
+        if (!rates?.ok) {
+          result.textContent = '—';
+          rateLabel.textContent = '';
+          return;
+        }
+        const parsed = currency.toMinorUnits(amount.value, from.value, locale);
+        if (!parsed.ok) {
+          result.textContent = 'Nominal tidak valid untuk mata uang sumber.';
+          rateLabel.textContent = '';
+          return;
+        }
+        const converted = currency.convertMinorUnits(parsed.minorUnits, from.value, to.value, rates);
+        if (!converted.ok) {
+          result.textContent = 'Kurs untuk pasangan ini belum tersedia.';
+          rateLabel.textContent = '';
+          return;
+        }
+        result.textContent = currency.formatMoney(converted.targetAmount, to.value, locale);
+        rateLabel.textContent = '1 ' + from.value + ' = ' + converted.exchangeRate + ' ' + to.value +
+          ' · Pembulatan HALF_UP sesuai presisi mata uang.';
+      };
+      const refreshRates = async force => {
+        const current = ++requestSerial;
+        refresh.disabled = true;
+        status.textContent = 'Memuat kurs…';
+        const loaded = await currency.fetchLatestRates('USD', { force: force === true });
+        if (current !== requestSerial) return;
+        rates = loaded;
+        setRateMetadata(loaded);
+        if (!loaded.ok) {
+          status.textContent = loaded.status === 'offline-no-cache'
+            ? 'Offline: belum ada kurs tersimpan untuk ditampilkan.'
+            : 'Sumber kurs tidak tersedia dan cache tidak dapat digunakan.';
+        } else if (loaded.status === 'fresh') {
+          status.textContent = 'Data diperbarui dari sumber. Nilai bersifat indikatif, bukan real-time.';
+        } else if (loaded.status === 'stale-cache') {
+          status.textContent = 'Menampilkan cache kedaluwarsa. Jangan gunakan sebagai kurs terkini.';
+        } else {
+          status.textContent = 'Menampilkan data cache dari ' + formatUpdatedAt(loaded.updatedAt) + '.';
+        }
+        refresh.disabled = false;
+        calculate();
+        updateComparison();
+      };
+      from.addEventListener('change', () => { calculate(); updateComparison(); });
+      to.addEventListener('change', calculate);
+      amount.addEventListener('input', calculate);
+      search.addEventListener('input', updateComparison);
+      main.querySelector('#yufa-fx-swap').addEventListener('click', () => {
+        const previous = from.value;
+        from.value = to.value;
+        to.value = previous;
+        calculate();
+        updateComparison();
+      });
+      main.querySelector('#yufa-fx-form').addEventListener('submit', event => {
+        event.preventDefault();
+        calculate();
+      });
+      refresh.addEventListener('click', () => refreshRates(true));
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
+      refreshRates(false);
+    }
+
     function navigateToPage(page) {
-      const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','analysis','settings'];
+      const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','analysis','settings','currency-rates'];
       const target = allowed.includes(page) ? page : 'dashboard';
       if (getState().ui.activePage === target) {
         // Re-rendering the active destination is a soft refresh: no browser reload
@@ -14236,8 +14408,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       else if (page === 'categories') renderCategoriesPage();
       else if (page === 'analysis') return renderAnalysisPage();
       else if (page === 'settings') return renderSettingsPage();
+      else if (page === 'currency-rates') return renderCurrencyRatesPage();
       else return renderDashboardPage(state);
-      if (['wallets','investments','debts','calendar','dreams','budget','bills','reports','categories'].includes(page)) {
+      if (['wallets','investments','debts','calendar','dreams','budget','bills','reports','categories','currency-rates'].includes(page)) {
         const main = document.getElementById('app-main');
         if (main && !main.querySelector('[data-yufa-menu-back]')) {
           const back = document.createElement('button');
