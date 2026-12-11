@@ -1,51 +1,106 @@
-# YUFA Finance Membership and Billing
+# YUFA Finance — Membership & Midtrans Billing
 
-## Initial catalog
+Status: implementation in feature branch / Draft PR #120. This document describes the current code boundary; it is not evidence that a database migration, merchant setup, or production deployment has occurred.
 
-| Package | Initial price | Duration |
-|---|---:|---:|
-| Monthly | Rp19.900 | 1 month |
-| Annual | Rp119.000 | 12 months |
-| Lifetime | Rp199.000 | No expiry |
+## Product prices approved for the current implementation
 
-Prices must be read from the database. Each order must retain an immutable snapshot of package name, price, currency, and duration.
+| Package | Price | Duration |
+|---|---:|---|
+| Bulanan | Rp19.900 | 1 calendar month |
+| Tahunan | Rp119.000 | 12 calendar months |
+| Lifetime | Rp199.000 | No membership expiry |
 
-## Dynamic marketing calculations
+Prices are read from `public.yufa_membership_packages`. The order RPC snapshots the active database price, package name, currency (IDR), and duration. A browser-supplied amount is not accepted as the charge amount.
 
-- Annual saving = (Monthly price × 12) − Annual price.
-- Lifetime difference vs Annual = Lifetime price − Annual price.
-- Lifetime difference vs two Annual purchases = (Annual price × 2) − Lifetime price.
-- Compare only packages currently active. A negative result is a premium, not a saving.
+Annual savings against 12 monthly payments: Rp119.800. Lifetime is Rp80.000 above one Annual purchase and Rp39.000 below two Annual purchases. These comparisons are calculated from the active catalogue, not hard-coded into a checkout amount.
 
-At the initial catalog: Annual saving Rp119.800; Lifetime is Rp80.000 above Annual; two Annual purchases total Rp238.000; Lifetime is Rp39.000 less than two Annual purchases.
+Lifetime means that the membership entitlement has no expiry timestamp. It is not a promise that infrastructure, cloud services, support, or third-party services will continue indefinitely.
 
-## Payment gateway research
+## Payment provider
 
-Official published pages reviewed on 11 December 2026:
+Midtrans Snap is the sole payment gateway in this product implementation. Do not add another provider or expose an alternative checkout path.
 
-- Midtrans: bank/virtual account Rp4.000 per successful transaction; QRIS 0.7%; GoPay 2%; ShopeePay 1.5%; DANA 1.5%; OVO 1.5%; cards 2.9% + Rp2.000. The provider states no monthly or integration fee on its general pricing page. Digital-product merchant categories may have different rates. https://midtrans.com/pricing
-- Xendit: its Indonesia pricing page lists QRIS 0.7% plus Rp4.000 processing. Other methods can include a payment-method charge plus processing; bank VA fees vary by route/bank. Taxes may apply and merchant onboarding/activation is required. https://www.xendit.co/id/biaya
+The backend creates Snap transactions using the database order snapshot and the server-side Server Key. The frontend receives only the Midtrans `redirect_url`. It does not receive the Server Key or Signature Secret Key and cannot specify the amount.
 
-These are published general rates, not a merchant quote or approval. Before selecting a provider, confirm eligibility for a digital subscription service, actual rates, settlement/payout costs, tax treatment, refund costs, and onboarding requirements. No provider account or production credential has been assumed or activated.
+The Snap request currently sets a 30-minute expiry to align with the database order TTL. The app does not hard-code payment channels. Midtrans displays channels enabled and approved for the merchant account; the UI explains that the actual set depends on merchant activation.
 
-## Security requirements
+## Backend routes introduced
 
-- Never grant paid access based on frontend state or a browser redirect.
-- Create orders on the server and snapshot current package terms.
-- Verify provider signatures on a trusted backend, then validate order ID, amount, currency, status, and transaction identity.
-- Enforce idempotency and replay protection before changing entitlement.
-- Keep provider secrets in server-side environment secrets only.
-- Manual approval must be a privileged backend operation with an administrator identity, reason, and audit record. WhatsApp is only a support channel, not proof of payment or authorization.
-- RLS must restrict order/payment/entitlement reads to the owning user; clients must not directly write billing state.
+- `POST /billing/midtrans/orders` — verifies the user's Supabase session, creates an idempotent DB order from the server catalogue, then creates the Snap checkout.
+- `GET /billing/membership/overview` — reads the signed-in user's catalogue, entitlement, and order history under user RLS.
+- `GET /billing/midtrans/orders/{order_code}` — reads one order owned by the signed-in user.
+- `POST /billing/midtrans/orders/{order_code}/refresh` — verifies current status with Midtrans Get Status API and processes only a signed, verified response.
+- `POST /billing/midtrans/notifications` — validates notification signature, independently retrieves status from Midtrans, validates its status signature and then calls the service-role-only database RPC.
+- `GET /billing/admin/reviews` — invokes an owner-guarded read-only queue for exceptional transactions.
 
-## Status and data preservation
+The current route requires the `/billing/*` Worker-first route in both Worker configs. The route is source code only until a production-approved deployment occurs.
 
-Use the requested membership statuses: unpaid, pending_payment, active, expired, suspended, cancelled, refunded, lifetime. Lifetime has no expiry. Expiration or suspension never deletes the account or financial data. Existing users must not receive Lifetime automatically or be mass-locked without an explicit migration policy.
+## Verification and entitlement rules
 
-## Infrastructure cost controls
+1. The notification signature is SHA-512 over `order_id + status_code + gross_amount + SignatureSecretKey`. The Signature Secret Key is a separate server-side environment secret; it must not be assumed to equal the Server Key.
+2. The Worker calls Midtrans Get Status API using the Server Key and verifies the returned `signature_key` independently.
+3. The order ID, transaction ID, IDR currency, and exact integer amount must match the order snapshot.
+4. A verified `settlement` can activate membership. A `capture` activates only when `fraud_status=accept` and status code is successful.
+5. `pending`, `deny`, `cancel`, `expire`, `failure`, unknown status, challenge, mismatch, or unverifiable status never grants access. Exceptional cases are routed to review.
+6. Database event keys and provider transaction IDs are unique. The processing RPC is service-role-only and updates payment, order, entitlement, webhook record, and audit log within one transaction.
+7. A repeated event is ignored. A late non-success event cannot downgrade a paid order. Verified refund/chargeback events revoke only the entitlement created by that order; partial refund requires manual review.
+8. Monthly and Annual renewals extend from the later of the current unexpired entitlement end date or the verified payment timestamp. Lifetime has `expires_at = NULL` and cannot be overwritten by an ordinary recurring renewal.
 
-No paid plan, VPS, new domain, paid API, or paid resource is activated by this workstream. Cloudflare Free, Supabase Free, and GitHub Free remain the target subject to quotas. Payment processing fees are separate from infrastructure cost.
+The frontend redirect is only a return path. It is never used as proof of payment or as the trigger for entitlement activation.
 
-## Production readiness boundary
+## Required server-side environment variables
 
-Do not enable production billing until checkout creation, provider webhook verification, payment UX, manual review workflow, admin dashboard, expiry handling, entitlement checks on every protected backend path, and isolated security tests are implemented and verified. A schema or documentation change alone is not a completed payment system.
+Set these as Cloudflare Worker secrets/variables through the authorized deployment workflow, not in source code or chat:
+
+| Name | Purpose |
+|---|---|
+| `MIDTRANS_ENV` | `sandbox` during testing; production is rejected unless explicitly enabled |
+| `MIDTRANS_SERVER_KEY` | Server-to-server Snap creation and Get Status authentication |
+| `MIDTRANS_SIGNATURE_SECRET_KEY` | Dedicated signature verification secret |
+| `SUPABASE_SERVICE_ROLE_KEY` | Worker-only access for restricted billing mutation RPCs |
+| `YUFA_APP_ORIGIN` | HTTPS application origin used as the Snap finish callback; expected app origin is `https://yufa-finance-access.pages.dev` |
+
+`MIDTRANS_CLIENT_KEY` is not needed by the current redirect-based checkout because the browser does not initialize Snap.js. If the integration later changes to Snap.js, add only the public Client Key through an approved change; never expose either server-side secret.
+
+Keep `MIDTRANS_ENV=sandbox`. Do not set `MIDTRANS_PRODUCTION_ENABLED=true` until the merchant account, credentials, notification route, enabled payment methods, database migration, test results, and explicit CEO approval are verified.
+
+## Notification URL
+
+Configure the Midtrans dashboard to send HTTP notifications to:
+
+`https://<verified-public-worker-origin>/billing/midtrans/notifications`
+
+The final public Worker origin has not yet been confirmed against active Cloudflare routing. Do not paste a historical Workers URL or Pages URL into the Midtrans dashboard until the deployed route has been verified. The webhook must be public HTTPS and must route to this Worker handler.
+
+## Cost notes (public Midtrans pricing page, checked 11 December 2026)
+
+Midtrans' public general pricing page currently displays general rates such as Bank Transfer/Virtual Account Rp4.000 per successful transaction, QRIS 0.7%, GoPay 2%, ShopeePay 2%, DANA 1.5%, OVO 1.5%, and card 2.9% + Rp2.000. The page states that gaming and digital-product companies may have different rates, and its fee footnote says applicable charges are subject to PPN. These are public indicative rates, not a merchant quote for YUFA Finance.
+
+The same public page describes no monthly subscription or integration fee for its general payment gateway service. This does not guarantee YUFA's merchant category, settlement, refund, or tax treatment. Obtain written confirmation from Midtrans for a digital subscription product before production launch.
+
+References:
+- Midtrans Snap integration: https://docs.midtrans.com/docs/snap-snap-integration-guide
+- Midtrans Get Transaction Status: https://docs.midtrans.com/reference/get-transaction-status
+- Midtrans Access Keys: https://docs.midtrans.com/docs/access-keys
+- Midtrans Pricing: https://midtrans.com/pricing
+
+## Migration and operational boundaries
+
+- `20261211091000_yufa_membership_billing_foundation.sql` and `20261211133000_yufa_midtrans_snap_activation.sql` are additive migrations in the feature branch. Neither has been applied to development, staging, or production databases in this work.
+- Never run a production migration, alter current account entitlements, or lock existing users without a separately approved legacy-access policy.
+- Do not add or activate paid infrastructure, change Cloudflare/Supabase billing plans, or enable production processing without CEO approval.
+- No secret values are stored in this document or the repository.
+- Existing finance tables and financial records are not modified by these migrations.
+
+## Remaining production-readiness gaps
+
+- Apply and verify both migrations in an isolated disposable Supabase test project; inspect resulting constraints, RLS, and RPC grants.
+- Configure sandbox secrets in the Worker and verify the public webhook route.
+- Complete a real Midtrans Sandbox transaction for each available method and test webhook retries, pending, expiry, denial, capture/fraud, settlement, refund, and renewal.
+- Finish the owner review dashboard/actions and email/in-app payment notifications.
+- Define and implement the entitlement gate for protected app operations. This must not cause legacy accounts to be mass-locked or financial data to be deleted.
+- Define the product policy for expired memberships (for example, read-only access/export) before enforcing a global gate.
+- Verify expiry transitions and user-visible membership notifications.
+- Review all RPCs and run database-backed integration tests before production activation.
+
+A passing static test or GitHub Actions run does not prove a transaction succeeded against Midtrans Sandbox. No real payment, database migration, production secret configuration, or production deployment is claimed by this change.
