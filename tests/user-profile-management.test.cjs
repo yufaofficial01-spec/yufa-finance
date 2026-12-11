@@ -81,6 +81,13 @@ test('password management verifies current credentials before calling the Supaba
   assert.match(integration, /root\.YufaCloudAccount = Object\.freeze\(\{ mount, destroy, signOut, refresh, syncNow/);
 });
 
+test('Smart Finance Assistant welcome greeting uses the current profile name and escapes profile text', () => {
+  assert.match(html, /const greetingName = String\(getState\(\)\.profile\?\.name \|\| ''\)/);
+  assert.match(html, /const assistantGreeting = greetingName/);
+  assert.match(html, /escapeHTML\(greetingName\)/);
+  assert.match(html, /Halo! Apa yang ingin kamu bahas tentang keuanganmu\?/);
+});
+
 test('AI prompt personalizes from the authenticated profile only and never sends age or gender', () => {
   assert.match(worker, /authenticated\.state && authenticated\.state\.profile && authenticated\.state\.profile\.name/);
   assert.match(worker, /authenticatedProfile:\{displayName:verifiedDisplayName\}/);
