@@ -93,9 +93,11 @@ test('checkout amount is taken from the database order snapshot, never the front
     }
     if (url.endsWith('/rpc/yufa_membership_create_order_v2')) {
       const body = JSON.parse(init.body);
+      assert.equal(body.p_user_id, 'user-123');
       assert.equal(body.p_package_code, 'annual');
       assert.equal(body.p_request_key, REQUEST_KEY);
       assert.equal(Object.prototype.hasOwnProperty.call(body, 'p_amount_idr'), false);
+      assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer ' + ENV.SUPABASE_SERVICE_ROLE_KEY);
       return new Response(JSON.stringify({
         id: 'order-uuid',
         order_code: ORDER_CODE,
