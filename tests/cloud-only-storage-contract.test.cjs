@@ -63,7 +63,7 @@ test('offline writes are rejected, not queued locally; cloud Realtime refresh is
   assert.match(auth, /async function pullRemoteSnapshot\(\)/);
   assert.match(auth, /cloud\.subscribeMyDataChanges/);
   assert.match(integration, /function refresh\(\)/);
-  assert.match(integration, /refresh, mountAccountTools/);
+  assert.match(integration, /refresh, syncNow, mountAccountTools/);
 });
 
 test('manual workbench reload uses the cloud session, never the legacy device loader', () => {
