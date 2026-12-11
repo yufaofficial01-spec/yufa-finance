@@ -1,0 +1,72 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const currency = require('../currency-core.js');
+
+test('currency catalogue includes ISO currencies and per-currency fractional precision', () => {
+  assert.ok(currency.getCurrencyCodes().includes('IDR'));
+  assert.ok(currency.getCurrencyCodes().includes('MAD'));
+  assert.ok(currency.getCurrencyCodes().includes('EGP'));
+  assert.ok(currency.getCurrencyCodes().includes('USD'));
+  assert.equal(currency.getCurrency('JPY', 'en').fractionDigits, 0);
+  assert.equal(currency.getCurrency('KWD', 'en').fractionDigits, 3);
+  assert.equal(currency.getCurrency('EUR', 'en').fractionDigits, 2);
+});
+
+test('minor-unit parser handles decimal and localized group separators without floating-point arithmetic', () => {
+  assert.equal(currency.toMinorUnits('100.25', 'USD').minorUnits, '10025');
+  assert.equal(currency.toMinorUnits('1.234,50', 'EUR').minorUnits, '123450');
+  assert.equal(currency.toMinorUnits('123.5', 'JPY').minorUnits, '124');
+  assert.equal(currency.toMinorUnits('100.1258', 'KWD').minorUnits, '100126');
+  assert.equal(currency.toMinorUnits('not-money', 'USD').ok, false);
+  assert.equal(currency.toMinorUnits('1', 'ZZZ').code, 'UNSUPPORTED_CURRENCY');
+});
+
+test('FX conversion is cross-rate based, currency-scale aware, and half-up rounded', () => {
+  const rates = {
+    base: 'USD',
+    rates: { USD: '1', EUR: '0.9', MAD: '10', JPY: '150', IDR: '16000' }
+  };
+  const usdToEur = currency.convertMinorUnits('10000', 'USD', 'EUR', rates);
+  assert.equal(usdToEur.ok, true);
+  assert.equal(usdToEur.targetMinorUnits, '9000');
+  const eurToUsd = currency.convertMinorUnits('9000', 'EUR', 'USD', rates);
+  assert.equal(eurToUsd.targetMinorUnits, '10000');
+  const usdToJpy = currency.convertMinorUnits('100', 'USD', 'JPY', rates);
+  assert.equal(usdToJpy.targetMinorUnits, '150');
+  const madToIdr = currency.convertMinorUnits('10000', 'MAD', 'IDR', rates);
+  assert.equal(madToIdr.targetMinorUnits, '160000');
+});
+
+test('currency conversion fails closed when a required rate is missing or malformed', () => {
+  assert.equal(currency.convertMinorUnits('100', 'USD', 'EUR', { rates: { USD: '1' } }).code, 'RATE_NOT_AVAILABLE');
+  assert.equal(currency.convertMinorUnits('100', 'USD', 'EUR', null).code, 'RATES_UNAVAILABLE');
+  assert.equal(currency.convertMinorUnits('bad', 'USD', 'EUR', { rates: { USD: '1', EUR: '0.9' } }).code, 'INVALID_AMOUNT');
+});
+
+test('immutable transaction conversion snapshot preserves original amount and rate timestamp', () => {
+  const snapshot = currency.createConversionSnapshot('100.00', 'MAD', 'USD', {
+    base: 'USD',
+    rates: { USD: '1', MAD: '10' },
+    updatedAt: '2026-12-11T00:00:00.000Z',
+    provider: 'Test FX provider',
+    status: 'fresh'
+  });
+  assert.equal(snapshot.ok, true);
+  assert.equal(snapshot.originalAmount, 100);
+  assert.equal(snapshot.originalCurrency, 'MAD');
+  assert.equal(snapshot.conversionAmount, 10);
+  assert.equal(snapshot.conversionCurrency, 'USD');
+  assert.equal(snapshot.rateTimestamp, '2026-12-11T00:00:00.000Z');
+  assert.equal(snapshot.rateSource, 'Test FX provider');
+  assert.equal(snapshot.roundingMode, 'HALF_UP');
+});
+
+test('currency formatting uses the requested locale and code rather than forcing IDR', () => {
+  const idr = currency.formatMoney(1250, 'IDR', 'id-ID');
+  const usd = currency.formatMoney(1250, 'USD', 'en-US');
+  const arabic = currency.formatMoney(1250, 'AED', 'ar');
+  assert.match(idr, /Rp|IDR/);
+  assert.match(usd, /\\$|USD/);
+  assert.ok(arabic.length > 0);
+});
