@@ -32,7 +32,8 @@ test('currency aggregation never combines unlike amounts', () => {
 });
 
 test('budgets store a native currency and only convert through a validated transaction snapshot', () => {
-  assert.match(source, /function _validateBudgetInput\\\\?\\\([\\s\\S]*?currencyCode/);
+  assert.ok(source.includes('function _validateBudgetInput('));
+  assert.match(source, /function _validateBudgetInput\([\s\S]*?currencyCode/);
   assert.match(source, /function getBudgetOverview\([\s\S]*?_toReportingAmount\(amount, transactionCurrency, currencyCode, tx\.reportingConversion\)/);
   assert.match(source, /status = 'currency-data-incomplete'/);
   assert.match(source, /conversionIncompleteCount/);
@@ -54,7 +55,8 @@ test('debt and receivable records, partial payments and summaries retain their c
   assert.match(source, /currencyCode:currency/);
   assert.match(source, /const receivableGroups = _groupAmountsByCurrency/);
   assert.match(source, /const payableGroups = _groupAmountsByCurrency/);
-  assert.match(source, /_parseLocalizedMoneyInput\\\\?\\\(form\\\\?\\\.querySelector/);\n  assert.ok(source.includes('paymentCurrency'));
+  assert.match(source, /_parseLocalizedMoneyInput\(form\.querySelector/);
+  assert.ok(source.includes('paymentCurrency'));
 });
 
 test('recurring bills inherit their original wallet currency and reject cross-currency payments', () => {
