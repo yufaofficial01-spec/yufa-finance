@@ -119,7 +119,8 @@ test('checkout amount is taken from the database order snapshot, never the front
       const body = JSON.parse(init.body);
       assert.equal(body.p_order_code, ORDER_CODE);
       assert.equal(body.p_redirect_url, 'https://app.sandbox.midtrans.com/snap/v2/vtweb/sandbox-token');
-      assert.equal(init.headers.apikey, ENV.SUPABASE_SERVICE_ROLE_KEY);
+      assert.equal(new Headers(init.headers).get("apikey"), ENV.SUPABASE_SERVICE_ROLE_KEY);
+      assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + ENV.SUPABASE_SERVICE_ROLE_KEY);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
     throw new Error('Unexpected fetch: ' + url);
