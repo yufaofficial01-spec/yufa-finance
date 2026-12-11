@@ -104,7 +104,7 @@ test('market quote proxy uses fixed sources, validates values, and converts troy
   assert.match(worker, /31\.1034768/);
   assert.match(worker, /url\.pathname === "\/market-data\/spot"/);
   assert.match(worker, /priceIdrPerGram: usdOz \* usdIdr \/ METAL_TROY_OUNCE_GRAMS/);
-  assert.match(worker, /url\\.searchParams\\.get\\("base"\\)/);
+  assert.ok(worker.includes('url.searchParams.get("base")'));
   assert.ok(!worker.includes('url.searchParams.get("url"') && !worker.includes('url.searchParams.get("upstream"'), 'the proxy does not accept caller-supplied upstream URLs');
   for (const provider of ['indogold.id','logammulia.com','shariacoin.co.id','pegadaian.co.id/harga-emas','portal.ibank.co.id','treasury.id','harga-emas.org']) assert.ok(worker.includes(provider), provider + ' adapter is registered');
   assert.match(worker, /Never assume an arbitrary currency value is a gram quote/);
