@@ -315,3 +315,34 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
     gap: 7px;
   }
 }
+
+
+/* PR #114 — Signup password input keeps the same full-width rectangular
+   footprint as the other fields; the visibility action sits inside its end. */
+.yufa-auth-panel .yufa-auth-password-control {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.yufa-auth-panel .yufa-auth-password-control input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding-right: 92px;
+}
+.yufa-auth-panel .yufa-auth-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  min-width: 68px;
+  min-height: 36px;
+  padding: 6px 9px;
+  transform: translateY(-50%);
+  border-radius: 9px;
+}
+.yufa-auth-panel .yufa-auth-hint {
+  display: block;
+  width: 100%;
+  margin: 7px 0 0;
+  line-height: 1.45;
+}
