@@ -35,7 +35,7 @@ test('calendar Hijri estimation follows the active IANA time zone without manual
   assert.equal(typeof calendar.hijriParts, 'function');
   const result = calendar.hijriParts(new Date(2026, 11, 1));
   assert.ok(result && result.day > 0 && result.year);
-  assert.match(source, /timeZone:'Asia\/Jakarta'/);
+  assert.match(source, /function getActiveTimeZone\(\)/);
   assert.match(source, /Umm al-Qura/);
   assert.doesNotMatch(source, /calendarHijriOffset|Atur Hijriah|window\.prompt/);
 });
