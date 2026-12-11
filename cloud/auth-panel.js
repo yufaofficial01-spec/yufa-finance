@@ -501,6 +501,10 @@
             say('Login gagal: ' + String(error && error.message || 'periksa koneksi dan coba lagi.'), true);
           } else if (mode === 'signup') {
             say('Pendaftaran belum berhasil. Jika email sudah terdaftar, pilih “Sudah punya akun? Masuk”. Verifikasi hanya dilakukan satu kali saat pendaftaran pertama.', true);
+          } else if (mode === 'reset' && errorCode === 'PASSWORD_RESET_RATE_LIMIT') {
+            say('Pengiriman tautan reset dibatasi sementara karena terlalu banyak permintaan. Tunggu beberapa menit, lalu coba kembali.', true);
+          } else if (mode === 'reset' && errorCode === 'PASSWORD_RESET_NETWORK_FAILED') {
+            say('Permintaan reset belum dapat terhubung ke layanan autentikasi. Periksa koneksi internet dan coba kembali.', true);
           } else {
             say(mode === 'update-password' ? 'Kata sandi baru belum berhasil disimpan. Periksa koneksi lalu coba lagi.' : 'Permintaan reset belum berhasil: ' + String(error && error.message || 'coba lagi nanti.'), true);
           }
