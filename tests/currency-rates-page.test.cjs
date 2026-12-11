@@ -16,8 +16,10 @@ function pageSource() {
 }
 
 test('currency rates page is reachable from Menu and routed through the main app renderer', () => {
-  assert.match(html, /data-yufa-menu="currency-rates"/);
-  assert.match(html, /else if \(target === 'currency-rates'\) navigateToPage\('currency-rates'\)/);
+  assert.match(html, /window\.YufaNavigateToPage = navigateToPage/);
+  assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
+  assert.match(i18n, /id="yufa-intl-open-currency-rates"/);
+  assert.match(i18n, /root\.YufaNavigateToPage\('currency-rates'\)/);
   assert.match(html, /const allowed = \[[^\]]*'currency-rates'/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
 });
