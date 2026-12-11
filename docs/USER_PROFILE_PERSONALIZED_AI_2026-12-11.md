@@ -21,7 +21,7 @@ Feature branch: `feat/user-profile-personalized-ai-20261211`
 - The email shown in Settings is read from the active Supabase Auth session.
 - Profile edits use the existing state mutation and cloud auto-sync path. An explicit flush method uses the existing revision-aware sync, and the UI verifies the cloud readback before showing success.
 - Normal password changes reauthenticate with the currently signed-in session email, verify the same Auth user ID, then call the existing Supabase password update method. Password reset continues to use the existing recovery-token flow.
-- The Worker derives a sanitized display name only from the authenticated user's stored `state.profile.name`. The name is sent to Gemini only as a display-name cue; age, gender, profile email, and frontend identity claims are not sent. Conversation/transaction routing and confirmation requirements remain unchanged.
+- The welcome message in Smart Finance Assistant uses the latest local account profile name (HTML-escaped) or a neutral fallback. The Worker derives a sanitized display name only from the authenticated user's stored `state.profile.name`. The name is sent to Gemini only as a display-name cue; age, gender, profile email, and frontend identity claims are not sent. Conversation/transaction routing and confirmation requirements remain unchanged.
 - Service-worker cache is advanced to v64 so installed PWAs revalidate the updated shell.
 
 ## Safety boundaries
