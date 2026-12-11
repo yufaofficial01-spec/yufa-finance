@@ -613,7 +613,7 @@ async function main() {
       ['menu', 'Semua Menu'],
       ['calendar', 'Kalender'],
       ['reports', 'Laporan Keuangan'],
-      ['settings', 'Akun & keamanan']
+      ['settings', 'Profil dan Keamanan Akun']
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
@@ -928,6 +928,105 @@ async function main() {
     console.log('PASS dark/light theme: toggle switches theme and restores the original theme');
 
     await page.click('#app-bottom-nav [data-nav-page="settings"]');
+    const accountAccordion = page.locator('#yufa-settings-account-details');
+    await accountAccordion.waitFor({ state: 'visible', timeout: 10000 });
+    const initialAccountAccordion = await page.evaluate(() => {
+      const details = document.getElementById('yufa-settings-account-details');
+      const summary = details?.querySelector(':scope > summary');
+      const chevron = summary?.querySelector('.yufa-chevron');
+      const container = document.getElementById('yufa-profile-security-account');
+      const containerRect = container?.getBoundingClientRect();
+      const summaryRect = summary?.getBoundingClientRect();
+      const chevronRect = chevron?.getBoundingClientRect();
+      return {
+        detailsCount: document.querySelectorAll('#app-main details').length,
+        open: details?.open ?? null,
+        title: summary?.innerText || '',
+        chevronTransform: chevron ? getComputedStyle(chevron).transform : null,
+        chevronTransitionDuration: chevron ? getComputedStyle(chevron).transitionDuration : null,
+        chevronInside: !!(containerRect && chevronRect &&
+          chevronRect.left >= containerRect.left - 1 &&
+          chevronRect.right <= containerRect.right + 1),
+        summaryInside: !!(containerRect && summaryRect &&
+          summaryRect.left >= containerRect.left - 1 &&
+          summaryRect.right <= containerRect.right + 1)
+      };
+    });
+    if (initialAccountAccordion.detailsCount !== 5 || initialAccountAccordion.open !== false ||
+        !initialAccountAccordion.title.includes('Profil dan Keamanan Akun') ||
+        initialAccountAccordion.chevronTransform !== 'none' ||
+        !initialAccountAccordion.chevronTransitionDuration?.includes('0.18s') ||
+        !initialAccountAccordion.chevronInside || !initialAccountAccordion.summaryInside) {
+      throw new Error('Combined account accordion initial UI does not match native Settings pattern: ' +
+        JSON.stringify(initialAccountAccordion));
+    }
+    await accountAccordion.locator(':scope > summary').click();
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-settings-account-details')?.open === true,
+      { timeout: 5000 }
+    );
+    // Let the shared 180ms chevron transition reach its final state before asserting computed styles.
+    await page.waitForTimeout(220);
+    const expandedAccountAccordion = await page.evaluate(() => {
+      const details = document.getElementById('yufa-settings-account-details');
+      const chevron = details?.querySelector(':scope > summary .yufa-chevron');
+      const visibleIds = [
+        'yufa-profile-readonly', 'yufa-profile-edit',
+        'yufa-profile-password-open', 'yufa-settings-account-status',
+        'yufa-settings-signout', 'yufa-settings-cloud-tools'
+      ];
+      return {
+        open: details?.open ?? false,
+        chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
+        visible: visibleIds.every(id => {
+          const element = document.getElementById(id);
+          return !!element && element.getClientRects().length > 0;
+        }),
+        profileHeading: details?.querySelector('#yufa-profile-section h3')?.textContent || '',
+        passwordHeading: details?.querySelector('#yufa-profile-security h3')?.textContent || '',
+        accountHeading: details?.querySelector('#yufa-cloud-account-section h3')?.textContent || ''
+      };
+    });
+    if (!expandedAccountAccordion.open || expandedAccountAccordion.chevronTransform === 'none' ||
+        !expandedAccountAccordion.visible ||
+        expandedAccountAccordion.profileHeading !== 'Profil' ||
+        expandedAccountAccordion.passwordHeading !== 'Keamanan Akun' ||
+        expandedAccountAccordion.accountHeading !== 'Akun dan Keamanan') {
+      throw new Error('Opening the consolidated account accordion did not reveal all original groups: ' +
+        JSON.stringify(expandedAccountAccordion));
+    }
+    await accountAccordion.locator(':scope > summary').click();
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-settings-account-details')?.open === false,
+      { timeout: 5000 }
+    );
+    await page.waitForTimeout(220);
+    const collapsedAccountAccordion = await page.evaluate(() => {
+      const details = document.getElementById('yufa-settings-account-details');
+      const chevron = details?.querySelector(':scope > summary .yufa-chevron');
+      const profile = document.getElementById('yufa-profile-readonly');
+      return {
+        open: details?.open ?? true,
+        chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
+        profileContentHidden: !!profile &&
+          (typeof profile.checkVisibility === 'function' ? !profile.checkVisibility() : profile.getClientRects().length === 0)
+      };
+    });
+    if (collapsedAccountAccordion.open !== false ||
+        collapsedAccountAccordion.chevronTransform !== 'none' ||
+        !collapsedAccountAccordion.profileContentHidden) {
+      throw new Error('Closing the consolidated account accordion did not hide its content and reset the chevron: ' +
+        JSON.stringify(collapsedAccountAccordion));
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const desktopAccountAccordion = await accountAccordion.locator(':scope > summary').boundingBox();
+    if (!desktopAccountAccordion || desktopAccountAccordion.width < 500) {
+      throw new Error('Combined account accordion summary did not remain responsive on desktop: ' +
+        JSON.stringify(desktopAccountAccordion));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
+
     await page.evaluate(() => {
       document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
     });
