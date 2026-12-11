@@ -1165,6 +1165,7 @@
       scroll-behavior: smooth;
     }
 </style>
+  <script src="./membership-billing-ui.js" defer></script>
 </head>
 <body class="bg-yufa-bg text-yufa-primary antialiased">
 
@@ -11512,6 +11513,16 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       };
     }
 
+    function renderMembershipPage() {
+      const main = document.getElementById('app-main');
+      if (!main) return;
+      if (window.YufaMembershipUI && typeof window.YufaMembershipUI.render === 'function') {
+        window.YufaMembershipUI.render(main);
+      } else {
+        main.innerHTML = '<p class="text-xs text-yufa-secondary">Halaman membership belum dapat dimuat. Muat ulang aplikasi.</p>';
+      }
+    }
+
     function renderMenuPage() {
       const main = document.getElementById('app-main');
       if (!main) return;
@@ -11530,6 +11541,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             <button type="button" class="yufa-menu-tile" data-yufa-menu="investments"><span class="text-2xl">🪙</span><strong class="text-sm text-yufa-primary">Investasi</strong><span class="text-[10px] text-yufa-secondary">Emas & perak</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="debts"><span class="text-2xl">🤝</span><strong class="text-sm text-yufa-primary">Utang Piutang</strong><span class="text-[10px] text-yufa-secondary">Catatan & pembayaran</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="calendar"><span class="text-2xl">📅</span><strong class="text-sm text-yufa-primary">Kalender</strong><span class="text-[10px] text-yufa-secondary">Agenda & hari besar</span></button>
+            <button type="button" class="yufa-menu-tile" data-yufa-menu="membership"><span class="text-2xl">💳</span><strong class="text-sm text-yufa-primary">Membership</strong><span class="text-[10px] text-yufa-secondary">Paket & pembayaran</span></button>
           </div>
         </div>`;
       main.querySelectorAll('[data-yufa-menu]').forEach(tile => tile.addEventListener('click', () => {
@@ -11543,6 +11555,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         else if (target === 'investments') navigateToPage('investments');
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
+        else if (target === 'membership') navigateToPage('membership');
       }));
     }
 
@@ -12895,7 +12908,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function updateStage8Nav(activePage) {
-      const menuPages = ['menu','dreams','budget','wallets','investments','calendar','bills','reports','categories'];
+      const menuPages = ['menu','dreams','budget','wallets','investments','calendar','bills','reports','categories','membership'];
       document.querySelectorAll('[data-nav-page]').forEach((button) => {
         const key = button.getAttribute('data-nav-page');
         const active = key === activePage || (key === 'menu' && menuPages.includes(activePage));
@@ -12948,7 +12961,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function navigateToPage(page) {
-      const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','analysis','settings'];
+      const allowed = ['dashboard','transactions','menu','dreams','budget','wallets','investments','debts','calendar','bills','reports','categories','membership','analysis','settings'];
       const target = allowed.includes(page) ? page : 'dashboard';
       if (getState().ui.activePage === target) {
         // Re-rendering the active destination is a soft refresh: no browser reload
@@ -12974,10 +12987,11 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       else if (page === 'bills') renderBillsPage();
       else if (page === 'reports') renderReportsPage();
       else if (page === 'categories') renderCategoriesPage();
+      else if (page === 'membership') renderMembershipPage();
       else if (page === 'analysis') return renderAnalysisPage();
       else if (page === 'settings') return renderSettingsPage();
       else return renderDashboardPage(state);
-      if (['wallets','investments','debts','calendar','dreams','budget','bills','reports','categories'].includes(page)) {
+      if (['wallets','investments','debts','calendar','dreams','budget','bills','reports','categories','membership'].includes(page)) {
         const main = document.getElementById('app-main');
         if (main && !main.querySelector('[data-yufa-menu-back]')) {
           const back = document.createElement('button');
