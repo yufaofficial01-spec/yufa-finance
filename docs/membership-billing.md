@@ -22,7 +22,7 @@ Midtrans Snap is the sole payment gateway in this product implementation. Do not
 
 The backend creates Snap transactions using the database order snapshot and the server-side Server Key. The frontend receives only the Midtrans `redirect_url`. It does not receive the Server Key or Signature Secret Key and cannot specify the amount.
 
-The Snap request currently sets a 30-minute expiry to align with the database order TTL. The app does not hard-code payment channels. Midtrans displays channels enabled and approved for the merchant account; the UI explains that the actual set depends on merchant activation.
+The Snap request currently sets a 30-minute expiry to align with the database order TTL. The app intentionally omits the optional `enabled_payments` restriction, so Snap can display all payment channels active for the merchant account (subject to Midtrans eligibility and activation). This can include supported cards, bank/virtual-account transfers, e-wallets, QRIS, over-the-counter outlets, and cardless-credit methods where the merchant is approved. The app UI explains that the actual set depends on merchant activation; no channel is promised unless it is visible in the merchant's active configuration.
 
 ## Backend routes introduced
 
@@ -40,7 +40,7 @@ The current route requires the `/billing/*` Worker-first route in both Worker co
 1. The notification signature is SHA-512 over `order_id + status_code + gross_amount + SignatureSecretKey`. The Signature Secret Key is a separate server-side environment secret; it must not be assumed to equal the Server Key.
 2. The Worker calls Midtrans Get Status API using the Server Key and verifies the returned `signature_key` independently.
 3. The order ID, transaction ID, IDR currency, and exact integer amount must match the order snapshot.
-4. A verified `settlement` can activate membership. A `capture` activates only when `fraud_status=accept` and status code is successful.
+4. Only a verified status code `200`, `fraud_status=accept`, and transaction status `settlement` or `capture` can activate membership. Any other fraud status is held for manual review.
 5. `pending`, `deny`, `cancel`, `expire`, `failure`, unknown status, challenge, mismatch, or unverifiable status never grants access. Exceptional cases are routed to review.
 6. Database event keys and provider transaction IDs are unique. The processing RPC is service-role-only and updates payment, order, entitlement, webhook record, and audit log within one transaction.
 7. A repeated event is ignored. A late non-success event cannot downgrade a paid order. Verified refund/chargeback events revoke only the entitlement created by that order; partial refund requires manual review.
@@ -96,7 +96,8 @@ References:
 
 - Apply and verify both migrations in an isolated disposable Supabase test project; inspect resulting constraints, RLS, and RPC grants.
 - Configure sandbox secrets in the Worker and verify the public webhook route.
-- Complete a real Midtrans Sandbox transaction for each available method and test webhook retries, pending, expiry, denial, capture/fraud, settlement, refund, and renewal.
+- Complete a real Midtrans Sandbox transaction for every method available in the merchant sandbox and test webhook retries, pending, expiry, denial, capture/fraud, settlement, refund, and renewal. Snap includes only channels active for the merchant; omitting `enabled_payments` does not activate methods that the merchant has not enabled.
+- For DANA, retrieve transaction status using Midtrans `transaction_id` only; do not fall back to `order_id` because Midtrans documents that DANA status lookup requires the transaction ID.
 - Finish the owner review dashboard/actions and email/in-app payment notifications.
 - Define and implement the entitlement gate for protected app operations. This must not cause legacy accounts to be mass-locked or financial data to be deleted.
 - Define the product policy for expired memberships (for example, read-only access/export) before enforcing a global gate.
