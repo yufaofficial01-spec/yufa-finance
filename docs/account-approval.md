@@ -1,6 +1,6 @@
 # YUFA Finance — Open Registration & Developer Approval
 
-Status: implemented in the PR branch; database migration is source-only and has not been applied to any Supabase environment.
+Status: implemented in the PR branch; migration applied and verified on Supabase staging on 2026-12-11. It has not been applied to development or production.
 
 ## User flow
 
@@ -49,6 +49,6 @@ Account deletion requires a separate confirmation and exact typed email. The dat
 
 Migration: `20261211145600_yufa_open_signup_account_approval.sql`.
 
-This migration has only been added to this PR branch. It has not been applied to development, staging, or production databases. Before any runtime release, review the migration against the target schema, apply it to an isolated/staging environment with explicit authorization, verify RLS and RPC permissions, test signup/email confirmation/approval/revocation/deletion, and only then consider a separately approved production migration and deployment.
+This migration is recorded in staging as version `20261211085655` and was verified after application: one existing Auth user remained approved, the existing finance row count remained unchanged, the approval gate returned `true` for the approved account and `false` for an unknown/pending identity, and the approval-status RPC returned `approved`. The staging project currently has no account using the allowlisted administrator email; that account must be registered and email-verified in the staging app to complete live Admin Center tests. No migration has been applied to development or production. Before production release, test the complete signup/email confirmation/WhatsApp/approval/revocation/deletion journey in staging, review security-advisor findings, and obtain separate approval for production migration and deployment.
 
 This PR remains a Draft and must not be merged or deployed without CEO approval.
