@@ -1313,7 +1313,11 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    const e2eCashOption = await page.locator('#wb7-wallet option').evaluateAll(options =>
+      options.find(option => option.textContent.trim().startsWith('E2E Cash · '))?.value || null
+    );
+    if (!e2eCashOption) throw new Error('Ordinary transaction editor must expose E2E Cash with its currency label.');
+    await page.locator('#wb7-wallet').selectOption(e2eCashOption);
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E generic CRUD');
     await page.locator('button[form="wb7-transaction-form"]').click();
