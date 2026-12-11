@@ -15961,50 +15961,62 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     function renderFinancialCharts(vm = getFinancialChartsViewModel()) {
       if(typeof window.Chart!=='function') {
         const root=document.getElementById('stage11-analysis-root');
-        if(root && !root.querySelector('[data-chartjs-warning]')) {
-          const warning=document.createElement('p'); warning.dataset.chartjsWarning='true';
+        if(root&&!root.querySelector('[data-chartjs-warning]')) {
+          const warning=document.createElement('p');warning.dataset.chartjsWarning='true';
           warning.className='rounded-xl p-3 text-xs text-yufa-warning bg-yufa-warning-soft';
           warning.textContent='Chart.js belum tersedia. Ringkasan dan rincian data tetap ditampilkan.';
           root.insertBefore(warning,root.children[1]||null);
         }
         return false;
       }
-      const base=_chartsBaseOptions();
+      const base=_chartsBaseOptions(vm.summary.currency);
       _createFinancialChart('incomeExpense','stage11-income-expense',{
         type:'bar',data:{labels:vm.monthly.labels,datasets:[
-          {label:'Pemasukan',data:vm.monthly.income,backgroundColor:CHARTS_CONFIG.colors.income,borderRadius:5},
-          {label:'Pengeluaran',data:vm.monthly.expense,backgroundColor:CHARTS_CONFIG.colors.expense,borderRadius:5}
+          {label:'Pemasukan ('+vm.summary.currency+')',data:vm.monthly.income,backgroundColor:CHARTS_CONFIG.colors.income,borderRadius:5},
+          {label:'Pengeluaran ('+vm.summary.currency+')',data:vm.monthly.expense,backgroundColor:CHARTS_CONFIG.colors.expense,borderRadius:5}
         ]},options:base
       });
-      const cashOptions=_chartsBaseOptions();
+      const cashOptions=_chartsBaseOptions(vm.summary.currency);
       _createFinancialChart('cashflow','stage11-cashflow',{
         type:'line',data:{labels:vm.cashflow.labels,datasets:[
-          {label:'Pemasukan',data:vm.cashflow.income,borderColor:CHARTS_CONFIG.colors.income,backgroundColor:CHARTS_CONFIG.colors.income,tension:.3,pointRadius:2},
-          {label:'Pengeluaran',data:vm.cashflow.expense,borderColor:CHARTS_CONFIG.colors.expense,backgroundColor:CHARTS_CONFIG.colors.expense,tension:.3,pointRadius:2},
-          {label:'Arus kas bersih',data:vm.cashflow.net,borderColor:CHARTS_CONFIG.colors.net,backgroundColor:CHARTS_CONFIG.colors.net,tension:.3,pointRadius:2,borderDash:[5,4]}
+          {label:'Pemasukan ('+vm.summary.currency+')',data:vm.cashflow.income,borderColor:CHARTS_CONFIG.colors.income,backgroundColor:CHARTS_CONFIG.colors.income,tension:.3,pointRadius:2},
+          {label:'Pengeluaran ('+vm.summary.currency+')',data:vm.cashflow.expense,borderColor:CHARTS_CONFIG.colors.expense,backgroundColor:CHARTS_CONFIG.colors.expense,tension:.3,pointRadius:2},
+          {label:'Arus kas bersih ('+vm.summary.currency+')',data:vm.cashflow.net,borderColor:CHARTS_CONFIG.colors.net,backgroundColor:CHARTS_CONFIG.colors.net,tension:.3,pointRadius:2,borderDash:[5,4]}
         ]},options:cashOptions
       });
-      const doughnutOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:_chartsThemeColors().text,usePointStyle:true,boxWidth:8,font:{size:9}}},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${_chartsMoney(ctx.parsed)} (${vm.categories.percentages[ctx.dataIndex].toFixed(1)}%)`}}}};
-      _createFinancialChart('categories','stage11-expense-category',{
-        type:'doughnut',data:{labels:vm.categories.labels,datasets:[{data:vm.categories.values,backgroundColor:vm.categories.rows.map((_,i)=>CHARTS_CONFIG.colors.palette[i%CHARTS_CONFIG.colors.palette.length]),borderColor:_chartsThemeColors().surface,borderWidth:2,hoverOffset:5}]},options:doughnutOptions
-      });
-      const budgetOptions=_chartsBaseOptions();
-      _createFinancialChart('budget','stage11-budget-actual',{
-        type:'bar',data:{labels:vm.budget.labels,datasets:[
-          {label:'Limit anggaran',data:vm.budget.limits,backgroundColor:CHARTS_CONFIG.colors.budget,borderRadius:4},
-          {label:'Realisasi',data:vm.budget.actuals,backgroundColor:vm.budget.actuals.map((v,i)=>v>vm.budget.limits[i]?CHARTS_CONFIG.colors.expense:CHARTS_CONFIG.colors.actual),borderRadius:4}
-        ]},options:{...budgetOptions,indexAxis:'y',scales:{x:budgetOptions.scales.y,y:{...budgetOptions.scales.x,grid:{display:false}}}}
-      });
-      const walletOptions=_chartsBaseOptions();
-      _createFinancialChart('wallets','stage11-wallet-balances',{
-        type:'bar',data:{labels:vm.wallets.labels,datasets:[{label:'Saldo aktual',data:vm.wallets.balances,backgroundColor:vm.wallets.rows.map(row=>row.color||CHARTS_CONFIG.colors.income),borderRadius:5}]},
-        options:{...walletOptions,indexAxis:'y',plugins:{...walletOptions.plugins,legend:{display:false}} ,scales:{x:walletOptions.scales.y,y:{...walletOptions.scales.x,grid:{display:false}}}}
-      });
-      [
-        ['stage11-expense-category-empty',vm.categories.rows.length],
-        ['stage11-budget-actual-empty',vm.budget.rows.length],
-        ['stage11-wallet-balances-empty',vm.wallets.rows.length]
-      ].forEach(([id,count])=>document.getElementById(id)?.classList.toggle('hidden',Boolean(count)));
+      if(vm.categories.conversionComplete&&vm.categories.rows.length) {
+        const doughnutOptions={
+          responsive:true,maintainAspectRatio:false,
+          plugins:{
+            legend:{position:'bottom',labels:{color:_chartsThemeColors().text,usePointStyle:true,boxWidth:8,font:{size:9}}},
+            tooltip:{callbacks:{label:ctx=>String(ctx.label)+': '+_chartsMoney(ctx.parsed,vm.categories.currency)+' ('+vm.categories.percentages[ctx.dataIndex].toFixed(1)+'%)'}}
+          }
+        };
+        _createFinancialChart('categories','stage11-expense-category',{
+          type:'doughnut',
+          data:{labels:vm.categories.labels,datasets:[{data:vm.categories.values,backgroundColor:vm.categories.rows.map((_,i)=>CHARTS_CONFIG.colors.palette[i%CHARTS_CONFIG.colors.palette.length]),borderColor:_chartsThemeColors().surface,borderWidth:2,hoverOffset:5}]},
+          options:doughnutOptions
+        });
+      }
+      if(vm.budget.chartable) {
+        const budgetOptions=_chartsBaseOptions(vm.budget.currency);
+        _createFinancialChart('budget','stage11-budget-actual',{
+          type:'bar',data:{labels:vm.budget.labels,datasets:[
+            {label:'Limit anggaran ('+vm.budget.currency+')',data:vm.budget.limits,backgroundColor:CHARTS_CONFIG.colors.budget,borderRadius:4},
+            {label:'Realisasi ('+vm.budget.currency+')',data:vm.budget.actuals,backgroundColor:vm.budget.actuals.map((value,index)=>value>vm.budget.limits[index]?CHARTS_CONFIG.colors.expense:CHARTS_CONFIG.colors.actual),borderRadius:4}
+          ]},options:{...budgetOptions,indexAxis:'y',scales:{x:budgetOptions.scales.y,y:{...budgetOptions.scales.x,grid:{display:false}}}}
+        });
+      }
+      if(vm.wallets.chartable) {
+        const walletOptions=_chartsBaseOptions(vm.wallets.currency);
+        _createFinancialChart('wallets','stage11-wallet-balances',{
+          type:'bar',data:{labels:vm.wallets.labels,datasets:[{label:'Saldo aktual ('+vm.wallets.currency+')',data:vm.wallets.balances,backgroundColor:vm.wallets.rows.map(row=>row.color||CHARTS_CONFIG.colors.income),borderRadius:5}]},
+          options:{...walletOptions,indexAxis:'y',plugins:{...walletOptions.plugins,legend:{display:false}},scales:{x:walletOptions.scales.y,y:{...walletOptions.scales.x,grid:{display:false}}}}
+        });
+      }
+      document.getElementById('stage11-expense-category-empty')?.classList.toggle('hidden',Boolean(vm.categories.conversionComplete&&vm.categories.rows.length));
+      document.getElementById('stage11-budget-actual-empty')?.classList.toggle('hidden',Boolean(vm.budget.chartable));
+      document.getElementById('stage11-wallet-balances-empty')?.classList.toggle('hidden',Boolean(vm.wallets.chartable));
       return true;
     }
 
