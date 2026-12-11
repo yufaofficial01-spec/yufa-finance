@@ -5734,41 +5734,111 @@
       };
     }
 
+    function _transactionCurrencyCode(tx, state) {
+      const wallet = (Array.isArray(state?.wallets) ? state.wallets : []).find(item => String(item.id) === String(tx?.walletId));
+      return String(tx?.currencyCode || getWalletCurrency(wallet) || 'IDR').toUpperCase();
+    }
+
+    function _toReportingAmount(amount, sourceCurrency, reportingCurrency, snapshot) {
+      const value = _engineAmount(amount, NaN);
+      if (!Number.isFinite(value) || value < 0) return null;
+      if (sourceCurrency === reportingCurrency) return value;
+      if (!_isPlainObject(snapshot) ||
+          snapshot.originalCurrency !== sourceCurrency ||
+          snapshot.conversionCurrency !== reportingCurrency ||
+          !Number.isFinite(Number(snapshot.originalAmount)) ||
+          Math.abs(Number(snapshot.originalAmount) - value) > Math.max(0.00000001, Math.abs(value) * 1e-10) ||
+          !Number.isFinite(Number(snapshot.conversionAmount)) ||
+          Number(snapshot.conversionAmount) < 0 ||
+          !Number.isFinite(Number(snapshot.exchangeRate)) || Number(snapshot.exchangeRate) <= 0 ||
+          !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
+          typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim()) return null;
+      return Number(snapshot.conversionAmount);
+    }
+
     function calculateMonthlySummary(input = {}, options = {}) {
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.asOf || getTodayDateString()) || getTodayDateString();
-      const summary = { month, income: 0, expense: 0, netCashflow: 0, savingsRate: null, incomeCount: 0, expenseCount: 0, transferCount: 0, transactionCount: 0, expenseByCategory: Object.create(null), incomeByCategory: Object.create(null) };
-      const rows = _engineTransactions(state, (tx) => {
+      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
+      const summary = {
+        month, currency:reportingCurrency, income:0, expense:0, netCashflow:0, savingsRate:null,
+        incomeCount:0, expenseCount:0, transferCount:0, transactionCount:0,
+        conversionComplete:true, conversionIncompleteCount:0, mixedCurrency:false,
+        currencyBreakdown:[],
+        expenseByCategory:Object.create(null), incomeByCategory:Object.create(null)
+      };
+      const rows = _engineTransactions(state, tx => {
         const txDate = _engineDateString(tx.date);
         return Boolean(txDate && txDate <= asOf && _engineMonthString(txDate) === month);
       });
+      const byCurrency = new Map();
+      const addBucket = currency => {
+        if (!byCurrency.has(currency)) byCurrency.set(currency, {
+          currency, income:0, expense:0,
+          incomeByCategory:Object.create(null), expenseByCategory:Object.create(null)
+        });
+        return byCurrency.get(currency);
+      };
       for (const tx of rows) {
         const amount = _engineAmount(tx.amount, 0);
         if (amount < 0) continue;
         summary.transactionCount += 1;
+        const currency = _transactionCurrencyCode(tx,state);
+        const bucket = addBucket(currency);
         const category = typeof tx.category === 'string' && tx.category.trim() ? tx.category.trim() : 'Lainnya';
-        if (tx.type === 'income') {
-          summary.income += amount;
-          summary.incomeCount += 1;
-          summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + amount;
-        } else if (tx.type === 'expense') {
-          summary.expense += amount;
-          summary.expenseCount += 1;
-          summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + amount;
+        if (tx.type === 'income' || tx.type === 'expense') {
+          const converted = _toReportingAmount(amount,currency,reportingCurrency,tx.reportingConversion);
+          if (converted === null) summary.conversionIncompleteCount += 1;
+          else if (tx.type === 'income') {
+            summary.income += converted;
+            summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + converted;
+          } else {
+            summary.expense += converted;
+            summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + converted;
+          }
+          if (tx.type === 'income') {
+            bucket.income += amount;
+            bucket.incomeByCategory[category] = (bucket.incomeByCategory[category] || 0) + amount;
+            summary.incomeCount += 1;
+          } else {
+            bucket.expense += amount;
+            bucket.expenseByCategory[category] = (bucket.expenseByCategory[category] || 0) + amount;
+            summary.expenseCount += 1;
+          }
         } else if (tx.type === 'transfer') {
           summary.transferCount += 1;
-          const adminFee = Math.max(0, _engineAmount(tx.adminFee, 0));
+          const adminFee = Math.max(0,_engineAmount(tx.adminFee,0));
           if (adminFee > 0) {
-            summary.expense += adminFee;
+            const convertedFee = _toReportingAmount(adminFee,currency,reportingCurrency,tx.feeReportingConversion);
+            if (convertedFee === null) summary.conversionIncompleteCount += 1;
+            else {
+              summary.expense += convertedFee;
+              summary.expenseByCategory['Biaya Admin Transfer'] =
+                (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + convertedFee;
+            }
+            bucket.expense += adminFee;
+            bucket.expenseByCategory['Biaya Admin Transfer'] =
+              (bucket.expenseByCategory['Biaya Admin Transfer'] || 0) + adminFee;
             summary.expenseCount += 1;
-            summary.expenseByCategory['Biaya Admin Transfer'] = (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + adminFee;
           }
         }
       }
-      summary.netCashflow = summary.income - summary.expense;
-      summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
+      summary.mixedCurrency = byCurrency.size > 1;
+      summary.currencyBreakdown = Array.from(byCurrency.values());
+      summary.conversionComplete = summary.conversionIncompleteCount === 0;
+      if (!summary.conversionComplete) {
+        summary.income = null;
+        summary.expense = null;
+        summary.netCashflow = null;
+        summary.savingsRate = null;
+        summary.incomeByCategory = Object.create(null);
+        summary.expenseByCategory = Object.create(null);
+      } else {
+        summary.netCashflow = summary.income - summary.expense;
+        summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
+      }
       return summary;
     }
 
@@ -5836,39 +5906,86 @@
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
+      const reportingCurrency = String(state.settings?.currency || 'IDR').toUpperCase();
       const summary = {
-        asOf, firstTransactionDate:null, transactionCount:0, incomeCount:0, expenseCount:0, transferCount:0,
-        income:0, expense:0, netCashflow:0, savingsRate:null, activeMonths:0,
+        asOf, currency:reportingCurrency, firstTransactionDate:null, transactionCount:0,
+        incomeCount:0, expenseCount:0, transferCount:0, income:0, expense:0,
+        netCashflow:0, savingsRate:null, activeMonths:0, conversionComplete:true,
+        conversionIncompleteCount:0, mixedCurrency:false, currencyBreakdown:[],
         expenseByCategory:Object.create(null), incomeByCategory:Object.create(null)
       };
       const months = new Set();
+      const byCurrency = new Map();
+      const addBucket = currency => {
+        if (!byCurrency.has(currency)) byCurrency.set(currency, {
+          currency, income:0, expense:0,
+          incomeByCategory:Object.create(null), expenseByCategory:Object.create(null)
+        });
+        return byCurrency.get(currency);
+      };
       const rows = _engineTransactions(state, tx => _engineDateString(tx.date) <= asOf);
       for (const tx of rows) {
-        const amount = _engineAmount(tx.amount, 0);
+        const amount = _engineAmount(tx.amount,0);
         if (amount <= 0) continue;
         summary.transactionCount += 1;
         if (!summary.firstTransactionDate || tx.date < summary.firstTransactionDate) summary.firstTransactionDate = tx.date;
         months.add(String(tx.date).slice(0,7));
+        const currency = _transactionCurrencyCode(tx,state);
+        const bucket = addBucket(currency);
         const category = typeof tx.category === 'string' && tx.category.trim() ? tx.category.trim() : 'Lainnya';
-        if (tx.type === 'income') {
-          summary.income += amount; summary.incomeCount += 1;
-          summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + amount;
-        } else if (tx.type === 'expense') {
-          summary.expense += amount; summary.expenseCount += 1;
-          summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + amount;
+        if (tx.type === 'income' || tx.type === 'expense') {
+          const converted = _toReportingAmount(amount,currency,reportingCurrency,tx.reportingConversion);
+          if (converted === null) summary.conversionIncompleteCount += 1;
+          else if (tx.type === 'income') {
+            summary.income += converted;
+            summary.incomeByCategory[category] = (summary.incomeByCategory[category] || 0) + converted;
+          } else {
+            summary.expense += converted;
+            summary.expenseByCategory[category] = (summary.expenseByCategory[category] || 0) + converted;
+          }
+          if (tx.type === 'income') {
+            bucket.income += amount;
+            bucket.incomeByCategory[category] = (bucket.incomeByCategory[category] || 0) + amount;
+            summary.incomeCount += 1;
+          } else {
+            bucket.expense += amount;
+            bucket.expenseByCategory[category] = (bucket.expenseByCategory[category] || 0) + amount;
+            summary.expenseCount += 1;
+          }
         } else if (tx.type === 'transfer') {
           summary.transferCount += 1;
-          const fee = Math.max(0, _engineAmount(tx.adminFee, 0));
+          const fee = Math.max(0,_engineAmount(tx.adminFee,0));
           if (fee > 0) {
-            summary.expense += fee;
-            summary.expenseByCategory['Biaya Admin Transfer'] = (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + fee;
+            const convertedFee = _toReportingAmount(fee,currency,reportingCurrency,tx.feeReportingConversion);
+            if (convertedFee === null) summary.conversionIncompleteCount += 1;
+            else {
+              summary.expense += convertedFee;
+              summary.expenseByCategory['Biaya Admin Transfer'] =
+                (summary.expenseByCategory['Biaya Admin Transfer'] || 0) + convertedFee;
+            }
+            bucket.expense += fee;
+            bucket.expenseByCategory['Biaya Admin Transfer'] =
+              (bucket.expenseByCategory['Biaya Admin Transfer'] || 0) + fee;
           }
         }
       }
       summary.activeMonths = months.size;
-      summary.netCashflow = summary.income - summary.expense;
-      summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
-      summary.averageMonthlyExpense = summary.activeMonths ? summary.expense / summary.activeMonths : 0;
+      summary.mixedCurrency = byCurrency.size > 1;
+      summary.currencyBreakdown = Array.from(byCurrency.values());
+      summary.conversionComplete = summary.conversionIncompleteCount === 0;
+      if (!summary.conversionComplete) {
+        summary.income = null;
+        summary.expense = null;
+        summary.netCashflow = null;
+        summary.savingsRate = null;
+        summary.averageMonthlyExpense = null;
+        summary.expenseByCategory = Object.create(null);
+        summary.incomeByCategory = Object.create(null);
+      } else {
+        summary.netCashflow = summary.income - summary.expense;
+        summary.savingsRate = summary.income > 0 ? (summary.netCashflow / summary.income) * 100 : null;
+        summary.averageMonthlyExpense = summary.activeMonths ? summary.expense / summary.activeMonths : 0;
+      }
       return summary;
     }
 
