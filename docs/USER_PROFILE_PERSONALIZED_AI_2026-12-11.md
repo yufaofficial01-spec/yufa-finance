@@ -2,39 +2,79 @@
 
 Date: 11 December 2026
 Repository: `yufaofficial01-spec/yufa-finance`
-Baseline: `main` at `2d5e2899db17572f9d147b00c8adf61ef2d05635`
-Feature branch: `feat/user-profile-personalized-ai-20261211`
+Audited baseline: `main` at `2d5e2899db17572f9d147b00c8adf61ef2d05635`
+Feature PR: [#122](https://github.com/yufaofficial01-spec/yufa-finance/pull/122)
+Merged feature commit: `f8e60d690c0ba8d36d3ffabf4d86b5e5ab2f9cd5`
 
 ## Audit findings
 
-- The existing onboarding already has the three-step welcome/profile/complete flow and a required display name. Step 2 still had a free-form optional email field.
-- The application already stores the user's state in `public.yufa_user_data`; `profile` is a nested property of that state and is covered by the existing owner-bound RLS and revision-controlled save RPC.
+- The existing onboarding already had a three-step welcome/profile/complete flow and a required display name. Step 2 still had a free-form optional email field.
+- The application already stores the user's account state in `public.yufa_user_data`; `profile` is nested in that state and is covered by owner-bound RLS and a revision-controlled save RPC.
 - Settings contained account/session controls but no editable Profile section.
-- The existing password reset path used `updateUser({ password })`, which is correct for a recovery token. Ordinary password changes did not reauthenticate the current password.
-- The Worker already authenticated the bearer token with Supabase Auth and read only that user's row before building the AI context. The prompt did not yet include a profile display name.
+- The existing password reset path used `updateUser({ password })`, which is appropriate for a recovery-token session. Ordinary password changes did not reauthenticate the current password.
+- The Worker already authenticated the bearer token with Supabase Auth and read only that user's row. The prompt did not yet include a display name from the authenticated account profile.
 
-## Implementation design
+## Implemented design
 
-- Reuse `state.profile` in the existing `yufa_user_data` account document. Do not create a second profile table or migration.
+- Reuse `state.profile` in the existing `yufa_user_data` account document. No second profile table or migration.
 - Store `name` (required), `age` (nullable integer 1–120), and `gender` (empty, male, female, prefer_not_to_say). Age and gender remain optional.
-- Keep the legacy `profile.email` value backward-compatible but never use it as the account email, never request it in onboarding, and never render it in Settings.
+- Keep legacy `profile.email` backward-compatible but never use it as the account email, request it in onboarding, or render it in Settings.
 - The email shown in Settings is read from the active Supabase Auth session.
-- Profile edits use the existing state mutation and cloud auto-sync path. An explicit flush method uses the existing revision-aware sync, and the UI verifies the cloud readback before showing success.
-- Normal password changes reauthenticate with the currently signed-in session email, verify the same Auth user ID, then call the existing Supabase password update method. Password reset continues to use the existing recovery-token flow.
-- The welcome message in Smart Finance Assistant uses the latest local account profile name (HTML-escaped) or a neutral fallback. The Worker derives a sanitized display name only from the authenticated user's stored `state.profile.name`. The name is sent to Gemini only as a display-name cue; age, gender, profile email, and frontend identity claims are not sent. Conversation/transaction routing and confirmation requirements remain unchanged.
-- Service-worker cache is advanced to v64 so installed PWAs revalidate the updated shell.
+- Profile edits use the existing state mutation and cloud auto-sync/revision path. The UI checks readback from cloud before showing a confirmed-success message.
+- Normal password changes reauthenticate using the active Auth session's email, verify that the reauthenticated user ID is unchanged, and only then call the existing Supabase password update method. Password recovery remains on the existing recovery-token path.
+- The Smart Finance Assistant empty-chat greeting uses the latest local profile display name with HTML escaping, or a neutral fallback.
+- The Worker derives the backend display name only from the authenticated user's stored `state.profile.name`. The name is sent to the AI as a display-name cue only; age, gender, and profile email are not sent. Existing intent routing and explicit confirmation before financial mutations are retained.
+- Service Worker shell cache advanced from v63 to v64.
 
-## Safety boundaries
+## Files changed in feature PR #122
 
-- No financial collections, balances, reports, wallet records, or transaction records are modified by profile updates.
-- No database schema, RLS policy, Supabase project setting, or production secret is changed.
-- Password values are transient request arguments only; they are not placed in app state, localStorage, IndexedDB, logs, or AI context.
-- No direct writes to `main`; feature branch and protected PR workflow are required.
+- `index.html`
+- `worker.js`
+- `cloud/supabase-cloud-adapter.js`
+- `cloud/auth-panel.js`
+- `cloud/cloud-auth-integration.js`
+- `service-worker.js`
+- `tests/user-profile-management.test.cjs` (new)
+- `tests/stage3-auth-recovery.test.cjs`
+- `tests/ai-worker-isolation.test.cjs`
+- `tests/pwa-package.test.cjs`
+- Existing cache-version and cloud-contract regression assertions in the relevant test files were synchronized with v64 and the new `syncNow` facade.
+- `docs/USER_PROFILE_PERSONALIZED_AI_2026-12-11.md`
+- `YUFA_PROJECT_MASTER_STATE.md`
 
-## Verification status
+## Security and data integrity
 
-- Repository/source audit: completed against the stated baseline commit.
-- Unit and regression tests: added; awaiting CI execution.
-- Real user-account password round-trip: requires a controlled account test in the hosted Supabase environment.
-- Safari iOS / Chrome Android / iPad / desktop visual acceptance: needs runtime verification.
-- PR, merge, and production Pages release: pending CI and production verification.
+- No financial collections, balances, reports, wallet records, or transaction records were changed by profile updates.
+- No database schema, RLS policy, RPC, Supabase project setting, or production secret changed.
+- No profile table or duplicate store was introduced.
+- Password values are transient request arguments only; they are not stored in app state, localStorage, IndexedDB, logs, or AI context.
+- Frontend-supplied user IDs or names do not become authenticated identity. The Worker uses the user ID returned by Supabase Auth to select the account row.
+- No direct push to `main`; PR #122 went through the protected-branch ruleset and was squash-merged.
+
+## CI and deployment verification
+
+- Required status check `test`: SUCCESS.
+- Application suite: **312 passed, 0 failed**.
+- Deno agenda timezone test: SUCCESS.
+- Agenda Edge Function type-check: SUCCESS.
+- Cloudflare Worker dry-run: SUCCESS.
+- Chromium browser smoke: SUCCESS.
+- CodeQL workflow: SUCCESS. Its log contains a Java build-tool diagnostic; this feature changes JS/HTML/Worker source, not Java source.
+- PR #122 was merged to main with feature commit `f8e60d690c0ba8d36d3ffabf4d86b5e5ab2f9cd5`.
+- Cloudflare Pages project `yufa-finance-access`, production branch `main`, deployed the exact feature commit. Deployment ID: `e5681ed8-b794-437e-9c2e-e1f3e48a1316`; deploy stage: `success`.
+- The only associated Pages domain reported by Cloudflare at verification time was `https://yufa-finance-access.pages.dev`. No separate custom domain was configured.
+- Cloudflare Worker `yufa-finance` deployed successfully as version `265`, ID `f8215744-d2f0-48dc-8656-7407fad2fbeb`, deployment ID `ed0192c3-65f4-4c6d-9519-ce2a020577dc`.
+- Existing Durable Object bindings `AGENDA_REMINDER_CLOCK` and `YUFA_AI_RATE_LIMITER` and the one-minute Cron were verified still active.
+- No Supabase migration or Edge Function deployment was needed.
+
+### Workflow evidence
+
+- [Automated tests and gated production Worker deployment](https://github.com/yufaofficial01-spec/yufa-finance/actions/runs/48763524569)
+- [Cloudflare Pages deployment verification](https://github.com/yufaofficial01-spec/yufa-finance/actions/runs/48763524555)
+- [CodeQL security analysis](https://github.com/yufaofficial01-spec/yufa-finance/actions/runs/48763524501)
+
+## Remaining runtime verification
+
+The completed CI browser smoke is Chromium-based and does not prove physical Safari iOS, iPad, or Android browser behavior. The automated adapter tests do not constitute a real hosted Supabase password-change/login round-trip. The Gemini isolation test uses mocked upstream requests and does not replace a real conversation from two authenticated accounts. Actual cross-device cloud synchronization also remains to be tested with a controlled account.
+
+Classify these items as `NEEDS RUNTIME VERIFICATION`, not `USER-TESTED`. Do not request production passwords in chat and do not claim full acceptance until those controlled tests are completed.
