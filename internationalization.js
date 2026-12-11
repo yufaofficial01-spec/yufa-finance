@@ -204,7 +204,7 @@
     'Gagal menyimpan pembayaran.': ['Could not save the payment.','تعذر حفظ الدفعة.'],
     'Data kurs belum lengkap': ['Exchange-rate data incomplete','بيانات أسعار الصرف غير مكتملة'],
     'Konversi historis belum lengkap': ['Historical conversion is incomplete','التحويل التاريخي غير مكتمل'],
-    'Sebagian transaksi tidak memiliki snapshot kurs historis yang valid. Realisasi dan sisa tidak dihitung agar mata uang tidak tercampur.': ['Some transactions do not have valid historical rate snapshots. Spending and remaining amounts are not calculated to avoid mixing currencies.','بعض المعاملات لا تحتوي على لقطات أسعار تاريخية صالحة. لن يتم حساب الإنفاق والمبالغ المتبقية لتجنب خلط العملات.']
+    'Sebagian transaksi tidak memiliki snapshot kurs historis yang valid. Realisasi dan sisa tidak dihitung agar mata uang tidak tercampur.': ['Some transactions do not have valid historical rate snapshots. Spending and remaining amounts are not calculated to avoid mixing currencies.','بعض المعاملات لا تحتوي على لقطات أسعار تاريخية صالحة. لن يتم حساب الإنفاق والمبالغ المتبقية لتجنب خلط العملات.'],
     "Detail Aset Investasi": ["Investment asset details", "تفاصيل الأصل الاستثماري"],
     "Jenis logam": ["Metal type", "نوع المعدن"],
     "Identitas aset (isi manual)": ["Asset identity (manual entry)", "بيانات تعريف الأصل (إدخال يدوي)"],
