@@ -162,6 +162,8 @@
     const status = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     const form = el('form', { className: 'yufa-auth-form' });
     const nav = el('div', { className: 'yufa-auth-nav' });
+    const googleArea = el('div', { className: 'yufa-auth-google' });
+    googleArea.hidden = true;
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
     const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
@@ -178,9 +180,10 @@
     form.appendChild(submit);
     panel.appendChild(heading);
     panel.appendChild(intro);
-    panel.appendChild(nav);
     panel.appendChild(status);
     panel.appendChild(form);
+    panel.appendChild(nav);
+    panel.appendChild(googleArea);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
     panel.appendChild(sessionActions);
@@ -272,6 +275,8 @@
     function render() {
       fields.replaceChildren();
       nav.replaceChildren();
+      googleArea.replaceChildren();
+      googleArea.hidden = true;
       submit.hidden = false;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
       if (email && mode === 'signup') {
@@ -291,20 +296,42 @@
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
-        if (typeof cloud.signInWithGoogle === 'function') nav.appendChild(button('Lanjutkan dengan Google', async () => {
-          if (busy) return;
-          setBusy(true);
-          say('Menghubungkan ke Google…');
-          try {
-            await cloud.signInWithGoogle({ redirectTo: options.oauthRedirectTo || defaultAuthRedirect });
-            // Supabase JS v2 performs the browser redirect. If it returns without
-            // navigating, keep the panel actionable and report the unexpected state.
-            say('Permintaan Google diterima. Jika halaman tidak berpindah, periksa konfigurasi OAuth dan URL redirect.', false);
-          } catch (error) {
-            say('Login Google gagal: ' + String(error && error.message || 'periksa konfigurasi OAuth dan koneksi.'), true);
-            if (options.onError) options.onError(error);
-          } finally { setBusy(false); }
-        }));
+        if (typeof cloud.signInWithGoogle === 'function') {
+          const googleButton = el('button', {
+            type: 'button',
+            className: 'yufa-auth-google-button',
+            ariaLabel: 'Lanjutkan dengan Google'
+          });
+          const googleLogo = el('svg', {
+            className: 'yufa-auth-google-logo',
+            viewBox: '0 0 48 48',
+            role: 'img',
+            'aria-label': 'Google'
+          });
+          googleLogo.setAttribute('aria-hidden', 'true');
+          googleLogo.appendChild(el('path', { d: 'M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4.1 6v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z', fill: '#4285F4' }));
+          googleLogo.appendChild(el('path', { d: 'M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16 44 24 44z', fill: '#34A853' }));
+          googleLogo.appendChild(el('path', { d: 'M12.6 27.7a12 12 0 0 1 0-7.4v-5.2H5.8a20 20 0 0 0 0 17.8l6.8-5.2z', fill: '#FBBC05' }));
+          googleLogo.appendChild(el('path', { d: 'M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4 16 4 9.2 8.5 5.8 15.1l6.8 5.2c1.6-4.8 6.1-8.2 11.4-8.2z', fill: '#EA4335' }));
+          googleButton.appendChild(googleLogo);
+          googleButton.appendChild(el('span', {}, 'Lanjutkan dengan Google'));
+          googleButton.addEventListener('click', async () => {
+            if (busy) return;
+            setBusy(true);
+            say('Menghubungkan ke Google…');
+            try {
+              await cloud.signInWithGoogle({ redirectTo: options.oauthRedirectTo || defaultAuthRedirect });
+              // Supabase JS v2 performs the browser redirect. If it returns without
+              // navigating, keep the panel actionable and report the unexpected state.
+              say('Permintaan Google diterima. Jika halaman tidak berpindah, periksa konfigurasi OAuth dan URL redirect.', false);
+            } catch (error) {
+              say('Login Google gagal: ' + String(error && error.message || 'periksa konfigurasi OAuth dan koneksi.'), true);
+              if (options.onError) options.onError(error);
+            } finally { setBusy(false); }
+          });
+          googleArea.appendChild(googleButton);
+          googleArea.hidden = false;
+        }
         intro.textContent = 'Masuk menggunakan email dan kata sandi akun YUFA Finance.';
       } else if (mode === 'signup') {
         nav.appendChild(button('Sudah punya akun? Masuk', () => { mode = 'login'; say(''); render(); }));
