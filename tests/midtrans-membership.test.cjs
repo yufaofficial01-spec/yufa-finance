@@ -39,14 +39,16 @@ test('Midtrans amount parsing rejects modified, fractional, zero, and unsafe val
   assert.equal(amountToIdr(Number.MAX_SAFE_INTEGER + 1), null);
 });
 
-test('only verified settlement or accepted capture can qualify as successful', () => {
-  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'settlement' }), true);
+test('only status 200 with fraud_status accept and settlement or capture qualifies as successful', () => {
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'settlement', fraud_status: 'accept' }), true);
   assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'capture', fraud_status: 'accept' }), true);
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'settlement', fraud_status: 'challenge' }), false);
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'settlement', fraud_status: 'deny' }), false);
   assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'capture', fraud_status: 'challenge' }), false);
   assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'capture', fraud_status: 'deny' }), false);
-  assert.equal(isMidtransPaymentSuccessful({ status_code: '201', transaction_status: 'settlement' }), false);
-  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'pending' }), false);
-  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'expire' }), false);
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '201', transaction_status: 'settlement', fraud_status: 'accept' }), false);
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'pending', fraud_status: 'accept' }), false);
+  assert.equal(isMidtransPaymentSuccessful({ status_code: '200', transaction_status: 'expire', fraud_status: 'accept' }), false);
 });
 
 test('Midtrans notification signature uses the dedicated Signature Secret Key', async () => {
@@ -159,6 +161,8 @@ test('checkout amount is taken from the database order snapshot, never the front
     assert.equal(snapRequest.transaction_details.order_id, ORDER_CODE);
     assert.equal(snapRequest.expiry.unit, 'minutes');
     assert.equal(snapRequest.expiry.duration, 30);
+    // Omitting enabled_payments makes Snap show every method active for this merchant.
+    assert.equal(Object.prototype.hasOwnProperty.call(snapRequest, 'enabled_payments'), false);
     assert.equal(calls.some(url => url.includes('xendit')), false);
   } finally {
     global.fetch = oldFetch;
@@ -292,7 +296,7 @@ test('Midtrans transaction_time without an offset is interpreted as Jakarta GMT+
   assert.equal(toIsoOrNull('not-a-time'), null);
 });
 
-test('DANA status lookup prefers Midtrans transaction ID before order ID', async () => {
+test('DANA status lookup uses transaction ID only, as required by Midtrans', async () => {
   const oldFetch = global.fetch;
   const requested = [];
   const config = { apiOrigin: 'https://api.sandbox.midtrans.com', serverKey: 'server-secret' };
@@ -304,6 +308,22 @@ test('DANA status lookup prefers Midtrans transaction ID before order ID', async
     await requestMidtransStatus(config, ORDER_CODE, 'txn-dana-123', true);
     assert.equal(requested.length, 1);
     assert.match(requested[0], /\/v2\/txn-dana-123\/status$/);
+    assert.equal(requested.some(url => url.endsWith('/v2/' + ORDER_CODE + '/status')), false);
+  } finally {
+    global.fetch = oldFetch;
+  }
+});
+
+test('DANA status lookup fails closed when no transaction ID is known', async () => {
+  const oldFetch = global.fetch;
+  let fetchCalls = 0;
+  global.fetch = async () => { fetchCalls += 1; throw new Error('Network must not be called'); };
+  try {
+    await assert.rejects(
+      requestMidtransStatus({ apiOrigin: 'https://api.sandbox.midtrans.com', serverKey: 'server-secret' }, ORDER_CODE, '', true),
+      error => error.code === 'MIDTRANS_TRANSACTION_ID_REQUIRED'
+    );
+    assert.equal(fetchCalls, 0);
   } finally {
     global.fetch = oldFetch;
   }
@@ -384,6 +404,8 @@ test('billing migrations enforce server-only mutations, idempotency, amount chec
   assert.match(activation, /revoke all on function public\.yufa_membership_create_order_v2\(uuid,text,uuid\) from public,anon,authenticated/i);
   assert.match(activation, /grant execute on function public\.yufa_membership_create_order_v2\(uuid,text,uuid\) to service_role/i);
   assert.match(activation, /p_signature_verified is distinct from true or p_status_api_verified is distinct from true/i);
+  assert.match(activation, /p_status_code='200' and v_fraud='accept' and v_status in \('settlement','capture'\)/i);
+  assert.match(activation, /v_status in \('settlement','capture'\) and v_fraud<>'accept'/i);
   assert.match(activation, /p_amount_idr is distinct from v_order\.amount_idr_snapshot/i);
   assert.match(activation, /upper\(coalesce\(p_currency,''\)\) <> v_order\.currency/i);
   assert.match(activation, /unique index if not exists yufa_membership_payments_provider_event_uidx/i);
