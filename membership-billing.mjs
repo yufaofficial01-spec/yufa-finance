@@ -146,8 +146,8 @@ export async function verifyMidtransSignature(payload, signatureSecret) {
 export function isMidtransPaymentSuccessful(status) {
   if (!status || String(status.status_code || "") !== "200") return false;
   const transactionStatus = String(status.transaction_status || "").toLowerCase();
-  if (transactionStatus === "settlement") return true;
-  return transactionStatus === "capture" && String(status.fraud_status || "").toLowerCase() === "accept";
+  const fraudStatus = String(status.fraud_status || "").toLowerCase();
+  return fraudStatus === "accept" && ["settlement", "capture"].includes(transactionStatus);
 }
 
 export function toIsoOrNull(value) {
@@ -177,8 +177,16 @@ function getSnapExpiryStart() {
 }
 
 export async function requestMidtransStatus(config, orderCode, transactionId = "", preferTransactionId = false) {
-  const candidates = preferTransactionId && transactionId
-    ? [transactionId, orderCode]
+  if (preferTransactionId && !transactionId) {
+    throw Object.assign(new Error("Midtrans requires a transaction ID for this payment method"), {
+      status: 409,
+      code: "MIDTRANS_TRANSACTION_ID_REQUIRED"
+    });
+  }
+  // Midtrans explicitly requires transaction_id for DANA status lookups.
+  // Do not fall back to order_id: that endpoint is not supported for DANA.
+  const candidates = preferTransactionId
+    ? [transactionId]
     : [orderCode, ...(transactionId && transactionId !== orderCode ? [transactionId] : [])];
   const authorization = "Basic " + btoa(config.serverKey + ":");
   let lastResponse = null;
