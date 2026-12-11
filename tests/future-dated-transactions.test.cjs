@@ -31,6 +31,18 @@ function loadFunction(name) {
       (Array.isArray(state && state.transactions) ? state.transactions : []).filter(predicate),
     _engineAmount: (value, fallback = 0) =>
       typeof value === 'number' && Number.isFinite(value) ? value : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
+    _transactionCurrencyCode: (tx,state) => {
+      const wallet = (state.wallets || []).find(item => String(item.id) === String(tx.walletId));
+      return String(tx.currencyCode || (wallet && wallet.currency) || 'IDR').toUpperCase();
+    },
+    _toReportingAmount: (amount,sourceCurrency,reportingCurrency,snapshot) => {
+      if (sourceCurrency === reportingCurrency) return amount;
+      return snapshot && snapshot.originalCurrency === sourceCurrency &&
+        snapshot.conversionCurrency === reportingCurrency &&
+        Number.isFinite(Number(snapshot.conversionAmount))
+        ? Number(snapshot.conversionAmount) : null;
+    },
     _isValidFinancialNumber: value =>
       typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999999999999999,
     _stage9NormalizeMonth: value => {
