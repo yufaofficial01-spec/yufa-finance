@@ -11674,18 +11674,52 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function _stage13ReadableBackupHtml(payload) {
-      const state=payload.data||{},wallets=Array.isArray(state.wallets)?state.wallets:[],txs=Array.isArray(state.transactions)?state.transactions:[];
-      const walletName=id=>wallets.find(w=>String(w.id)===String(id))?.name||'—';
-      const money=value=>escapeHTML(formatRupiah(Number(value||0)));
+      const state=payload.data||{};
+      const wallets=Array.isArray(state.wallets)?state.wallets:[];
+      const txs=Array.isArray(state.transactions)?state.transactions:[];
+      const accountCurrency=_accountBaseCurrency(state);
+      const walletById=id=>wallets.find(wallet=>String(wallet.id)===String(id));
+      const walletName=id=>walletById(id)?.name||'—';
+      const walletCurrency=id=>getWalletCurrency(walletById(id)||{});
+      const money=(value,currency)=>escapeHTML(formatMoneyLocalized(Number(value||0),currency||accountCurrency));
       const esc=value=>escapeHTML(String(value??''));
-      const rows=(items,mapper,empty,cols)=>items.length?items.map(item=>'<tr>'+mapper(item).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols+'">'+empty+'</td></tr>';
-      const txRows=rows(txs,t=>[esc(t.date),esc(t.type==='income'?'Pemasukan':t.type==='expense'?'Pengeluaran':t.type==='transfer'?'Transfer':t.type),esc(t.category||'—'),esc(walletName(t.walletId)),esc(t.type==='transfer'?walletName(t.toWalletId):'—'),money(t.amount),esc(t.description||t.note||'—')],'Belum ada transaksi.',7);
-      const walletRows=rows(wallets,w=>[esc(w.name),esc(w.type||'—'),money(w.balance)],'Belum ada dompet.',3);
-      const budgetRows=rows(state.budgets||[],b=>[esc(b.name||b.category||'Anggaran'),money(b.amount||b.limit),esc(b.period||'—')],'Belum ada anggaran.',3);
-      const billRows=rows(state.bills||[],b=>[esc(b.name||b.title||'Tagihan'),money(b.amount),esc(b.dueDate||b.nextDueDate||'—'),esc(b.active===false?'Nonaktif':'Aktif')],'Belum ada tagihan.',4);
-      const dreamRows=rows(state.dreams||[],d=>[esc(d.name||d.title||'Impian'),money(d.targetAmount||d.target),money(d.savedAmount||d.currentAmount)],'Belum ada impian.',3);
+      const rows=(items,mapper,empty,cols)=>items.length
+        ?items.map(item=>'<tr>'+mapper(item).map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')
+        :'<tr><td colspan="'+cols+'">'+empty+'</td></tr>';
+      const txRows=rows(txs,tx=>[
+        esc(tx.date),esc(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':tx.type==='transfer'?'Transfer':tx.type),
+        esc(tx.category||'—'),esc(walletName(tx.walletId)),
+        esc(tx.type==='transfer'?walletName(tx.toWalletId):'—'),
+        money(tx.amount,tx.currencyCode||walletCurrency(tx.walletId)),
+        esc(tx.currencyCode||walletCurrency(tx.walletId)),
+        tx.type==='transfer'&&Number(tx.adminFee||0)>0
+          ?money(tx.adminFee,tx.feeCurrencyCode||tx.currencyCode||walletCurrency(tx.walletId)):'—',
+        esc(tx.description||tx.note||'—')
+      ],'Belum ada transaksi.',9);
+      const walletRows=rows(wallets,w=>[
+        esc(w.name),esc(w.type||'—'),esc(getWalletCurrency(w)),
+        money(w.balance,getWalletCurrency(w))
+      ],'Belum ada dompet.',4);
+      const budgetRows=rows(state.budgets||[],budget=>[
+        esc(budget.name||budget.category||'Anggaran'),
+        money(budget.limit??budget.amount,budget.currencyCode||accountCurrency),
+        esc(budget.currencyCode||accountCurrency),esc(budget.month||budget.period||'—')
+      ],'Belum ada anggaran.',4);
+      const billRows=rows(state.bills||[],bill=>[
+        esc(bill.name||bill.title||'Tagihan'),
+        money(bill.amount,bill.currencyCode||walletCurrency(bill.walletId)),
+        esc(bill.currencyCode||walletCurrency(bill.walletId)),
+        esc(bill.dueDate||bill.nextDueDate||'—'),
+        esc(bill.active===false||bill.isActive===false?'Nonaktif':'Aktif')
+      ],'Belum ada tagihan.',5);
+      const dreamRows=rows(state.dreams||[],dream=>[
+        esc(dream.name||dream.title||'Impian'),
+        money(dream.targetAmount||dream.target,dream.currencyCode||accountCurrency),
+        money(dream.currentAmount??dream.savedAmount,dream.currencyCode||accountCurrency),
+        esc(dream.currencyCode||accountCurrency)
+      ],'Belum ada impian.',4);
       const serialized=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td:nth-last-child(2){white-space:nowrap}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||new Date().toLocaleString('id-ID'))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
+      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td{overflow-wrap:anywhere}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||new Date().toLocaleString('id-ID'))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Mata uang dasar akun: <bdi dir="ltr">'+esc(accountCurrency)+'</bdi>. Setiap nominal di bawah ditampilkan menggunakan mata uang asal dompet atau catatannya.</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Mata uang</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Mata uang</th><th>Biaya transfer</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Mata uang</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Mata uang</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th><th>Mata uang</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
     }
 
     function _stage13ParseImport(raw) {
