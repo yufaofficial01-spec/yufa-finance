@@ -297,6 +297,25 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
 });
 
 
+test('Pages billing requests are forwarded to the secret-bearing backend service binding', async () => {
+  const { default: worker } = await import(moduleUrl);
+  let forwardedRequest = null;
+  const request = new Request('https://app.example/billing/membership/overview', {
+    headers: { Authorization: 'Bearer user-session' }
+  });
+  const response = await worker.fetch(request, {
+    YUFA_AI_BACKEND: {
+      fetch: async forwarded => {
+        forwardedRequest = forwarded;
+        return Response.json({ ok: true, source: 'backend-worker' });
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, source: 'backend-worker' });
+  assert.equal(forwardedRequest, request);
+});
+
 test('Worker API and static asset responses include baseline security headers', async () => {
   const { default: worker } = await import(moduleUrl);
   const assertSecurityHeaders = response => {
