@@ -3,6 +3,7 @@
 
   const CACHE_KEY = 'yufa_currency_rates_cache_v1';
   const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+  const CACHE_REUSE_MS = 60 * 60 * 1000;
   const RATE_SCALE = 1000000000000n;
   const FALLBACK_CODES = Object.freeze([
     'AED','AFN','ALL','AMD','ANG','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BGN','BHD','BIF','BMD','BND','BOB','BRL',
@@ -260,6 +261,12 @@
         now - Date.parse(cached.updatedAt) <= CACHE_MAX_AGE_MS &&
         root.navigator && root.navigator.onLine === false) {
       return Object.assign({}, cached, { ok: true, status: 'cache', stale: false });
+    }
+    const lastReceivedAt = Date.parse(cached && cached.receivedAt || '');
+    if (opts.force !== true && cached && cached.base === base &&
+        now - Date.parse(cached.updatedAt) <= CACHE_MAX_AGE_MS &&
+        Number.isFinite(lastReceivedAt) && now - lastReceivedAt < CACHE_REUSE_MS) {
+      return Object.assign({}, cached, { ok:true, status:'cache', stale:false });
     }
     if (root.navigator && root.navigator.onLine === false) {
       if (cached && cached.base === base) return Object.assign({}, cached, {
