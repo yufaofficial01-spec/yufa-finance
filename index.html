@@ -6351,8 +6351,10 @@
       if (!currency) return { isValid:false, error:'Pilih mata uang dompet yang didukung.' };
       const hasLinkedTransactions = Boolean(existing && (Array.isArray(state.transactions) ? state.transactions : [])
         .some(tx => [tx.walletId,tx.toWalletId,tx.investmentWalletId].some(id => id !== undefined && id !== null && String(id) === String(existing.id))));
+      const hasLinkedBills = Boolean(existing && (Array.isArray(state.bills) ? state.bills : [])
+        .some(bill => String(bill.walletId || '') === String(existing.id)));
       const existingOpeningBalance = _engineAmount(existing?.balance, _engineAmount(existing?.initialBalance, 0));
-      if (existing && currency !== previousCurrency && (hasLinkedTransactions || Math.abs(existingOpeningBalance) > 1e-9)) {
+      if (existing && currency !== previousCurrency && (hasLinkedTransactions || hasLinkedBills || Math.abs(existingOpeningBalance) > 1e-9)) {
         return { isValid:false, error:'Mata uang dompet tidak dapat diubah setelah ada saldo awal atau histori transaksi. Buat dompet baru untuk mata uang lain.' };
       }
       const color = typeof input.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.color) ? input.color.toLowerCase() : WALLET_TYPES[type].defaultColor;
@@ -14705,8 +14707,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (title.length < 2) return { ok: false, error: 'Nama tagihan minimal 2 karakter.' };
       if (title.length > 60) return { ok: false, error: 'Nama tagihan maksimal 60 karakter.' };
 
-      const amountCheck = validateFinancialAmount(input.amount, { allowZero: false, allowNegative: false });
-      if (!amountCheck.isValid) return { ok: false, error: 'Nominal tagihan harus valid dan lebih dari Rp 0.' };
+      const amountInput = input.amount;
 
       const category = typeof input.category === 'string' ? input.category.trim() : '';
       if (!getAvailableCategories('expense', state).some(c => c.name === category)) {
@@ -14719,12 +14720,17 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const existingBill = excludeId === null || excludeId === undefined
         ? null
         : (Array.isArray(state.bills) ? state.bills : []).find(item => String(item.id) === String(excludeId));
+      const originalBillWallet = existingBill
+        ? (state.wallets || []).find(item => String(item.id) === String(existingBill.walletId))
+        : null;
       const currencyCode = existingBill
-        ? _recordCurrencyCode(existingBill, getWalletCurrency(wallet))
+        ? _recordCurrencyCode(existingBill, getWalletCurrency(originalBillWallet || wallet))
         : getWalletCurrency(wallet);
       if (getWalletCurrency(wallet) !== currencyCode) {
         return { ok:false, error:'Mata uang dompet tidak cocok dengan mata uang tagihan. Gunakan dompet dengan mata uang yang sama.' };
       }
+      const amountCheck = _parseLocalizedMoneyInput(amountInput, currencyCode);
+      if (!amountCheck.ok) return { ok:false, error:'Nominal tagihan tidak valid untuk mata uang ' + currencyCode + '.' };
 
       const frequency = String(input.frequency || '').trim();
       if (!BILL_FREQUENCIES[frequency]) return { ok: false, error: 'Frekuensi tagihan tidak didukung.' };
@@ -14756,7 +14762,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
 
       const normalized = {
         title,
-        amount: amountCheck.value,
+        amount: amountCheck.amount,
         currencyCode,
         category,
         walletId,
@@ -14882,8 +14888,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         return { ok: false, error: 'Periode tagihan ini sudah dibayar.' };
       }
 
-      const amountCheck = validateFinancialAmount(input.amount ?? bill.amount, { allowZero: false, allowNegative: false });
-      if (!amountCheck.isValid) return { ok: false, error: 'Nominal pembayaran tidak valid.' };
+      const billCurrency = _recordCurrencyCode(bill, getWalletCurrency((state.wallets || []).find(wallet => String(wallet.id) === String(bill.walletId))));
+      const amountCheck = _parseLocalizedMoneyInput(input.amount ?? bill.amount, billCurrency);
+      if (!amountCheck.ok) return { ok:false, error:'Nominal pembayaran tidak valid untuk mata uang ' + billCurrency + '.' };
 
       const walletId = String(input.walletId || bill.walletId || '').trim();
       const paymentWallet = (state.wallets || []).find(wallet => String(wallet.id) === walletId);
@@ -14900,7 +14907,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const billIdString = String(bill.id);
       const txInput = {
         type: 'expense',
-        amount: amountCheck.value,
+        amount: amountCheck.amount,
         category: bill.category,
         walletId,
         date: paymentDate,
@@ -15178,8 +15185,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         title: bill ? 'Edit Tagihan' : 'Tambah Tagihan',
         contentHtml: `<form id="stage10-bill-form" class="space-y-3">
           <div><label class="block text-[11px] font-bold text-yufa-primary">Nama tagihan</label><input id="stage10-title" class="yufa-field mt-1 px-3" maxlength="60" value="${escapeHTML(data.title)}" placeholder="Contoh: Internet Rumah"><p id="stage10-title-error" class="hidden mt-1 text-[10px] text-yufa-danger"></p></div>
-          <div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-bold text-yufa-primary">Nominal</label><input id="stage10-amount" inputmode="decimal" class="yufa-field mt-1 px-3" value="${escapeHTML(data.amount)}" placeholder="150000"></div><div><label class="block text-[11px] font-bold text-yufa-primary">Kategori</label><select id="stage10-category" class="yufa-field mt-1 px-3">${getAvailableCategories('expense', state).map(c => `<option value="${escapeHTML(c.name)}" ${c.name===data.category?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></div></div>
-          <div><label class="block text-[11px] font-bold text-yufa-primary">Wallet pembayaran</label><select id="stage10-wallet" class="yufa-field mt-1 px-3">${wallets.map(w => `<option value="${escapeHTML(w.id)}" ${String(w.id)===String(data.walletId)?'selected':''}>${escapeHTML(w.name)}</option>`).join('')}</select><p id="stage10-wallet-error" class="hidden mt-1 text-[10px] text-yufa-danger"></p></div>
+          <div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-bold text-yufa-primary">Nominal · <span id="stage10-amount-currency">${escapeHTML(bill ? _recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(data.walletId)))) : getWalletCurrency(wallets.find(w => String(w.id) === String(data.walletId))))}</span></label><input id="stage10-amount" type="text" inputmode="decimal" class="yufa-field mt-1 px-3" value="${escapeHTML(data.amount)}" placeholder="150000"></div><div><label class="block text-[11px] font-bold text-yufa-primary">Kategori</label><select id="stage10-category" class="yufa-field mt-1 px-3">${getAvailableCategories('expense', state).map(c => `<option value="${escapeHTML(c.name)}" ${c.name===data.category?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select></div></div>
+          <div><label class="block text-[11px] font-bold text-yufa-primary">Dompet pembayaran</label><select id="stage10-wallet" class="yufa-field mt-1 px-3">${wallets.filter(w => !bill || getWalletCurrency(w) === _recordCurrencyCode(bill, getWalletCurrency(wallets.find(item => String(item.id) === String(bill.walletId))))).map(w => `<option value="${escapeHTML(w.id)}" ${String(w.id)===String(data.walletId)?'selected':''}>${escapeHTML(w.name)} · ${escapeHTML(getWalletCurrency(w))}</option>`).join('')}</select><p id="stage10-wallet-error" class="hidden mt-1 text-[10px] text-yufa-danger"></p></div>
           <div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-bold text-yufa-primary">Frekuensi</label><select id="stage10-frequency" class="yufa-field mt-1 px-3">${Object.values(BILL_FREQUENCIES).map(f => `<option value="${f.key}" ${f.key===data.frequency?'selected':''}>${f.label}</option>`).join('')}</select></div><div><label class="block text-[11px] font-bold text-yufa-primary">Jatuh tempo pertama</label><input id="stage10-due" type="date" class="yufa-field mt-1 px-3" value="${escapeHTML(data.nextDueDate || data.startDate)}"></div></div>
           <div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-bold text-yufa-primary">Tanggal mulai</label><input id="stage10-start" type="date" class="yufa-field mt-1 px-3" value="${escapeHTML(data.startDate || data.nextDueDate)}"></div><div><label class="block text-[11px] font-bold text-yufa-primary">Tanggal berakhir <span class="font-normal text-yufa-secondary">(opsional)</span></label><input id="stage10-end" type="date" class="yufa-field mt-1 px-3" value="${escapeHTML(data.endDate || '')}"></div></div>
           <div><label class="block text-[11px] font-bold text-yufa-primary">Catatan <span class="font-normal text-yufa-secondary">(opsional)</span></label><textarea id="stage10-note" maxlength="300" rows="3" class="yufa-field mt-1 px-3 py-2" placeholder="Catatan pembayaran">${escapeHTML(data.note || '')}</textarea><p id="stage10-form-error" class="hidden mt-1 text-[10px] text-yufa-danger"></p></div>
@@ -15187,6 +15194,12 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         </form>`,
         onOpen: () => {
           const form = document.getElementById('stage10-bill-form');
+          const walletSelect = document.getElementById('stage10-wallet');
+          const currencyLabel = document.getElementById('stage10-amount-currency');
+          walletSelect?.addEventListener('change', () => {
+            const selectedWallet = (getState().wallets || []).find(wallet => String(wallet.id) === String(walletSelect.value));
+            if (currencyLabel && selectedWallet) currencyLabel.textContent = getWalletCurrency(selectedWallet);
+          });
           const cancel = document.getElementById('stage10-cancel');
           const save = document.getElementById('stage10-save');
           let submitting = false;
@@ -15233,9 +15246,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       openModal({
         title: 'Konfirmasi Pembayaran',
         contentHtml: `<form id="stage10-pay-form" class="space-y-3">
-          <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(bill.title)}</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(bill.amount))}</p><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo ${escapeHTML(formatDateID(bill.nextDueDate))} · ${escapeHTML(_stage10FrequencyLabel(bill.frequency))}</p></div>
-          <div><label class="block text-[11px] font-bold text-yufa-primary">Wallet</label><select id="stage10-pay-wallet" class="yufa-field mt-1 px-3">${wallets.map(w => `<option value="${escapeHTML(w.id)}" ${String(w.id)===String(bill.walletId)?'selected':''}>${escapeHTML(w.name)}</option>`).join('')}</select></div>
-          <div><label class="block text-[11px] font-bold text-yufa-primary">Nominal pembayaran</label><input id="stage10-pay-amount" inputmode="decimal" class="yufa-field mt-1 px-3" value="${escapeHTML(bill.amount)}"></div>
+          <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(bill.title)}</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(bill.amount, _recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(bill.walletId))))))}</p><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo ${escapeHTML(formatDateID(bill.nextDueDate))} · ${escapeHTML(_stage10FrequencyLabel(bill.frequency))}</p></div>
+          <div><label class="block text-[11px] font-bold text-yufa-primary">Dompet</label><select id="stage10-pay-wallet" class="yufa-field mt-1 px-3">${wallets.filter(w => getWalletCurrency(w) === _recordCurrencyCode(bill, getWalletCurrency(wallets.find(item => String(item.id) === String(bill.walletId))))).map(w => `<option value="${escapeHTML(w.id)}" ${String(w.id)===String(bill.walletId)?'selected':''}>${escapeHTML(w.name)} · ${escapeHTML(getWalletCurrency(w))}</option>`).join('')}</select></div>
+          <div><label class="block text-[11px] font-bold text-yufa-primary">Nominal pembayaran · ${escapeHTML(_recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(bill.walletId)))))}</label><input id="stage10-pay-amount" type="text" inputmode="decimal" class="yufa-field mt-1 px-3" value="${escapeHTML(bill.amount)}"></div>
           <div><label class="block text-[11px] font-bold text-yufa-primary">Tanggal pembayaran</label><input id="stage10-pay-date" type="date" class="yufa-field mt-1 px-3" value="${escapeHTML(getTodayDateString())}"></div>
           <p class="text-[10px] text-yufa-secondary">Pembayaran akan membuat satu transaksi pengeluaran nyata. Membayar tidak mengubah saldo wallet secara manual; saldo dihitung Financial Engine dari transaksi.</p>
           <div class="flex gap-2 pt-1"><button type="button" id="stage10-pay-cancel" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border text-xs font-bold text-yufa-primary">Batal</button><button type="submit" id="stage10-pay-confirm" class="flex-1 min-h-[44px] rounded-xl yufa-btn-primary text-xs font-bold">Konfirmasi Bayar</button></div>
