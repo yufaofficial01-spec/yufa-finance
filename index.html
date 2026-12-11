@@ -14716,6 +14716,15 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const walletId = String(input.walletId || '').trim();
       const wallet = (state.wallets || []).find(item => String(item.id) === walletId);
       if (!wallet) return { ok: false, error: 'Dompet pembayaran tidak ditemukan.' };
+      const existingBill = excludeId === null || excludeId === undefined
+        ? null
+        : rowsForExistingBill(state).find(item => String(item.id) === String(excludeId));
+      const currencyCode = existingBill
+        ? _recordCurrencyCode(existingBill, getWalletCurrency(wallet))
+        : getWalletCurrency(wallet);
+      if (getWalletCurrency(wallet) !== currencyCode) {
+        return { ok:false, error:'Mata uang dompet tidak cocok dengan mata uang tagihan. Gunakan dompet dengan mata uang yang sama.' };
+      }
 
       const frequency = String(input.frequency || '').trim();
       if (!BILL_FREQUENCIES[frequency]) return { ok: false, error: 'Frekuensi tagihan tidak didukung.' };
@@ -14748,6 +14757,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const normalized = {
         title,
         amount: amountCheck.value,
+        currencyCode,
         category,
         walletId,
         frequency,
@@ -14876,8 +14886,11 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (!amountCheck.isValid) return { ok: false, error: 'Nominal pembayaran tidak valid.' };
 
       const walletId = String(input.walletId || bill.walletId || '').trim();
-      if (!(state.wallets || []).some(wallet => String(wallet.id) === walletId)) {
-        return { ok: false, error: 'Dompet pembayaran tidak ditemukan.' };
+      const paymentWallet = (state.wallets || []).find(wallet => String(wallet.id) === walletId);
+      if (!paymentWallet) return { ok:false, error:'Dompet pembayaran tidak ditemukan.' };
+      const billCurrency = _recordCurrencyCode(bill, getWalletCurrency((state.wallets || []).find(wallet => String(wallet.id) === String(bill.walletId))));
+      if (getWalletCurrency(paymentWallet) !== billCurrency) {
+        return { ok:false, error:'Pembayaran tagihan harus memakai dompet dengan mata uang yang sama (' + billCurrency + ').' };
       }
 
       const paymentDate = String(input.paidAt || today).trim();
@@ -14956,16 +14969,20 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     function getBillOverview(state = getState(), asOf = getTodayDateString()) {
       const source = _isPlainObject(state) ? state : createDefaultState();
       const rows = Array.isArray(source.bills) ? source.bills : [];
-      const overview = rows.filter(_isPlainObject).map(bill => {
+      return rows.filter(_isPlainObject).map(bill => {
+        const wallet = (source.wallets || []).find(item => String(item.id) === String(bill.walletId));
+        const currencyCode = _recordCurrencyCode(bill, getWalletCurrency(wallet));
         const status = _stage10BillStatus(bill, asOf);
         const effectiveActive = _stage10EffectiveActive(bill, asOf);
         const history = Array.isArray(bill.paymentHistory) ? bill.paymentHistory : [];
         const payments = history.map(entry => {
           const linkedTransaction = (source.transactions || []).find(item => String(item.id) === String(entry?.transactionId));
           const tx = _stage10BillTransactionForPeriod(source, bill, entry?.dueDate);
-          const transactionValid = Boolean(tx && _engineTransactionIncluded(tx, source) && tx.type === 'expense');
+          const transactionValid = Boolean(tx && _engineTransactionIncluded(tx, source) && tx.type === 'expense' &&
+            _transactionCurrencyCode(tx, source) === currencyCode);
           return {
             ...entry,
+            currencyCode,
             walletId: transactionValid ? tx.walletId : (entry.walletId || linkedTransaction?.walletId || bill.walletId),
             amount: transactionValid ? Number(tx.amount || 0) : Number(entry.amount || 0),
             paidAt: transactionValid ? String(tx.date || entry.paidAt || '') : (entry.paidAt || ''),
@@ -14976,31 +14993,37 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         }).sort((a,b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
         return {
           ...bill,
+          currencyCode,
           status,
           effectiveActive,
           frequencyLabel: _stage10FrequencyLabel(bill.frequency),
-          walletName: (source.wallets || []).find(wallet => String(wallet.id) === String(bill.walletId))?.name || 'Dompet tidak diketahui',
+          walletName: wallet?.name || 'Dompet tidak diketahui',
           payments,
           nextDueDate: bill.nextDueDate || null,
-          totalPaid: payments.filter(p => p.transactionValid).reduce((sum,p) => sum + Number(p.amount || 0), 0)
+          totalPaid: payments.filter(payment => payment.transactionValid).reduce((sum,payment) => sum + Number(payment.amount || 0), 0)
         };
       });
-      return overview;
     }
 
     function _stage10BillSummary(state = getState(), asOf = getTodayDateString()) {
       const rows = getBillOverview(state, asOf);
       const active = rows.filter(row => row.effectiveActive);
       const month = asOf.slice(0,7);
-      // Riwayat pembayaran bulan ini tetap dihitung meskipun tagihannya kemudian dinonaktifkan.
-      const paidThisMonth = rows.reduce((sum, row) => sum + row.payments.filter(p => p.transactionValid && String(p.paidAt || '').slice(0,7) === month).reduce((s,p) => s + Number(p.amount || 0), 0), 0);
+      const paidRows = rows.flatMap(row =>
+        row.payments.filter(payment => payment.transactionValid && String(payment.paidAt || '').slice(0,7) === month)
+          .map(payment => ({ currencyCode:row.currencyCode, amount:Number(payment.amount || 0) }))
+      );
+      const activeGroups = _groupAmountsByCurrency(active.map(row => ({ currencyCode:row.currencyCode, amount:Number(row.amount || 0) })), 'amount');
+      const paidGroups = _groupAmountsByCurrency(paidRows, 'amount');
       return {
         totalActive: active.length,
-        totalAmount: active.reduce((sum,row) => sum + Number(row.amount || 0), 0),
+        totalAmount: activeGroups.length <= 1 ? (activeGroups[0]?.amount || 0) : null,
+        totalAmountGroups: activeGroups,
         upcoming: active.filter(row => row.status === 'upcoming').length,
         today: active.filter(row => row.status === 'today').length,
         overdue: active.filter(row => row.status === 'overdue').length,
-        paidThisMonth
+        paidThisMonth: paidGroups.length <= 1 ? (paidGroups[0]?.amount || 0) : null,
+        paidThisMonthGroups: paidGroups
       };
     }
 
@@ -15023,7 +15046,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             const txLabel = p.transactionValid ? `Transaksi ${p.transactionId}` : 'Transaksi tidak valid / tidak ditemukan';
             return `<div class="rounded-xl bg-yufa-elevated border border-yufa-border p-2.5">
               <div class="flex items-center justify-between gap-2"><p class="text-[10px] text-yufa-secondary">Jatuh tempo ${escapeHTML(formatDateID(p.dueDate))}</p><span class="yufa-stage10-status ${p.transactionValid ? 'yufa-stage10-status--paid' : 'yufa-stage10-status--inactive'}">${p.transactionValid ? 'Dibayar' : 'Tidak Valid'}</span></div>
-              <p class="mt-1 text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(p.amount))}</p>
+              <p class="mt-1 text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(p.amount, row.currencyCode))}</p>
               <p class="mt-1 text-[10px] text-yufa-secondary">Dibayar ${escapeHTML(formatDateID(p.paidAt))} · ${escapeHTML((getState().wallets || []).find(w => String(w.id) === String(p.walletId))?.name || 'Dompet tidak diketahui')}</p>
               <p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(txLabel)}</p>
             </div>`;
@@ -15038,7 +15061,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
               <div class="min-w-0"><p class="text-sm font-bold text-yufa-primary truncate">${escapeHTML(row.title)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(row.category)} · ${escapeHTML(row.walletName)} · ${escapeHTML(row.frequencyLabel)}</p></div>
               <span class="yufa-stage10-status ${meta.cls}">${meta.label}</span>
             </div>
-            <p class="mt-3 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(row.amount))}</p>
+            <p class="mt-3 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(row.amount, row.currencyCode))}</p>
             <div class="mt-2 grid grid-cols-2 gap-2 text-[10px]">
               <div class="rounded-lg bg-yufa-elevated border border-yufa-border p-2"><span class="text-yufa-secondary">Jatuh tempo</span><p class="mt-0.5 font-bold text-yufa-primary">${row.nextDueDate ? escapeHTML(formatDateID(row.nextDueDate)) : '—'}</p></div>
               <div class="rounded-lg bg-yufa-elevated border border-yufa-border p-2"><span class="text-yufa-secondary">Berikutnya</span><p class="mt-0.5 font-bold text-yufa-primary">${escapeHTML(row.frequencyLabel)}</p></div>
@@ -15076,11 +15099,11 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <button id="stage10-add-bill" type="button" class="touch-target rounded-xl yufa-btn-primary px-3 text-xs font-bold">${renderIcon('plus','w-4 h-4 inline mr-1')}Tambah</button>
         </section>
         <section class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <div class="yufa-stage10-card p-3"><p class="text-[10px] text-yufa-secondary">Aktif</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${summary.totalActive}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatRupiah(summary.totalAmount))} / periode</p></div>
+          <div class="yufa-stage10-card p-3"><p class="text-[10px] text-yufa-secondary">Aktif</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${summary.totalActive}</p><div class="text-[10px] text-yufa-secondary">${_renderCurrencyAmountGroups(summary.totalAmountGroups)} / periode</div></div>
           <div class="yufa-stage10-card p-3"><p class="text-[10px] text-yufa-secondary">Akan datang</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-info">${summary.upcoming}</p></div>
           <div class="yufa-stage10-card p-3"><p class="text-[10px] text-yufa-secondary">Hari ini</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-warning">${summary.today}</p></div>
           <div class="yufa-stage10-card p-3"><p class="text-[10px] text-yufa-secondary">Terlambat</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-danger">${summary.overdue}</p></div>
-          <div class="yufa-stage10-card p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-yufa-secondary">Bayar bulan ini</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${escapeHTML(formatRupiah(summary.paidThisMonth))}</p></div>
+          <div class="yufa-stage10-card p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-yufa-secondary">Bayar bulan ini</p><div class="mt-1 text-sm font-bold font-numeric text-yufa-emerald">${_renderCurrencyAmountGroups(summary.paidThisMonthGroups)}</div></div>
         </section>
         <section class="yufa-stage10-card p-3">
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
