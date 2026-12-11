@@ -635,12 +635,14 @@ function buildAiFinancialContext(state, question) {
   for (const currency of allCurrencies) {
     totalsByCurrency.push({
       currency,
-      amount:unvaluedCurrencies.has(currency) ? null : (assetTotalsByCurrency.get(currency)||0)
+      amount:assetTotalsByCurrency.get(currency)||0,
+      unvaluedWallets:unvaluedCurrencies.has(currency)
     });
   }
   const mixedCurrency = totalsByCurrency.length > 1;
-  const safeNetWorth = !mixedCurrency && netWorthComplete && invalidCurrencyTransactionCount===0 &&
-    totalsByCurrency.every(item=>Number.isFinite(item.amount))
+  // A same-currency known subtotal remains useful when another asset is
+  // unvalued, but netWorthComplete remains false so it is never labelled full wealth.
+  const safeNetWorth = !mixedCurrency && invalidCurrencyTransactionCount===0
     ? (totalsByCurrency[0]?.amount ?? 0) : null;
   const finalConversionComplete = monthly.conversionIncompleteCount===0;
   const q = String(question || "").toLowerCase();
