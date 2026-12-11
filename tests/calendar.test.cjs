@@ -31,7 +31,7 @@ test('calendar computes movable international observance dates for each year', (
   assert.ok(june.some(e => e.title === 'Hari Ayah Internasional'));
 });
 
-test('calendar provides automatic Jakarta-time Hijri estimation without manual adjustment', () => {
+test('calendar Hijri estimation follows the active IANA time zone without manual date adjustment', () => {
   assert.equal(typeof calendar.hijriParts, 'function');
   const result = calendar.hijriParts(new Date(2026, 11, 1));
   assert.ok(result && result.day > 0 && result.year);
