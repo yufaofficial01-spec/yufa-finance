@@ -68,9 +68,9 @@ Keep `MIDTRANS_ENV=sandbox`. Do not set `MIDTRANS_PRODUCTION_ENABLED=true` until
 
 Configure the Midtrans dashboard to send HTTP notifications to:
 
-`https://<verified-public-worker-origin>/billing/midtrans/notifications`
+`https://yufa-finance-xl.yufaofficial01.workers.dev/billing/midtrans/notifications`
 
-The final public Worker origin has not yet been confirmed against active Cloudflare routing. Do not paste a historical Workers URL or Pages URL into the Midtrans dashboard until the deployed route has been verified. The webhook must be public HTTPS and must route to this Worker handler.
+The public entry Worker `yufa-finance-xl` is verified active and forwards the original request unchanged to the internal `yufa-finance` Worker. The route above is therefore the intended production notification URL once the updated `yufa-finance` Worker version containing the billing handler has been deployed. At this audit point that new route is not yet deployed; do not configure Midtrans notifications until deployment and an HTTPS smoke test confirm it responds.
 
 ## Cost notes (public Midtrans pricing page, checked 11 December 2026)
 
