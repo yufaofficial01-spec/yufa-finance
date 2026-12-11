@@ -7266,7 +7266,7 @@
           const after = afterBalances.find(w => String(w.id) === String(walletIdToCheck));
           // Jangan membuat saldo yang sebelumnya aman menjadi negatif atau memperburuk saldo negatif lama.
           if (after && after.balance < 0 && (!before || after.balance < before.balance)) {
-            return { ok: false, error: `Saldo ${after.name} tidak mencukupi. Saldo setelah transaksi: ${formatRupiah(after.balance)}.` };
+            return { ok: false, error: `Saldo ${after.name} tidak mencukupi. Saldo setelah transaksi: ${formatMoneyLocalized(after.balance,after.currency||'IDR')}.` };
           }
         }
       }
@@ -9377,7 +9377,7 @@
                 <div class="rounded-xl bg-yufa-danger-soft border border-yufa-danger/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Terlambat</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-danger">${overdue}</p></div>
                 <div class="rounded-xl bg-yufa-warning-soft border border-yufa-warning/20 p-2.5"><p class="text-[9px] text-yufa-secondary">Hari ini</p><p class="mt-1 text-sm font-bold font-numeric text-yufa-warning">${todayBills}</p></div>
               </div>
-              ${upcoming.length ? `<div class="mt-3 space-y-2">${upcoming.map(b => `<div class="flex items-center justify-between gap-2 rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><div class="min-w-0"><p class="text-[11px] font-bold text-yufa-primary truncate">${escapeHTML(b.title)}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatDateID(b.nextDueDate))}</p></div><p class="text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatRupiah(b.amount))}</p></div>`).join('')}</div>` : `<p class="mt-3 text-[10px] text-yufa-secondary">Belum ada tagihan aktif mendatang.</p>`}`;
+              ${upcoming.length ? `<div class="mt-3 space-y-2">${upcoming.map(b => `<div class="flex items-center justify-between gap-2 rounded-xl bg-yufa-elevated border border-yufa-border p-2.5"><div class="min-w-0"><p class="text-[11px] font-bold text-yufa-primary truncate">${escapeHTML(b.title)}</p><p class="text-[10px] text-yufa-secondary">${escapeHTML(formatDateID(b.nextDueDate))}</p></div><p class="text-[11px] font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(b.amount,b.currencyCode||getWalletCurrency(state.wallets.find(w=>String(w.id)===String(b.walletId)))))}</p></div>`).join('')}</div>` : `<p class="mt-3 text-[10px] text-yufa-secondary">Belum ada tagihan aktif mendatang.</p>`}`;
             })()}
                         </div>
             </div>
@@ -10167,11 +10167,18 @@
     }
     function _smartFinanceActionSummary(action) {
       const p=action&&action.payload||{};
-      if(action&&action.kind==="upsert_budget")return p.category+" · "+formatRupiah(p.amount)+" · "+p.month;
+      const state=getState();
+      const accountCurrency=_accountBaseCurrency(state);
+      const wallet=(state.wallets||[]).find(item=>String(item.name||'')===String(p.walletName||''));
+      const currency=action?.kind==="create_bill"
+        ? getWalletCurrency(wallet||{})
+        : _normalizeFinanceCurrency(p.currency||accountCurrency,accountCurrency);
+      const money=value=>formatMoneyLocalized(value,currency);
+      if(action&&action.kind==="upsert_budget")return p.category+" · "+money(p.amount)+" · "+p.month;
       if(action&&action.kind==="create_agenda")return p.title+" · "+p.date+" pukul "+p.time;
-      if(action&&action.kind==="create_bill")return p.title+" · "+formatRupiah(p.amount)+" · "+p.frequency+" · "+p.nextDueDate;
-      if(action&&action.kind==="create_dream")return p.title+" · target "+formatRupiah(p.targetAmount);
-      if(action&&action.kind==="create_debt")return (p.kind==="receivable"?"Piutang":"Utang")+" "+p.counterparty+" · "+formatRupiah(p.amount)+(p.dueDate?" · "+p.dueDate:"");
+      if(action&&action.kind==="create_bill")return p.title+" · "+money(p.amount)+" · "+p.frequency+" · "+p.nextDueDate;
+      if(action&&action.kind==="create_dream")return p.title+" · target "+money(p.targetAmount);
+      if(action&&action.kind==="create_debt")return (p.kind==="receivable"?"Piutang":"Utang")+" "+p.counterparty+" · "+money(p.amount)+(p.dueDate?" · "+p.dueDate:"");
       return "Periksa detail aksi sebelum melanjutkan.";
     }
     function renderSmartFinanceActionCard(message,index) {
@@ -10985,7 +10992,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2">
           <div class="flex items-start gap-2"><input type="checkbox" data-smart-select="${i}" ${d.selected?'checked':''} aria-label="Pilih draft ${i+1}" class="mt-1 accent-emerald-500"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold">${i+1}. ${escapeHTML(d.note||'(tanpa deskripsi)')}</span><span class="rounded-full px-2 py-1 text-[10px] font-bold ${cls}">${status}</span></div>
           <p class="text-[11px] text-yufa-secondary mt-1">${escapeHTML(d.date ? formatDateID(d.date) : 'Tanggal kosong')} · ${escapeHTML(d.type||'Jenis belum diketahui')} · ${escapeHTML(d.category||'Kategori belum diketahui')}</p>
-          <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatRupiah(d.amount)} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')}${d.type==='transfer'?' → '+escapeHTML(targetWallet?.name||'Tujuan belum dipilih'):''}</p>
+          <p class="text-xs font-numeric font-bold mt-1">${d.amount==null?'Nominal belum terbaca':formatMoneyLocalized(d.amount,getWalletCurrency(wallet||{}))} · ${escapeHTML(wallet?.name||'Dompet belum dipilih')} · <bdi dir="ltr">${escapeHTML(getWalletCurrency(wallet||{}))}</bdi>${d.type==='transfer'?' → '+escapeHTML(targetWallet?.name||'Tujuan belum dipilih'):''}</p>
           ${errors.length||d.warnings.length||d.duplicate?`<p class="text-[11px] text-yufa-warning mt-1">${escapeHTML([...errors,...d.warnings,d.duplicate?(d.duplicateSource==='saved-transaction'?'Kemungkinan duplikat: transaksi dengan detail merchant, tanggal, nominal, dan dompet yang cocok sudah tersimpan. Periksa riwayat sebelum menyimpan.':'Duplikat di dalam kumpulan draft. Periksa kembali sebelum menyimpan.'):''].filter(Boolean).join(' '))}</p>`:''}</div>
           <div class="flex shrink-0 items-center gap-1"><button type="button" data-smart-edit="${escapeHTML(d.id)}" class="touch-target rounded-lg border border-yufa-border px-3 text-xs font-semibold">Edit</button><button type="button" data-smart-dismiss="${escapeHTML(d.id)}" aria-label="Batalkan draft" title="Batalkan draft" class="touch-target h-10 w-10 rounded-lg border border-yufa-border text-lg font-semibold text-yufa-danger">×</button></div></div></article>`;
       }).join('');
@@ -11029,7 +11036,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         '<input id="sfa-camera-file" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Ambil foto struk">' +
         '<input id="sfa-gallery-file" type="file" accept="image/*" class="hidden" aria-label="Pilih foto struk dari galeri">' +
         '</section>';
-      const draftPanel = _smartPasteDrafts.length ? `<div class="space-y-2 border-y border-yufa-border py-3"><p class="text-xs text-yufa-secondary">${getSmartPasteSummary(_smartPasteDrafts).count} draft · Pemasukan ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).income)} · Pengeluaran ${formatRupiah(getSmartPasteSummary(_smartPasteDrafts).expense)} · Transfer ${getSmartPasteSummary(_smartPasteDrafts).transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>` : '';
+      const draftSummary = getSmartPasteSummary(_smartPasteDrafts);
+      const draftPanel = _smartPasteDrafts.length ? `<div class="space-y-2 border-y border-yufa-border py-3"><p class="text-xs text-yufa-secondary">${draftSummary.count} draft · Ringkasan menurut mata uang</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]"><div><span class="block text-yufa-secondary">Pemasukan</span>${_renderCurrencyAmountGroups(draftSummary.currencyBreakdown.map(item=>({currencyCode:item.currency,amount:item.income})))}</div><div><span class="block text-yufa-secondary">Pengeluaran termasuk biaya transfer</span>${_renderCurrencyAmountGroups(draftSummary.currencyBreakdown.map(item=>({currencyCode:item.currency,amount:item.expense})))}</div></div><p class="text-[10px] text-yufa-secondary">Transfer: ${draftSummary.transfers}</p><button id="stage12-save" class="w-full min-h-[46px] rounded-xl yufa-btn-primary text-sm font-bold">Simpan Transaksi Terpilih</button><p id="stage12-save-result" class="text-xs text-yufa-secondary"></p></div>` : '';
       const expandedPanel = _smartFinanceExpanded
         ? '<div class="pt-3 space-y-3"><div id="stage12-results" class="space-y-2">' + rows + '</div>' + draftPanel + chatSection + '</div>'
         : '';
@@ -11142,7 +11150,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         return `<label class="flex items-center gap-3 min-h-[58px] rounded-xl border ${checked ? 'border-yufa-emerald bg-yufa-emerald-soft' : 'border-yufa-border bg-yufa-surface'} px-3 py-2 cursor-pointer">
           <input type="radio" name="sp-wallet" value="${escapeHTML(w.id)}" ${checked ? 'checked' : ''} required class="accent-emerald-500" aria-label="Pilih dompet ${escapeHTML(w.name)}">
           <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(color)}22;color:${escapeHTML(color)}">${renderIcon(meta.icon, 'w-4 h-4')}</span>
-          <span class="min-w-0 flex-1"><span class="block text-xs font-semibold text-yufa-primary truncate">${escapeHTML(w.name)}</span><span class="block text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · Saldo awal ${formatRupiah(w.balance || 0)}</span></span>
+          <span class="min-w-0 flex-1"><span class="block text-xs font-semibold text-yufa-primary truncate">${escapeHTML(w.name)}</span><span class="block text-[10px] text-yufa-secondary">${escapeHTML(meta.shortLabel)} · Saldo awal ${formatMoneyLocalized(w.balance||0,getWalletCurrency(w))}</span></span>
           <span data-wallet-selected class="text-[10px] font-bold text-yufa-emerald">${checked ? 'Dipilih' : ''}</span>
         </label>`;
       }).join('');
