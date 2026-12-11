@@ -570,12 +570,45 @@
       return result.data || { ok: true };
     }
 
+    function passwordResetRequestError(cause) {
+      const status = Number(cause && (cause.status || cause.statusCode) || 0);
+      const providerCode = String(cause && (cause.code || cause.error_code) || '').toLowerCase();
+      if (status === 429 || providerCode === 'over_email_send_rate_limit' || providerCode === 'email_rate_limit_exceeded') {
+        return cloudError(
+          'PASSWORD_RESET_RATE_LIMIT',
+          'Permintaan reset password terlalu sering. Layanan email membatasi pengiriman sementara; tunggu beberapa menit sebelum mencoba lagi.',
+          cause
+        );
+      }
+      if (isNetworkFailure(cause)) {
+        return cloudError(
+          'PASSWORD_RESET_NETWORK_FAILED',
+          'Layanan autentikasi belum dapat dijangkau. Periksa koneksi internet dan coba lagi.',
+          cause
+        );
+      }
+      return cloudError(
+        'PASSWORD_RESET_FAILED',
+        'Permintaan reset password belum dapat diproses. Silakan coba lagi nanti.',
+        cause
+      );
+    }
+
     async function requestPasswordReset(input) {
       input = input || {};
-      if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
+      const email = typeof input.email === 'string' ? input.email.trim() : '';
+      if (!email) throw cloudError('MISSING_EMAIL', 'Masukkan alamat email terlebih dahulu.');
       const options = input.redirectTo ? { redirectTo: input.redirectTo } : undefined;
-      const result = await client.auth.resetPasswordForEmail(input.email, options);
-      if (result.error) throw cloudError('PASSWORD_RESET_FAILED', 'Password reset request failed.', result.error);
+      let result;
+      try {
+        result = await client.auth.resetPasswordForEmail(email, options);
+      } catch (cause) {
+        throw passwordResetRequestError(cause);
+      }
+      if (!result) {
+        throw cloudError('PASSWORD_RESET_FAILED', 'Layanan autentikasi tidak memberikan respons yang valid.');
+      }
+      if (result.error) throw passwordResetRequestError(result.error);
       return { ok: true };
     }
 
