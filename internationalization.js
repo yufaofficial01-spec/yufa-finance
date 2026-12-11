@@ -146,12 +146,14 @@
     const legacyLocale = String(settings.locale || state.ui && state.ui.locale || 'id-ID');
     const browserLanguage = String(root.navigator && root.navigator.language || 'id').toLowerCase().split('-')[0];
     const inferred = Object.prototype.hasOwnProperty.call(LANGUAGE_LOCALES, browserLanguage) ? browserLanguage : 'id';
+    const legacyChoice = legacyLocale !== 'id-ID' ? legacyLocale : inferred;
+    const deviceZone = root.YufaTimezone ? root.YufaTimezone.getDeviceTimeZone() : 'UTC';
     return {
-      language: safeLanguage(saved.language || legacyLocale || inferred),
-      country: String(saved.country || 'ID'),
+      language: safeLanguage(saved.language || legacyChoice),
+      country: String(saved.country || ''),
       timezoneMode: saved.timezoneMode === 'manual' ? 'manual' : 'auto',
       timezone: root.YufaTimezone && root.YufaTimezone.isValidTimeZone(saved.timezone)
-        ? String(saved.timezone) : 'Asia/Jakarta'
+        ? String(saved.timezone) : deviceZone
     };
   }
 
@@ -272,8 +274,8 @@
   function mountExchangePanel(scope, prefs) {
     const currency = root.YufaCurrency;
     if (!currency) return;
-    const locale = LANGUAGE_LOCALES[prefs.language];
-    const catalog = currency.getCurrencyCatalog(locale);
+    let locale = LANGUAGE_LOCALES[prefs.language];
+    let catalog = currency.getCurrencyCatalog(locale);
     const common = COMMON_CURRENCIES.filter(function (code) { return currency.normalizeCode(code); });
     const defaultFrom = currency.normalizeCode(prefs.baseCurrency) || 'IDR';
     const defaultTo = currency.normalizeCode(prefs.wealthCurrency) || 'USD';
@@ -299,8 +301,18 @@
     };
     fillSelect(from, defaultFrom);
     fillSelect(to, defaultTo);
+    const setLocale = function (nextLocale) {
+      const selectedFrom = from.value;
+      const selectedTo = to.value;
+      locale = nextLocale || 'en-US';
+      catalog = currency.getCurrencyCatalog(locale);
+      fillSelect(from, selectedFrom);
+      fillSelect(to, selectedTo);
+    };
     amount.value = amount.value || '1';
+    status.dataset.translationKey = 'noResult';
     convertButton.addEventListener('click', async function () {
+      status.dataset.translationKey = 'converting';
       if (convertButton.disabled) return;
       convertButton.disabled = true;
       status.textContent = translate('converting');
@@ -310,16 +322,19 @@
         const base = from.value;
         const parsed = currency.toMinorUnits(amount.value, base);
         if (!parsed.ok) {
+          status.dataset.translationKey = 'invalidAmount';
           status.textContent = translate('invalidAmount');
           return;
         }
         const rates = await currency.fetchLatestRates(base);
         if (!rates.ok) {
+          status.dataset.translationKey = 'unavailable';
           status.textContent = translate('unavailable');
           return;
         }
         const converted = currency.convertMinorUnits(parsed.minorUnits, base, to.value, rates);
         if (!converted.ok) {
+          status.dataset.translationKey = 'rateUnavailable';
           status.textContent = translate('rateUnavailable');
           return;
         }
@@ -335,8 +350,10 @@
         status.textContent = statusText + ' ' + translate('updated') + ': ' + updateDate +
           ' · ' + translate('source') + ': ' + rates.provider;
         status.dataset.rateStatus = rates.status;
+        status.dataset.translationKey = rates.status === 'fresh' ? 'fresh' : rates.status === 'stale-cache' || rates.stale ? 'stale' : 'cached';
         scope.dataset.lastRateBase = base;
       } catch (error) {
+        status.dataset.translationKey = 'unavailable';
         status.textContent = translate('unavailable') + ' (' + String(error && error.message || 'error') + ')';
       } finally {
         convertButton.disabled = false;
@@ -346,6 +363,7 @@
       if (event.key === 'Enter') convertButton.click();
     });
     convertButton.click();
+    return { setLocale: setLocale };
   }
 
   function verifyCloudPreferences(expected) {
@@ -487,8 +505,8 @@
       }, 15000);
       const refreshLabels = function () {
         applyDataI18n(section);
-        const save = section.querySelector('#yufa-intl-settings-save');
-        if (save) save.textContent = translate('save');
+        applyStaticLabels();
+        exchangeControls?.setLocale(LANGUAGE_LOCALES[getLanguage()]);
       };
       languageSelect.addEventListener('change', function () {
         previewLanguage = safeLanguage(languageSelect.value);
@@ -506,20 +524,20 @@
         if (saveButton.disabled) return;
         const api = bridge();
         if (!api) {
+          status.dataset.translationKey = 'saveFailed';
           status.textContent = translate('saveFailed');
           return;
         }
         const next = {
           language: safeLanguage(languageSelect.value),
-          country: String(countryInput.value || '').trim().slice(0, 80) || '—',
+          country: String(countryInput.value || '').trim().slice(0, 80),
           timezoneMode: modeSelect.value === 'manual' ? 'manual' : 'auto',
           timezone: root.YufaTimezone.isValidTimeZone(zoneSelect.value) ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()
         };
         saveButton.disabled = true;
         saveButton.textContent = translate('saving');
         status.textContent = '';
-        const oldState = api.getState();
-          const patch = {
+        const patch = {
           settings: {
             internationalization: next,
             locale: LANGUAGE_LOCALES[next.language]
@@ -530,6 +548,9 @@
           persist: true, immediate: true, reason: 'international-preferences-updated'
         });
         if (!updated) {
+          previewLanguage = null;
+          applyDirection();
+          status.dataset.translationKey = 'saveFailed';
           status.textContent = translate('saveFailed');
           saveButton.disabled = false;
           saveButton.textContent = translate('save');
@@ -545,9 +566,12 @@
             if (!syncResult || syncResult.ok !== true) throw new Error('CLOUD_SYNC_UNCONFIRMED');
             const verified = await verifyCloudPreferences(next);
             if (!verified) throw new Error('CLOUD_READBACK_MISMATCH');
+            status.dataset.translationKey = 'saved';
             status.textContent = translate('saved');
           } catch (_) {
-            status.textContent = translate('localSaved');
+            status.dataset.translationKey = 'localSaved';
+            status.dataset.translationKey = 'localSaved';
+          status.textContent = translate('localSaved');
           }
         } else {
           status.textContent = translate('localSaved');
@@ -558,10 +582,11 @@
         fillZones(zoneSearch.value);
         updatePreview();
       });
-      mountExchangePanel(section, Object.assign({}, current, {
+      exchangeControls = mountExchangePanel(section, Object.assign({}, current, {
         baseCurrency: 'IDR',
         wealthCurrency: 'USD'
       }));
+      refreshLabels();
       root.YufaInternationalizationSection = section;
     }
   }
