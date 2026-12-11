@@ -16,7 +16,7 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v60/);
+assert.match(sw, /yufa-finance-shell-v61/);
 assert.match(auth, /Verifikasi email hanya diperlukan satu kali saat membuat akun baru/);
 assert.match(auth, /minimal 8 karakter/i);
 assert.match(auth, /Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol/);
@@ -29,3 +29,16 @@ assert.match(css, /\.yufa-auth-panel form\s*>\s*button\s*\{[^}]*color:\s*var\(--
 assert.match(css, /\.yufa-auth-session-primary\s*\{[^}]*color:\s*var\(--yufa-primary-foreground/i);
 assert.match(css, /\.yufa-auth-panel input:focus-visible,[\s\S]*outline:\s*3px solid var\(--yufa-ring/i);
 assert.match(css, /\.yufa-auth-panel \.yufa-auth-status\[data-state="error"\]\s*\{[^}]*color:\s*var\(--yufa-danger/i);
+
+
+// PR #113: Modern Minimalist login hierarchy and responsive blue identity.
+assert.match(css, /width:\s*min\(100%,\s*460px\)/);
+assert.match(css, /\.yufa-auth-panel h2::before/);
+assert.match(css, /\.yufa-auth-nav:has\(> button:nth-child\(3\)\)/);
+assert.match(css, /content:\s*"ATAU DENGAN EMAIL"/);
+assert.match(css, /\.yufa-auth-panel form > button\s*\{[^}]*background:\s*#2563eb/);
+assert.match(css, /@media \(max-width:\s*480px\)/);
+assert.match(auth, /signInWithGoogle/);
+assert.match(auth, /cloud\.signIn\(\{ email: address, password: secret \}\)/);
+assert.match(auth, /cloud\.requestPasswordReset/);
+console.log('auth-modern-minimalist-responsive-ui: 9 assertions passed');

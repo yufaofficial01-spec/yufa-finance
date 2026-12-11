@@ -164,3 +164,154 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
   border-color: var(--yufa-border, #46546a);
   color: var(--yufa-button-text, #e8eef7);
 }
+
+
+/* PR #113 — Modern Minimalist authentication layout.
+   Keep the auth gate isolated; no application shell or account logic is changed. */
+.yufa-auth-panel {
+  width: min(100%, 460px);
+  padding: clamp(22px, 5vw, 34px);
+  border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(15, 39, 79, .09);
+}
+.yufa-auth-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 8px;
+  color: var(--yufa-text, #182230);
+  font-size: clamp(1.4rem, 4vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+.yufa-auth-panel h2::before {
+  content: "Y";
+  display: inline-grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  background: #eaf2ff;
+  color: #2563eb;
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.yufa-auth-panel > p:not(.yufa-auth-status) {
+  margin: 0 0 20px;
+  color: var(--yufa-muted, #526176);
+  font-size: .94rem;
+}
+.yufa-auth-panel .yufa-auth-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0 0 14px;
+}
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(3) {
+  grid-column: 1 / -1;
+  order: 0;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid var(--yufa-border, #d5dce7);
+  border-radius: 13px;
+  background: var(--yufa-surface, #fff);
+  color: var(--yufa-text, #182230);
+  font-weight: 700;
+}
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3))::after {
+  content: "ATAU DENGAN EMAIL";
+  grid-column: 1 / -1;
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1px 0 0;
+  color: var(--yufa-muted, #718096);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  white-space: nowrap;
+}
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3))::before {
+  content: "";
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-self: center;
+  height: 1px;
+  background: var(--yufa-border, #d5dce7);
+}
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(1),
+.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(2) {
+  order: 2;
+  min-height: 38px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--yufa-primary, #2563eb);
+  font-size: .84rem;
+}
+.yufa-auth-panel .yufa-auth-fields {
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+.yufa-auth-panel .yufa-auth-field {
+  gap: 8px;
+  color: var(--yufa-text, #182230);
+  font-size: .88rem;
+  font-weight: 700;
+}
+.yufa-auth-panel input {
+  min-height: 50px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.yufa-auth-panel form > button {
+  min-height: 50px;
+  border-radius: 13px;
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  font-weight: 750;
+  box-shadow: 0 7px 16px rgba(37, 99, 235, .18);
+}
+.yufa-auth-panel .yufa-auth-status {
+  margin: 10px 0;
+  font-size: .86rem;
+}
+.yufa-auth-panel .yufa-auth-nav button:hover,
+.yufa-auth-panel form > button:hover {
+  filter: brightness(.97);
+}
+.yufa-auth-panel button:focus-visible,
+.yufa-auth-panel input:focus-visible {
+  outline-offset: 3px;
+}
+html[data-theme="dark"] .yufa-auth-panel h2::before {
+  background: #172d50;
+  color: #8bb8ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .yufa-auth-panel h2::before {
+    background: #172d50;
+    color: #8bb8ff;
+  }
+}
+@media (max-width: 480px) {
+  .yufa-auth-panel {
+    width: 100%;
+    padding: 22px 18px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(15, 39, 79, .07);
+  }
+  .yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) {
+    gap: 7px;
+  }
+}
