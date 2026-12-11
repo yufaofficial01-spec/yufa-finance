@@ -90,7 +90,7 @@ async function runAuthPasswordToggleResponsiveSmoke(page) {
 }
 
 async function runAuthGateRecoverySmoke(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
   const runtimeErrors = [];
   const consoleErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
