@@ -18,11 +18,14 @@ test('YUFA Admin Center is gated by the server-side owner-only RPC', () => {
   assert.match(migration, /grant execute on function public\.yufa_admin_overview\(\) to authenticated/i);
 });
 
-test('Admin client calls only the protected overview RPC and never requests passwords', () => {
+test('Admin client uses protected overview and account-management RPCs without exposing private finance data', () => {
   const adapter = read('cloud/supabase-cloud-adapter.js');
   const panel = read('cloud/auth-panel.js');
   const integration = read('cloud/cloud-auth-integration.js');
   assert.match(adapter, /client\.rpc\('yufa_admin_overview'\)/);
+  assert.match(adapter, /client\.rpc\('yufa_admin_manage_account'/);
+  assert.match(panel, /approval_audit/);
+  assert.match(panel, /Kata sandi, token sesi, saldo, transaksi/);
   assert.match(adapter, /ADMIN_ACCESS_DENIED/);
   assert.match(panel, /async mountAdminTools\(target\)/);
   assert.match(panel, /const ADMIN_OVERVIEW_TIMEOUT_MS = 12000/);
@@ -48,7 +51,7 @@ test('Admin client calls only the protected overview RPC and never requests pass
   assert.match(panel, /ADMIN_OVERVIEW_TIMEOUT/);
   assert.match(panel, /const latestSession = await withAdminTimeout\(\(\) => cloud\.currentSession\(\)/);
   assert.match(panel, /ADMIN_SESSION_TIMEOUT/);
-  assert.match(panel, /dashboard tidak menampilkan kata sandi/);
+  assert.match(panel, /Kata sandi, token sesi, saldo, transaksi/);
   assert.match(integration, /mountAdminTools/);
   assert.doesNotMatch(panel, /password_hash|encrypted_password/);
 });
@@ -61,7 +64,7 @@ test('Admin presence is visible only through the owner-gated Admin Center respon
   assert.match(migration, /'is_online'/);
   assert.match(migration, /interval '2 minutes'/);
   assert.match(migration, /private\.yufa_current_device_session_active\(\)/);
-  assert.match(panel, /'Status', 'Terakhir dilihat'/);
+  assert.match(panel, /'Status akun', 'Cloud', 'Status perangkat', 'Terakhir aktif'/);
   assert.match(panel, /user\.is_online \? 'Online' : 'Offline'/);
   assert.match(panel, /user\.last_seen_at \|\| user\.last_sign_in_at/);
 });

@@ -1535,7 +1535,6 @@ export class YufaAIRateLimiter extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
     if (url.pathname === "/ai/assistant") {
       // Pages uses a service binding to the secret-bearing production Worker.
       // Keep direct Worker execution as a safe fallback for the standalone Worker.

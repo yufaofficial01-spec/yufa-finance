@@ -147,6 +147,13 @@ async function runAuthGateRecoverySmoke(browser) {
             return { ok: true };
           },
           currentSession: async () => session,
+          getAccountApprovalStatus: async sessionOverride => ({
+            user_id: (sessionOverride || session).user.id,
+            name: 'Fixture User',
+            email: (sessionOverride || session).user.email,
+            email_verified: true,
+            status: 'approved'
+          }),
           onAuthStateChange: callback => {
             authListener = callback;
             return () => { authListener = null; };
@@ -368,6 +375,13 @@ async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
         updatePassword: async () => ({ ok: true }),
         signOut: async () => { state.signOutCalls += 1; return { ok: true }; },
         currentSession: async () => session,
+        getAccountApprovalStatus: async sessionOverride => ({
+          user_id: (sessionOverride || session).user.id,
+          name: 'Fixture User',
+          email: (sessionOverride || session).user.email,
+          email_verified: true,
+          status: 'approved'
+        }),
         onAuthStateChange: callback => {
           authListener = callback;
           return () => { authListener = null; };

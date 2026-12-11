@@ -115,7 +115,7 @@ assert.doesNotMatch(source, /syncButton\('Backup data ke cloud|syncButton\('Puli
   const cloud = adapter.create(fakeClient);
   assert.equal(typeof cloud.signIn, 'function');
   assert.equal(typeof cloud.signUp, 'function');
-  assert.equal(typeof cloud.signInWithGoogle, 'function');
+  assert.equal(cloud.signInWithGoogle, undefined);
   console.log('cloud-auto-sync: local-first reconciliation and verified cloud writes passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 

@@ -9,8 +9,10 @@ const config = JSON.parse(fs.readFileSync(path.join(root, 'wrangler.worker.jsonc
 
 test('production release deploys Cloudflare Worker assets without mutating Supabase', () => {
   const assets = workflow.indexOf('Build production Worker assets');
-  const deploy = workflow.indexOf('Deploy Cloudflare Worker and minute-boundary Durable Object');
-  assert.ok(assets >= 0 && deploy > assets);
+  const workerDeploy = workflow.indexOf('Deploy Cloudflare Worker backend and minute-boundary Durable Object');
+  assert.ok(assets >= 0 && workerDeploy > assets);
+  assert.ok(!workflow.includes('wrangler pages deploy'));
+  assert.ok(workflow.includes('Cloudflare Pages deploys the public app directly from its connected GitHub main branch'));
   assert.ok(workflow.includes('wrangler deploy --config wrangler.worker.jsonc --keep-vars'));
   assert.ok(workflow.includes('scripts/build-pages.sh'));
   assert.ok(workflow.includes('scripts/build-worker-assets.sh'));
@@ -30,6 +32,7 @@ test('production Worker preserves dashboard variables and has the singleton cloc
   assert.equal(config.account_id, 'bb6e757d8d59eb9e54475a7243de9e2d');
   assert.equal(config.keep_vars, true);
   assert.equal(config.assets.directory, './dist-worker');
+  assert.ok(!config.assets.run_worker_first.includes('/billing/*'), 'removed billing route must not be intercepted by the Worker');
   assert.deepEqual(config.durable_objects.bindings, [
     { name: 'AGENDA_REMINDER_CLOCK', class_name: 'AgendaReminderClock' },
     { name: 'YUFA_AI_RATE_LIMITER', class_name: 'YufaAIRateLimiter' }

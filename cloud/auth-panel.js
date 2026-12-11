@@ -100,9 +100,10 @@
     options = options || {};
     const doc = options.document || (container && container.ownerDocument) || (typeof document !== 'undefined' ? document : null);
     const pageOrigin = doc && doc.defaultView && doc.defaultView.location ? doc.defaultView.location.origin : '';
+    const DEVELOPER_WHATSAPP_NUMBER = '6285168168331';
     const defaultAuthRedirect = /^https?:\/\//i.test(pageOrigin) ? pageOrigin : undefined;
     if (!container || !doc || typeof doc.createElement !== 'function') throw new TypeError('A DOM container is required.');
-    ['signUp', 'signIn', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'onAuthStateChange'].forEach((name) => {
+    ['signUp', 'signIn', 'requestPasswordReset', 'updatePassword', 'signOut', 'currentSession', 'getAccountApprovalStatus', 'onAuthStateChange'].forEach((name) => {
       if (!cloud || typeof cloud[name] !== 'function') throw new TypeError('Cloud adapter method missing: ' + name);
     });
 
@@ -111,6 +112,7 @@
     let sessionActive = false;
     let activeSession = null;
     let recoveryPending = false;
+    let approvalGateVisible = false;
     // Initial empty-baseline permission is issued and consumed by the database.
     // It survives email confirmation, but only a verified user with an active device session can use it.
     let unsubscribe = null;
@@ -162,8 +164,6 @@
     const status = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     const form = el('form', { className: 'yufa-auth-form' });
     const nav = el('div', { className: 'yufa-auth-nav' });
-    const googleArea = el('div', { className: 'yufa-auth-google' });
-    googleArea.hidden = true;
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
     const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
@@ -173,6 +173,8 @@
     logout.hidden = true;
     sessionActions.appendChild(retryCloudButton);
     sessionActions.appendChild(logout);
+    const approvalGate = el('section', { className: 'mt-4 rounded-2xl border border-yufa-border bg-yufa-surface p-4' });
+    approvalGate.hidden = true;
     const syncArea = el('div', { className: 'yufa-cloud-sync-actions' });
     const syncStatus = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     syncArea.hidden = true;
@@ -181,9 +183,9 @@
     panel.appendChild(heading);
     panel.appendChild(intro);
     panel.appendChild(status);
+    panel.appendChild(approvalGate);
     panel.appendChild(form);
     panel.appendChild(nav);
-    panel.appendChild(googleArea);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
     panel.appendChild(sessionActions);
@@ -192,6 +194,129 @@
       status.textContent = message || '';
       status.setAttribute('data-state', isError ? 'error' : 'info');
     }
+    function hideApprovalGate() {
+      approvalGateVisible = false;
+      approvalGate.hidden = true;
+      approvalGate.replaceChildren();
+    }
+    function renderApprovalGate(approval, session, error) {
+      approvalGateVisible = true;
+      stopDeviceSessionCheck();
+      stopAutoSync('');
+      clearAlignmentRetry();
+      sessionActive = false;
+      form.hidden = true;
+      nav.hidden = true;
+      syncArea.hidden = true;
+      syncStatus.hidden = true;
+      logout.hidden = !session;
+      retryCloudButton.hidden = !session;
+      retryCloudButton.textContent = 'Periksa status persetujuan';
+      approvalGate.hidden = false;
+      approvalGate.replaceChildren();
+      const data = approval || {};
+      const account = session && session.user ? session.user : {};
+      const statusValue = error ? 'unavailable' : String(data.status || 'pending_email_verification');
+      const statusLabels = {
+        pending_email_verification: 'Menunggu verifikasi email',
+        pending_developer_approval: 'Menunggu persetujuan pengembang',
+        approved: 'Disetujui',
+        rejected: 'Ditolak',
+        suspended: 'Ditangguhkan',
+        unavailable: 'Status belum dapat diverifikasi'
+      };
+      const displayName = String(data.name || account.user_metadata?.full_name || account.user_metadata?.name || '—');
+      const email = String(data.email || account.email || '—');
+      const userId = String(data.user_id || account.id || '—');
+      const title = statusValue === 'pending_developer_approval'
+        ? 'Email berhasil diverifikasi'
+        : statusValue === 'pending_email_verification'
+          ? 'Verifikasi email diperlukan'
+          : statusValue === 'rejected'
+            ? 'Permohonan akun ditolak'
+            : statusValue === 'suspended'
+              ? 'Akun sedang ditangguhkan'
+              : 'Akses akun belum dapat dibuka';
+      approvalGate.appendChild(el('h3', { className: 'text-base font-extrabold text-yufa-primary' }, title));
+      const description = statusValue === 'pending_developer_approval'
+        ? 'Akun Anda sudah terverifikasi. Silakan ajukan persetujuan melalui WhatsApp. Akses aplikasi akan terbuka setelah pengembang menyetujui akun melalui YUFA Admin Center.'
+        : statusValue === 'pending_email_verification'
+          ? 'Periksa email pendaftaran dan selesaikan verifikasi melalui tautan dari Supabase. Fitur utama belum dapat digunakan sebelum email terverifikasi.'
+          : statusValue === 'rejected'
+            ? 'Permohonan akses akun ini telah ditolak. Hubungi pengembang melalui kanal dukungan untuk meminta penjelasan.'
+            : statusValue === 'suspended'
+              ? 'Akses akun ini sedang ditangguhkan oleh pengembang. Data akun tidak dihapus karena penangguhan bukan penghapusan akun.'
+              : 'Status persetujuan akun belum dapat diverifikasi dari server. Akses fitur utama tetap dikunci sampai pemeriksaan berhasil.';
+      approvalGate.appendChild(el('p', { className: 'mt-2 text-xs leading-relaxed text-yufa-secondary' }, description));
+      const details = el('dl', { className: 'mt-4 grid gap-2 rounded-xl bg-yufa-elevated p-3 text-xs' });
+      [
+        ['Nama', displayName],
+        ['Email', email],
+        ['ID Akun', userId],
+        ['Status Email', data.email_verified === true ? 'Sudah terverifikasi' : 'Belum terverifikasi'],
+        ['Status Akun', statusLabels[statusValue] || statusValue]
+      ].forEach(([label, value]) => {
+        const row = el('div', { className: 'grid grid-cols-[110px_minmax(0,1fr)] gap-2' });
+        row.appendChild(el('dt', { className: 'text-yufa-secondary' }, label));
+        row.appendChild(el('dd', { className: 'break-all font-semibold text-yufa-primary' }, value));
+        details.appendChild(row);
+      });
+      approvalGate.appendChild(details);
+      if (statusValue === 'pending_developer_approval') {
+        const message = [
+          'Halo Admin YUFA Finance, saya telah menyelesaikan pendaftaran dan verifikasi email.',
+          '',
+          'Informasi akun:',
+          'Nama: ' + displayName,
+          'Email: ' + email,
+          'ID Akun: ' + userId,
+          'Status Email: Sudah Terverifikasi',
+          'Status Akun: Menunggu Persetujuan Pengembang',
+          '',
+          'Mohon pemeriksaan dan persetujuan akun saya agar dapat mulai menggunakan YUFA Finance.',
+          '',
+          'Terima kasih.'
+        ].join('\n');
+        const whatsappUrl = 'https://wa.me/' + DEVELOPER_WHATSAPP_NUMBER + '?text=' + encodeURIComponent(message);
+        approvalGate.appendChild(el('a', {
+          href: whatsappUrl,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'mt-4 inline-flex w-full items-center justify-center rounded-xl bg-yufa-primary px-4 py-3 text-sm font-bold text-white'
+        }, 'Ajukan persetujuan melalui WhatsApp'));
+      } else if (statusValue === 'pending_email_verification' && email !== '—' && typeof cloud.resendSignupConfirmation === 'function') {
+        const resend = button('Kirim ulang email verifikasi', async () => {
+          resend.disabled = true;
+          try {
+            await cloud.resendSignupConfirmation({ email, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
+            say('Permintaan pengiriman ulang email verifikasi diterima. Periksa kotak masuk dan folder spam.');
+          } catch (resendError) {
+            say('Email verifikasi belum dapat dikirim: ' + String(resendError && resendError.message || 'coba kembali.'), true);
+          } finally { resend.disabled = false; }
+        });
+        resend.className = 'yufa-dashboard-action mt-4 w-full';
+        approvalGate.appendChild(resend);
+      } else if (statusValue === 'rejected' || statusValue === 'suspended') {
+        const supportMessage = [
+          'Halo Admin YUFA Finance, saya ingin menanyakan status akun saya.',
+          'Nama: ' + displayName,
+          'Email: ' + email,
+          'ID Akun: ' + userId,
+          'Status Akun: ' + statusLabels[statusValue]
+        ].join('\n');
+        approvalGate.appendChild(el('a', {
+          href: 'https://wa.me/' + DEVELOPER_WHATSAPP_NUMBER + '?text=' + encodeURIComponent(supportMessage),
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          className: 'mt-4 inline-flex w-full items-center justify-center rounded-xl border border-yufa-border px-4 py-3 text-sm font-semibold text-yufa-primary'
+        }, 'Hubungi pengembang'));
+      }
+      if (error) {
+        approvalGate.appendChild(el('p', { className: 'mt-3 text-[11px] text-yufa-danger', role: 'alert' },
+          'Pemeriksaan gagal: ' + String(error.message || 'server belum dapat dihubungi.')));
+      }
+    }
+
     function button(label, action) {
       const b = el('button', { type: 'button' }, label);
       b.addEventListener('click', action);
@@ -219,6 +344,7 @@
       sessionActive = false;
       recoveryPending = false;
       mode = 'login';
+      hideApprovalGate();
       form.hidden = false;
       nav.hidden = false;
       retryCloudButton.hidden = true;
@@ -268,7 +394,6 @@
       busy = value;
       submit.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
-      Array.from(googleArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
       retryCloudButton.disabled = value;
       Array.from(syncArea.querySelectorAll('button')).forEach((b) => { b.disabled = value; });
@@ -276,9 +401,8 @@
     function render() {
       fields.replaceChildren();
       nav.replaceChildren();
-      googleArea.replaceChildren();
-      googleArea.hidden = true;
       submit.hidden = false;
+      const displayName = mode === 'signup' ? input('Nama lengkap', 'name', 'text', 'name') : null;
       const email = mode === 'update-password' ? null : input('Email', 'email', 'email', 'email');
       if (email && mode === 'signup') {
         const emailHint = el('small', { className: 'yufa-auth-hint' }, 'Gunakan email aktif. Verifikasi email hanya diperlukan satu kali saat membuat akun baru.');
@@ -297,46 +421,10 @@
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
-        if (typeof cloud.signInWithGoogle === 'function') {
-          const googleButton = el('button', {
-            type: 'button',
-            className: 'yufa-auth-google-button',
-            ariaLabel: 'Lanjutkan dengan Google'
-          });
-          const googleLogo = el('svg', {
-            className: 'yufa-auth-google-logo',
-            viewBox: '0 0 48 48',
-            role: 'img',
-            'aria-label': 'Google'
-          });
-          googleLogo.setAttribute('aria-hidden', 'true');
-          googleLogo.appendChild(el('path', { d: 'M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4.1 6v5h6.6c3.9-3.6 6.1-8.8 6.1-14.7z', fill: '#4285F4' }));
-          googleLogo.appendChild(el('path', { d: 'M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16 44 24 44z', fill: '#34A853' }));
-          googleLogo.appendChild(el('path', { d: 'M12.6 27.7a12 12 0 0 1 0-7.4v-5.2H5.8a20 20 0 0 0 0 17.8l6.8-5.2z', fill: '#FBBC05' }));
-          googleLogo.appendChild(el('path', { d: 'M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4 16 4 9.2 8.5 5.8 15.1l6.8 5.2c1.6-4.8 6.1-8.2 11.4-8.2z', fill: '#EA4335' }));
-          googleButton.appendChild(googleLogo);
-          googleButton.appendChild(el('span', {}, 'Lanjutkan dengan Google'));
-          googleButton.addEventListener('click', async () => {
-            if (busy) return;
-            setBusy(true);
-            say('Menghubungkan ke Google…');
-            try {
-              await cloud.signInWithGoogle({ redirectTo: options.oauthRedirectTo || defaultAuthRedirect });
-              // Supabase JS v2 performs the browser redirect. If it returns without
-              // navigating, keep the panel actionable and report the unexpected state.
-              say('Permintaan Google diterima. Jika halaman tidak berpindah, periksa konfigurasi OAuth dan URL redirect.', false);
-            } catch (error) {
-              say('Login Google gagal: ' + String(error && error.message || 'periksa konfigurasi OAuth dan koneksi.'), true);
-              if (options.onError) options.onError(error);
-            } finally { setBusy(false); }
-          });
-          googleArea.appendChild(googleButton);
-          googleArea.hidden = false;
-        }
         intro.textContent = 'Masuk menggunakan email dan kata sandi akun YUFA Finance.';
       } else if (mode === 'signup') {
         nav.appendChild(button('Sudah punya akun? Masuk', () => { mode = 'login'; say(''); render(); }));
-        intro.textContent = 'Buat akun pribadi YUFA Finance menggunakan email. Kata sandi cukup minimal 8 karakter tanpa persyaratan tambahan.';
+        intro.textContent = 'Pendaftaran terbuka untuk siapa pun. Masukkan nama, email aktif, dan kata sandi; verifikasi email diperlukan sebelum mengajukan persetujuan akun.';
       } else if (mode === 'update-password') {
         nav.appendChild(button('Batalkan pemulihan', async () => {
           try { await cloud.signOut(); } catch (error) { if (options.onError) options.onError(error); }
@@ -352,7 +440,8 @@
         if (busy) return;
         const address = email ? String(email.value || '').trim() : '';
         const secret = password ? String(password.value || '') : '';
-        if ((mode !== 'update-password' && !address) || (mode !== 'reset' && !secret)) { say('Lengkapi kolom yang diperlukan.', true); return; }
+        const nameValue = displayName ? String(displayName.value || '').trim() : '';
+        if ((mode === 'signup' && !nameValue) || (mode !== 'update-password' && !address) || (mode !== 'reset' && !secret)) { say('Lengkapi nama, email, dan kata sandi yang diperlukan.', true); return; }
         if ((mode === 'signup' || mode === 'update-password') && secret.length < 8) { say('Kata sandi baru minimal 8 karakter.', true); return; }
         if (mode === 'update-password' && (!confirmPassword || secret !== String(confirmPassword.value || ''))) { say('Konfirmasi kata sandi belum cocok.', true); return; }
         setBusy(true);
@@ -365,7 +454,7 @@
             // cloud restoration, and the app-shell readiness gate.
             if (result && result.session) say('Login berhasil. Menyiapkan sesi perangkat dan memulihkan data cloud…');
           } else if (mode === 'signup') {
-            const result = await cloud.signUp({ email: address, password: secret, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
+            const result = await cloud.signUp({ email: address, password: secret, displayName: nameValue, redirectTo: options.emailRedirectTo || defaultAuthRedirect });
             const identities = result && result.user && Array.isArray(result.user.identities) ? result.user.identities : null;
             if (result && result.session) {
               say('Akun baru berhasil dibuat dan sesi tersedia.');
@@ -483,7 +572,7 @@
         retryCloudButton.hidden = false;
         if (options.onError) options.onError(error);
       } finally {
-        retryCloudButton.textContent = 'Masuk';
+        retryCloudButton.textContent = approvalGateVisible ? 'Periksa status persetujuan' : 'Masuk';
         setBusy(false);
       }
     });
@@ -941,6 +1030,12 @@
       if (!sessionActive || recoveryPending || deviceSessionCheckBusy || doc.hidden || typeof cloud.registerCurrentDevice !== 'function') return;
       deviceSessionCheckBusy = true;
       try {
+        const approval = await cloud.getAccountApprovalStatus(activeSession);
+        if (approval.status !== 'approved') {
+          renderApprovalGate(approval, activeSession, null);
+          if (typeof options.onSessionChange === 'function') options.onSessionChange(false, activeSession);
+          return;
+        }
         const registration = await cloud.registerCurrentDevice(activeSession);
         if (registration && registration.ok) return;
       } catch (error) {
@@ -949,7 +1044,14 @@
           await refreshSession();
           return;
         }
-        // A transient network failure must not erase the current in-memory snapshot or sign out another device.
+        // A non-retryable approval lookup failure is fail-closed. Transport errors
+        // leave the current in-memory snapshot intact until the connection returns.
+        if (String(error && error.code || '') === 'ACCOUNT_APPROVAL_UNAVAILABLE' ||
+            String(error && error.code || '') === 'ACCOUNT_APPROVAL_INVALID_RESPONSE') {
+          renderApprovalGate(null, activeSession, error);
+          if (typeof options.onSessionChange === 'function') options.onSessionChange(false, activeSession);
+          return;
+        }
         if (options.onError) options.onError(error);
       } finally {
         deviceSessionCheckBusy = false;
@@ -1018,8 +1120,28 @@
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Akun YUFA Finance terhubung. Data keuangan akan dimuat dari cloud sebelum aplikasi dibuka.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Memeriksa persetujuan akun sebelum membuka YUFA Finance.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
         let deviceSessionReady = false;
+        if (signedIn && !recoveryActive) {
+          hydrationStage = 'account-approval';
+          try {
+            const approval = await cloud.getAccountApprovalStatus(session);
+            if (approval.status !== 'approved') {
+              renderApprovalGate(approval, session, null);
+              if (typeof options.onSessionChange === 'function') options.onSessionChange(false, session);
+              return;
+            }
+            hideApprovalGate();
+            intro.textContent = 'Akun YUFA Finance terhubung. Persetujuan aktif; data keuangan dimuat dari cloud.';
+          } catch (approvalError) {
+            renderApprovalGate(null, session, approvalError);
+            if (typeof options.onSessionChange === 'function') options.onSessionChange(false, session);
+            if (options.onError) options.onError(approvalError);
+            return;
+          }
+        } else {
+          hideApprovalGate();
+        }
         if (signedIn && !recoveryActive && typeof cloud.registerCurrentDevice === 'function') {
           hydrationStage = 'device-registration';
           try {
@@ -1567,9 +1689,12 @@
 
           const stats = el('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 yufa-admin-stats' });
           [
-            ['Total akun', overview.total_users],
-            ['Email terverifikasi', overview.confirmed_users],
-            ['Akun dengan cloud', overview.users_with_cloud_data]
+            ['Total akun terdaftar', overview.total_users],
+            ['Menunggu verifikasi email', overview.pending_email_verification],
+            ['Menunggu persetujuan', overview.pending_developer_approval],
+            ['Disetujui', overview.approved],
+            ['Ditolak', overview.rejected],
+            ['Ditangguhkan', overview.suspended]
           ].forEach(([label, value]) => {
             const card = el('div', { className: 'rounded-xl border border-yufa-border bg-yufa-elevated p-3' });
             card.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, label));
@@ -1578,35 +1703,151 @@
           });
           wrap.appendChild(stats);
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
-            'Privasi: dashboard tidak menampilkan kata sandi atau rincian keuangan pribadi pengguna. Ringkasan keuangan individual hanya dapat dibuka melalui alur dukungan dengan persetujuan pemilik data.'));
+            'Privasi: Admin Center hanya menampilkan metadata akun dan status perangkat. Kata sandi, token sesi, saldo, transaksi, serta rincian keuangan pribadi tidak ditampilkan.'));
 
+          const formatAdminDate = (value) => value
+            ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+            : '—';
+          const approvalLabels = {
+            pending_email_verification: 'Menunggu verifikasi email',
+            pending_developer_approval: 'Menunggu persetujuan',
+            approved: 'Disetujui',
+            rejected: 'Ditolak',
+            suspended: 'Ditangguhkan'
+          };
           const tableWrap = el('div', { className: 'overflow-x-auto rounded-xl border border-yufa-border' });
           const table = el('table', { className: 'w-full text-left text-[11px]' });
           const thead = el('thead', { className: 'bg-yufa-elevated text-yufa-secondary' });
           const headerRow = el('tr', {});
-          ['Email akun', 'Verifikasi', 'Cloud', 'Terdaftar', 'Login terakhir', 'Status', 'Terakhir dilihat'].forEach((label) => headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
-          thead.appendChild(headerRow); table.appendChild(thead);
+          ['Nama', 'Email', 'User ID', 'Tanggal daftar', 'Email diverifikasi', 'Permohonan', 'Login terakhir', 'Status akun', 'Cloud', 'Status perangkat', 'Terakhir aktif', 'Tindakan'].forEach((label) =>
+            headerRow.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap' }, label)));
+          thead.appendChild(headerRow);
+          table.appendChild(thead);
           const tbody = el('tbody', {});
           (overview.users || []).forEach((user) => {
-            const tr = el('tr', { className: 'border-t border-yufa-border' });
-            const date = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-            [
+            const tr = el('tr', { className: 'border-t border-yufa-border align-top' });
+            const statusValue = String(user.approval_status || 'pending_developer_approval');
+            const cells = [
+              user.name || '—',
               user.email || '—',
-              user.email_confirmed_at ? 'Terverifikasi' : 'Belum',
-              user.has_cloud_data ? 'Aktif' : 'Belum ada',
-              date(user.created_at),
-              date(user.last_sign_in_at),
+              user.id || '—',
+              formatAdminDate(user.created_at),
+              user.email_confirmed_at ? formatAdminDate(user.email_confirmed_at) : 'Belum terverifikasi',
+              formatAdminDate(user.approval_requested_at),
+              formatAdminDate(user.last_sign_in_at),
+              approvalLabels[statusValue] || statusValue,
+              user.has_cloud_data ? 'Ada data cloud' : 'Belum ada data cloud',
               user.is_online ? 'Online' : 'Offline',
-              date(user.last_seen_at || user.last_sign_in_at)
-            ].forEach((value, index) => {
-              const presenceClass = index === 5
-                ? (user.is_online ? ' text-yufa-emerald font-bold' : ' text-yufa-secondary')
-                : ' text-yufa-primary';
-              tr.appendChild(el('td', { className: 'p-2 whitespace-nowrap' + presenceClass }, String(value)));
+              formatAdminDate(user.last_seen_at || user.last_sign_in_at),
+            ];
+            cells.forEach((value) => {
+              tr.appendChild(el('td', { className: 'p-2 whitespace-nowrap text-yufa-primary' }, String(value)));
             });
+            const actionCell = el('td', { className: 'p-2 min-w-[190px]' });
+            const actionGroup = el('div', { className: 'flex flex-wrap gap-1.5' });
+            const addAdminAction = (label, action, destructive) => {
+              const control = el('button', {
+                type: 'button',
+                className: 'rounded-lg border border-yufa-border px-2 py-1.5 text-[10px] font-semibold ' +
+                  (destructive ? 'text-yufa-danger' : 'text-yufa-primary')
+              }, label);
+              control.addEventListener('click', async () => {
+                let reason = '';
+                let confirmation = '';
+                const view = doc.defaultView;
+                if (action === 'delete') {
+                  const accepted = view && typeof view.confirm === 'function' &&
+                    view.confirm('Hapus akun ' + String(user.email || user.id) + '? Tindakan ini menghapus data keuangan dan perangkat yang terikat pada akun tersebut. Data pengguna lain tidak dihapus. Audit log tetap dipertahankan. Akun pemilik Family Workspace harus memindahkan kepemilikan terlebih dahulu.');
+                  if (!accepted) return;
+                  confirmation = view && typeof view.prompt === 'function'
+                    ? String(view.prompt('Ketik alamat email akun secara persis untuk mengonfirmasi penghapusan:', '') || '')
+                    : '';
+                  if (confirmation.trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
+                    if (view && typeof view.alert === 'function') view.alert('Konfirmasi email tidak cocok. Akun tidak dihapus.');
+                    return;
+                  }
+                  reason = view && typeof view.prompt === 'function'
+                    ? String(view.prompt('Alasan penghapusan (opsional):', '') || '')
+                    : '';
+                } else {
+                  const confirmText = action === 'approve' ? 'Setujui akses akun ' :
+                    action === 'reject' ? 'Tolak permohonan akun ' :
+                    action === 'suspend' ? 'Tangguhkan akun ' : 'Cabut persetujuan akun ';
+                  if (!view || typeof view.confirm !== 'function' ||
+                      !view.confirm(confirmText + String(user.email || user.id) + '?')) return;
+                  reason = view && typeof view.prompt === 'function'
+                    ? String(view.prompt('Alasan tindakan (opsional):', '') || '')
+                    : '';
+                }
+                control.disabled = true;
+                try {
+                  const result = await cloud.adminManageAccount(user.id, action, reason, confirmation);
+                  say('Tindakan admin berhasil: ' + String(result.action || action) + '.', false);
+                  await this.mountAdminTools(target);
+                } catch (error) {
+                  control.disabled = false;
+                  say('Tindakan admin gagal: ' + String(error && error.message || 'periksa izin server dan koneksi.'), true);
+                  if (options.onError) options.onError(error);
+                }
+              });
+              actionGroup.appendChild(control);
+            };
+            if (statusValue === 'pending_developer_approval') {
+              addAdminAction('Setujui', 'approve', false);
+              addAdminAction('Tolak', 'reject', true);
+              addAdminAction('Tangguhkan', 'suspend', true);
+            } else if (statusValue === 'approved') {
+              addAdminAction('Cabut persetujuan', 'revoke', true);
+              addAdminAction('Tangguhkan', 'suspend', true);
+            } else if (statusValue === 'rejected' || statusValue === 'suspended') {
+              addAdminAction('Setujui', 'approve', false);
+              addAdminAction('Tolak', 'reject', true);
+            } else {
+              addAdminAction('Tolak', 'reject', true);
+              addAdminAction('Tangguhkan', 'suspend', true);
+            }
+            addAdminAction('Hapus akun', 'delete', true);
+            actionCell.appendChild(actionGroup);
+            tr.appendChild(actionCell);
             tbody.appendChild(tr);
           });
-          table.appendChild(tbody); tableWrap.appendChild(table); wrap.appendChild(tableWrap);
+          table.appendChild(tbody);
+          tableWrap.appendChild(table);
+          wrap.appendChild(tableWrap);
+
+          const auditSection = el('section', { className: 'mt-4 rounded-xl border border-yufa-border p-3' });
+          auditSection.appendChild(el('h3', { className: 'text-xs font-extrabold text-yufa-primary' }, 'Audit log tindakan admin'));
+          const auditRows = Array.isArray(overview.approval_audit) ? overview.approval_audit : [];
+          if (!auditRows.length) {
+            auditSection.appendChild(el('p', { className: 'mt-2 text-[11px] text-yufa-secondary' }, 'Belum ada tindakan persetujuan yang tercatat.'));
+          } else {
+            const auditTableWrap = el('div', { className: 'mt-2 overflow-x-auto' });
+            const auditTable = el('table', { className: 'w-full text-left text-[10px]' });
+            const auditHead = el('tr', {});
+            ['Waktu', 'Admin', 'Target', 'Tindakan', 'Perubahan status', 'Hasil', 'Alasan'].forEach((label) =>
+              auditHead.appendChild(el('th', { className: 'p-2 font-semibold whitespace-nowrap text-yufa-secondary' }, label)));
+            auditTable.appendChild(auditHead);
+            const auditBody = el('tbody', {});
+            auditRows.forEach((entry) => {
+              const row = el('tr', { className: 'border-t border-yufa-border' });
+              [
+                formatAdminDate(entry.occurred_at),
+                entry.actor_email || entry.actor_user_id || '—',
+                entry.target_email || entry.target_user_id || '—',
+                entry.action || '—',
+                String(entry.previous_status || '—') + ' → ' + String(entry.new_status || '—'),
+                entry.result || '—',
+                entry.reason || '—'
+              ].forEach((value) => row.appendChild(el('td', {
+                className: 'p-2 whitespace-nowrap text-yufa-primary'
+              }, String(value))));
+              auditBody.appendChild(row);
+            });
+            auditTable.appendChild(auditBody);
+            auditTableWrap.appendChild(auditTable);
+            auditSection.appendChild(auditTableWrap);
+          }
+          wrap.appendChild(auditSection);
           const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
           accordion.appendChild(wrap);

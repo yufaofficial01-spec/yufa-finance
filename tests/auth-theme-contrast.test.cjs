@@ -16,7 +16,7 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v61/);
+assert.match(sw, /yufa-finance-shell-v63/);
 assert.match(auth, /Verifikasi email hanya diperlukan satu kali saat membuat akun baru/);
 assert.match(auth, /minimal 8 karakter/i);
 assert.match(auth, /Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol/);
@@ -35,11 +35,9 @@ assert.match(css, /\.yufa-auth-panel \.yufa-auth-status\[data-state="error"\]\s*
 assert.match(css, /width:\s*min\(100%,\s*460px\)/);
 assert.match(css, /\.yufa-auth-panel h2::before/);
 assert.match(css, /\.yufa-auth-nav\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-assert.match(css, /\.yufa-auth-google-button\s*\{[^}]*width:\s*100%/);
-assert.match(css, /\.yufa-auth-google-logo\s*\{[^}]*width:\s*20px/);
 assert.match(css, /\.yufa-auth-panel form > button\s*\{[^}]*background:\s*#2563eb/);
 assert.match(css, /@media \(max-width:\s*480px\)/);
-assert.match(auth, /signInWithGoogle/);
+assert.doesNotMatch(auth, /signInWithGoogle|googleArea|yufa-auth-google/);
 assert.match(auth, /cloud\.signIn\(\{ email: address, password: secret \}\)/);
 assert.match(auth, /cloud\.requestPasswordReset/);
 console.log('auth-modern-minimalist-responsive-ui: 9 assertions passed');
@@ -59,13 +57,10 @@ assert.match(auth, /password\.parentNode\.parentNode\.appendChild\(passwordHint\
 console.log('auth-signup-password-field-layout: 5 assertions passed');
 
 
-// PR #115: Google sign-in follows email login and recovery actions.
+// Email/password is the only authentication entry point.
 assert.ok(auth.indexOf("panel.appendChild(form)") < auth.indexOf("panel.appendChild(nav)"), 'email submit is placed before account links');
-assert.ok(auth.indexOf("panel.appendChild(nav)") < auth.indexOf("panel.appendChild(googleArea)"), 'Google sign-in is placed after account links');
-assert.ok(auth.includes("className: 'yufa-auth-google-button'"), 'Google action has a dedicated accessible button');
-assert.ok(auth.includes("className: 'yufa-auth-google-logo'"), 'Google action includes its branded mark');
-assert.ok(auth.includes("fill: '#4285F4'") && auth.includes("fill: '#34A853'") && auth.includes("fill: '#FBBC05'") && auth.includes("fill: '#EA4335'"), 'Google mark uses the four official brand colors');
-console.log('auth-google-login-order-and-branding: 5 assertions passed');
+assert.doesNotMatch(auth, /signInWithGoogle|signInWithOAuth|googleArea|yufa-auth-google/);
+console.log('auth-email-password-only-entry: 2 assertions passed');
 
 // Password visibility control: the long and short labels share one fixed box.
 assert.match(css, /\.yufa-auth-panel \.yufa-auth-password-control\s*\{[^}]*position:\s*relative;[^}]*width:\s*100%;[^}]*height:\s*50px;[^}]*min-height:\s*50px/);
