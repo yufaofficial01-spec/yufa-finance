@@ -22,6 +22,8 @@ test('transaction notifications identify amount, category, description, date, an
 test('deletion and batch-import notifications summarize the affected financial activity', () => {
   assert.match(html, /Transaksi ' \+ deletedType \+ ' dihapus/);
   assert.match(html, /formatMoneyLocalized\(Number\(tx\.amount\) \|\| 0,tx\.currencyCode \|\| getWalletCurrency\(deletedWallet \|\| \{\}\)\)/);
-  assert.match(html, /pemasukan \$\{formatRupiah\(summary\.income\)\}/);
-  assert.match(html, /pengeluaran \$\{formatRupiah\(summary\.expense\)\}/);
+  assert.match(html, /Pemasukan: ' \+ incomeLabel/);
+  assert.match(html, /Pengeluaran: ' \+ expenseLabel/);
+  assert.match(html, /formatMoneyLocalized\(d\.amount,getWalletCurrency\(wallet \|\| \{\}\)\)/);
+  assert.match(html, /createCurrencySnapshot\(d\.amount,sourceCurrency,destinationCurrency\)/);
 });
