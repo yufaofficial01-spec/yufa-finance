@@ -104,7 +104,7 @@ async function readOwnRows(path, token) {
   return Array.isArray(data) ? data : [];
 }
 
-function amountToIdr(value) {
+export function amountToIdr(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
