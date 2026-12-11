@@ -32,6 +32,7 @@ test('production Worker preserves dashboard variables and has the singleton cloc
   assert.equal(config.account_id, 'bb6e757d8d59eb9e54475a7243de9e2d');
   assert.equal(config.keep_vars, true);
   assert.equal(config.assets.directory, './dist-worker');
+  assert.ok(!config.assets.run_worker_first.includes('/billing/*'), 'removed billing route must not be intercepted by the Worker');
   assert.deepEqual(config.durable_objects.bindings, [
     { name: 'AGENDA_REMINDER_CLOCK', class_name: 'AgendaReminderClock' },
     { name: 'YUFA_AI_RATE_LIMITER', class_name: 'YufaAIRateLimiter' }
