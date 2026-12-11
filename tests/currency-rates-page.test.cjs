@@ -49,6 +49,9 @@ test('currency rates page distinguishes fresh, cache, stale cache and unavailabl
   assert.match(page, /provider/);
   assert.match(page, /attribution/);
   assert.match(i18n, /bukan real-time/);
+  assert.match(i18n, /openCurrencyRates: 'Buka halaman Kurs Mata Uang'/);
+  assert.match(i18n, /openCurrencyRates: 'Open Currency Exchange page'/);
+  assert.match(i18n, /openCurrencyRates: 'افتح صفحة صرف العملات'/);
 });
 
 test('currency rates page controls are wired and comparison search is functional', () => {
