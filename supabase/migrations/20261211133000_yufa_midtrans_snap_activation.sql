@@ -298,7 +298,7 @@ begin
     return jsonb_build_object('ok',true,'result','already_paid');
   end if;
 
-  if p_status_code='200' and (v_status='settlement' or (v_status='capture' and v_fraud='accept')) then
+  if p_status_code='200' and v_fraud='accept' and v_status in ('settlement','capture') then
     if v_status='settlement' then v_payment_status := 'settlement'; else v_payment_status := 'capture'; end if;
 
     select * into v_entitlement
@@ -397,12 +397,12 @@ begin
     return jsonb_build_object('ok',true,'result','refunded');
   end if;
 
-  if v_status='partial_refund' or (v_status='capture' and v_fraud<>'accept') then
+  if v_status='partial_refund' or (v_status in ('settlement','capture') and v_fraud<>'accept') then
     v_payment_status := 'review';
     v_order_status := case when v_order.paid_at is not null then v_order.status else 'pending_payment' end;
     insert into public.yufa_membership_manual_reviews(order_id,submitted_by,status,user_note,admin_note)
     values(v_order.id,v_order.user_id,'pending','Transaksi memerlukan pemeriksaan manual.',
-      case when v_status='capture' then 'Fraud status bukan accept.' else 'Status pembayaran partial refund.' end);
+      case when v_status in ('settlement','capture') then 'Fraud status bukan accept.' else 'Status pembayaran partial refund.' end);
   elsif v_status='pending' then
     v_payment_status := 'pending'; v_order_status := 'pending_payment';
   elsif v_status='cancel' then
