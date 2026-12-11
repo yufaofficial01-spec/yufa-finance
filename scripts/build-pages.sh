@@ -6,11 +6,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 rm -rf dist
 mkdir -p dist/vendor
-cp index.html calendar.js investment-transaction-ledger.js manifest.webmanifest service-worker.js _headers dist/
+cp index.html calendar.js investment-transaction-ledger.js membership-billing-ui.js manifest.webmanifest service-worker.js _headers dist/
 cp -R brand cloud icons storage dist/
 cp vendor/purify.min.js dist/vendor/purify.min.js
 cp worker.js dist/_worker.js
 cp agenda-clock.mjs dist/agenda-clock.mjs
+cp membership-billing.mjs dist/membership-billing.mjs
 
 # Pages is a separate production origin from the primary Workers deployment.
 # The public VAPID key is stored in the browser config source; it is public by design.
