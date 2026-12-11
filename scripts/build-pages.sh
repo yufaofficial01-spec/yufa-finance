@@ -6,7 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 rm -rf dist
 mkdir -p dist/vendor
-cp index.html calendar.js investment-transaction-ledger.js manifest.webmanifest service-worker.js _headers dist/
+cp index.html calendar.js currency-core.js timezone-core.js internationalization.js investment-transaction-ledger.js manifest.webmanifest service-worker.js _headers dist/
 cp -R brand cloud icons storage dist/
 cp vendor/purify.min.js dist/vendor/purify.min.js
 cp worker.js dist/_worker.js
@@ -54,6 +54,9 @@ BUILD_COMMIT="$(git rev-parse HEAD)"
 printf '%s\n' "{\"commit\":\"$BUILD_COMMIT\"}" > dist/build-info.json
 
 test -s dist/index.html
+test -s dist/currency-core.js
+test -s dist/timezone-core.js
+test -s dist/internationalization.js
 test -s dist/build-info.json
 test -s dist/_worker.js
 test -s dist/agenda-clock.mjs
