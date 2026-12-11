@@ -3645,6 +3645,8 @@
         theme: 'dark',
         themePalette: 'blue',
         currency: 'IDR',
+        accountBaseCurrency: 'IDR',
+        wealthDisplayCurrency: 'IDR',
         locale: 'id-ID',
         onboardingCompleted: false,
         sidebarCollapsed: false,
@@ -4143,6 +4145,11 @@
         ) {
           errors.push(`Kode mata uang settings.currency "${String(candidate.settings.currency)}" tidak valid.`);
         }
+        for (const field of ['accountBaseCurrency','wealthDisplayCurrency']) {
+          if (candidate.settings[field] !== undefined && !_isSupportedCurrency(candidate.settings[field])) {
+            errors.push(`Kode mata uang settings.${field} "${String(candidate.settings[field])}" tidak valid.`);
+          }
+        }
         if (
           candidate.settings.firstDayOfWeek !== undefined &&
           (!Number.isInteger(candidate.settings.firstDayOfWeek) ||
@@ -4315,9 +4322,16 @@
       // 5. Normalisasi settings
       const rawSettings = _isPlainObject(rawState.settings) ? rawState.settings : {};
       const normSettings = _deepMergeImmutable(defaults.settings, rawSettings);
-      normSettings.currency = _isSupportedCurrency(rawSettings.currency)
-        ? rawSettings.currency.trim().toUpperCase()
-        : normUi.currency;
+      const normalizedBaseCurrency = _isSupportedCurrency(rawSettings.accountBaseCurrency)
+        ? rawSettings.accountBaseCurrency.trim().toUpperCase()
+        : _isSupportedCurrency(rawSettings.currency)
+          ? rawSettings.currency.trim().toUpperCase()
+          : normUi.currency;
+      normSettings.accountBaseCurrency = normalizedBaseCurrency;
+      normSettings.currency = normalizedBaseCurrency;
+      normSettings.wealthDisplayCurrency = _isSupportedCurrency(rawSettings.wealthDisplayCurrency)
+        ? rawSettings.wealthDisplayCurrency.trim().toUpperCase()
+        : normalizedBaseCurrency;
       normSettings.locale =
         typeof rawSettings.locale === 'string' && rawSettings.locale.trim()
           ? rawSettings.locale.trim()
