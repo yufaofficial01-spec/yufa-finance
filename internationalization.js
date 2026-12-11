@@ -9,6 +9,10 @@
       heading: 'Preferensi Internasional',
       description: 'Atur bahasa, wilayah, dan zona waktu akun secara terpisah.',
       language: 'Bahasa aplikasi',
+      baseCurrency: 'Mata uang dasar akun dan laporan',
+      wealthCurrency: 'Mata uang tampilan kekayaan',
+      baseCurrencyLocked: 'Mata uang dasar dikunci karena akun sudah memiliki saldo atau histori. Gunakan mata uang tampilan untuk mengubah cara melihat kekayaan.',
+      wealthCurrencyHint: 'Hanya mengubah tampilan. Nominal asli dompet dan transaksi tidak berubah.',
       country: 'Negara atau wilayah',
       countryHint: 'Contoh: Indonesia, Morocco, Egypt',
       timezoneMode: 'Zona waktu',
@@ -47,6 +51,10 @@
       heading: 'International Preferences',
       description: 'Set the account language, region, and time zone independently.',
       language: 'Application language',
+      baseCurrency: 'Account and reporting base currency',
+      wealthCurrency: 'Wealth display currency',
+      baseCurrencyLocked: 'The base currency is locked because this account already has balances or transaction history. Use the display currency to change how wealth is shown.',
+      wealthCurrencyHint: 'Display only. Original wallet and transaction amounts are not changed.',
       country: 'Country or region',
       countryHint: 'Example: Indonesia, Morocco, Egypt',
       timezoneMode: 'Time zone',
@@ -85,6 +93,10 @@
       heading: 'التفضيلات الدولية',
       description: 'يمكنك ضبط لغة الحساب والبلد والمنطقة الزمنية بشكل مستقل.',
       language: 'لغة التطبيق',
+      baseCurrency: 'العملة الأساسية للحساب والتقارير',
+      wealthCurrency: 'عملة عرض الثروة',
+      baseCurrencyLocked: 'تم قفل العملة الأساسية لوجود أرصدة أو سجل معاملات. يمكنك تغيير عملة العرض فقط.',
+      wealthCurrencyHint: 'للعرض فقط، ولا تتغير المبالغ الأصلية للمحافظ أو المعاملات.',
       country: 'البلد أو المنطقة',
       countryHint: 'مثال: إندونيسيا، المغرب، مصر',
       timezoneMode: 'المنطقة الزمنية',
@@ -148,12 +160,23 @@
     const inferred = Object.prototype.hasOwnProperty.call(LANGUAGE_LOCALES, browserLanguage) ? browserLanguage : 'id';
     const legacyChoice = legacyLocale !== 'id-ID' ? legacyLocale : inferred;
     const deviceZone = root.YufaTimezone ? root.YufaTimezone.getDeviceTimeZone() : 'UTC';
+    const baseCurrency = root.YufaCurrency?.normalizeCode(settings.accountBaseCurrency || settings.currency || 'IDR') || 'IDR';
+    const wealthCurrency = root.YufaCurrency?.normalizeCode(settings.wealthDisplayCurrency || baseCurrency) || baseCurrency;
+    const wallets = Array.isArray(state.wallets) ? state.wallets : [];
+    const hasFinancialData = (Array.isArray(state.transactions) && state.transactions.length > 0) ||
+      wallets.some(wallet => Math.abs(Number(wallet.balance || wallet.initialBalance || 0)) > 0 ||
+        Number(wallet.investmentGrams || 0) > 0) ||
+      ['budgets','bills','debts','dreams'].some(key => Array.isArray(state[key]) && state[key].some(item =>
+        Math.abs(Number(item.amount || item.limit || item.targetAmount || item.currentAmount || 0)) > 0));
     return {
       language: safeLanguage(saved.language || legacyChoice),
       country: String(saved.country || ''),
       timezoneMode: saved.timezoneMode === 'manual' ? 'manual' : 'auto',
       timezone: root.YufaTimezone && root.YufaTimezone.isValidTimeZone(saved.timezone)
-        ? String(saved.timezone) : deviceZone
+        ? String(saved.timezone) : deviceZone,
+      baseCurrency,
+      wealthCurrency,
+      baseCurrencyLocked: hasFinancialData
     };
   }
 
@@ -320,7 +343,7 @@
       if (details) details.textContent = '';
       try {
         const base = from.value;
-        const parsed = currency.toMinorUnits(amount.value, base);
+        const parsed = currency.toMinorUnits(amount.value, base, locale);
         if (!parsed.ok) {
           status.dataset.translationKey = 'invalidAmount';
           status.textContent = translate('invalidAmount');
@@ -374,13 +397,17 @@
       const session = await adapter.currentSession();
       if (!session || !session.user || !session.user.id) return false;
       const remote = await adapter.fetchMyData(session);
-      const actual = remote && remote.exists && remote.document && remote.document.state &&
-        remote.document.state.settings && remote.document.state.settings.internationalization;
-      if (!actual) return false;
+      const remoteSettings = remote && remote.exists && remote.document && remote.document.state &&
+        remote.document.state.settings;
+      const actual = remoteSettings && remoteSettings.internationalization;
+      if (!actual || !remoteSettings) return false;
       return actual.language === expected.language &&
         actual.country === expected.country &&
         actual.timezoneMode === expected.timezoneMode &&
-        actual.timezone === expected.timezone;
+        actual.timezone === expected.timezone &&
+        remoteSettings.accountBaseCurrency === expected.baseCurrency &&
+        remoteSettings.wealthDisplayCurrency === expected.wealthCurrency &&
+        remoteSettings.currency === expected.baseCurrency;
     })();
   }
 
@@ -410,6 +437,13 @@
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('country') +
                 '<input id="yufa-intl-country" type="text" maxlength="80" class="yufa-field mt-1 w-full px-3" placeholder="' + message('countryHint') + '">' +
               '</label>' +
+              '<label class="block text-xs font-semibold text-yufa-secondary">' + message('baseCurrency') +
+                '<select id="yufa-intl-base-currency" class="yufa-field mt-1 w-full px-3"></select>' +
+                '<small id="yufa-intl-base-currency-note" class="mt-1 block text-[10px] font-normal"></small></label>' +
+              '<label class="block text-xs font-semibold text-yufa-secondary">' + message('wealthCurrency') +
+                '<select id="yufa-intl-wealth-currency" class="yufa-field mt-1 w-full px-3"></select>' +
+                '<small class="mt-1 block text-[10px] font-normal">' + message('wealthCurrencyHint') + '</small></label>' +
+              '</label>'
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('timezoneMode') +
                 '<select id="yufa-intl-timezone-mode" class="yufa-field mt-1 w-full px-3">' +
                   '<option value="auto">' + message('auto') + '</option><option value="manual">' + message('manual') + '</option>' +
@@ -453,6 +487,9 @@
       const current = readPreferences();
       const languageSelect = section.querySelector('#yufa-intl-language');
       const countryInput = section.querySelector('#yufa-intl-country');
+      const baseCurrencySelect = section.querySelector('#yufa-intl-base-currency');
+      const wealthCurrencySelect = section.querySelector('#yufa-intl-wealth-currency');
+      const baseCurrencyNote = section.querySelector('#yufa-intl-base-currency-note');
       const modeSelect = section.querySelector('#yufa-intl-timezone-mode');
       const zoneSearch = section.querySelector('#yufa-intl-timezone-search');
       const zoneSelect = section.querySelector('#yufa-intl-timezone');
@@ -464,6 +501,18 @@
       countryInput.value = current.country;
       modeSelect.value = current.timezoneMode;
       zoneSearch.value = '';
+      const fillCurrencySelect = function (select, selected) {
+        const catalog = root.YufaCurrency.getCurrencyCatalog(LANGUAGE_LOCALES[getLanguage()]);
+        select.replaceChildren();
+        catalog.forEach(function (item) {
+          select.appendChild(makeOption(item.code, item.name + ' (' + item.code + ')'));
+        });
+        select.value = selected;
+      };
+      fillCurrencySelect(baseCurrencySelect,current.baseCurrency);
+      fillCurrencySelect(wealthCurrencySelect,current.wealthCurrency);
+      baseCurrencySelect.disabled = current.baseCurrencyLocked;
+      if (baseCurrencyNote) baseCurrencyNote.textContent = current.baseCurrencyLocked ? translate('baseCurrencyLocked') : '';
 
       const setLabel = function (selector, key) {
         const control = section.querySelector(selector);
@@ -483,6 +532,8 @@
         }
         setLabel('#yufa-intl-language', 'language');
         setLabel('#yufa-intl-country', 'country');
+        setLabel('#yufa-intl-base-currency', 'baseCurrency');
+        setLabel('#yufa-intl-wealth-currency', 'wealthCurrency');
         setLabel('#yufa-intl-timezone-mode', 'timezoneMode');
         setLabel('#yufa-intl-timezone-search', 'timezoneSearch');
         setLabel('#yufa-intl-timezone', 'timezone');
@@ -503,6 +554,10 @@
         const previewLabel = section.querySelector('.yufa-intl-timezone-preview > p');
         if (previewLabel) previewLabel.textContent = translate('preview');
         if (saveButton && !saveButton.disabled) saveButton.textContent = translate('save');
+        if (baseCurrencyNote && current.baseCurrencyLocked) baseCurrencyNote.textContent = translate('baseCurrencyLocked');
+        fillCurrencySelect(baseCurrencySelect,baseCurrencySelect.value || current.baseCurrency);
+        fillCurrencySelect(wealthCurrencySelect,wealthCurrencySelect.value || current.wealthCurrency);
+        baseCurrencySelect.disabled = current.baseCurrencyLocked;
 
         const converter = section.querySelector('#yufa-intl-fx-amount')?.closest('section');
         if (converter) {
@@ -576,8 +631,8 @@
       }, 15000);
 
       exchangeControls = mountExchangePanel(section, Object.assign({}, current, {
-        baseCurrency: 'IDR',
-        wealthCurrency: 'USD'
+        baseCurrency: current.baseCurrency,
+        wealthCurrency: current.wealthCurrency
       }));
       refreshLabels();
 
@@ -608,8 +663,15 @@
           country: String(countryInput.value || '').trim().slice(0, 80),
           timezoneMode: modeSelect.value === 'manual' ? 'manual' : 'auto',
           timezone: modeSelect.value === 'manual' && root.YufaTimezone.isValidTimeZone(zoneSelect.value)
-            ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()
+            ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone(),
+          baseCurrency: root.YufaCurrency.normalizeCode(baseCurrencySelect.value) || current.baseCurrency,
+          wealthCurrency: root.YufaCurrency.normalizeCode(wealthCurrencySelect.value) || current.wealthCurrency
         };
+        if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency) {
+          status.dataset.translationKey = 'saveFailed';
+          status.textContent = translate('saveFailed') + ' ' + translate('baseCurrencyLocked');
+          return;
+        }
         saveButton.disabled = true;
         saveButton.textContent = translate('saving');
         status.textContent = '';
@@ -618,7 +680,10 @@
         const updated = api.updateState({
           settings: {
             internationalization: next,
-            locale: LANGUAGE_LOCALES[next.language]
+            locale: LANGUAGE_LOCALES[next.language],
+            accountBaseCurrency: next.baseCurrency,
+            wealthDisplayCurrency: next.wealthCurrency,
+            currency: next.baseCurrency
           },
           ui: { locale: LANGUAGE_LOCALES[next.language] }
         }, {
