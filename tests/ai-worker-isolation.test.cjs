@@ -1071,3 +1071,55 @@ test('Smart Finance Assistant uses only the authenticated account profile name a
     global.fetch = originalFetch;
   }
 });
+
+
+test('Smart Finance Assistant responds using the authenticated account language preference', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const cases = [
+    { language:'id', expected:/Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia/ },
+    { language:'en', expected:/Answer naturally, warmly, clearly, and concisely in English/ },
+    { language:'ar', expected:/أجب بشكل طبيعي وودود وواضح وموجز باللغة العربية/ }
+  ];
+  try {
+    for (const scenario of cases) {
+      let geminiRequest = null;
+      global.fetch = async (url, init = {}) => {
+        const parsed = new URL(typeof url === 'string' ? url : url.url);
+        if (parsed.pathname === '/auth/v1/user') {
+          return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+        }
+        if (parsed.pathname === '/rest/v1/yufa_user_data') {
+          return Response.json([{
+            state:{
+              settings:{internationalization:{language:scenario.language,timezoneMode:'manual',timezone:'Africa/Casablanca'}},
+              wallets:[],transactions:[]
+            },
+            revision:9
+          }]);
+        }
+        if (parsed.hostname === 'generativelanguage.googleapis.com') {
+          geminiRequest = JSON.parse(init.body);
+          return Response.json({candidates:[{content:{parts:[{text:'Response language fixture.'}]}}]});
+        }
+        throw new Error('Unexpected request: ' + parsed.pathname);
+      };
+      const response = await worker.fetch(request({mode:'assistant',question:'Explain this briefly.'}),{
+        GEMINI_API_KEY:'server-only-test-key',
+        YUFA_AI_RATE_LIMITER:limiter()
+      });
+      const payload = await response.json();
+      assert.equal(response.status,200);
+      assert.equal(payload.provider,'gemini');
+      assert.ok(geminiRequest);
+      const system = geminiRequest.systemInstruction.parts[0].text;
+      assert.match(system,scenario.expected);
+      assert.match(system,/If the user explicitly requests a different language|Jika pengguna secara eksplisit meminta bahasa lain/);
+      const latest = JSON.parse(geminiRequest.contents.at(-1).parts[0].text);
+      assert.equal(latest.verifiedFinancialContext.language,scenario.language);
+      assert.equal(latest.verifiedFinancialContext.timeZone,'Africa/Casablanca');
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
