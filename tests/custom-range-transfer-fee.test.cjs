@@ -13,7 +13,7 @@ assert.match(html,/stage13-range-end/);
 assert.match(html,/function _stage13GenerateRangeReport/);
 assert.match(html,/adminFee: type === 'transfer' \? adminFeeCheck\.value : 0/);
 assert.match(html,/balances\.set\(sourceId, balances\.get\(sourceId\) - amount - adminFee\)/);
-assert.match(html,/balances\.set\(destinationId, balances\.get\(destinationId\) \+ amount\)/);
+assert.match(html,/balances\.set\(destinationId, balances\.get\(destinationId\) \+ destinationAmount\)/);
 assert.match(html,/summary\.expenseByCategory\['Biaya Admin Transfer'\]/);
 assert.match(html,/stage13-range-pdf/);
 assert.match(html,/stage13-range-csv/);
