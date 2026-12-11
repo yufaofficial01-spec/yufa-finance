@@ -154,7 +154,7 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  select * into v_package from public.yufa_membership_packages where code=p_package_code and is_active for share;
  if not found then raise exception 'Package unavailable' using errcode='22023'; end if;
- if exists(select 1 from public.yufa_membership_entitlements e where e.user_id=v_user and (e.status='lifetime' or (e.status='active' and e.expires_at>now()))) then raise exception 'Active entitlement already exists' using errcode='23505'; end if;
+ if exists(select 1 from public.yufa_membership_entitlements e where e.user_id=v_user and e.status='lifetime') then raise exception 'Lifetime entitlement already exists' using errcode='23505'; end if;
  v_code:='YF-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,20));
  insert into public.yufa_membership_orders(order_code,user_id,package_code,package_name_snapshot,amount_idr_snapshot,currency,duration_months_snapshot,status,expires_at)
  values(v_code,v_user,v_package.code,v_package.display_name,v_package.price_idr,'IDR',v_package.duration_months,'pending_payment',now()+interval '30 minutes') returning * into v_order;
