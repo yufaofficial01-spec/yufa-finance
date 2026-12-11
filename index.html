@@ -11666,73 +11666,82 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const state = getState();
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-3">
-          <section class="yufa-settings-section p-4" id="yufa-profile-section">
-            <div class="flex items-start justify-between gap-3">
-              <div><strong class="text-sm text-yufa-primary">Profil</strong><p class="mt-1 text-[11px] leading-5 text-yufa-secondary">Informasi dasar akun yang digunakan untuk personalisasi YUFA Finance.</p></div>
-              <button id="yufa-profile-edit" type="button" class="yufa-dashboard-action shrink-0" disabled>Edit Profil</button>
-            </div>
-            <p id="yufa-profile-status" class="mt-3 text-xs text-yufa-secondary" role="status" aria-live="polite">Memverifikasi akun…</p>
-            <dl id="yufa-profile-readonly" class="mt-4 grid gap-3 text-sm">
-              <div><dt class="text-[11px] text-yufa-secondary">Nama pengguna</dt><dd id="yufa-profile-name-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
-              <div><dt class="text-[11px] text-yufa-secondary">Umur</dt><dd id="yufa-profile-age-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
-              <div><dt class="text-[11px] text-yufa-secondary">Jenis kelamin</dt><dd id="yufa-profile-gender-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
-              <div><dt class="text-[11px] text-yufa-secondary">Email akun · identitas Supabase Auth</dt><dd id="yufa-profile-email-view" class="mt-0.5 break-all font-semibold text-yufa-primary">—</dd></div>
-            </dl>
-            <form id="yufa-profile-edit-form" class="mt-4 space-y-3" hidden novalidate>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-name-input">Nama pengguna <span class="text-yufa-danger">*</span>
-                <input id="yufa-profile-name-input" type="text" class="yufa-field mt-1 w-full px-3.5" autocomplete="name" maxlength="80" required placeholder="Nama Anda" />
-              </label>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-age-input">Umur (opsional)
-                <input id="yufa-profile-age-input" type="number" inputmode="numeric" min="1" max="120" step="1" class="yufa-field mt-1 w-full px-3.5" placeholder="Umur Anda" />
-              </label>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-gender-input">Jenis kelamin (opsional)
-                <select id="yufa-profile-gender-input" class="yufa-field mt-1 w-full px-3.5">
-                  <option value="">Pilih (opsional)</option>
-                  <option value="male">Laki-laki</option>
-                  <option value="female">Perempuan</option>
-                  <option value="prefer_not_to_say">Tidak ingin menyebutkan</option>
-                </select>
-              </label>
-              <p id="yufa-profile-edit-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
-              <div class="grid grid-cols-2 gap-2">
-                <button id="yufa-profile-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
-                <button id="yufa-profile-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan</button>
-              </div>
-            </form>
-          </section>
-          <section class="yufa-settings-section p-4" id="yufa-profile-security">
-            <div><strong class="text-sm text-yufa-primary">Keamanan Akun</strong><p class="mt-1 text-[11px] text-yufa-secondary">Perbarui kata sandi melalui verifikasi ulang Supabase Auth.</p></div>
-            <button id="yufa-profile-password-open" type="button" class="yufa-dashboard-action mt-3 w-full" disabled>Ganti Kata Sandi</button>
-            <form id="yufa-profile-password-form" class="mt-3 space-y-3" hidden novalidate>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-current-password">Kata sandi sekarang
-                <span class="relative mt-1 block">
-                  <input id="yufa-profile-current-password" type="password" autocomplete="current-password" class="yufa-field w-full px-3.5 pr-20" required />
-                  <button type="button" data-yufa-password-toggle="yufa-profile-current-password" aria-label="Tampilkan kata sandi sekarang" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
-                </span>
-              </label>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-new-password">Kata sandi baru
-                <span class="relative mt-1 block">
-                  <input id="yufa-profile-new-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
-                  <button type="button" data-yufa-password-toggle="yufa-profile-new-password" aria-label="Tampilkan kata sandi baru" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
-                </span>
-              </label>
-              <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-confirm-password">Konfirmasi kata sandi baru
-                <span class="relative mt-1 block">
-                  <input id="yufa-profile-confirm-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
-                  <button type="button" data-yufa-password-toggle="yufa-profile-confirm-password" aria-label="Tampilkan konfirmasi kata sandi" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
-                </span>
-              </label>
-              <p id="yufa-profile-password-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
-              <div class="grid grid-cols-2 gap-2">
-                <button id="yufa-profile-password-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
-                <button id="yufa-profile-password-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan Kata Sandi Baru</button>
-              </div>
-            </form>
-          </section>
-          <section class="yufa-settings-section p-4" id="yufa-cloud-account-section">
+          <section class="yufa-settings-section p-4" id="yufa-profile-security-account">
             <details id="yufa-settings-account-details">
-              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Akun & keamanan</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola sesi akun YUFA Finance.</small></span><span class="yufa-chevron">⌄</span></summary>
-              <div class="pt-3"><p id="yufa-settings-account-status" class="text-xs text-yufa-secondary">Memeriksa sesi akun…</p><button id="yufa-settings-signout" type="button" class="yufa-dashboard-action mt-3 w-full">Keluar dari akun</button><div id="yufa-settings-cloud-tools" class="mt-3"></div></div>
+              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Profil dan Keamanan Akun</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola profil, kata sandi, sesi akun, dan perangkat yang terhubung.</small></span><span class="yufa-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="pt-3 space-y-4">
+                <section id="yufa-profile-section" class="space-y-3 pb-4 border-b border-yufa-border">
+                  <div class="flex items-start justify-between gap-3">
+                    <div><h3 class="text-sm font-bold text-yufa-primary">Profil</h3><p class="mt-1 text-[11px] leading-5 text-yufa-secondary">Informasi dasar akun yang digunakan untuk personalisasi YUFA Finance.</p></div>
+                    <button id="yufa-profile-edit" type="button" class="yufa-dashboard-action shrink-0" disabled>Edit Profil</button>
+                  </div>
+                  <p id="yufa-profile-status" class="mt-3 text-xs text-yufa-secondary" role="status" aria-live="polite">Memverifikasi akun…</p>
+                  <dl id="yufa-profile-readonly" class="mt-4 grid gap-3 text-sm">
+                    <div><dt class="text-[11px] text-yufa-secondary">Nama pengguna</dt><dd id="yufa-profile-name-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+                    <div><dt class="text-[11px] text-yufa-secondary">Umur</dt><dd id="yufa-profile-age-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+                    <div><dt class="text-[11px] text-yufa-secondary">Jenis kelamin</dt><dd id="yufa-profile-gender-view" class="mt-0.5 font-semibold text-yufa-primary">—</dd></div>
+                    <div><dt class="text-[11px] text-yufa-secondary">Email akun · identitas Supabase Auth</dt><dd id="yufa-profile-email-view" class="mt-0.5 break-all font-semibold text-yufa-primary">—</dd></div>
+                  </dl>
+                  <form id="yufa-profile-edit-form" class="mt-4 space-y-3" hidden novalidate>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-name-input">Nama pengguna <span class="text-yufa-danger">*</span>
+                      <input id="yufa-profile-name-input" type="text" class="yufa-field mt-1 w-full px-3.5" autocomplete="name" maxlength="80" required placeholder="Nama Anda" />
+                    </label>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-age-input">Umur (opsional)
+                      <input id="yufa-profile-age-input" type="number" inputmode="numeric" min="1" max="120" step="1" class="yufa-field mt-1 w-full px-3.5" placeholder="Umur Anda" />
+                    </label>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-gender-input">Jenis kelamin (opsional)
+                      <select id="yufa-profile-gender-input" class="yufa-field mt-1 w-full px-3.5">
+                        <option value="">Pilih (opsional)</option>
+                        <option value="male">Laki-laki</option>
+                        <option value="female">Perempuan</option>
+                        <option value="prefer_not_to_say">Tidak ingin menyebutkan</option>
+                      </select>
+                    </label>
+                    <p id="yufa-profile-edit-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button id="yufa-profile-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
+                      <button id="yufa-profile-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan</button>
+                    </div>
+                  </form>
+                </section>
+                <section id="yufa-profile-security" class="space-y-3 pb-4 border-b border-yufa-border">
+                  <div><h3 class="text-sm font-bold text-yufa-primary">Keamanan Akun</h3><p class="mt-1 text-[11px] text-yufa-secondary">Perbarui kata sandi melalui verifikasi ulang Supabase Auth.</p></div>
+                  <button id="yufa-profile-password-open" type="button" class="yufa-dashboard-action mt-3 w-full" disabled>Ganti Kata Sandi</button>
+                  <form id="yufa-profile-password-form" class="mt-3 space-y-3" hidden novalidate>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-current-password">Kata sandi sekarang
+                      <span class="relative mt-1 block">
+                        <input id="yufa-profile-current-password" type="password" autocomplete="current-password" class="yufa-field w-full px-3.5 pr-20" required />
+                        <button type="button" data-yufa-password-toggle="yufa-profile-current-password" aria-label="Tampilkan kata sandi sekarang" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                      </span>
+                    </label>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-new-password">Kata sandi baru
+                      <span class="relative mt-1 block">
+                        <input id="yufa-profile-new-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
+                        <button type="button" data-yufa-password-toggle="yufa-profile-new-password" aria-label="Tampilkan kata sandi baru" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                      </span>
+                    </label>
+                    <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-confirm-password">Konfirmasi kata sandi baru
+                      <span class="relative mt-1 block">
+                        <input id="yufa-profile-confirm-password" type="password" autocomplete="new-password" minlength="8" class="yufa-field w-full px-3.5 pr-20" required />
+                        <button type="button" data-yufa-password-toggle="yufa-profile-confirm-password" aria-label="Tampilkan konfirmasi kata sandi" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] w-16 rounded-lg border border-yufa-border bg-yufa-elevated px-2 text-[11px] font-semibold text-yufa-primary">Lihat</button>
+                      </span>
+                    </label>
+                    <p id="yufa-profile-password-error" class="text-xs text-yufa-danger" role="alert" aria-live="polite"></p>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button id="yufa-profile-password-cancel" type="button" class="min-h-[44px] rounded-xl border border-yufa-border text-yufa-primary font-semibold">Batal</button>
+                      <button id="yufa-profile-password-save" type="submit" class="yufa-btn-primary min-h-[44px] rounded-xl font-bold">Simpan Kata Sandi Baru</button>
+                    </div>
+                  </form>
+                </section>
+                <section id="yufa-cloud-account-section" class="space-y-3">
+                  <div><h3 class="text-sm font-bold text-yufa-primary">Akun dan Keamanan</h3><p class="mt-1 text-[11px] text-yufa-secondary">Kelola status sesi, perangkat, dan sinkronisasi akun YUFA Finance.</p></div>
+                  <div class="pt-1">
+                    <p id="yufa-settings-account-status" class="text-xs text-yufa-secondary">Memeriksa sesi akun…</p>
+                    <button id="yufa-settings-signout" type="button" class="yufa-dashboard-action mt-3 w-full">Keluar dari akun</button>
+                    <div id="yufa-settings-cloud-tools" class="mt-3"></div>
+                  </div>
+                </section>
+              </div>
             </details>
           </section>
           <section id="yufa-admin-section" class="yufa-settings-section p-4" hidden>
