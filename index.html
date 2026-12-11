@@ -6731,6 +6731,9 @@
       }
       if (transactionId && (!tx || !tx.investmentAsset)) return showToast('Transaksi investasi tidak ditemukan.', 'error');
       const investmentCurrency = getWalletCurrency(assetWallet);
+      const investmentCurrencyMeta = window.YufaCurrency?.getCurrency?.(investmentCurrency, window.YufaInternationalization?.getLocale?.() || 'id-ID');
+      const investmentFractionDigits = Number.isInteger(investmentCurrencyMeta?.fractionDigits) ? investmentCurrencyMeta.fractionDigits : 2;
+      const investmentAmountStep = String(1 / Math.pow(10, investmentFractionDigits));
       const cashWallets = (state.wallets || []).filter(wallet => wallet.type !== 'investment' && getWalletCurrency(wallet) === investmentCurrency);
       if (!cashWallets.length) return showToast('Tambahkan dompet tunai atau bank dengan mata uang ' + investmentCurrency + ' untuk mencatat transaksi aset ini.', 'warning');
       const currentAction = String(tx?.investmentAsset?.action || action || 'buy');
@@ -6765,9 +6768,9 @@
           '<select id="yufa-investment-cash-wallet" class="yufa-field px-3 mt-1">' + walletOptions + '</select></label>' +
           '<div class="grid grid-cols-2 gap-3">' +
           '<label class="block text-xs font-semibold text-yufa-secondary">Jumlah gram<input id="yufa-investment-grams" type="number" min="0.00000001" step="any" inputmode="decimal" required class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentGrams)) + '"></label>' +
-          '<label class="block text-xs font-semibold text-yufa-secondary">Harga per gram (Rp)<input id="yufa-investment-price" type="number" min="0.01" step="any" inputmode="decimal" required class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentPrice)) + '"></label></div>' +
-          '<label class="block text-xs font-semibold text-yufa-secondary">Subtotal nilai logam (Rp)<input id="yufa-investment-total" type="number" min="1" step="1" inputmode="decimal" required class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentTotal)) + '"><span class="block mt-1 text-[10px] font-normal">Ubah gram atau harga untuk menghitung subtotal; biaya dicatat terpisah.</span></label>' +
-          '<label class="block text-xs font-semibold text-yufa-secondary">Biaya pembelian / penjualan (Rp)<input id="yufa-investment-fee" type="number" min="0" step="1" inputmode="decimal" class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentFee)) + '"><span class="block mt-1 text-[10px] font-normal">Pembelian menambah harga perolehan; penjualan mengurangi hasil bersih.</span></label>' +
+          '<label class="block text-xs font-semibold text-yufa-secondary">Harga per gram (' + escapeHTML(investmentCurrency) + ')<input id="yufa-investment-price" type="number" min="' + investmentAmountStep + '" step="' + investmentAmountStep + '" inputmode="decimal" required class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentPrice)) + '"></label></div>' +
+          '<label class="block text-xs font-semibold text-yufa-secondary">Subtotal nilai logam (' + escapeHTML(investmentCurrency) + ')<input id="yufa-investment-total" type="number" min="' + investmentAmountStep + '" step="' + investmentAmountStep + '" inputmode="decimal" required class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentTotal)) + '"><span class="block mt-1 text-[10px] font-normal">Ubah gram atau harga untuk menghitung subtotal; biaya dicatat terpisah.</span></label>' +
+          '<label class="block text-xs font-semibold text-yufa-secondary">Biaya pembelian / penjualan (' + escapeHTML(investmentCurrency) + ')<input id="yufa-investment-fee" type="number" min="0" step="' + investmentAmountStep + '" inputmode="decimal" class="yufa-field px-3 mt-1" value="' + escapeHTML(String(currentFee)) + '"><span class="block mt-1 text-[10px] font-normal">Pembelian menambah harga perolehan; penjualan mengurangi hasil bersih.</span></label>' +
           '<label class="block text-xs font-semibold text-yufa-secondary">Kategori<select id="yufa-investment-category" class="yufa-field px-3 mt-1">' + categoryOptions(currentType, initialCategory) + '</select></label>' +
           '<label class="block text-xs font-semibold text-yufa-secondary">Tanggal<input id="yufa-investment-date" type="date" required class="yufa-field px-3 mt-1" value="' + escapeHTML(currentDate) + '"></label>' +
           '<label class="block text-xs font-semibold text-yufa-secondary">Keterangan<input id="yufa-investment-note" maxlength="180" class="yufa-field px-3 mt-1" value="' + escapeHTML(currentNote) + '" placeholder="Contoh: Beli emas Antam"></label>' +
@@ -6797,7 +6800,7 @@
         if (actionEl.value !== 'sell') {
           const cashOut = grossTotal + feeAmount;
           previewEl.textContent = 'Pembelian mengurangi saldo dompet sumber sebesar ' +
-            formatRupiah(cashOut) + '. Biaya pembelian dikapitalisasi ke harga perolehan.';
+            _investmentMoney(cashOut, investmentCurrency) + '. Biaya pembelian dikapitalisasi ke harga perolehan.';
           return;
         }
         const grams = numberValue(gramsEl), price = numberValue(priceEl);
@@ -6823,7 +6826,7 @@
         } else if (preview.realizedProfitLoss === null) {
           previewEl.textContent = 'Estimasi P/L belum tersedia karena modal awal aset belum diketahui.';
         } else {
-          previewEl.textContent = 'Estimasi realized P/L: ' + formatRupiah(preview.realizedProfitLoss) +
+          previewEl.textContent = 'Estimasi realized P/L: ' + _investmentMoney(preview.realizedProfitLoss, investmentCurrency) +
             ' (' + Number(preview.realizedProfitLossPercent || 0).toLocaleString('id-ID', { maximumFractionDigits:2 }) + '%).';
         }
       };
@@ -6834,7 +6837,8 @@
         if (source === 'total' && price > 0 && total > 0) {
           gramsEl.value = String(total / price);
         } else if (grams > 0 && price > 0) {
-          totalEl.value = String(Math.round(grams * price));
+          const scale = Math.pow(10, investmentFractionDigits);
+          totalEl.value = String(Math.round(grams * price * scale) / scale);
         } else if (source !== 'total') {
           totalEl.value = '';
         }
@@ -6868,6 +6872,7 @@
           investmentWalletId:String(assetWallet.id),
           investmentAsset:{
             metal:assetWallet.investmentMetal, action, grams, pricePerGram, totalPrice, feeAmount,
+            currencyCode:investmentCurrency,
             identity:String(assetWallet.investmentIdentity || assetWallet.investmentBrand || assetWallet.name)
           }
         };
