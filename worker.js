@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
-import { handleMembershipBillingRequest } from "./membership-billing.mjs";
 import "./investment-transaction-ledger.js";
 
 const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
@@ -1537,6 +1536,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/billing/")) {
+      const { handleMembershipBillingRequest } = await import("./membership-billing.mjs");
       return await handleMembershipBillingRequest(request, env);
     }
 
