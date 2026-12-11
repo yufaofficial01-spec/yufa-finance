@@ -209,53 +209,20 @@ html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-status[data-state="err
   gap: 9px;
   margin: 0 0 14px;
 }
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) {
+.yufa-auth-panel .yufa-auth-nav {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 12px 0 14px;
 }
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(3) {
-  grid-column: 1 / -1;
-  order: 0;
-  width: 100%;
-  min-height: 50px;
-  border: 1px solid var(--yufa-border, #d5dce7);
-  border-radius: 13px;
-  background: var(--yufa-surface, #fff);
-  color: var(--yufa-text, #182230);
-  font-weight: 700;
-}
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3))::after {
-  content: "ATAU DENGAN EMAIL";
-  grid-column: 1 / -1;
-  order: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 1px 0 0;
-  color: var(--yufa-muted, #718096);
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .09em;
-  white-space: nowrap;
-}
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3))::before {
-  content: "";
-  grid-column: 1 / -1;
-  grid-row: 2;
-  align-self: center;
-  height: 1px;
-  background: var(--yufa-border, #d5dce7);
-}
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(1),
-.yufa-auth-panel .yufa-auth-nav:has(> button:nth-child(3)) > button:nth-child(2) {
-  order: 2;
-  min-height: 38px;
+.yufa-auth-panel .yufa-auth-nav > button {
+  min-height: 40px;
   padding: 6px 4px;
   border: 0;
   background: transparent;
   color: var(--yufa-primary, #2563eb);
   font-size: .84rem;
+  font-weight: 650;
 }
 .yufa-auth-panel .yufa-auth-fields {
   gap: 16px;
@@ -345,4 +312,35 @@ html[data-theme="dark"] .yufa-auth-panel h2::before {
   width: 100%;
   margin: 7px 0 0;
   line-height: 1.45;
+}
+
+
+/* PR #115 — place Google sign-in after email submit and account-recovery links. */
+.yufa-auth-panel .yufa-auth-google {
+  margin-top: 2px;
+}
+.yufa-auth-panel .yufa-auth-google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 16px;
+  border: 1px solid var(--yufa-border, #d5dce7);
+  border-radius: 13px;
+  background: var(--yufa-surface, #fff);
+  color: var(--yufa-text, #182230);
+  font-weight: 700;
+  box-shadow: none;
+}
+.yufa-auth-panel .yufa-auth-google-button:hover {
+  background: var(--yufa-button-bg, #eef2f7);
+  filter: none;
+}
+.yufa-auth-panel .yufa-auth-google-logo {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
 }
