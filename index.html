@@ -6934,7 +6934,7 @@
         <section class="grid grid-cols-2 gap-3"><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Total aset</p><p class="mt-1 text-2xl font-extrabold text-yufa-primary">${holdings.length}</p></div><div class="yufa-dashboard-card p-3"><p class="text-[11px] text-yufa-secondary">Nilai saat ini</p><p class="mt-1 text-base font-extrabold text-yufa-primary">${totalManualValueMarkup}</p><p class="mt-1 text-[10px] text-yufa-secondary">${priced.length} dari ${holdings.length} aset memiliki harga manual</p></div></section>
         ${renderGroup('Emas', gold, 'gold')}${renderGroup('Perak', silver, 'silver')}
         <p class="text-[10px] text-yufa-secondary">Harga sekarang tidak diperbarui otomatis. Perubahan nilai dihitung dari harga yang kamu masukkan sendiri dan dibandingkan dengan harga beli per gram, setelah penyesuaian kadar.</p></div>`);
-      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('settings'));
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
       main.querySelectorAll('[data-investment-add]').forEach(button => button.addEventListener('click', () => openWalletEditor(null, { type:'investment', investmentMetal:button.getAttribute('data-investment-add') })));
       main.querySelectorAll('[data-investment-trade]').forEach(button => button.addEventListener('click', () =>
         openInvestmentTransactionEditor(button.getAttribute('data-investment-trade'), button.getAttribute('data-action'))
@@ -14379,7 +14379,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         calculate();
       });
       refresh.addEventListener('click', () => refreshRates(true));
-      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('settings'));
       refreshRates(false);
     }
 
