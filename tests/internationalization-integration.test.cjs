@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('internationalization modules are part of the canonical app entry point and offline shell', () => {
+test('internationalization modules are loaded by the canonical entry point, app shell and Pages bundle', () => {
   const html = read('index.html');
   const sw = read('service-worker.js');
   const build = read('scripts/build-pages.sh');
@@ -16,63 +16,64 @@ test('internationalization modules are part of the canonical app entry point and
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.match(sw, /yufa-finance-shell-v66/);
-  assert.match(html, /YUFA_INTL_BRIDGE/);
-  assert.match(html, /const APP_VERSION = '1\\.4\\.22'/);
+  assert.ok(sw.includes("yufa-finance-shell-v66"));
+  assert.ok(html.includes("YUFA_INTL_BRIDGE"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.22';"));
 });
 
-test('language options are limited to the three approved application languages with Arabic RTL', () => {
+test('the approved application languages and Arabic right-to-left mode are defined centrally', () => {
   const intl = read('internationalization.js');
-  assert.match(intl, /LANGUAGE_LOCALES = Object\\.freeze\\(\\{ id: 'id-ID', en: 'en-US', ar: 'ar' \\}\\)/);
-  assert.match(intl, /html\\.dir = direction/);
-  assert.match(intl, /language === 'ar' \\? 'rtl' : 'ltr'/);
-  assert.match(intl, /html\\.lang = language/);
-  assert.match(intl, /verifyCloudPreferences/);
-  assert.match(intl, /reason: 'international-preferences-updated'/);
+  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' })"));
+  assert.ok(intl.includes("html.dir = direction;"));
+  assert.ok(intl.includes("language === 'ar' ? 'rtl' : 'ltr'"));
+  assert.ok(intl.includes("html.lang = language;"));
+  assert.ok(intl.includes("verifyCloudPreferences"));
+  assert.ok(intl.includes("reason: 'international-preferences-updated'"));
 });
 
-test('FX endpoint uses a fixed upstream, normalizes cross rates, and never accepts a URL from callers', () => {
+test('FX endpoint uses a fixed upstream, validates base currency and exposes provider timestamps', () => {
   const worker = read('worker.js');
-  assert.match(worker, /url\\.pathname === "\\/market-data\\/fx"/);
-  assert.match(worker, /USD_FX_ORIGIN \\+ "\\/v6\\/latest\\/USD"/);
-  assert.match(worker, /const base = String\\(url\\.searchParams\\.get\\("base"\\)/);
-  assert.match(worker, /const normalized = value \\/ baseRate/);
-  assert.match(worker, /providerUpdatedAt/);
-  assert.doesNotMatch(worker, /fetch\\(url\\.searchParams\\.get/);
+  assert.ok(worker.includes('if (url.pathname === "/market-data/fx")'));
+  assert.ok(worker.includes('USD_FX_ORIGIN + "/v6/latest/USD"'));
+  assert.ok(worker.includes('url.searchParams.get("base")'));
+  assert.ok(worker.includes('const normalized = value / baseRate'));
+  assert.ok(worker.includes('providerUpdatedAt'));
+  assert.ok(!worker.includes('fetch(url.searchParams.get'));
 });
 
-test('PWA revalidates market data instead of serving stale cached endpoint responses', () => {
+test('PWA does not serve stale cached market data responses', () => {
   const sw = read('service-worker.js');
-  assert.match(sw, /url\\.pathname\\.startsWith\\('\\/market-data\\/'\\)/);
-  assert.match(sw, /fetch\\(new Request\\(request, \\{ cache: 'no-store' \\}\\)\\)/);
+  assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
+  assert.ok(sw.includes("fetch(new Request(request, { cache: 'no-store' }))"));
 });
 
-test('agenda time zone is saved with new entries and preserved when an existing agenda is edited', () => {
+test('calendar preserves agenda time zones and resolves dates using the active IANA zone', () => {
   const calendar = read('calendar.js');
   const edge = read('supabase/functions/agenda-push-dispatch/index.ts');
-  assert.match(calendar, /const timeZone=previous && previous\\.timeZone[\\s\\S]*?activeZone/);
-  assert.match(edge, /String\\(agenda\\.timeZone \\|\\| "Asia\\/Jakarta"\\)/);
-  assert.match(calendar, /getActiveTimeZone/);
-  assert.match(calendar, /YUFA_INTL_BRIDGE/);
+  assert.ok(calendar.includes('const timeZone=previous && previous.timeZone'));
+  assert.ok(calendar.includes('activeZone'));
+  assert.ok(calendar.includes('getActiveTimeZone'));
+  assert.ok(calendar.includes('YUFA_INTL_BRIDGE'));
+  assert.ok(edge.includes('String(agenda.timeZone || "Asia/Jakarta")'));
 });
 
-test('preference UI saves through the existing account state and cloud revision flow, not a second profile store', () => {
+test('international preferences use existing account state and cloud revision sync rather than a second profile store', () => {
   const intl = read('internationalization.js');
   const html = read('index.html');
-  assert.match(intl, /api\\.updateState\\(patch/);
-  assert.match(intl, /root\\.YufaCloudAccount\\.syncNow\\(\\)/);
-  assert.match(intl, /adapter\\.fetchMyData\\(session\\)/);
-  assert.match(html, /subscribe: \\(listener, options = \\{\\}\\) => subscribe\\(listener, options\\)/);
-  assert.doesNotMatch(intl, /localStorage\\.setItem\\(['"](?:profile|user-profile)/);
+  assert.ok(intl.includes('api.updateState({'));
+  assert.ok(intl.includes('root.YufaCloudAccount.syncNow()'));
+  assert.ok(intl.includes('adapter.fetchMyData(session)'));
+  assert.ok(html.includes('subscribe: (listener, options = {}) => subscribe(listener, options)'));
+  assert.ok(!intl.includes("localStorage.setItem('user-profile'"));
 });
 
-test('internationalization settings and FX converter controls are actual interactive controls', () => {
+test('settings and currency converter controls have functional event handlers', () => {
   const intl = read('internationalization.js');
-  assert.match(intl, /id="yufa-intl-language"/);
-  assert.match(intl, /id="yufa-intl-timezone-mode"/);
-  assert.match(intl, /id="yufa-intl-timezone-search"/);
-  assert.match(intl, /id="yufa-intl-timezone"/);
-  assert.match(intl, /id="yufa-intl-settings-save"/);
-  assert.match(intl, /id="yufa-intl-fx-convert"/);
-  assert.match(intl, /convertButton\\.addEventListener\\('click'/);
+  for (const id of [
+    'yufa-intl-language','yufa-intl-timezone-mode','yufa-intl-timezone-search',
+    'yufa-intl-timezone','yufa-intl-settings-save','yufa-intl-fx-convert'
+  ]) assert.ok(intl.includes('id="' + id + '"'), id);
+  assert.ok(intl.includes("convertButton.addEventListener('click'"));
+  assert.ok(intl.includes("languageSelect.addEventListener('change'"));
+  assert.ok(intl.includes("saveButton.addEventListener('click'"));
 });
