@@ -2039,6 +2039,46 @@
         : raw === 'IDR' ? 'IDR' : 'IDR';
     }
 
+    function createCurrencyIdentitySnapshot(amount, currencyCode) {
+      const currency = window.YufaCurrency;
+      const code = currency?.normalizeCode?.(currencyCode);
+      if (!currency || !code) return null;
+      const parsed = currency.toMinorUnits(amount, code);
+      if (!parsed.ok) return null;
+      const originalAmount = Number(currency.fromMinorUnits(parsed.minorUnits, code));
+      if (!Number.isFinite(originalAmount)) return null;
+      const now = new Date().toISOString();
+      const fractionDigits = currency.getCurrency(code, 'en').fractionDigits;
+      return {
+        ok:true,
+        originalAmount,
+        originalCurrency:code,
+        conversionAmount:originalAmount,
+        conversionCurrency:code,
+        exchangeRate:'1',
+        rateTimestamp:now,
+        rateSource:'Identity conversion (same currency)',
+        rateBaseCurrency:code,
+        rateStatus:'identity',
+        roundingMode:'HALF_UP',
+        precision:{ originalFractionDigits:fractionDigits, conversionFractionDigits:fractionDigits }
+      };
+    }
+
+    async function createCurrencySnapshot(amount, fromCurrency, toCurrency, suppliedRates = null) {
+      const currency = window.YufaCurrency;
+      if (!currency) return null;
+      const from = currency.normalizeCode(fromCurrency);
+      const to = currency.normalizeCode(toCurrency);
+      if (!from || !to) return null;
+      if (from === to) return createCurrencyIdentitySnapshot(amount, from);
+      let rates = suppliedRates;
+      if (!rates || !rates.ok) rates = await currency.fetchLatestRates(from);
+      if (!rates || !rates.ok || !rates.rates?.[to]) return null;
+      const snapshot = currency.createConversionSnapshot(amount, from, to, rates);
+      return snapshot && snapshot.ok ? snapshot : null;
+    }
+
     function parseSmartAmount(rawInput) {
       if (typeof rawInput === 'number') {
         if (!Number.isFinite(rawInput) || Math.abs(rawInput) > MAX_SAFE_FINANCIAL_AMOUNT) {
