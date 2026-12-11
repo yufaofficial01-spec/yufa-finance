@@ -48,7 +48,7 @@ test('onboarding no longer asks for a second email and stores profile demographi
   assert.match(html, /id="onboarding-gender"/);
   assert.doesNotMatch(html, /id="onboarding-email"/);
   assert.doesNotMatch(html, /Email bersifat opsional/);
-  assert.match(html, /profile:\s*\{\s*name:\s*''\s*,\s*age:\s*null\s*,\s*gender:\s*''/);
+  assert.match(html, /profile:\s*Object\.freeze\(\{\s*name:\s*''\s*,\s*age:\s*null\s*,\s*gender:\s*''/);
   assert.match(html, /age: validation\.value\.age/);
   assert.match(html, /gender: validation\.value\.gender/);
 });
