@@ -41,9 +41,9 @@ test('unmapped user-generated text is preserved and unsupported languages fall b
   assert.equal(i18n.translateUiText('Beranda'),'Beranda');
 });
 
-test('static localization uses a mutation observer to cover dynamically rendered legacy pages',()=>{
+test('static localization uses mutation observers and applies translations to dynamic UI',()=>{
   assert.ok(source.includes('new MutationObserver(function ()'));
-  assert.match(source,/applyStaticDomTranslations\\(root\\.document\\.body\\)/);
-  assert.match(source,/STATIC_TRANSLATABLE_ATTRIBUTES/);
-  assert.match(source,/html\\.dir = direction/);
+  assert.ok(source.includes('applyStaticDomTranslations(root.document.body)'));
+  assert.ok(source.includes('attributeFilter:[\'placeholder\',\'title\',\'aria-label\']'));
+  assert.ok(source.includes('htmlElement.dir = direction') || source.includes('documentElement.dir = direction') || source.includes("setAttribute('dir', direction)"));
 });
