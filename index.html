@@ -7773,7 +7773,7 @@
         profileNameEl.textContent = stateSnapshot.profile.name || '(Belum diisi)';
       }
       if (profileIncomeEl) {
-        profileIncomeEl.textContent = formatRupiah(stateSnapshot.profile.monthlyIncome);
+        profileIncomeEl.textContent = formatMoneyLocalized(stateSnapshot.profile.monthlyIncome,_accountBaseCurrency(stateSnapshot));
       }
       if (savedAtEl) {
         savedAtEl.textContent = stateSnapshot.meta.lastSavedAt || 'Belum tersimpan';
@@ -8575,7 +8575,7 @@
                     <p class="mt-1 text-xs font-semibold text-yufa-primary truncate">
                       <span id="wb3-state-name">${escapeHTML(currentState.profile.name || '(Belum diisi)')}</span>
                       •
-                      <span id="wb3-state-income" class="font-numeric text-yufa-emerald">${escapeHTML(formatRupiah(currentState.profile.monthlyIncome))}</span>
+                      <span id="wb3-state-income" class="font-numeric text-yufa-emerald">${escapeHTML(formatMoneyLocalized(currentState.profile.monthlyIncome,_accountBaseCurrency(currentState)))}</span>
                     </p>
                   </div>
                   <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3">
