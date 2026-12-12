@@ -52,6 +52,27 @@ test('expanded finance modules, onboarding, report and empty-state labels have E
   }
 });
 
+test('profile, report, backup, wallet, bill and calendar UI labels are localized',()=>{
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Edit Profil','Laporan Keuangan','Laporan mingguan, bulanan, tahunan, dan ekspor.',
+    'Konfirmasi Bayar','Konfirmasi Restore — Ganti Data Aktif','Foto struk','Hapus foto',
+    'Saldo Dompet','Saldo per mata uang:','Ringkasan Keuangan','Riwayat Semua Transaksi',
+    'Belum ada laporan yang tersimpan.','Belum ada pembayaran untuk tagihan ini.',
+    'Pengaturan tagihan','Pilih file backup HTML / JSON','Pratinjau Laporan',
+    'Privasi dan data','Rencana setoran bulanan','Rentang tanggal tidak valid. Tanggal awal harus sama dengan atau sebelum tanggal akhir.',
+    'Saldo aktual dihitung oleh Financial Engine dari saldo dasar dan transaksi valid.',
+    'Saldo ditampilkan menurut mata uang asal tiap dompet.',
+    'Tagihan aktif dan pembayaran mendatang','Tambah atau perbarui anggaran',
+    'Transfer data ke iPhone / perangkat lain (JSON)','Utang Piutang'
+  ];
+  for(const label of labels){
+    assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
+  }
+});
+
 test('unmapped user-generated text is preserved and unsupported languages fall back to Indonesian',()=>{
   const i18n=loadForLanguage('fr-FR');
   assert.equal(i18n.getLanguage(),'id');
