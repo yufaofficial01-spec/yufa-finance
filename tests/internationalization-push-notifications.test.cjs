@@ -19,7 +19,7 @@ const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 
 test('financial due reminders resolve each account timezone from a validated IANA identifier', () => {
   assert.match(migration, /pg_catalog\.pg_timezone_names/);
   assert.match(migration, /settings,internationalization,timezone/);
-  assert.match(migration, /'UTC'\) as local_time_zone/);
+  assert.ok(migration.includes("), 'Asia/Jakarta') as local_time_zone"));
   assert.match(migration, /\(pg_catalog\.now\(\) at time zone zone\.local_time_zone\)::date as local_today/);
   assert.ok((migration.match(/at time zone local_time_zone/g) || []).length >= 6);
   assert.doesNotMatch(migration, /\(due_date(?: - 1)?\)::timestamp at time zone 'Asia\/Jakarta'/);
@@ -61,7 +61,7 @@ test('daily and category budget threshold alerts use the account IANA time zone'
   assert.match(budgetTimezoneMigration, /pg_catalog\.pg_timezone_names/);
   assert.match(budgetTimezoneMigration, /settings,internationalization,timezone/);
   assert.match(budgetTimezoneMigration, /v_today := \(pg_catalog\.now\(\) at time zone v_time_zone\)::date/);
-  assert.match(budgetTimezoneMigration, /v_time_zone := coalesce\(v_time_zone, 'UTC'\)/);
+  assert.ok(budgetTimezoneMigration.includes("v_time_zone := coalesce(v_time_zone, 'Asia/Jakarta')"));
   assert.doesNotMatch(budgetTimezoneMigration, /at time zone 'Asia\/Jakarta'/);
   assert.match(budgetTimezoneMigration, /create or replace function private\.yufa_budget_transition_label/);
 });
