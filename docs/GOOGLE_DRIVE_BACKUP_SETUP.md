@@ -2,7 +2,7 @@
 
 ## What this automation does
 
-- Runs daily at **02:00 Asia/Jakarta** and can also be started manually from GitHub Actions.
+- Runs automatically when the backup workflow or backup script is merged/updated on `main`, runs daily at **02:00 Asia/Jakarta**, and can also be started manually from GitHub Actions.
 - Reads the currently connected YUFA Finance database project `hepnfyfyxjytwvwmwbqo` only. It does not write to Supabase, change Pages, deploy the app, or alter the existing PR #126.
 - Dumps the `public` and `private` application schemas and their data.
 - Separately exports durable Supabase Auth account and identity records, plus MFA-factor/recovery-code tables. Session and refresh tokens are deliberately not backed up.
