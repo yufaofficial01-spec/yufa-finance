@@ -1864,7 +1864,11 @@ export default {
           const value = Number(rawValue);
           if (!(value > 0) || !Number.isFinite(value)) continue;
           const normalized = value / baseRate;
-          if (Number.isFinite(normalized) && normalized > 0) rates[code] = normalized;
+          if (Number.isFinite(normalized) && normalized > 0) {
+            const fixed = normalized.toFixed(12);
+            const canonical = fixed.replace(/0+$/, "").replace(/\\.$/, "");
+            if (Number(canonical) > 0) rates[code] = canonical;
+          }
         }
         rates[base] = 1;
         const providerEpoch = Number(raw.time_last_update_unix);
