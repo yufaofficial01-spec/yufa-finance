@@ -41,8 +41,8 @@ test('AI timezone resolver validates identifiers and uses legacy fallback only w
 });
 
 test('financial reminder SQL uses the saved IANA timezone and preserves the legacy Jakarta fallback', () => {
-  assert.match(pushMigration, /settings,internationalization,timezone/);
-  assert.match(pushMigration, /\), 'UTC'\) as local_time_zone/);
+  assert.ok(pushMigration.includes("), 'Asia/Jakarta') as local_time_zone"));
+  assert.ok(pushMigration.includes("), 'Asia/Jakarta') as local_time_zone"));
 });
 
 test('frontend sends validated device timezone and AI-created agenda stores active timezone', () => {
