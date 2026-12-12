@@ -1,0 +1,67 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const workflow = fs.readFileSync(path.join(root, '.github/workflows/supabase-drive-backup.yml'), 'utf8');
+const script = fs.readFileSync(path.join(root, 'scripts/backup-supabase-to-drive.sh'), 'utf8');
+const guide = fs.readFileSync(path.join(root, 'docs/GOOGLE_DRIVE_BACKUP_SETUP.md'), 'utf8');
+
+test('scheduled Drive backup runs only on protected main and has read-only repository permission', () => {
+  assert.match(workflow, /schedule:\s*[\s\S]*?cron:\s*'0 19 \* \* \*'/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /if:\s*github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /permissions:\s*\n\s*contents:\s*read/);
+  assert.doesNotMatch(workflow, /pull_request:/);
+  assert.match(workflow, /persist-credentials:\s*false/);
+});
+
+test('backup script fails closed unless the connection targets the verified live project', () => {
+  assert.match(script, /EXPECTED_PROJECT_REF="hepnfyfyxjytwvwmwbqo"/);
+  assert.match(script, /directHost = 'db\.' \+ expectedRef \+ '\.supabase\.co'/);
+  assert.match(script, /poolerMatch = url\.hostname\.endsWith\('\.pooler\.supabase\.com'\) && username\.includes\(expectedRef\)/);
+  assert.match(script, /SSL|TLS|sslmode/);
+});
+
+test('application and durable Auth identity records are exported while session credentials are excluded', () => {
+  assert.match(script, /--schema=public --schema=private/);
+  assert.match(script, /--table=auth\.users/);
+  assert.match(script, /--table=auth\.identities/);
+  assert.match(script, /--table=auth\.mfa_factors/);
+  assert.match(script, /auth\.sessions/);
+  assert.match(script, /auth\.refresh_tokens/);
+  assert.doesNotMatch(script, /--table=auth\.sessions/);
+  assert.doesNotMatch(script, /--table=auth\.refresh_tokens/);
+});
+
+test('backup stops if Storage objects or unreviewed application schemas appear', () => {
+  assert.match(script, /storage_buckets/);
+  assert.match(script, /storage_objects/);
+  assert.match(script, /unexpected_schemas/);
+  assert.match(script, /Supabase Storage is no longer empty/);
+  assert.match(script, /Unexpected application schema found/);
+});
+
+test('backup is encrypted before upload and verified before any retention deletion', () => {
+  const encryptAt = script.indexOf('age --encrypt');
+  const uploadAt = script.indexOf('rclone copyto');
+  const verifyAt = script.indexOf('rclone check');
+  const pruneAt = script.indexOf('rclone deletefile');
+  assert.ok(encryptAt >= 0 && uploadAt > encryptAt);
+  assert.ok(verifyAt > uploadAt);
+  assert.ok(pruneAt > verifyAt);
+  assert.match(script, /rclone check .*--download --one-way/);
+  assert.match(script, /readonly RETAIN_BACKUPS=14/);
+});
+
+test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
+  assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
+  assert.match(workflow, /secrets\.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG/);
+  assert.match(workflow, /vars\.YUFA_BACKUP_AGE_RECIPIENT/);
+  assert.doesNotMatch(script, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(guide, /Do not commit or paste this content into chat/);
+  assert.match(guide, /private key stays offline/);
+  assert.match(guide, /must never be uploaded to GitHub/);
+});
