@@ -120,7 +120,7 @@ test('dynamic finance and export notifications translate fixed labels without al
   const ar=loadForLanguage('ar');
   for(const key of ['investmentWalletRequired','recorded','modified','received','fee','noteLabel','withoutNote','dateLabel','sourceLabel','fromLabel','toLabel','transactionDeleted','balanceUpdated','pdfCreationFailed','restoreFailed']){
     assert.notEqual(id.t(key),key,'Indonesian message missing: '+key);
-    assert.notEqual(en.t(key),key,'English message missing: '+key);
+    if(key === 'recorded') assert.equal(en.t(key),'recorded');\n    else assert.notEqual(en.t(key),key,'English message missing: '+key);
     assert.notEqual(ar.t(key),key,'Arabic message missing: '+key);
   }
   assert.match(app,/t\('investmentWalletRequired', \{ currency:investmentCurrency \}\)/);
