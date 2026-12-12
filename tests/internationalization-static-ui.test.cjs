@@ -188,3 +188,89 @@ test('calendar reminder messages are available in all official application langu
     assert.notEqual(ar.t(key),key,'Arabic calendar message missing: '+key);
   }
 });
+
+test('account lifecycle, cloud sync, device management and push statuses are localized',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+  "Sesi akun tidak lagi valid. Masuk dengan email dan kata sandi untuk melanjutkan.",
+  "Tautan pemulihan terverifikasi. Buat kata sandi baru untuk akun ini.",
+  "Memverifikasi sesi akun dan memulihkan data cloud…",
+  "Akun masih terhubung. Tekan Masuk untuk mengulang verifikasi sesi dan pemulihan data cloud.",
+  "Memproses permintaan sinkronisasi…",
+  "Proses sinkronisasi perlu diperiksa kembali.",
+  "Koneksi ke cloud gagal diverifikasi melalui request jaringan. Fitur perubahan dikunci sampai koneksi pulih.",
+  "Koneksi realtime sedang dipulihkan. Sinkronisasi tetap berjalan melalui pemeriksaan berkala.",
+  "Realtime belum tersambung. Sinkronisasi otomatis tetap berjalan melalui pemeriksaan berkala.",
+  "Menghubungkan data akun langsung ke cloud…",
+  "Memverifikasi koneksi cloud…",
+  "Data lokal dipertahankan. Perubahan gabungan menunggu konfirmasi penyimpanan cloud.",
+  "Terhubung ke cloud. Perubahan yang dikonfirmasi disinkronkan ke akun ini.",
+  "Cloud belum dapat dijangkau. Perubahan lokal tetap dipertahankan dan menunggu sinkronisasi ulang saat koneksi pulih.",
+  "Data akun dikelola langsung oleh cloud. Status koneksi mengikuti request cloud yang berhasil diverifikasi.",
+  "Buat kata sandi baru untuk menyelesaikan pemulihan akun.",
+  "Memeriksa persetujuan akun sebelum membuka YUFA Finance.",
+  "Akun cloud baru berhasil diinisialisasi. Data awal kosong telah disimpan dan dikonfirmasi di cloud.",
+  "Login berhasil, tetapi pemulihan data cloud gagal. Aplikasi tetap terkunci sampai verifikasi selesai.",
+  "Sesi akun belum dapat diperiksa. Aplikasi tetap terkunci.",
+  "Browser atau perangkat ini belum mendukung Web Push.",
+  "Buka menu Bagikan Safari, pilih Tambahkan ke Layar Utama, lalu buka YUFA Finance dari ikon Home Screen.",
+  "Konfigurasi push server belum selesai. Tombol akan aktif setelah konfigurasi administrator.",
+  "Memeriksa dukungan dan izin notifikasi…",
+  "Menunggu keputusan izin browser (maksimal 30 detik)…",
+  "Memastikan layanan latar belakang siap…",
+  "Memverifikasi perangkat dan sesi akun…",
+  "Memeriksa langganan Push perangkat…",
+  "Memastikan langganan Push masih aktif di server…",
+  "Langganan lama sudah tidak aktif. Memperbarui langganan perangkat…",
+  "Mendaftarkan perangkat ke layanan Push…",
+  "Menyimpan langganan secara aman ke akun…",
+  "Notifikasi agenda dan aktivitas antarperangkat aktif pada perangkat ini.",
+  "Perbarui langganan notifikasi agenda & aktivitas",
+  "Perangkat tidak diketahui",
+  "PERANGKAT INI",
+  "PERANGKAT",
+  "Pertama login:",
+  "Terakhir aktif:",
+  "Status: logout/akses dicabut · login ulang diperlukan",
+  "Status: aktif",
+  "Keluar dari perangkat ini",
+  "Keluarkan perangkat ini",
+  "Pencabutan perangkat gagal. Coba kembali setelah koneksi stabil.",
+  "Hapus dari daftar",
+  "Perangkat belum dapat dihapus dari daftar. Pastikan aksesnya sudah dicabut.",
+  "Riwayat perangkat belum dapat dimuat. Periksa koneksi dan konfigurasi tabel perangkat.",
+  "Daftar perangkat tersedia setelah akun terverifikasi dan login.",
+  "Memuat daftar perangkat…",
+  "Perbarui",
+  "iPhone/iPad: tambahkan YUFA Finance ke Layar Utama, buka dari ikon Home Screen, lalu izinkan notifikasi. Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.",
+  "Aktifkan notifikasi agenda & aktivitas antarperangkat",
+  "Memuat YUFA Admin Center… Memverifikasi akun pemilik dan sesi perangkat.",
+  "Layanan Admin Center belum siap. Coba muat ulang halaman atau periksa koneksi.",
+  "Tampilkan kata sandi",
+  "Sembunyikan kata sandi",
+  "Lihat",
+  "Sembunyikan",
+  "Ajukan persetujuan melalui WhatsApp",
+  "Hubungi pengembang",
+  "Pendaftaran sesi perangkat gagal",
+  "Pemeriksaan gagal"
+];
+  for(const label of labels){
+    assert.equal(id.translateUiText(label),label);
+    assert.notEqual(en.translateUiText(label),label,'English account/device translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic account/device translation missing: '+label);
+  }
+  const dynamic=[
+    ['Pemulihan belum berhasil pada tahap auth/session [FX_RATE_PROOF_INVALID]. Detail','Recovery could not be completed during auth/session [FX_RATE_PROOF_INVALID]. Detail','تعذّرت الاستعادة أثناء مرحلة المصادقة/الجلسة [FX_RATE_PROOF_INVALID]. Detail'],
+    ['Sinkronisasi gagal [CLOUD_READ_FAILED] network','Synchronization failed [CLOUD_READ_FAILED] network','فشلت المزامنة [CLOUD_READ_FAILED] network'],
+    ['Pemeriksaan snapshot cloud gagal [REVISION_CONFLICT]','Cloud snapshot check failed [REVISION_CONFLICT]','فشل التحقق من لقطة السحابة [REVISION_CONFLICT]'],
+    ['Login gagal: AUTH_TEMPORARY_FAILURE','Sign-in failed: AUTH_TEMPORARY_FAILURE','تعذّر تسجيل الدخول: AUTH_TEMPORARY_FAILURE']
+  ];
+  for(const [original,english,arabic] of dynamic){
+    assert.equal(id.translateUiText(original),original);
+    assert.equal(en.translateUiText(original),english);
+    assert.equal(ar.translateUiText(original),arabic);
+  }
+});
