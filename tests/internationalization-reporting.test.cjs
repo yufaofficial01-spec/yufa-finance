@@ -24,7 +24,8 @@ function harness(){
     _engineTransactions:(state,predicate=()=>true)=>(Array.isArray(state?.transactions)?state.transactions:[]).filter(predicate),
     _engineAmount:(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback,
     _engineDaysInMonth:month=>new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate(),
-    _chartsReportingCurrency:state=>String(state?.settings?.accountBaseCurrency||state?.settings?.currency||'IDR').toUpperCase(),
+    _reportingCurrency:state=>String(state?.settings?.reportingCurrency||state?.settings?.accountBaseCurrency||state?.settings?.currency||'IDR').toUpperCase(),
+    _chartsReportingCurrency:state=>String(state?.settings?.reportingCurrency||state?.settings?.accountBaseCurrency||state?.settings?.currency||'IDR').toUpperCase(),
     _recordCurrencyCode:(record,fallback='IDR')=>String(record?.currencyCode||record?.currency||fallback).toUpperCase(),
     _transactionCurrencyCode:(tx,state)=>{
       const wallet=(state.wallets||[]).find(item=>String(item.id)===String(tx.walletId));
@@ -135,4 +136,53 @@ test('custom date-range report state is initialized before UI event handlers use
   assert.match(source, /let _stage13CustomRangeReport = null;/);
   assert.ok(source.includes('_stage13CustomRangeReport=_stage13GenerateRangeReport(getState(),start,end)'));
   assert.ok(source.includes('if(!_stage13CustomRangeReport)return'));
+});
+
+
+test('monthly reports use reportingCurrency independently of accountBaseCurrency',()=>{
+  const fn=runFunction('calculateMonthlySummary','calculateDailySpendingStatus');
+  const state={
+    settings:{accountBaseCurrency:'USD',reportingCurrency:'EUR',wealthDisplayCurrency:'MAD'},
+    wallets:[{id:'usd-wallet',currency:'USD'}],
+    transactions:[
+      {id:'income-usd',date:'2026-12-02',type:'income',amount:100,walletId:'usd-wallet',category:'Salary',
+        reportingConversion:snapshot(100,'USD','EUR',92)}
+    ]
+  };
+  const result=fn(state,'2026-12');
+  assert.equal(result.currency,'EUR');
+  assert.equal(result.income,92);
+  assert.equal(result.expense,0);
+  assert.equal(result.netCashflow,92);
+  assert.equal(result.conversionComplete,true);
+});
+
+test('changing reportingCurrency never reinterprets an old snapshot; incompatible historical proof makes consolidated totals incomplete',()=>{
+  const fn=runFunction('calculateMonthlySummary','calculateDailySpendingStatus');
+  const state={
+    settings:{accountBaseCurrency:'USD',reportingCurrency:'EUR'},
+    wallets:[{id:'usd-wallet',currency:'USD'}],
+    transactions:[
+      {id:'legacy-usd',date:'2026-12-02',type:'income',amount:100,walletId:'usd-wallet',category:'Salary',
+        reportingConversion:snapshot(100,'USD','USD',100)}
+    ]
+  };
+  const result=fn(state,'2026-12');
+  assert.equal(result.currency,'EUR');
+  assert.equal(result.conversionComplete,false);
+  assert.equal(result.income,null);
+  assert.equal(result.expense,null);
+  assert.equal(result.netCashflow,null);
+  assert.equal(result.conversionIncompleteCount,1);
+  assert.equal(result.currencyBreakdown[0].currency,'USD');
+});
+
+test('settings UI persists and verifies an independent reporting currency',()=>{
+  const intl=fs.readFileSync(path.join(__dirname,'..','internationalization.js'),'utf8');
+  assert.match(intl,/id="yufa-intl-reporting-currency"/);
+  assert.match(intl,/reportingCurrency: root\.YufaCurrency\.normalizeCode\(reportingCurrencySelect\.value\) \|\| current\.reportingCurrency/);
+  assert.match(intl,/reportingCurrency: next\.reportingCurrency/);
+  assert.match(intl,/remoteSettings\.reportingCurrency === expected\.reportingCurrency/);
+  assert.match(intl,/reportingCurrency: 'Reporting currency'/);
+  assert.match(intl,/reportingCurrency: 'عملة التقارير'/);
 });
