@@ -16,7 +16,7 @@ const required = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' wss://yufa-finance-access.pages.dev wss://yufa-finance-staging.pages.dev",
+  "connect-src 'self' wss://yufa-finance-access.pages.dev",
   "manifest-src 'self'",
   "worker-src 'self' blob:",
   "media-src 'self' blob:",
@@ -33,4 +33,6 @@ assert.match(headers, /Permissions-Policy: camera=\(self\), microphone=\(\), geo
 assert.match(worker, /"Permissions-Policy": "camera=\(self\), microphone=\(\), geolocation=\(\)"/);
 assert.doesNotMatch(headers + worker, /unsafe-eval|\*\s*;/,
   'CSP must not permit eval or broad wildcard sources');
+assert.doesNotMatch(headers + worker, /yufa-finance-staging\.pages\.dev/,
+  'Production CSP must not authorize the staging Pages origin');
 console.log('security-headers: Pages and Worker CSP contracts passed');
