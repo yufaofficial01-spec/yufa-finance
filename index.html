@@ -2108,8 +2108,9 @@
         statusNode.textContent = 'Semua saldo menggunakan ' + targetCurrency + '. Tidak diperlukan konversi kurs.';
       } else {
         const freshness = rates.status === 'fresh' ? 'kurs yang baru diperbarui'
-          : rates.status === 'stale-cache' || rates.stale ? 'cache kurs yang sudah melewati batas kesegaran'
-            : 'cache kurs terakhir yang tersedia';
+          : rates.status === 'stale-source' ? (window.YufaInternationalization?.t?.('sourceStaleShort') || 'sumber kurs yang melewati batas kesegaran')
+            : rates.status === 'stale-cache' || rates.stale ? 'cache kurs yang sudah melewati batas kesegaran'
+              : 'cache kurs terakhir yang tersedia';
         const stamp = window.YufaInternationalization?.formatDateTime?.(rates.updatedAt) || rates.updatedAt;
         statusNode.textContent = 'Tampilan dikonversi ke ' + targetCurrency + ' menggunakan ' + freshness +
           ' · ' + rates.provider + ' · pembaruan sumber: ' + stamp + '.';
@@ -6423,7 +6424,7 @@
             !Number.isFinite(original) || Math.abs(original - manualPriceOriginal) > Math.max(0.00000001,Math.abs(manualPriceOriginal)*1e-10) ||
             !Number.isFinite(converted) || Math.abs(converted - manualPrice) > Math.max(0.00000001,Math.abs(manualPrice)*1e-10) ||
             !Number.isFinite(rate) || rate <= 0 || !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
-            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || snapshot.rateStatus === 'stale-cache') {
+            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || ['stale-cache','stale-source'].includes(snapshot.rateStatus)) {
           return { isValid:false, error:'Snapshot kurs valuasi tidak valid atau kedaluwarsa. Perbarui kurs sebelum menyimpan harga aset.' };
         }
       }
@@ -6792,7 +6793,7 @@
             if (saveButton) saveButton.textContent = 'Memvalidasi kurs…';
             let rates = null;
             try { rates = await currencyApi.fetchLatestRates('USD'); } catch (_) {}
-            if (!rates?.ok || rates.status === 'stale-cache') {
+            if (!rates?.ok || ['stale-cache','stale-source'].includes(rates.status)) {
               return finishWithError('Kurs terbaru yang valid belum tersedia. Hubungkan internet atau gunakan mata uang valuasi yang sama dengan mata uang aset.');
             }
             const snapshot = currencyApi.createConversionSnapshot(parsedPrice.amount, valuationCurrency, assetCurrency, rates, locale);
@@ -14670,6 +14671,8 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             : 'Sumber kurs tidak tersedia dan cache tidak dapat digunakan.';
         } else if (loaded.status === 'fresh') {
           status.textContent = 'Data diperbarui dari sumber. Nilai bersifat indikatif, bukan real-time.';
+        } else if (loaded.status === 'stale-source') {
+          status.textContent = window.YufaInternationalization?.t?.('sourceStale') || 'Sumber kurs mengembalikan data yang melewati batas kesegaran 24 jam.';
         } else if (loaded.status === 'stale-cache') {
           status.textContent = 'Menampilkan cache kedaluwarsa. Jangan gunakan sebagai kurs terkini.';
         } else {
