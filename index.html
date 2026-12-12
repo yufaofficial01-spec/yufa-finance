@@ -3755,6 +3755,9 @@
       dreams: Object.freeze([]),
       settings: Object.freeze({
         currency: 'IDR',
+        accountBaseCurrency: 'IDR',
+        reportingCurrency: 'IDR',
+        wealthDisplayCurrency: 'IDR',
         locale: 'id-ID',
         dateFormat: 'DD MMM YYYY',
         firstDayOfWeek: 1,
@@ -4224,7 +4227,7 @@
         ) {
           errors.push(`Kode mata uang settings.currency "${String(candidate.settings.currency)}" tidak valid.`);
         }
-        for (const field of ['accountBaseCurrency','wealthDisplayCurrency']) {
+        for (const field of ['accountBaseCurrency','reportingCurrency','wealthDisplayCurrency']) {
           if (candidate.settings[field] !== undefined && !_isSupportedCurrency(candidate.settings[field])) {
             errors.push(`Kode mata uang settings.${field} "${String(candidate.settings[field])}" tidak valid.`);
           }
@@ -4408,6 +4411,9 @@
           : normUi.currency;
       normSettings.accountBaseCurrency = normalizedBaseCurrency;
       normSettings.currency = normalizedBaseCurrency;
+      normSettings.reportingCurrency = _isSupportedCurrency(rawSettings.reportingCurrency)
+        ? rawSettings.reportingCurrency.trim().toUpperCase()
+        : normalizedBaseCurrency;
       normSettings.wealthDisplayCurrency = _isSupportedCurrency(rawSettings.wealthDisplayCurrency)
         ? rawSettings.wealthDisplayCurrency.trim().toUpperCase()
         : normalizedBaseCurrency;
@@ -5899,7 +5905,7 @@
       const state = _engineState(opts.state || input);
       const month = _engineMonthString(opts.month || getCurrentMonthString()) || getCurrentMonthString();
       const asOf = _engineDateString(opts.asOf || getTodayDateString()) || getTodayDateString();
-      const reportingCurrency = _accountBaseCurrency(state);
+      const reportingCurrency = _reportingCurrency(state);
       const summary = {
         month, currency:reportingCurrency, income:0, expense:0, netCashflow:0, savingsRate:null,
         incomeCount:0, expenseCount:0, transferCount:0, transactionCount:0,
@@ -5991,7 +5997,7 @@
       const month = date.slice(0,7);
       const dayNumber = Number(date.slice(8,10));
       const daysInMonth = _engineDaysInMonth(month);
-      const reportingCurrency = String(state.settings?.accountBaseCurrency || state.settings?.currency || 'IDR').toUpperCase();
+      const reportingCurrency = _reportingCurrency(state);
       const budgets = Array.isArray(state.budgets) ? state.budgets : [];
       const activeBudgets = budgets.filter(budget => {
         if (!_isPlainObject(budget) || budget.active === false || budget.isArchived === true) return false;
@@ -6083,7 +6089,7 @@
       const opts = _engineOptions(input, options);
       const state = _engineState(opts.state || input);
       const asOf = _engineDateString(opts.date || getTodayDateString()) || getTodayDateString();
-      const reportingCurrency = _accountBaseCurrency(state);
+      const reportingCurrency = _reportingCurrency(state);
       const summary = {
         asOf, currency:reportingCurrency, firstTransactionDate:null, transactionCount:0,
         incomeCount:0, expenseCount:0, transferCount:0, income:0, expense:0,
@@ -7180,7 +7186,9 @@
       }
       const reportingConversion = input.reportingConversion ?? existing?.reportingConversion ?? null;
       if (reportingConversion !== null) {
-        const reportingCurrency = _accountBaseCurrency(state);
+        const reportingCurrency = input.reportingConversion != null
+          ? _reportingCurrency(state)
+          : _normalizeFinanceCurrency(reportingConversion.conversionCurrency, _reportingCurrency(state));
         if (!_isPlainObject(reportingConversion) ||
             reportingConversion.originalCurrency !== sourceCurrency ||
             reportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7196,7 +7204,9 @@
       }
       const feeReportingConversion = input.feeReportingConversion ?? existing?.feeReportingConversion ?? null;
       if (feeReportingConversion !== null && adminFeeCheck.value > 0) {
-        const reportingCurrency = _accountBaseCurrency(state);
+        const reportingCurrency = input.feeReportingConversion != null
+          ? _reportingCurrency(state)
+          : _normalizeFinanceCurrency(feeReportingConversion.conversionCurrency, _reportingCurrency(state));
         if (!_isPlainObject(feeReportingConversion) ||
             feeReportingConversion.originalCurrency !== sourceCurrency ||
             feeReportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7597,7 +7607,7 @@
           : null;
         const sourceCurrency = getWalletCurrency(sourceWallet || {});
         const destinationCurrency = destinationWallet ? getWalletCurrency(destinationWallet) : null;
-        const reportingCurrency = window.YufaCurrency?.normalizeCode(currentState.settings?.accountBaseCurrency || currentState.settings?.currency || 'IDR') || 'IDR';
+        const reportingCurrency = _reportingCurrency(currentState);
         const payload = {
           type:kind, amount:amountInput,
           walletId:walletEl.value, toWalletId:targetEl.value,
@@ -13505,6 +13515,10 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const settings = _isPlainObject(state?.settings) ? state.settings : {};
       return _normalizeFinanceCurrency(settings.accountBaseCurrency || settings.currency || 'IDR', 'IDR');
     }
+    function _reportingCurrency(state = getState()) {
+      const settings = _isPlainObject(state?.settings) ? state.settings : {};
+      return _normalizeFinanceCurrency(settings.reportingCurrency || settings.accountBaseCurrency || settings.currency || 'IDR', 'IDR');
+    }
     function _recordCurrencyCode(record, legacyFallback = 'IDR') {
       return _normalizeFinanceCurrency(record?.currencyCode || record?.currency || legacyFallback, legacyFallback);
     }
@@ -15933,8 +15947,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
     }
 
     function _chartsReportingCurrency(state) {
-      const settings = _isPlainObject(state?.settings) ? state.settings : {};
-      return _recordCurrencyCode({ currencyCode:settings.accountBaseCurrency || settings.currency || 'IDR' }, 'IDR');
+      return _reportingCurrency(state);
     }
 
     function _chartsConvertAmount(state, tx, amount) {
