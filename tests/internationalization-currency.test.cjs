@@ -70,3 +70,33 @@ test('currency formatting uses the requested locale and code rather than forcing
   assert.match(usd, /\$|USD/);
   assert.ok(arabic.length > 0);
 });
+
+test('provider timestamps outside the freshness window are never reported as fresh', async () => {
+  const originalFetch = global.fetch;
+  let updatedAt = '2026-12-01T00:00:00.000Z';
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      base: 'USD',
+      rates: { USD: '1', EUR: '0.9' },
+      updatedAt,
+      provider: 'Test FX provider',
+      attribution: 'Indicative test data'
+    })
+  });
+  try {
+    const stale = await currency.fetchLatestRates('USD', { force: true });
+    assert.equal(stale.ok, true);
+    assert.equal(stale.status, 'stale-source');
+    assert.equal(stale.stale, true);
+    const snapshot = currency.createConversionSnapshot('10', 'USD', 'EUR', stale);
+    assert.equal(snapshot.rateStatus, 'stale-source');
+
+    updatedAt = '2030-01-01T00:00:00.000Z';
+    const future = await currency.fetchLatestRates('USD', { force: true });
+    assert.equal(future.ok, false);
+    assert.equal(future.status, 'unavailable');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
