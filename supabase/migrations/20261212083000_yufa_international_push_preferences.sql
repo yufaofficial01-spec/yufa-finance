@@ -30,7 +30,7 @@ as $function$
           d.state #>> '{settings,internationalization,timezone}'
         ), '')
         limit 1
-      ), 'Asia/Jakarta') as local_time_zone
+      ), 'UTC') as local_time_zone
     ) zone
     where pg_catalog.jsonb_typeof(d.state) = 'object'
       and (d.state #> '{settings,notificationsEnabled}') is distinct from 'false'::jsonb
