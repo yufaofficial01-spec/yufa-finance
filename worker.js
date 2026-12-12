@@ -1866,7 +1866,7 @@ export default {
           const normalized = value / baseRate;
           if (Number.isFinite(normalized) && normalized > 0) {
             const fixed = normalized.toFixed(12);
-            const canonical = fixed.replace(/0+$/, "").replace(/\\.$/, "");
+            const canonical = fixed.replace(/0+$/, "").replace(/\.$/, "");
             if (Number(canonical) > 0) rates[code] = canonical;
           }
         }
@@ -1883,7 +1883,7 @@ export default {
         const provider = "Rates By Exchange Rate API";
         const proofSecret = String(env.YUFA_FX_HMAC_SECRET || "");
         const rateProofs = {};
-        if (proofSecret) {
+        if (new TextEncoder().encode(proofSecret).byteLength >= 32) {
           const signingKey = await crypto.subtle.importKey(
             "raw",
             new TextEncoder().encode(proofSecret),
@@ -1905,11 +1905,17 @@ export default {
           nextUpdateAt,
           provider,
           attribution: "Indicative public exchange rates. Provider updates are periodic, not real-time.",
-          proofVersion: proofSecret ? 1 : 0,
-          proofsAvailable: Boolean(proofSecret),
+          proofVersion: Object.keys(rateProofs).length === Object.keys(rates).length ? 1 : 0,
+          proofsAvailable: Object.keys(rates).length > 0 &&
+            Object.keys(rateProofs).length === Object.keys(rates).length,
           rateProofs
         }, {
-          headers: { "Cache-Control": "no-store" }
+          headers: {
+            "Cache-Control": Object.keys(rates).length > 0 &&
+              Object.keys(rateProofs).length === Object.keys(rates).length
+              ? "public, max-age=60, s-maxage=300"
+              : "no-store"
+          }
         });
       } catch (_) {
         return secureJson({
