@@ -11,6 +11,7 @@ assert.match(sw,/yufa-finance-shell-v66/);
 assert.match(html,/stage13-range-start/);
 assert.match(html,/stage13-range-end/);
 assert.match(html,/function _stage13GenerateRangeReport/);
+assert.match(html,/let _stage13CustomRangeReport = null/);
 assert.match(html,/adminFee: type === 'transfer' \? adminFeeCheck\.value : 0/);
 assert.match(html,/balances\.set\(sourceId, balances\.get\(sourceId\) - amount - adminFee\)/);
 assert.match(html,/balances\.set\(destinationId, balances\.get\(destinationId\) \+ destinationAmount\)/);
