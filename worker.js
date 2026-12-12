@@ -392,9 +392,9 @@ const AI_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const AI_RATE_LIMIT_MAX_REQUESTS = 8;
 const AI_MAX_BODY_CHARS = 650000;
 
-function jakartaDateString(date = new Date()) {
+function utcDateString(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit", day:"2-digit"
+    timeZone:"UTC", year:"numeric", month:"2-digit", day:"2-digit"
   }).formatToParts(date);
   const part = key => parts.find(item => item.type === key)?.value || "00";
   return part("year") + "-" + part("month") + "-" + part("day");
@@ -444,7 +444,7 @@ function aiAccountTimeZone(state, deviceTimeZone) {
       return candidate;
     } catch (_) {}
   }
-  return "Asia/Jakarta";
+  return "UTC";
 }
 
 function aiDateStringInZone(value, timeZone) {
@@ -483,7 +483,7 @@ function aiToReportingAmount(amount, fromCurrency, reportingCurrency, snapshot) 
 
 function buildAiFinancialContext(state, question, deviceTimeZone) {
   const timeZone = aiAccountTimeZone(state, deviceTimeZone);
-  const today = aiDateStringInZone(Date.now(),timeZone) || jakartaDateString();
+  const today = aiDateStringInZone(Date.now(),timeZone) || utcDateString();
   const month = today.slice(0,7);
   const settings = state?.settings && typeof state.settings === "object" ? state.settings : {};
   const international = settings.internationalization && typeof settings.internationalization === "object"
@@ -791,9 +791,8 @@ function parseLocalTransaction(text, today, wallets) {
   let date = null;
   if (/hari ini/i.test(working)) { date = today; working = working.replace(/hari ini/ig, ""); }
   if (/kemarin/i.test(working)) {
-    const d = new Date(today + "T12:00:00+07:00");
-    d.setDate(d.getDate()-1);
-    date = jakartaDateString(d);
+    const [year,month,day] = today.split("-").map(Number);
+    date = new Date(Date.UTC(year,month-1,day-1)).toISOString().slice(0,10);
     working = working.replace(/kemarin/ig, "");
   }
   const iso = working.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
@@ -1333,7 +1332,7 @@ async function callGeminiProvider(env,messages,structured,visionPayload) {
 
 function buildSmartFinanceActionContext(state, baseContext) {
   const timeZone = String(baseContext?.timeZone || aiAccountTimeZone(state));
-  const today = String(baseContext?.asOf || aiDateStringInZone(Date.now(),timeZone) || jakartaDateString());
+  const today = String(baseContext?.asOf || aiDateStringInZone(Date.now(),timeZone) || utcDateString());
   const month = today.slice(0,7);
   const settings = state?.settings && typeof state.settings === "object" ? state.settings : {};
   const reportingCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
@@ -1597,7 +1596,7 @@ async function callGeminiActionGenerateContent(env,input) {
     question:String(input.question||"").slice(0,1800),
     authenticatedProfile:{displayName:normalizeAiDisplayName(input.displayName)},
     verifiedFinancialContext:input.context,
-    localDateTime:new Date().toLocaleString(input.context?.locale || "id-ID",{timeZone:String(input.context?.timeZone || "Asia/Jakarta")})
+    localDateTime:new Date().toLocaleString(input.context?.locale || "id-ID",{timeZone:String(input.context?.timeZone || "UTC")})
   })}]});
 
   const providerStartedAt=Date.now();
