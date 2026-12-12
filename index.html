@@ -6447,7 +6447,8 @@
         const original = Number(snapshot?.originalAmount);
         const converted = Number(snapshot?.conversionAmount);
         const rate = Number(snapshot?.exchangeRate);
-        if (!snapshot || snapshot.originalCurrency !== manualPriceCurrency || snapshot.conversionCurrency !== currency ||
+        if (!snapshot || snapshot.rateStatus === 'stale-cache' || snapshot.rateStatus === 'stale-source' ||
+            snapshot.originalCurrency !== manualPriceCurrency || snapshot.conversionCurrency !== currency ||
             !Number.isFinite(original) || Math.abs(original - manualPriceOriginal) > Math.max(0.00000001,Math.abs(manualPriceOriginal)*1e-10) ||
             !Number.isFinite(converted) || Math.abs(converted - manualPrice) > Math.max(0.00000001,Math.abs(manualPrice)*1e-10) ||
             !Number.isFinite(rate) || rate <= 0 || !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
