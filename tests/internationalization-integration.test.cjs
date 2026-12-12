@@ -19,6 +19,7 @@ test('internationalization modules are loaded by the canonical entry point, app 
   assert.ok(sw.includes("yufa-finance-shell-v66"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
   assert.ok(html.includes("const APP_VERSION = '1.4.22';"));
+  assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 
 test('the approved application languages and Arabic right-to-left mode are defined centrally', () => {
