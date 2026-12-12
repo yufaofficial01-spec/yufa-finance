@@ -12,7 +12,7 @@ readonly RETAIN_BACKUPS=14
 
 : "${SUPABASE_DB_URL:?Missing GitHub Actions secret YUFA_SUPABASE_DB_URL}"
 : "${RCLONE_CONFIG_CONTENT:?Missing GitHub Actions secret YUFA_GOOGLE_DRIVE_RCLONE_CONFIG}"
-: "${AGE_RECIPIENT:?Missing GitHub Actions variable YUFA_BACKUP_AGE_RECIPIENT}"
+: "${AGE_RECIPIENT:?Missing GitHub Actions repository variable or secret YUFA_BACKUP_AGE_RECIPIENT}"
 : "${SUPABASE_PROJECT_REF:?Missing expected Supabase project reference}"
 
 if [[ "$SUPABASE_PROJECT_REF" != "$EXPECTED_PROJECT_REF" ]]; then
