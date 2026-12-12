@@ -403,6 +403,10 @@ test('investment valuation snapshot preserves the original quote while net-worth
   const end = html.indexOf('    function calculateNetWorth(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
+  const proofStart = html.indexOf('    function _hasFxRateProofShape(');
+  const proofEnd = html.indexOf('    function _toReportingAmount(', proofStart);
+  assert.ok(proofStart >= 0 && proofEnd > proofStart);
+  const proofHelper = html.slice(proofStart, proofEnd);
   const context = {
     Date,
     String,
@@ -410,14 +414,21 @@ test('investment valuation snapshot preserves the original quote while net-worth
     Math,
     _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
     _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    _isValidIsoTimestamp:value=>Number.isFinite(Date.parse(String(value || ''))),
     getWalletCurrency:wallet=>String(wallet?.currency || 'IDR').toUpperCase()
   };
-  vm.runInNewContext(source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  vm.runInNewContext(proofHelper + '\n' + source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
   const snapshot = {
     originalAmount:12.5, originalCurrency:'USD',
     conversionAmount:125, conversionCurrency:'MAD',
     exchangeRate:10, rateTimestamp:'2026-12-11T20:00:00.000Z',
-    rateSource:'Verified FX provider', rateStatus:'fresh'
+    rateSource:'Verified FX provider', rateStatus:'fresh', rateBaseCurrency:'USD',
+    rateProof:{
+      version:1,baseCurrency:'USD',sourceCurrency:'USD',sourceRate:'1',
+      sourceSignature:'a'.repeat(64),targetCurrency:'MAD',targetRate:'10',
+      targetSignature:'b'.repeat(64),updatedAt:'2026-12-11T20:00:00.000Z',
+      provider:'Verified FX provider'
+    }
   };
   const result = context.quote({
     id:'gold-mad', type:'investment', currency:'MAD', investmentMetal:'gold',
