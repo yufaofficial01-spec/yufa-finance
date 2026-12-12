@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const timezone = require('../timezone-core.js');
+const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 
 test('IANA catalogue covers international zones and validates identifiers', () => {
