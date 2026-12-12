@@ -353,7 +353,7 @@ test('Smart Finance AI values an investment wallet in its own non-IDR currency',
     }],
     transactions: []
   };
-  const result = sandbox.buildContext(state, 'show wallet balance', 'Asia/Jakarta');
+  const result = sandbox.buildContext(state, 'show net worth emas wallet', 'Asia/Jakarta');
   assert.equal(result.netWorthCurrency, 'USD');
   assert.equal(result.netWorth, 4400);
   assert.equal(result.netWorthComplete, true);
