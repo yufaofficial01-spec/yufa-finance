@@ -653,7 +653,12 @@
       toLabel: 'Ke',
       walletLabel: 'Dompet',
       pdfCreationFailed: 'PDF gagal dibuat: {detail}',
-      restoreFailed: 'Restore gagal: {detail}'
+      restoreFailed: 'Restore gagal: {detail}',
+      agendaAdded: 'Agenda ditambahkan',
+      agendaUpdated: 'Agenda diperbarui',
+      agendaDeleted: 'Agenda dihapus',
+      atTime: 'pukul',
+      defaultAgenda: 'Agenda'
     },
     en: {
       heading: 'International Preferences',
@@ -720,7 +725,12 @@
       toLabel: 'To',
       walletLabel: 'Wallet',
       pdfCreationFailed: 'PDF could not be created: {detail}',
-      restoreFailed: 'Restore failed: {detail}'
+      restoreFailed: 'Restore failed: {detail}',
+      agendaAdded: 'Agenda added',
+      agendaUpdated: 'Agenda updated',
+      agendaDeleted: 'Agenda deleted',
+      atTime: 'at',
+      defaultAgenda: 'Agenda'
     },
     ar: {
       heading: 'التفضيلات الدولية',
@@ -787,7 +797,12 @@
       toLabel: 'إلى',
       walletLabel: 'المحفظة',
       pdfCreationFailed: 'تعذر إنشاء ملف PDF: {detail}',
-      restoreFailed: 'تعذرت الاستعادة: {detail}'
+      restoreFailed: 'تعذرت الاستعادة: {detail}',
+      agendaAdded: 'تمت إضافة الموعد',
+      agendaUpdated: 'تم تحديث الموعد',
+      agendaDeleted: 'تم حذف الموعد',
+      atTime: 'في الساعة',
+      defaultAgenda: 'موعد'
     }
   });
 
