@@ -2,6 +2,11 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { localDateTimeToUtc } from "./time.ts";
+import {
+  localizeActivityNotification,
+  localizeAgendaReminder,
+  localizeFinancialReminder,
+} from "./localization.ts";
 
 type Agenda = {
   id?: string;
@@ -114,6 +119,39 @@ async function fetchAllAgendaCandidates(db: any): Promise<AgendaCandidate[]> {
     if (page.length < pageSize) return rows;
   }
   throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function fetchNotificationLanguages(
+  db: any,
+  userIds: string[],
+): Promise<Map<string, "id" | "en" | "ar">> {
+  const languages = new Map<string, "id" | "en" | "ar">();
+  const uniqueIds = Array.from(new Set(userIds.map((id) => String(id || "")).filter(Boolean)));
+  const pageSize = 500;
+  for (let offset = 0; offset < uniqueIds.length; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_push_notification_languages", {
+      p_user_ids: uniqueIds.slice(offset, offset + pageSize),
+    });
+    if (error) throw error;
+    for (const row of (data || []) as Array<{ user_id: string; language: string }>) {
+      const language = String(row.language || "id").toLowerCase();
+      languages.set(String(row.user_id), language === "en" || language === "ar" ? language : "id");
+    }
+  }
+  return languages;
+}
+
+async function fetchNotificationLanguagesOrDefault(
+  db: any,
+  userIds: string[],
+): Promise<Map<string, "id" | "en" | "ar">> {
+  try {
+    return await fetchNotificationLanguages(db, userIds);
+  } catch (_) {
+    // Keep reminders deliverable with the documented Indonesian default if
+    // a preference lookup is temporarily unavailable.
+    return new Map();
+  }
 }
 
 async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
@@ -359,6 +397,7 @@ Deno.serve(async (req: Request) => {
     list.push(row.agenda);
     agendasByUser.set(String(row.user_id), list);
   }
+  const agendaLanguages = await fetchNotificationLanguagesOrDefault(db, Array.from(agendasByUser.keys()));
 
   for (const [userId, agendas] of agendasByUser.entries()) {
     const userSubscriptions = subscriptionsByUser.get(userId) || [];
@@ -374,10 +413,8 @@ Deno.serve(async (req: Request) => {
       if (!eventStart) continue;
 
       const reminders = [
-        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000,
-          title: "Agenda dimulai 30 menit lagi", body: String(agenda.title) + " · Mulai pukul " + String(agenda.time) },
-        { kind: "AT_START" as const, at: eventStart.getTime(),
-          title: "Agenda dimulai sekarang", body: String(agenda.title) + " · Waktu mulai " + String(agenda.time) },
+        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000 },
+        { kind: "AT_START" as const, at: eventStart.getTime() },
       ];
 
       for (const reminder of reminders) {
@@ -399,9 +436,15 @@ Deno.serve(async (req: Request) => {
           }
           if (!deliveryId) { skipped += 1; continue; }
 
+          const localized = localizeAgendaReminder(
+            String(agenda.title),
+            String(agenda.time),
+            reminder.kind,
+            agendaLanguages.get(userId) || "id",
+          );
           const payload = {
-            title: reminder.title,
-            body: reminder.body,
+            title: localized.title,
+            body: localized.body,
             // Lock-screen previews stay minimal; free-form notes are never sent.
             tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.kind,
             url: "./",
@@ -452,8 +495,12 @@ Deno.serve(async (req: Request) => {
     financialFailed += 1;
   }
 
-  // Financial due dates use local 00:00 Asia/Jakarta. A 24-hour catch-up
-  // window recovers delayed dispatches; the ledger prevents duplicate pushes.
+  const financialLanguages = await fetchNotificationLanguagesOrDefault(
+    db,
+    Array.from(new Set(financialCandidates.map((candidate) => String(candidate.user_id || "")).filter(Boolean))),
+  );
+  // Due dates are scheduled by each account's IANA time zone in the database.
+  // The 24-hour catch-up window recovers delayed dispatches without duplicates.
   const financialLookbackMs = 24 * 60 * 60 * 1000;
   for (const candidate of financialCandidates) {
     financialScanned += 1;
@@ -475,9 +522,10 @@ Deno.serve(async (req: Request) => {
       try { deliveryId = await claimFinancialDelivery(db, key, now); }
       catch (_) { financialFailed += 1; continue; }
       if (!deliveryId) { financialSkipped += 1; continue; }
+      const localized = localizeFinancialReminder(candidate, financialLanguages.get(userId) || "id");
       const payload = {
-        title: String(candidate.title).slice(0, 100),
-        body: String(candidate.body).slice(0, 180),
+        title: localized.title.slice(0, 100),
+        body: localized.body.slice(0, 180),
         tag: "yufa-financial-" + reminderId + "-" + candidate.reminder_kind + "-" + new Date(scheduledAt).toISOString().slice(0, 10),
         url: "./",
       };
@@ -518,6 +566,11 @@ Deno.serve(async (req: Request) => {
     activityFailed += 1;
   }
 
+  const activityLanguages = await fetchNotificationLanguagesOrDefault(
+    db,
+    Array.from(new Set(activityCandidates.map((candidate) => String(candidate.user_id || "")).filter(Boolean))),
+  );
+
   for (const candidate of activityCandidates) {
     activityScanned += 1;
     if (!candidate.event_id || !candidate.user_id || !candidate.subscription_id ||
@@ -541,10 +594,13 @@ Deno.serve(async (req: Request) => {
 
     // The database writes only a fixed, privacy-safe action label. Never send
     // transaction amounts, merchant/wallet names, balances, or free-form notes.
-    const activityLabel = String(candidate.activity_label || "Aktivitas akun diperbarui").slice(0, 100);
+    const localized = localizeActivityNotification(
+      String(candidate.activity_label || "Aktivitas akun diperbarui"),
+      activityLanguages.get(String(candidate.user_id)) || "id",
+    );
     const payload = {
-      title: "Aktivitas YUFA Finance",
-      body: activityLabel,
+      title: localized.title,
+      body: localized.body,
       tag: "yufa-account-activity-" + String(candidate.event_id),
       url: "./",
     };
