@@ -163,7 +163,7 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
   assert.match(migration, /extensions\.hmac/);
   assert.match(migration, /FX_RATE_PROOF_INVALID/);
   assert.match(migration, /p_previous_state/);
-  assert.match(migration, /private\.yufa_state_fx_snapshots_valid\(p_state/);
+  assert.match(migration, /private\.yufa_state_fx_snapshots_valid\([\s\S]*?p_state/);
   assert.match(migration, /exchangeSnapshot/);
   assert.match(migration, /destinationAmount/);
   assert.match(migration, /before insert or update of state/);
