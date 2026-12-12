@@ -107,6 +107,17 @@ assert.match(read('supabase/config.toml'), /verify_jwt = false/);
 assert.match(migration, /enable row level security/i);
 assert.match(migration, /yufa_push_delivery_ledger_idempotency_key/);
 assert.match(edge, /lookbackMs = 3 \* 60 \* 1000/);
+assert.match(edge, /function safeErrorCode\(error: unknown\): string/);
+assert.match(edge, /function logPushFailure\(stage: string, error: unknown\): string/);
+assert.match(edge, /agenda_push_dispatch_failure/);
+assert.match(edge, /stage: "server_configuration"/);
+assert.match(edge, /missing: missingConfiguration/);
+assert.match(edge, /account_approval_scan/);
+assert.match(edge, /push_subscription_scan/);
+assert.match(edge, /financial_reminder_scan/);
+assert.match(edge, /activity_push_scan/);
+assert.match(edge, /Never log exception messages, request headers, user IDs, payloads, or secrets/);
+
 assert.match(config, /pushVapidPublicKey:\s*[\"'][A-Za-z0-9_-]{80,100}[\"']/);
 assert.match(pagesBuild, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesBuild, /pushVapidPublicKey:/);
