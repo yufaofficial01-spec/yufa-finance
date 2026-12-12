@@ -200,12 +200,12 @@ test('AI Worker route is intercepted and rate limited by a per-user Durable Obje
 });
 
 test('server-side financial context reuses the investment ledger and excludes internal transfers from income/expense', () => {
-  const start = worker.indexOf('function jakartaDateString');
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   assert.ok(start >= 0 && end > start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start,end),context);
-  const today = context.jakartaDateString();
+  const today = context.utcDateString();
   const state = {
     wallets:[
       {id:'cash',name:'Tunai',type:'cash',balance:10000000},
@@ -231,11 +231,11 @@ test('server-side financial context reuses the investment ledger and excludes in
 });
 
 test('local transaction parsing returns a reviewable draft without persisting anything', () => {
-  const start = worker.indexOf('function jakartaDateString');
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start,end),context);
-  const today = context.jakartaDateString();
+  const today = context.utcDateString();
   const draft = context.parseLocalTransaction('Beli bensin Rp30.000 hari ini',today,[{name:'Tunai'}]);
   assert.equal(draft.type,'expense');
   assert.equal(draft.amount,30000);
@@ -265,7 +265,7 @@ test('local assistant transaction history excludes future-dated records', () => 
 
 
 test('Smart Finance Assistant keeps unvalued legacy metal assets null and flags incomplete net worth', () => {
-  const start = worker.indexOf('function jakartaDateString');
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start, end), context);
