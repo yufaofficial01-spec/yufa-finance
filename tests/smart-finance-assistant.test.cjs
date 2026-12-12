@@ -214,7 +214,7 @@ test('Smart Finance Assistant keeps account base, reporting, and wealth display 
   assert.equal(financial.reportingCurrency,'EUR');
   assert.equal(financial.wealthDisplayCurrency,'MAD');
   const actionStart = worker.indexOf('function buildSmartFinanceActionContext(');
-  const actionEnd = worker.indexOf('\\nconst YUFA_FINANCE_ACTION_TOOL', actionStart);
+  const actionEnd = worker.indexOf('\nconst YUFA_FINANCE_ACTION_TOOL', actionStart);
   assert.ok(actionStart >= 0 && actionEnd > actionStart);
   Object.assign(context, {
     aiCurrencyCode: value => String(value || 'IDR').trim().toUpperCase(),
