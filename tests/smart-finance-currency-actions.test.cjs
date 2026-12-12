@@ -109,5 +109,5 @@ test('AI action currency is visible in confirmation summary and protected by the
   assert.match(html,/const money=value=>formatMoneyLocalized\(value,currency\)/);
   assert.match(html,/\"currencyCode\",\"category\",\"walletId\"/);
   assert.match(html,/\"currencyCode\",\"deadline\"/);
-  assert.match(worker,/For budgets, dreams, debts, and receivables, use the currency explicitly requested by the user/);
+  assert.match(worker,/Untuk anggaran, impian, utang, dan piutang, gunakan mata uang yang secara eksplisit diminta pengguna/);
 });
