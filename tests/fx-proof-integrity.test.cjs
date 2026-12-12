@@ -120,7 +120,12 @@ test('FX Worker signs each normalized provider rate with its secret binding', as
     const data = await response.json();
     assert.equal(data.proofsAvailable, true);
     assert.equal(data.proofVersion, 1);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.match(data.rateProofs.USD, /^[a-f0-9]{64}$/);
     assert.match(data.rateProofs.EUR, /^[a-f0-9]{64}$/);
+    const basePayload = `yufa-fx-proof-v1|USD|USD|${canonicalRate(data.rates.USD)}|${data.updatedAt}|${data.provider}`;
+    const baseExpected = crypto.createHmac('sha256', SECRET).update(basePayload, 'utf8').digest('hex');
+    assert.equal(data.rateProofs.USD, baseExpected);
     const payload = `yufa-fx-proof-v1|USD|EUR|${canonicalRate(data.rates.EUR)}|${data.updatedAt}|${data.provider}`;
     const expected = crypto.createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex');
     assert.equal(data.rateProofs.EUR, expected);
