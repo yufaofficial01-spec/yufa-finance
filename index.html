@@ -7185,10 +7185,13 @@
         exchangeSnapshot = null;
       }
       const reportingConversion = input.reportingConversion ?? existing?.reportingConversion ?? null;
+      const preserveHistoricalReportingConversion = Boolean(existing?.reportingConversion &&
+        _isPlainObject(reportingConversion) &&
+        JSON.stringify(reportingConversion) === JSON.stringify(existing.reportingConversion));
       if (reportingConversion !== null) {
-        const reportingCurrency = input.reportingConversion != null
-          ? _reportingCurrency(state)
-          : _normalizeFinanceCurrency(reportingConversion.conversionCurrency, _reportingCurrency(state));
+        const reportingCurrency = preserveHistoricalReportingConversion
+          ? _normalizeFinanceCurrency(existing.reportingConversion.conversionCurrency, _reportingCurrency(state))
+          : _reportingCurrency(state);
         if (!_isPlainObject(reportingConversion) ||
             reportingConversion.originalCurrency !== sourceCurrency ||
             reportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7203,10 +7206,13 @@
         }
       }
       const feeReportingConversion = input.feeReportingConversion ?? existing?.feeReportingConversion ?? null;
+      const preserveHistoricalFeeReportingConversion = Boolean(existing?.feeReportingConversion &&
+        _isPlainObject(feeReportingConversion) &&
+        JSON.stringify(feeReportingConversion) === JSON.stringify(existing.feeReportingConversion));
       if (feeReportingConversion !== null && adminFeeCheck.value > 0) {
-        const reportingCurrency = input.feeReportingConversion != null
-          ? _reportingCurrency(state)
-          : _normalizeFinanceCurrency(feeReportingConversion.conversionCurrency, _reportingCurrency(state));
+        const reportingCurrency = preserveHistoricalFeeReportingConversion
+          ? _normalizeFinanceCurrency(existing.feeReportingConversion.conversionCurrency, _reportingCurrency(state))
+          : _reportingCurrency(state);
         if (!_isPlainObject(feeReportingConversion) ||
             feeReportingConversion.originalCurrency !== sourceCurrency ||
             feeReportingConversion.conversionCurrency !== reportingCurrency ||
@@ -7637,13 +7643,21 @@
           Math.abs(Number(tx.adminFee || 0) - feeValue) < 1e-9 &&
           String(tx.currencyCode || getWalletCurrency(sourceWallet || {})) === sourceCurrency);
 
+        const hasReusableHistoricalReportingSnapshot = (snapshot, expectedAmount) => {
+          if (!snapshot) return true;
+          const historicalTarget = String(snapshot.conversionCurrency || '').toUpperCase();
+          const amountTolerance = Math.max(0.00000001, Math.abs(expectedAmount) * 1e-10);
+          if (snapshot.originalCurrency !== sourceCurrency ||
+              !Number.isFinite(Number(snapshot.originalAmount)) ||
+              Math.abs(Number(snapshot.originalAmount) - expectedAmount) > amountTolerance) return false;
+          return historicalTarget === sourceCurrency ||
+            _hasFxRateProofShape(snapshot, sourceCurrency, historicalTarget);
+        };
         const canReuseFxSnapshots = Boolean(tx &&
           (!(kind === 'transfer' && sourceCurrency !== destinationCurrency) ||
             _hasFxRateProofShape(tx.exchangeSnapshot, sourceCurrency, destinationCurrency)) &&
-          (sourceCurrency === reportingCurrency ||
-            _hasFxRateProofShape(tx.reportingConversion, sourceCurrency, reportingCurrency)) &&
-          (feeValue <= 0 || sourceCurrency === reportingCurrency ||
-            _hasFxRateProofShape(tx.feeReportingConversion, sourceCurrency, reportingCurrency)));
+          hasReusableHistoricalReportingSnapshot(tx.reportingConversion, amountValue) &&
+          (feeValue <= 0 || hasReusableHistoricalReportingSnapshot(tx.feeReportingConversion, feeValue)));
 
         try {
           if (unchangedFinancialValues && canReuseFxSnapshots) {
