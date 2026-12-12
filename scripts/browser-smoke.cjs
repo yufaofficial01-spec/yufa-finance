@@ -1153,8 +1153,8 @@ async function main() {
       const rates = Object.fromEntries(Object.entries(usdRates).map(([code,value]) => [code,String(value / baseRate)]));
       rates[requestedBase] = '1';
       const provider = 'YUFA FX browser fixture';
-      const proofSecret = 'test-only-fx-proof-secret';
-      const canonicalRate = value => Number(value).toFixed(12).replace(/0+$/, '').replace(/\\.$/, '');
+      const proofSecret = 'test-only-fx-proof-secret-for-browser-fixture-32-bytes';
+      const canonicalRate = value => Number(value).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
       const rateProofs = Object.fromEntries(Object.entries(rates).map(([quote,rate]) => {
         const payload = `yufa-fx-proof-v1|${requestedBase}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
         return [quote, crypto.createHmac('sha256', proofSecret).update(payload, 'utf8').digest('hex')];
