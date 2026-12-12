@@ -435,7 +435,7 @@ function aiValidTransaction(tx, walletIds, today) {
 function aiAccountTimeZone(state, deviceTimeZone) {
   const prefs = state?.settings?.internationalization;
   const mode = prefs?.timezoneMode === "manual" ? "manual" : "auto";
-  const candidates = mode === "manual" ? [prefs?.timezone] : [deviceTimeZone, prefs?.timezone];
+  const candidates = mode === "manual" ? [prefs?.timezone] : [deviceTimeZone];
   for (const value of candidates) {
     const candidate = String(value || "").trim();
     if (!candidate) continue;
