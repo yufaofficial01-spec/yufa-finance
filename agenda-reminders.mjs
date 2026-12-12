@@ -23,6 +23,15 @@ function zonedParts(epochMs, timeZone) {
   };
 }
 
+function offsetMinutesAt(epochMs, timeZone) {
+  const actual = zonedParts(epochMs, timeZone);
+  const actualAsUtc = Date.UTC(
+    actual.year, actual.month - 1, actual.day,
+    actual.hour, actual.minute, actual.second
+  );
+  return Math.round((actualAsUtc - epochMs) / 60000);
+}
+
 function localDateTimeToEpoch(date, time, timeZone) {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
   const timeMatch = /^(\d{2}):(\d{2})$/.exec(String(time || ""));
@@ -38,30 +47,41 @@ function localDateTimeToEpoch(date, time, timeZone) {
   if (normalized.getUTCFullYear() !== target.year || normalized.getUTCMonth() + 1 !== target.month ||
       normalized.getUTCDate() !== target.day) return null;
 
-  let candidate = wallClockAsUtc;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const actual = zonedParts(candidate, timeZone);
-    const actualAsUtc = Date.UTC(actual.year, actual.month - 1, actual.day, actual.hour, actual.minute, actual.second);
-    const delta = wallClockAsUtc - actualAsUtc;
-    if (delta === 0) return candidate;
-    candidate += delta;
+  // Sample nearby offsets so both sides of a daylight-saving transition are
+  // considered. A spring-forward wall time has no valid candidate and is
+  // skipped; an autumn repeated wall time deterministically chooses the
+  // earlier instant, matching the app's default agenda disambiguation.
+  const offsets = new Set();
+  for (const deltaHours of [-36, -24, -12, 0, 12, 24, 36]) {
+    offsets.add(offsetMinutesAt(wallClockAsUtc + deltaHours * 3600000, timeZone));
   }
-  const finalParts = zonedParts(candidate, timeZone);
-  return Object.keys(target).every((key) => finalParts[key] === target[key]) ? candidate : null;
+  const candidates = [];
+  for (const offset of offsets) {
+    const candidate = wallClockAsUtc - offset * 60000;
+    const actual = zonedParts(candidate, timeZone);
+    if (Object.keys(target).every((key) => actual[key] === target[key]) && !candidates.includes(candidate)) {
+      candidates.push(candidate);
+    }
+  }
+  candidates.sort((left, right) => left - right);
+  return candidates.length ? candidates[0] : null;
 }
 
 export function getDueAgendaReminders(agendas, now = Date.now(), options = {}) {
   if (!Array.isArray(agendas)) throw new TypeError("agendas must be an array");
   const nowMs = Number(now);
   if (!Number.isFinite(nowMs)) throw new TypeError("now must be a finite timestamp");
-  const timeZone = options.timeZone || DEFAULT_TIME_ZONE;
+  const fallbackTimeZone = options.timeZone || DEFAULT_TIME_ZONE;
   const bucketStart = Math.floor(nowMs / 60000) * 60000;
   const bucketEnd = bucketStart + 60000;
   const due = [];
 
   for (const agenda of agendas) {
     if (!agenda || typeof agenda !== "object" || !agenda.id || !agenda.time) continue;
-    const startAt = localDateTimeToEpoch(agenda.date, agenda.time, timeZone);
+    const timeZone = agenda.timeZone || fallbackTimeZone;
+    let startAt = null;
+    try { startAt = localDateTimeToEpoch(agenda.date, agenda.time, timeZone); }
+    catch (_) { startAt = null; }
     if (startAt === null) continue;
     for (const reminder of REMINDER_OFFSETS) {
       const dueAt = startAt - reminder.offsetMinutes * 60000;

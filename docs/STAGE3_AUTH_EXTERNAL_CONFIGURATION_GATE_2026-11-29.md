@@ -1,5 +1,7 @@
 # Stage 3 — Authentication external configuration gate (2026-11-29)
 
+> **Origin correction (2026-12-12):** The old Workers URL previously recorded in this checkpoint is superseded. The only approved public application origin is `https://yufa-finance-access.pages.dev/`. The connected Supabase tooling cannot verify the hosted Auth Site URL, allowed redirect list, or email templates; those settings remain an external runtime gate.
+
 ## Local application verification
 
 - Supabase project `yufa-finance-dev` (`hepnfyfyxjytwvwmwbqo`) reports `ACTIVE_HEALTHY`.
@@ -24,8 +26,8 @@ Therefore the following remain **unverified** and Stage 3 cannot be marked compl
 
 ## Exact values for dashboard configuration
 
-- Supabase Site URL: `https://yufa-finance.yufaofficial01.workers.dev`
-- Additional Redirect URL: `https://yufa-finance.yufaofficial01.workers.dev/**`
+- Supabase Site URL: `https://yufa-finance-access.pages.dev/`
+- Additional Redirect URL: `https://yufa-finance-access.pages.dev/**`
 
 Do not paste SMTP passwords, access tokens, or Supabase secret/service-role keys into chat or source control.
 

@@ -3,6 +3,8 @@ Date: 2026-11-29
 Base: YUFA_Finance_1.4.2_Blue_Playful_Theme_2026-11-29.zip
 Local revision: 1.4.3
 
+> **HISTORICAL / SUPERSEDED:** This report documents the infrastructure observed on 2026-11-29. Its `workers.dev` candidate URL and enabled-subdomain finding are not current production instructions. The only approved public application origin since 2026-12-04 is `https://yufa-finance-access.pages.dev/`; backend Workers are not public app origins.
+
 ## Connection audit
 
 | Service | Read | Write | Evidence / limitation |

@@ -1,7 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import { resolveSupabaseSecretKey } from "./environment.ts";
 import webpush from "web-push";
 import { localDateTimeToUtc } from "./time.ts";
+import {
+  localizeActivityNotification,
+  localizeAgendaReminder,
+  localizeFinancialReminder,
+} from "./localization.ts";
 
 type Agenda = {
   id?: string;
@@ -66,6 +72,18 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+function safeErrorCode(error: unknown): string {
+  const code = String((error as { code?: unknown } | null)?.code || "");
+  return /^[A-Z0-9_]{1,48}$/.test(code) ? code : "UNCLASSIFIED";
+}
+
+function logPushFailure(stage: string, error: unknown): string {
+  const code = safeErrorCode(error);
+  // Never log exception messages, request headers, user IDs, payloads, or secrets.
+  console.error(JSON.stringify({ event: "agenda_push_dispatch_failure", stage, code }));
+  return code;
+}
+
 function constantTimeEqual(left: string, right: string): boolean {
   if (!left || !right || left.length !== right.length) return false;
   let mismatch = 0;
@@ -114,6 +132,39 @@ async function fetchAllAgendaCandidates(db: any): Promise<AgendaCandidate[]> {
     if (page.length < pageSize) return rows;
   }
   throw new Error("PUSH_SCAN_CAP_REACHED");
+}
+
+async function fetchNotificationLanguages(
+  db: any,
+  userIds: string[],
+): Promise<Map<string, "id" | "en" | "ar">> {
+  const languages = new Map<string, "id" | "en" | "ar">();
+  const uniqueIds = Array.from(new Set(userIds.map((id) => String(id || "")).filter(Boolean)));
+  const pageSize = 500;
+  for (let offset = 0; offset < uniqueIds.length; offset += pageSize) {
+    const { data, error } = await db.rpc("yufa_get_push_notification_languages", {
+      p_user_ids: uniqueIds.slice(offset, offset + pageSize),
+    });
+    if (error) throw error;
+    for (const row of (data || []) as Array<{ user_id: string; language: string }>) {
+      const language = String(row.language || "id").toLowerCase();
+      languages.set(String(row.user_id), language === "en" || language === "ar" ? language : "id");
+    }
+  }
+  return languages;
+}
+
+async function fetchNotificationLanguagesOrDefault(
+  db: any,
+  userIds: string[],
+): Promise<Map<string, "id" | "en" | "ar">> {
+  try {
+    return await fetchNotificationLanguages(db, userIds);
+  } catch (_) {
+    // Keep reminders deliverable with the documented Indonesian default if
+    // a preference lookup is temporarily unavailable.
+    return new Map();
+  }
 }
 
 async function fetchAllSubscriptions(db: any): Promise<StoredSubscription[]> {
@@ -303,12 +354,32 @@ Deno.serve(async (req: Request) => {
   if (!constantTimeEqual(cronSecret, req.headers.get("x-yufa-cron-secret") || "")) return json({ error: "UNAUTHORIZED" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const serviceRoleKey = resolveSupabaseSecretKey(
+    Deno.env.get("SUPABASE_SECRET_KEYS"),
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  );
   const vapidPublicKey = Deno.env.get("YUFA_VAPID_PUBLIC_KEY") || "";
   const vapidPrivateKey = Deno.env.get("YUFA_VAPID_PRIVATE_KEY") || "";
   const vapidSubject = Deno.env.get("YUFA_VAPID_SUBJECT") || "";
-  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
-    return json({ error: "PUSH_SERVER_CONFIGURATION_INCOMPLETE" }, 503);
+  const missingConfiguration = [
+    !supabaseUrl && "SUPABASE_URL",
+    !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY",
+    !vapidPublicKey && "YUFA_VAPID_PUBLIC_KEY",
+    !vapidPrivateKey && "YUFA_VAPID_PRIVATE_KEY",
+    !vapidSubject && "YUFA_VAPID_SUBJECT",
+  ].filter(Boolean);
+  if (missingConfiguration.length) {
+    console.error(JSON.stringify({
+      event: "agenda_push_dispatch_failure",
+      stage: "server_configuration",
+      code: "PUSH_SERVER_CONFIGURATION_INCOMPLETE",
+      missing: missingConfiguration,
+    }));
+    return json({
+      error: "PUSH_SERVER_CONFIGURATION_INCOMPLETE",
+      stage: "server_configuration",
+      missing: missingConfiguration,
+    }, 503);
   }
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
@@ -316,9 +387,10 @@ Deno.serve(async (req: Request) => {
   let approvedUserIds: Set<string>;
   try {
     approvedUserIds = await fetchAllApprovedUserIds(db);
-  } catch (_) {
+  } catch (error) {
     // Approval metadata is a mandatory authorization dependency. Fail closed.
-    return json({ error: "ACCOUNT_APPROVAL_SCAN_FAILED" }, 503);
+    const code = logPushFailure("account_approval_scan", error);
+    return json({ error: "ACCOUNT_APPROVAL_SCAN_FAILED", stage: "account_approval_scan", code }, 503);
   }
   const now = Date.now();
   // Cron runs once per minute. The extra minute permits recovery of a stale
@@ -332,15 +404,17 @@ Deno.serve(async (req: Request) => {
   try {
     agendaRows = (await fetchAllAgendaCandidates(db))
       .filter((row) => approvedUserIds.has(String(row.user_id || "")));
-  } catch (_) {
-    return json({ error: "AGENDA_SCAN_FAILED" }, 503);
+  } catch (error) {
+    const code = logPushFailure("agenda_scan", error);
+    return json({ error: "AGENDA_SCAN_FAILED", stage: "agenda_scan", code }, 503);
   }
   let subscriptions: StoredSubscription[];
   try {
     subscriptions = (await fetchAllSubscriptions(db))
       .filter((row) => approvedUserIds.has(String(row.user_id || "")));
-  } catch (_) {
-    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
+  } catch (error) {
+    const code = logPushFailure("push_subscription_scan", error);
+    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED", stage: "push_subscription_scan", code }, 503);
   }
 
   const subscriptionsByUser = new Map<string, StoredSubscription[]>();
@@ -359,6 +433,7 @@ Deno.serve(async (req: Request) => {
     list.push(row.agenda);
     agendasByUser.set(String(row.user_id), list);
   }
+  const agendaLanguages = await fetchNotificationLanguagesOrDefault(db, Array.from(agendasByUser.keys()));
 
   for (const [userId, agendas] of agendasByUser.entries()) {
     const userSubscriptions = subscriptionsByUser.get(userId) || [];
@@ -374,10 +449,8 @@ Deno.serve(async (req: Request) => {
       if (!eventStart) continue;
 
       const reminders = [
-        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000,
-          title: "Agenda dimulai 30 menit lagi", body: String(agenda.title) + " · Mulai pukul " + String(agenda.time) },
-        { kind: "AT_START" as const, at: eventStart.getTime(),
-          title: "Agenda dimulai sekarang", body: String(agenda.title) + " · Waktu mulai " + String(agenda.time) },
+        { kind: "30_MINUTES" as const, at: eventStart.getTime() - 30 * 60 * 1000 },
+        { kind: "AT_START" as const, at: eventStart.getTime() },
       ];
 
       for (const reminder of reminders) {
@@ -399,9 +472,15 @@ Deno.serve(async (req: Request) => {
           }
           if (!deliveryId) { skipped += 1; continue; }
 
+          const localized = localizeAgendaReminder(
+            String(agenda.title),
+            String(agenda.time),
+            reminder.kind,
+            agendaLanguages.get(userId) || "id",
+          );
           const payload = {
-            title: reminder.title,
-            body: reminder.body,
+            title: localized.title,
+            body: localized.body,
             // Lock-screen previews stay minimal; free-form notes are never sent.
             tag: "yufa-agenda-" + String(agenda.id) + "-" + reminder.kind,
             url: "./",
@@ -447,13 +526,18 @@ Deno.serve(async (req: Request) => {
   try {
     financialCandidates = (await fetchAllFinancialCandidates(db))
       .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
-  } catch (_) {
+  } catch (error) {
     financialScanFailed = true;
     financialFailed += 1;
+    logPushFailure("financial_reminder_scan", error);
   }
 
-  // Financial due dates use local 00:00 Asia/Jakarta. A 24-hour catch-up
-  // window recovers delayed dispatches; the ledger prevents duplicate pushes.
+  const financialLanguages = await fetchNotificationLanguagesOrDefault(
+    db,
+    Array.from(new Set(financialCandidates.map((candidate) => String(candidate.user_id || "")).filter(Boolean))),
+  );
+  // Due dates are scheduled by each account's IANA time zone in the database.
+  // The 24-hour catch-up window recovers delayed dispatches without duplicates.
   const financialLookbackMs = 24 * 60 * 60 * 1000;
   for (const candidate of financialCandidates) {
     financialScanned += 1;
@@ -475,9 +559,10 @@ Deno.serve(async (req: Request) => {
       try { deliveryId = await claimFinancialDelivery(db, key, now); }
       catch (_) { financialFailed += 1; continue; }
       if (!deliveryId) { financialSkipped += 1; continue; }
+      const localized = localizeFinancialReminder(candidate, financialLanguages.get(userId) || "id");
       const payload = {
-        title: String(candidate.title).slice(0, 100),
-        body: String(candidate.body).slice(0, 180),
+        title: localized.title.slice(0, 100),
+        body: localized.body.slice(0, 180),
         tag: "yufa-financial-" + reminderId + "-" + candidate.reminder_kind + "-" + new Date(scheduledAt).toISOString().slice(0, 10),
         url: "./",
       };
@@ -513,10 +598,16 @@ Deno.serve(async (req: Request) => {
   try {
     activityCandidates = (await fetchAllActivityCandidates(db))
       .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
-  } catch (_) {
+  } catch (error) {
     activityScanFailed = true;
     activityFailed += 1;
+    logPushFailure("activity_push_scan", error);
   }
+
+  const activityLanguages = await fetchNotificationLanguagesOrDefault(
+    db,
+    Array.from(new Set(activityCandidates.map((candidate) => String(candidate.user_id || "")).filter(Boolean))),
+  );
 
   for (const candidate of activityCandidates) {
     activityScanned += 1;
@@ -541,10 +632,13 @@ Deno.serve(async (req: Request) => {
 
     // The database writes only a fixed, privacy-safe action label. Never send
     // transaction amounts, merchant/wallet names, balances, or free-form notes.
-    const activityLabel = String(candidate.activity_label || "Aktivitas akun diperbarui").slice(0, 100);
+    const localized = localizeActivityNotification(
+      String(candidate.activity_label || "Aktivitas akun diperbarui"),
+      activityLanguages.get(String(candidate.user_id)) || "id",
+    );
     const payload = {
-      title: "Aktivitas YUFA Finance",
-      body: activityLabel,
+      title: localized.title,
+      body: localized.body,
       tag: "yufa-account-activity-" + String(candidate.event_id),
       url: "./",
     };

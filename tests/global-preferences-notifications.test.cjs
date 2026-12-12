@@ -15,7 +15,8 @@ test('date format and week start are fixed globally for every account', () => {
   assert.match(html, /const configuredFormat='DD MMM YYYY'/);
   assert.match(calendar, /const WEEKDAYS = \['Sen','Sel','Rab','Kam','Jum','Sab','Min'\]/);
   assert.match(calendar, /const startOffset=\(first\.getDay\(\)\+6\)%7/);
-  assert.match(calendar, /function formatShort\(d\).*MONTHS_SHORT/);
+  assert.match(calendar, /function formatShort\(d\)/);
+  assert.ok(calendar.includes('new Intl.DateTimeFormat(getActiveLocale()'));
   assert.doesNotMatch(html, /formatDateID\(todayStr, 'full'\)/);
 });
 
@@ -48,8 +49,9 @@ test('agenda Push registration starts automatically once device permission is gr
 test('calendar, agenda, and Smart Paste use the shared compact format without changing ISO drafts', () => {
   assert.match(calendar, /function formatShort\(d\)/);
   assert.match(calendar, /esc\(formatShort\(d\)\)/);
-  assert.match(calendar, /agendaDateLabel=formatShort\(fromKey\(date\)\)/);
-  assert.match(calendar, /formatShort\(fromKey\(removed\.date\)\)/);
+  assert.match(calendar, /function formatAgendaNotification\(action, agenda\)/);
+  assert.match(calendar, /formatAgendaNotification\(previous\?'updated':'added'/);
+  assert.match(calendar, /formatAgendaNotification\('deleted',removed\)/);
   const smartPaste = html.match(/function renderSmartPastePanel\(\)[\s\S]*?function openSmartPasteEditor/)?.[0] || '';
   assert.match(smartPaste, /formatDateID\(d\.date\)/);
   assert.doesNotMatch(smartPaste, /escapeHTML\(d\.date\s*\|\|/);

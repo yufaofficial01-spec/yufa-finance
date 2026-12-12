@@ -31,11 +31,11 @@ test('calendar computes movable international observance dates for each year', (
   assert.ok(june.some(e => e.title === 'Hari Ayah Internasional'));
 });
 
-test('calendar provides automatic Jakarta-time Hijri estimation without manual adjustment', () => {
+test('calendar Hijri estimation follows the active IANA time zone without manual date adjustment', () => {
   assert.equal(typeof calendar.hijriParts, 'function');
   const result = calendar.hijriParts(new Date(2026, 11, 1));
   assert.ok(result && result.day > 0 && result.year);
-  assert.match(source, /timeZone:'Asia\/Jakarta'/);
+  assert.match(source, /function getActiveTimeZone\(\)/);
   assert.match(source, /Umm al-Qura/);
   assert.doesNotMatch(source, /calendarHijriOffset|Atur Hijriah|window\.prompt/);
 });
@@ -57,7 +57,7 @@ test('Gregorian month header lists every Hijri month crossed by that month', () 
 });
 
 test('new agenda defaults to the live device time while edits retain the saved time', () => {
-  assert.match(source, /const now = new Date\(\);\s*const defaultTime = String\(now\.getHours\(\)\)\.padStart\(2,'0'\)\+':'\+String\(now\.getMinutes\(\)\)\.padStart\(2,'0'\);/);
+  assert.match(source, /const nowParts=window\.YufaTimezone/);
   assert.match(source, /form\?\.time\|\|defaultTime/);
   assert.match(source, /time=String\(fd\.get\('time'\)\|\|''\)/);
   assert.match(source, /!\/\^\\d\{2\}:\\d\{2\}\$\//);
@@ -68,4 +68,17 @@ test('new agenda defaults to the live device time while edits retain the saved t
 test('calendar keeps the Menu back control when re-rendering after month navigation', () => {
   assert.match(source, /const persistentMenuBack = root\.querySelector\('\[data-yufa-menu-back\]'\)/);
   assert.match(source, /if \(persistentMenuBack\) root\.prepend\(persistentMenuBack\)/);
+});
+
+test('calendar local reminder notifications use the active app language without translating user agenda text', () => {
+  const english = { agendaAdded:'Agenda added', agendaUpdated:'Agenda updated', agendaDeleted:'Agenda deleted', atTime:'at', defaultAgenda:'Agenda' };
+  context.window.YufaInternationalization = { t:(key)=>english[key] || key };
+  assert.equal(calendar.formatAgendaNotification('added',{title:'Study Arabic',time:'09:30',note:'Bring notebook'}),'Agenda added: Study Arabic at 09:30 · Bring notebook');
+  assert.equal(calendar.formatAgendaNotification('updated',{title:'Study Arabic',time:'09:30'}),'Agenda updated: Study Arabic at 09:30');
+  assert.equal(calendar.formatAgendaNotification('deleted',{title:'Study Arabic',date:'2026-12-12',time:'09:30'}),'Agenda deleted: Study Arabic · 12 Des 2026 at 09:30');
+
+  const arabic = { agendaAdded:'تمت إضافة الموعد', agendaUpdated:'تم تحديث الموعد', agendaDeleted:'تم حذف الموعد', atTime:'في الساعة', defaultAgenda:'موعد' };
+  context.window.YufaInternationalization = { t:(key)=>arabic[key] || key };
+  assert.equal(calendar.formatAgendaNotification('added',{title:'Study Arabic',time:'09:30',note:'Bring notebook'}),'تمت إضافة الموعد: Study Arabic في الساعة 09:30 · Bring notebook');
+  assert.equal(calendar.formatAgendaNotification('deleted',{time:'09:30'}),'تم حذف الموعد: موعد في الساعة 09:30');
 });

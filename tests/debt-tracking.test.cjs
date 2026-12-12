@@ -6,7 +6,8 @@ test('debt page is routed from Menu and its collection is cloud-state normalized
 });
 test('debt and receivable records support editing, deletion, partial payments and history',()=>{
  for(const s of ['receivable','payable','counterparty','dueDate','payments','data-debt-edit','data-debt-delete','data-debt-pay','Riwayat pembayaran'])assert.ok(source.includes(s),s);
- assert.match(source,/amount>_debtRemaining\(r\)/);assert.match(source,/amount<paid/);assert.match(source,/tidak mengubah saldo dompet/);
+ assert.match(source,/amount\s*>\s*_debtRemaining\(record\)/);assert.match(source,/amount\s*<\s*paid/);assert.match(source,/tidak mengubah saldo dompet/);
+ assert.match(source,/function _debtCurrencyCode\(record\)/);assert.match(source,/currencyCode:currency/);assert.match(source,/_groupAmountsByCurrency\(/);assert.match(source,/_parseLocalizedMoneyInput\(/);
 });
 test('debt calculations correctly handle partial payment and remaining amount',()=>{
  const a=source.indexOf('    function _debtPaid('),b=source.indexOf('    function _debtState(',a);assert.ok(a>=0&&b>a);

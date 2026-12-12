@@ -1,0 +1,238 @@
+name: YUFA Finance encrypted Supabase backup
+
+on:
+  # Backups run only from the protected production branch after merge.
+  workflow_dispatch:
+  schedule:
+    # 00:17 Asia/Jakarta every day (UTC is 7 hours behind Jakarta).
+    - cron: "17 17 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yufa-finance-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Never expose repository secrets to a feature-branch workflow revision.
+    if: github.ref == 'refs/heads/main'
+    name: Export, encrypt and verify active YUFA PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      YUFA_SUPABASE_PROJECT_REF: hepnfyfyxjytwvwmwbqo
+      BACKUP_RETENTION_DAYS: "14"
+    steps:
+      - name: Checkout backup workflow revision
+        uses: actions/checkout@v7
+
+      - name: Check required secrets without printing them
+        shell: bash
+        env:
+          YUFA_SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+          YUFA_BACKUP_PASSPHRASE: ${{ secrets.YUFA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [[ -z "${YUFA_SUPABASE_DB_URL:-}" ]]; then
+            echo "::error::Add repository Actions secret YUFA_SUPABASE_DB_URL. See docs/FREE_PLAN_DATABASE_BACKUP.md."
+            missing=1
+          fi
+          if [[ -z "${YUFA_BACKUP_PASSPHRASE:-}" ]]; then
+            echo "::error::Add repository Actions secret YUFA_BACKUP_PASSPHRASE. Use a unique passphrase of at least 32 characters and keep a separate copy safely."
+            missing=1
+          elif [[ "${#YUFA_BACKUP_PASSPHRASE}" -lt 32 ]]; then
+            echo "::error::YUFA_BACKUP_PASSPHRASE must contain at least 32 characters."
+            missing=1
+          fi
+          if [[ "$missing" -ne 0 ]]; then
+            exit 1
+          fi
+          echo "Required secret names are present; values were not displayed."
+
+      - name: Validate the database connection targets the active project
+        shell: bash
+        env:
+          YUFA_SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import sys
+          from urllib.parse import urlsplit
+
+          ref = os.environ["YUFA_SUPABASE_PROJECT_REF"]
+          raw = os.environ.get("YUFA_SUPABASE_DB_URL", "")
+          try:
+              parsed = urlsplit(raw)
+              host = (parsed.hostname or "").lower()
+              user = parsed.username or ""
+              port = parsed.port or 5432
+          except Exception:
+              print("::error::YUFA_SUPABASE_DB_URL is not a valid PostgreSQL URI.")
+              sys.exit(1)
+
+          direct = host == f"db.{ref}.supabase.co" and port == 5432 and user == "postgres"
+          session_pooler = (
+              host.endswith(".pooler.supabase.com")
+              and port == 5432
+              and user == f"postgres.{ref}"
+          )
+          if parsed.scheme not in ("postgres", "postgresql") or not (direct or session_pooler):
+              print("::error::Database target mismatch. Use the active project direct endpoint or its Session pooler on port 5432.")
+              print("::error::The configured target must resolve to project ref hepnfyfyxjytwvwmwbqo.")
+              sys.exit(1)
+          print(f"Database target validated for project {ref} (host={host}, port={port}); credentials hidden.")
+          PY
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+
+      - name: Create, encrypt and verify logical database backup
+        id: backup
+        shell: bash
+        env:
+          YUFA_SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+          YUFA_BACKUP_PASSPHRASE: ${{ secrets.YUFA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          WORK_DIR="$RUNNER_TEMP/yufa-finance-backup"
+          BACKUP_DIR="$WORK_DIR/sql"
+          VERIFY_DIR="$WORK_DIR/verify"
+          PASSPHRASE_FILE="$RUNNER_TEMP/yufa-backup-passphrase"
+          ARCHIVE="$RUNNER_TEMP/yufa-finance-db.tar.gz"
+          OUTPUT_DIR="$RUNNER_TEMP/yufa-finance-encrypted-artifact"
+          mkdir -p "$BACKUP_DIR" "$VERIFY_DIR" "$OUTPUT_DIR"
+
+          cleanup() {
+            rm -rf "$WORK_DIR" "$PASSPHRASE_FILE" "$ARCHIVE"
+          }
+          trap cleanup EXIT
+
+          printf '%s' "$YUFA_BACKUP_PASSPHRASE" > "$PASSPHRASE_FILE"
+          chmod 600 "$PASSPHRASE_FILE"
+          unset YUFA_BACKUP_PASSPHRASE
+
+          dump_with_redacted_log() {
+            local label="$1"
+            shift
+            local log_file="$RUNNER_TEMP/yufa-${label}.log"
+            if "$@" > /dev/null 2>"$log_file"; then
+              echo "$label export completed."
+              rm -f "$log_file"
+            else
+              echo "::error::$label export failed. CLI output is shown with connection-string redaction."
+              python3 - "$log_file" <<'PY'
+          import os
+          import sys
+          p = sys.argv[1]
+          text = open(p, encoding="utf-8", errors="replace").read()
+          secret = os.environ.get("YUFA_SUPABASE_DB_URL", "")
+          if secret:
+              text = text.replace(secret, "[DATABASE CONNECTION REDACTED]")
+          for line in text.splitlines()[-80:]:
+              print(line)
+          PY
+              rm -f "$log_file"
+              return 1
+            fi
+          }
+
+          docker info >/dev/null
+
+          dump_with_redacted_log roles             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" --role-only -f "$BACKUP_DIR/roles.sql"
+
+          dump_with_redacted_log schema             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" -f "$BACKUP_DIR/schema.sql"
+
+          dump_with_redacted_log data             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" --use-copy --data-only \
+              -x "storage.buckets_vectors" \
+              -x "storage.vector_indexes" \
+              -f "$BACKUP_DIR/data.sql"
+
+          test -s "$BACKUP_DIR/roles.sql"
+          test -s "$BACKUP_DIR/schema.sql"
+          test -s "$BACKUP_DIR/data.sql"
+
+          if ! grep -Eq '^CREATE TABLE( IF NOT EXISTS)? (public|private)\.yufa_' "$BACKUP_DIR/schema.sql"; then
+            echo "::error::The schema export does not contain expected YUFA application tables."
+            exit 1
+          fi
+          if ! grep -Eq '^COPY (public|private)\.yufa_' "$BACKUP_DIR/data.sql"; then
+            echo "::error::The data export does not contain expected YUFA application rows."
+            exit 1
+          fi
+
+          cat > "$BACKUP_DIR/MANIFEST.txt" <<EOF
+          YUFA Finance logical PostgreSQL backup
+          Created UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          Source Supabase project ref: $YUFA_SUPABASE_PROJECT_REF
+          Source repository commit: $GITHUB_SHA
+          Supabase CLI: $(supabase --version)
+          Backup scope: application database roles, schema and data exported by Supabase CLI
+          Excluded by Supabase CLI: managed auth, storage and extension schemas
+          Storage object contents: not included; verify separately before any storage changes
+          Auth users and identities: not included; this workflow does not migrate or mutate Auth
+          Encryption: GPG symmetric AES-256
+          Archive retention: $BACKUP_RETENTION_DAYS days
+          EOF
+
+          (
+            cd "$BACKUP_DIR"
+            sha256sum roles.sql schema.sql data.sql MANIFEST.txt > SHA256SUMS
+          )
+
+          tar -czf "$ARCHIVE" -C "$BACKUP_DIR" .
+          ENCRYPTED="$OUTPUT_DIR/yufa-finance-db-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz.gpg"
+
+          gpg --batch --yes --quiet --pinentry-mode loopback \
+            --passphrase-file "$PASSPHRASE_FILE" \
+            --symmetric --cipher-algo AES256 \
+            --output "$ENCRYPTED" "$ARCHIVE"
+
+          # Verify encryption/decryption, archive structure and all SQL checksums
+          # before uploading. Only the encrypted file leaves the ephemeral runner.
+          gpg --batch --quiet --pinentry-mode loopback \
+            --passphrase-file "$PASSPHRASE_FILE" \
+            --decrypt --output "$VERIFY_DIR/backup.tar.gz" "$ENCRYPTED"
+
+          tar -tzf "$VERIFY_DIR/backup.tar.gz" >/dev/null
+          tar -xzf "$VERIFY_DIR/backup.tar.gz" -C "$VERIFY_DIR"
+          (
+            cd "$VERIFY_DIR"
+            sha256sum --check SHA256SUMS
+          )
+
+          (
+            cd "$OUTPUT_DIR"
+            sha256sum "$(basename "$ENCRYPTED")" > "$(basename "$ENCRYPTED").sha256"
+          )
+
+          echo "encrypted_file=$ENCRYPTED" >> "$GITHUB_OUTPUT"
+          echo "Encrypted archive created and independently decrypted; all internal checksums passed."
+
+          {
+            echo "### YUFA Finance database backup"
+            echo "- Source project: `$YUFA_SUPABASE_PROJECT_REF`"
+            echo "- Encryption: GPG AES-256"
+            echo "- Archive verification: decryption and SHA-256 checks passed"
+            echo "- Retention: $BACKUP_RETENTION_DAYS days"
+            echo "- Scope: application roles/schema/data; Supabase-managed Auth and Storage schemas are excluded"
+            echo "- No plaintext database dump is uploaded."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted backup only
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: yufa-finance-db-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/yufa-finance-encrypted-artifact/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

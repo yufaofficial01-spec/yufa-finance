@@ -4,8 +4,8 @@ The Android app is a Capacitor shell around the canonical YUFA Finance productio
 
 ## Update behavior
 
-- The APK opens `https://yufa-finance.yufaofficial01.workers.dev` over HTTPS instead of using a permanently bundled copy of the app.
-- Application feature releases deployed to the production Worker become available to the Android wrapper on launch/resume and through periodic service-worker update checks.
+- The APK opens `https://yufa-finance-access.pages.dev` over HTTPS instead of using a permanently bundled copy of the app.
+- Application feature releases deployed to the production Pages deployment become available to the Android wrapper on launch/resume and through periodic service-worker update checks.
 - A one-time replacement APK is required to move an already-installed older bundled APK to this remote-update model. Later web feature releases do not require APK reinstallations.
 - The first transition APK remains debug-signed for direct testing. A stable signing key is required before publishing install-over-install updates as a production Android release.
 
@@ -14,7 +14,7 @@ The Android app is a Capacitor shell around the canonical YUFA Finance productio
 - Supabase remains the shared cloud backend; authentication and cloud synchronization require internet access.
 - The service worker can cache the latest application shell after a successful online load.
 - Backup exports use Android's system Save As picker through the native bridge.
-- The native bridge only accepts calls from the trusted production Worker origin (or Capacitor localhost during local development).
+- The native bridge only accepts calls from the trusted production Pages origin (or Capacitor localhost during local development).
 - Backup imports use the standard file picker.
 - Signup verification and password-recovery links return to the production web URL.
 

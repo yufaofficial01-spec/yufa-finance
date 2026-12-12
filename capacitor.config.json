@@ -3,7 +3,7 @@
   "appName": "YUFA Finance",
   "webDir": "www",
   "server": {
-    "url": "https://yufa-finance.yufaofficial01.workers.dev",
+    "url": "https://yufa-finance-access.pages.dev",
     "cleartext": false
   },
   "android": {
