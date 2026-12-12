@@ -59,14 +59,14 @@ test('backup is encrypted before upload and verified before any retention deleti
 });
 
 test('rclone container reads encrypted backup and checksum from its mounted /work directory', () => {
-  assert.match(script, /--volume "\\$BACKUP_DIR:\/work"/);
-  assert.match(script, /rclone copyto "\/work\/\\$archive_name"/);
-  assert.match(script, /rclone copyto "\/work\/\\$archive_name\\.sha256"/);
-  assert.match(script, /rclone check "\/work\/\\$archive_name"/);
-  assert.match(script, /rclone check "\/work\/\\$archive_name\\.sha256"/);
-  assert.doesNotMatch(script, /rclone (?:copyto|check) "\\$ENCRYPTED_ARCHIVE/);
+  assert.ok(script.includes('--volume "$BACKUP_DIR:/work"'));
+  assert.ok(script.includes('rclone copyto "/work/$archive_name"'));
+  assert.ok(script.includes('rclone copyto "/work/$archive_name.sha256"'));
+  assert.ok(script.includes('rclone check "/work/$archive_name"'));
+  assert.ok(script.includes('rclone check "/work/$archive_name.sha256"'));
+  assert.ok(!script.includes('rclone copyto "$ENCRYPTED_ARCHIVE"'));
+  assert.ok(!script.includes('rclone check "$ENCRYPTED_ARCHIVE"'));
 });
-
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
   assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
   assert.match(workflow, /secrets\.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG/);
