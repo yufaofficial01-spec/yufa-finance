@@ -382,7 +382,7 @@ test('investment valuation currency is independent and converted into the asset 
   assert.match(html, /snapshot\.conversionCurrency !== currency/);
   assert.match(html, /snapshot\.rateSource/);
   assert.match(html, /snapshot\.rateTimestamp/);
-  assert.match(html, /!_hasFxRateProofShape\(snapshot, manualPriceCurrency, currency\)/);
+  assert.ok(html.includes('!_hasFxRateProofShape(snapshot, manualPriceCurrency, currency)'));
 });
 
 test('investment quote is consolidated only after valuation is normalized to the asset wallet currency', () => {
