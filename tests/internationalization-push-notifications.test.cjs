@@ -19,6 +19,10 @@ const approvalReadMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261212190000_yufa_grant_push_approval_service_role_select.sql'),
   'utf8'
 );
+const pushRlsPerformanceMigration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261212200000_yufa_optimize_push_subscription_rls_and_fk_indexes.sql'),
+  'utf8'
+);
 
 test('financial due reminders resolve each account timezone from a validated IANA identifier', () => {
   assert.match(migration, /pg_catalog\.pg_timezone_names/);
@@ -37,6 +41,20 @@ test('push locale RPC returns only a user identifier and an approved language co
   assert.match(migration, /revoke all on function public\.yufa_get_push_notification_languages\(uuid\[\]\) from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.yufa_get_push_notification_languages\(uuid\[\]\) to service_role/);
   assert.doesNotMatch(migration.slice(migration.indexOf('create or replace function public.yufa_get_push_notification_languages'), migration.length), /select\s+d\.user_id,\s*d\.state/s);
+});
+
+test('push subscription RLS remains owner-scoped and uses initplan-safe auth checks', () => {
+  for (const policy of [
+    'Users can read own push subscriptions',
+    'Users can register own push subscriptions',
+    'Users can update own push subscriptions',
+    'Users can delete own push subscriptions'
+  ]) assert.ok(pushRlsPerformanceMigration.includes(`drop policy if exists "${policy}"`));
+  assert.equal((pushRlsPerformanceMigration.match(/\\(select auth\\.uid\\(\\)\\) = user_id/g) || []).length, 5);
+  assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_approval_audit_actor_user_id_idx/);
+  assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_approvals_decided_by_idx/);
+  assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_devices_revoked_by_idx/);
+  assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_device_sessions_revoked_by_idx/);
 });
 
 test('push dispatcher can read approved recipients using only the server role', () => {
