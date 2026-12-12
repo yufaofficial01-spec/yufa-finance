@@ -1194,7 +1194,21 @@ async function main() {
       throw new Error('Currency swap did not exchange source and destination: ' + JSON.stringify(swappedCurrencies));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    await page.waitForSelector('#yufa-intl-language', { timeout:5000 });
+    // Returning from Currency Rates re-renders Settings. Wait for the international
+    // panel to be mounted again, then explicitly expand its fresh <details> element.
+    await page.waitForFunction(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      return !!details && details.isConnected;
+    }, null, { timeout:5000 });
+    await page.evaluate(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      if (!details) throw new Error('International preferences were not remounted after returning to Settings');
+      details.open = true;
+    });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-language')?.getClientRects().length > 0,
+      null, { timeout:5000 }
+    );
 
     await languageControl.selectOption('ar');
     await page.waitForFunction(() =>
