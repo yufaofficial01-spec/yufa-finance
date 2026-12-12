@@ -212,4 +212,13 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
   assert.match(migration, /INITIAL_BASELINE_MUST_BE_EMPTY/);
   assert.match(migration, /yufa_initial_baseline_authorized/);
   assert.match(migration, /yufa_consume_initial_baseline_authorization/);
+
+  const nullGuardPath = path.join(__dirname, '..', 'supabase', 'migrations', '20261212180000_yufa_fix_fx_snapshot_null_guards.sql');
+  assert.ok(fs.existsSync(nullGuardPath), 'SQL NULL-safe optional snapshot guard migration exists');
+  const nullGuardMigration = fs.readFileSync(nullGuardPath, 'utf8');
+  assert.equal(
+    (nullGuardMigration.match(/v_snapshot is null or pg_catalog\\.jsonb_typeof\\(v_snapshot\\) <> 'object'/g) || []).length,
+    3,
+    'transfer, reporting/fee, and investment branches must all handle absent snapshots explicitly'
+  );
 });
