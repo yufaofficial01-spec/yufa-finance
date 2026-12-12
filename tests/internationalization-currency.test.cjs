@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const currency = require('../currency-core.js');
 
-const FX_TEST_SECRET = 'test-only-fx-proof-secret';
+const FX_TEST_SECRET = 'test-only-fx-proof-secret-for-ci';
 function canonicalRate(value) {
-  return Number(value).toFixed(12).replace(/0+$/, '').replace(/\\.$/, '');
+  return Number(value).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
 }
 function signRate(base, quote, rate, updatedAt, provider) {
   const payload = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
@@ -56,7 +56,7 @@ test('currency conversion fails closed when a required rate is missing or malfor
 
 test('immutable transaction conversion snapshot preserves original amount and rate timestamp', () => {
   const updatedAt = '2026-12-12T02:00:00.000Z';
-  const provider = 'Test FX provider';
+  const provider = 'Rates By Exchange Rate API';
   const rates = { USD: '1', MAD: '10' };
   const snapshot = currency.createConversionSnapshot('100.00', 'MAD', 'USD', {
     base: 'USD',
@@ -80,7 +80,7 @@ test('immutable transaction conversion snapshot preserves original amount and ra
   assert.equal(snapshot.rateProof.version, 1);
   assert.equal(snapshot.rateProof.sourceSignature.length, 64);
   assert.equal(snapshot.rateProof.targetSignature.length, 64);
-  assert.equal(snapshot.rateSource, 'Test FX provider');
+  assert.equal(snapshot.rateSource, 'Rates By Exchange Rate API');
   assert.equal(snapshot.roundingMode, 'HALF_UP');
 });
 
@@ -102,7 +102,7 @@ test('provider timestamps outside the freshness window are never reported as fre
       base: 'USD',
       rates: { USD: '1', EUR: '0.9' },
       updatedAt,
-      provider: 'Test FX provider',
+      provider: 'Rates By Exchange Rate API',
       attribution: 'Indicative test data'
     })
   });
