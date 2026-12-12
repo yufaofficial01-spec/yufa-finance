@@ -108,7 +108,6 @@ test('PostgreSQL connection must use port 5432 for Direct or Session Pooler', ()
 
 test('rclone config normalizer accepts complete plaintext INI and preserves the named drive remote', () => {
   const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
-  const eol = String.fromCharCode(10);
   const ini = ['[drive]','type = drive','token = {"access_token":"test-only"}','[other]','type = local',''].join(eol);
   const result = normalizeConfigContent(ini);
   assert.equal(result.format, 'plain-ini');
@@ -169,7 +168,8 @@ test('rclone config normalizer accepts official drive connection strings with qu
   const connection = `:drive,client_id='client-id',token='{"access_token":"test-only","refresh_token":"r,2","token_type":"Bearer"}',scope=drive:`;
   const result = normalizeConfigContent(connection);
   assert.equal(result.format, 'plain-connection-string');
-  assert.ok(result.content.startsWith('[drive]\\ntype = drive'));
+  const eol = String.fromCharCode(10);
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive'));
   assert.ok(result.content.includes('token = {"access_token":"test-only","refresh_token":"r,2","token_type":"Bearer"}'));
 });
 
