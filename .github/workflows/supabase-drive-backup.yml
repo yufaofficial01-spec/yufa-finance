@@ -5,6 +5,12 @@ on:
     # 02:00 WIB (Asia/Jakarta) every day.
     - cron: '0 19 * * *'
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/supabase-drive-backup.yml
+      - scripts/backup-supabase-to-drive.sh
 
 permissions:
   contents: read
