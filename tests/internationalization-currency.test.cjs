@@ -113,7 +113,7 @@ test('provider timestamps outside the freshness window are never reported as fre
     assert.equal(stale.stale, true);
     const snapshot = currency.createConversionSnapshot('10', 'USD', 'EUR', stale);
     assert.equal(snapshot.ok, false);
-    assert.equal(snapshot.code, 'FX_RATE_STALE');
+    assert.equal(snapshot.code, 'FX_RATE_PROOF_REQUIRED');
 
     updatedAt = '2030-01-01T00:00:00.000Z';
     const future = await currency.fetchLatestRates('USD', { force: true });
