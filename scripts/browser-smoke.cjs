@@ -870,23 +870,13 @@ async function main() {
     }
     console.log('PASS reports: weekly, monthly, yearly in-app preview, return control, and aligned mobile content');
 
-    const rangeInputState = await page.evaluate(() => {
-      const start = document.getElementById('stage13-range-start');
-      const end = document.getElementById('stage13-range-end');
-      const generate = document.getElementById('stage13-range-generate');
-      if (!start || !end || !generate) return { ok:false, reason:'range controls are missing' };
-      // Reuse the page's default account-local date instead of deriving
-      // the range from UTC, which can cross a local calendar boundary.
-      const today = end.value || (typeof window.getTodayDateString === 'function'
-        ? window.getTodayDateString() : new Date().toISOString().slice(0, 10));
-      start.value = today.slice(0, 7) + '-01';
-      end.value = today;
-      start.dispatchEvent(new Event('change', { bubbles:true }));
-      end.dispatchEvent(new Event('change', { bubbles:true }));
-      generate.click();
-      return { ok:true, start:start.value, end:end.value };
-    });
-    if (!rangeInputState.ok) throw new Error('Custom range report controls unavailable: ' + JSON.stringify(rangeInputState));
+    const rangeEndDate = await page.locator('#stage13-range-end').inputValue();
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rangeEndDate)) {
+      throw new Error('Report range end date is not initialized: ' + rangeEndDate);
+    }
+    await page.locator('#stage13-range-start').fill(rangeEndDate.slice(0, 7) + '-01');
+    await page.locator('#stage13-range-end').fill(rangeEndDate);
+    await page.locator('#stage13-range-generate').click();
     const rangePdf = page.locator('#stage13-range-pdf');
     await page.waitForFunction(() => {
       const button = document.getElementById('stage13-range-pdf');
