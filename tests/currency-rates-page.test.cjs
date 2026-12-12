@@ -70,10 +70,13 @@ test('currency exchange interface has complete English and Arabic copy for actio
   const staticEnd = i18n.indexOf('const staticTextOriginals', staticStart);
   assert.ok(staticStart >= 0 && staticEnd > staticStart, 'central static translation catalogue exists');
   const catalogueSource = i18n.slice(staticStart, staticEnd);
-  const objectStart = catalogueSource.indexOf('Object.freeze(') + 'Object.freeze('.length;
-  const objectEnd = catalogueSource.lastIndexOf(');');
-  assert.ok(objectStart >= 'Object.freeze('.length && objectEnd > objectStart, 'static translation catalogue can be parsed');
-  const catalogue = Function('"use strict"; return (' + catalogueSource.slice(objectStart, objectEnd) + ');')();
+  const readTranslationPair = phrase => {
+    const escaped = phrase.replaceAll('.', '\\.');
+    const entry = catalogueSource.match(new RegExp(
+      "['\"]" + escaped + "['\"]\\s*:\\s*\\[\\s*'([^']*)'\\s*,\\s*'([^']*)'\\s*\\]"
+    ));
+    return entry ? [entry[1], entry[2]] : null;
+  };
   const phrases = [
     'Informasi pasar mata uang',
     'Kurs Mata Uang',
@@ -109,7 +112,7 @@ test('currency exchange interface has complete English and Arabic copy for actio
     'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.'
   ];
   for (const phrase of phrases) {
-    const translations = catalogue[phrase];
+    const translations = readTranslationPair(phrase);
     assert.ok(Array.isArray(translations) && translations.length === 2,
       'missing English/Arabic translation pair: ' + phrase);
     assert.ok(translations[0] && translations[1], 'empty translation: ' + phrase);
