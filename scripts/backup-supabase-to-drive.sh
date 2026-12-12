@@ -229,7 +229,11 @@ rclone check "$ENCRYPTED_ARCHIVE.sha256" "$REMOTE_DIR/$archive_name.sha256" --do
 
 # Retain the 14 most recent encrypted backups. Never prune before a new copy
 # has uploaded and passed the remote-byte verification above.
-mapfile -t existing_backups < <(rclone lsf --files-only --include 'yufa-finance-*.tar.age' "$REMOTE_DIR" | sort -r)
+backup_listing="$(rclone lsf --files-only --include 'yufa-finance-*.tar.age' "$REMOTE_DIR" | sort -r)"
+existing_backups=()
+if [[ -n "$backup_listing" ]]; then
+  mapfile -t existing_backups <<< "$backup_listing"
+fi
 if (( ${#existing_backups[@]} > RETAIN_BACKUPS )); then
   for ((index=RETAIN_BACKUPS; index<${#existing_backups[@]}; index++)); do
     old_name="${existing_backups[$index]}"
