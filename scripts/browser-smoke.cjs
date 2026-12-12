@@ -1358,7 +1358,9 @@ async function main() {
     await page.locator('#wallet-investment-grams').fill('0');
     await page.locator('#wallet-investment-purity').fill('999.9');
     await page.locator('#wallet-investment-buy-price').fill('0');
-    await page.locator('#wallet-investment-manual-price').fill('0');
+    // No manual valuation is being supplied for this empty investment wallet.
+    // An explicit zero is invalid as a market price; leave the optional field blank.
+    await page.locator('#wallet-investment-manual-price').fill('');
     await page.locator('#wallet-editor-save').click();
     await page.waitForFunction(() => !document.getElementById('wallet-editor-form'), { timeout: 10000 }).catch(async () => {
       const diagnostic = await page.evaluate(() => {
