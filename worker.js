@@ -1425,9 +1425,26 @@ function validateSmartFinanceActionProposal(value, context) {
   const reportingCurrency = aiCurrencyCode(context.reportingCurrency || "IDR");
   const moneyActions = new Set(["upsert_budget","create_bill","create_dream","create_debt"]);
   const currencyWasExplicit = typeof payload.currency === "string" && payload.currency.trim() !== "";
+  const fallbackCurrencyCodes = [
+    "AED","AFN","ALL","AMD","ANG","AOA","ARS","AUD","AWG","AZN","BAM","BBD","BDT","BGN","BHD","BIF","BMD","BND","BOB","BRL",
+    "BSD","BTN","BWP","BYN","BZD","CAD","CDF","CHF","CLP","CNY","COP","CRC","CUP","CVE","CZK","DJF","DKK","DOP","DZD","EGP",
+    "ERN","ETB","EUR","FJD","FKP","GBP","GEL","GHS","GIP","GMD","GNF","GTQ","GYD","HKD","HNL","HTG","HUF","IDR","ILS","INR",
+    "IQD","IRR","ISK","JMD","JOD","JPY","KES","KGS","KHR","KMF","KRW","KWD","KYD","KZT","LAK","LBP","LKR","LRD","LSL","LYD",
+    "MAD","MDL","MGA","MKD","MMK","MNT","MOP","MRU","MUR","MVR","MWK","MXN","MYR","MZN","NAD","NGN","NIO","NOK","NPR","NZD",
+    "OMR","PAB","PEN","PGK","PHP","PKR","PLN","PYG","QAR","RON","RSD","RUB","RWF","SAR","SBD","SCR","SDG","SEK","SGD","SHP",
+    "SLE","SOS","SRD","SSP","STN","SYP","SZL","THB","TJS","TMT","TND","TOP","TRY","TTD","TWD","TZS","UAH","UGX","USD","UYU",
+    "UZS","VES","VND","VUV","WST","XAF","XCD","XOF","XPF","YER","ZAR","ZMW","ZWL"
+  ];
+  let supportedCurrencyCodes = fallbackCurrencyCodes;
+  try {
+    if(typeof Intl.supportedValuesOf === "function") {
+      supportedCurrencyCodes = Array.from(new Set(Intl.supportedValuesOf("currency").concat(fallbackCurrencyCodes)));
+    }
+  } catch (_) {}
+  const supportedCurrencySet = new Set(supportedCurrencyCodes);
   const isValidCurrency = code => {
     const normalized = String(code || "").trim().toUpperCase();
-    if(!/^[A-Z]{3}$/.test(normalized)) return null;
+    if(!/^[A-Z]{3}$/.test(normalized) || !supportedCurrencySet.has(normalized)) return null;
     try {
       new Intl.NumberFormat("en-US",{style:"currency",currency:normalized}).format(1);
       return normalized;
