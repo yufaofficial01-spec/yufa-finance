@@ -37,3 +37,12 @@ test('legacy records retain a deterministic account-base fallback without rewrit
   assert.doesNotMatch(sql, /update\s+public\.yufa_user_data/i);
   assert.doesNotMatch(sql, /delete\s+from\s+public\.yufa_user_data/i);
 });
+
+test('legacy accounts without a saved IANA zone keep the historical Jakarta reminder and budget-alert schedule', () => {
+  const internationalReminderMigration = read('supabase/migrations/20261212083000_yufa_international_push_preferences.sql');
+  const budgetAlertMigration = read('supabase/migrations/20261212140000_yufa_budget_alert_account_timezone.sql');
+  assert.match(internationalReminderMigration, /\), 'Asia\\/Jakarta'\) as local_time_zone/);
+  assert.match(budgetAlertMigration, /v_time_zone := coalesce\(v_time_zone, 'Asia\\/Jakarta'\)/);
+  assert.doesNotMatch(internationalReminderMigration, /\), 'UTC'\) as local_time_zone/);
+  assert.doesNotMatch(budgetAlertMigration, /v_time_zone := coalesce\(v_time_zone, 'UTC'\)/);
+});
