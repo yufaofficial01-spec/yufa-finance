@@ -45,13 +45,19 @@ Deno.test("financial reminders localize fixed templates while preserving bill an
   }
 });
 
-Deno.test("activity notifications translate only fixed privacy-safe labels", () => {
+Deno.test("activity notifications translate fixed labels and preserve user-provided suffixes", () => {
   if (localizeActivityLabel("Pemasukan baru berhasil dicatat", "en") !== "New income recorded") {
     throw new Error("English activity label mismatch");
   }
   if (localizeActivityLabel("Pengeluaran baru berhasil dicatat", "ar") !== "تم تسجيل مصروف جديد") {
     throw new Error("Arabic activity label mismatch");
   }
+  const dynamicCategory = localizeActivityLabel("Pemasukan baru berhasil dicatat · Freelance", "en");
+  if (dynamicCategory !== "New income recorded · Freelance") throw new Error("User category was not preserved");
+  const dynamicBudget = localizeActivityLabel("Anggaran Makanan terlampaui", "en");
+  if (dynamicBudget !== "Budget Makanan exceeded") throw new Error("Dynamic budget category was not translated");
+  const dynamicBudgetArabic = localizeActivityLabel("Anggaran Makanan mendekati batas", "ar");
+  if (!dynamicBudgetArabic.includes("Makanan")) throw new Error("Arabic dynamic budget category was not preserved");
   const unknown = "Label khusus tanpa data terjemahan";
   if (localizeActivityLabel(unknown, "en") !== unknown) throw new Error("Unmapped activity label must be preserved");
   const notice = localizeActivityNotification("Agenda berhasil ditambahkan", "en");
