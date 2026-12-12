@@ -224,3 +224,44 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
     'transfer, reporting/fee, and investment branches must all handle absent snapshots explicitly'
   );
 });
+
+
+test('Supabase Worker routing requires an explicit environment origin and fails closed', async () => {
+  const worker = (await import(workerModuleUrl)).default;
+  const missing = await worker.fetch(
+    new Request('https://app.example/supabase/auth/v1/user'),
+    { ASSETS: { fetch: () => new Response('asset') } }
+  );
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, 'SUPABASE_ENVIRONMENT_NOT_CONFIGURED');
+  const invalid = await worker.fetch(
+    new Request('https://app.example/supabase/auth/v1/user'),
+    { YUFA_SUPABASE_URL: 'https://attacker.example', ASSETS: { fetch: () => new Response('asset') } }
+  );
+  assert.equal(invalid.status, 503);
+  assert.equal((await invalid.json()).code, 'SUPABASE_ENVIRONMENT_NOT_CONFIGURED');
+});
+
+test('Supabase Worker proxy uses the configured project origin', async () => {
+  const worker = (await import(workerModuleUrl)).default;
+  const originalFetch = global.fetch;
+  let requestedUrl = '';
+  global.fetch = async input => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request('https://app.example/supabase/auth/v1/health'),
+      { YUFA_SUPABASE_URL: 'https://vdqestrnmqsxfzluophh.supabase.co', ASSETS: { fetch: () => new Response('asset') } }
+    );
+    assert.equal(response.status, 200);
+    assert.equal(requestedUrl, 'https://vdqestrnmqsxfzluophh.supabase.co/auth/v1/health');
+  } finally { global.fetch = originalFetch; }
+});
+
+test('Worker source contains no hard-coded Supabase project URL or publishable key', () => {
+  assert.doesNotMatch(workerSource, /hepnfyfyxjytwvwmwbqo/);
+  assert.doesNotMatch(workerSource, /sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX/);
+  assert.match(workerSource, /getSupabaseOrigin\\(env\\)/);
+});
