@@ -247,7 +247,7 @@ test('Supabase Worker proxy uses the configured project origin', async () => {
   const originalFetch = global.fetch;
   let requestedUrl = '';
   global.fetch = async input => {
-    requestedUrl = String(input);
+    requestedUrl = typeof input === 'string' ? input : input.url;
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
