@@ -1909,7 +1909,7 @@ export default {
           proofsAvailable: Boolean(proofSecret),
           rateProofs
         }, {
-          headers: { "Cache-Control": "public, max-age=60, s-maxage=300" }
+          headers: { "Cache-Control": "no-store" }
         });
       } catch (_) {
         return secureJson({
