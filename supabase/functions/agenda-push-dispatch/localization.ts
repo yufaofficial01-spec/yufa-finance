@@ -90,6 +90,7 @@ const ACTIVITY_TRANSLATIONS: Readonly<Record<string, { en: string; ar: string }>
   "Preferensi tampilan berhasil diperbarui": { en: "Display preferences updated", ar: "تم تحديث تفضيلات العرض" },
   "Data aplikasi berhasil disinkronkan": { en: "App data synchronized", ar: "تمت مزامنة بيانات التطبيق" },
   "Laporan keuangan berhasil diperbarui": { en: "Financial reports updated", ar: "تم تحديث التقارير المالية" },
+  "Status lisensi aplikasi diperbarui": { en: "App license status updated", ar: "تم تحديث حالة ترخيص التطبيق" },
   "Pengaturan awal akun berhasil diperbarui": { en: "Account setup updated", ar: "تم تحديث إعداد الحساب" },
   "Pemasukan diperbarui": { en: "Income updated", ar: "تم تحديث الدخل" },
   "Pengeluaran diperbarui": { en: "Expense updated", ar: "تم تحديث المصروف" },
