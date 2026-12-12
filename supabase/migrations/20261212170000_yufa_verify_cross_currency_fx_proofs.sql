@@ -143,7 +143,6 @@ begin
   v_expected_target_digits := case
     when v_to in ('AFN','ALL','BIF','CLP','COP','DJF','GNF','HUF','IDR','IQD','IRR','ISK','JPY','KMF','KPW','KRW','LAK','LBP','MGA','MMK','PKR','PYG','RSD','RWF','SLL','SOS','SYP','UGX','VND','VUV','XAF','XOF','XPF','YER') then 0
     when v_to in ('BHD','JOD','KWD','LYD','OMR','TND') then 3
-    when v_to in ('CLF','UYW') then 4
     else 2
   end;
   if v_source_digits <> v_expected_source_digits
