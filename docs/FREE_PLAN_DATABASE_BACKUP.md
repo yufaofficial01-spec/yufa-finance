@@ -1,69 +1,31 @@
-# YUFA Finance — Free-plan database backup
+# YUFA Finance — database backup policy
 
-## Purpose
+## Canonical backup workflow
 
-This workflow creates a scheduled, encrypted logical backup of the active YUFA Finance PostgreSQL database without upgrading Supabase.
+YUFA Finance uses the existing AGE-encrypted Google Drive backup workflow on `main`:
 
-It deliberately keeps the active project `hepnfyfyxjytwvwmwbqo` as the source. It does not migrate data, apply SQL migrations, change Pages configuration, or deploy application code.
+- Workflow: `.github/workflows/supabase-drive-backup.yml`
+- Script: `scripts/backup-supabase-to-drive.sh`
+- Setup and recovery notes: `docs/GOOGLE_DRIVE_BACKUP_SETUP.md`
+- Encryption: age v1.4.0; only the public recipient is stored as the repository Actions variable.
+- Destination: the owner's Google Drive folder `YUFA_Finance_Backups`.
+- Source: the currently connected project `hepnfyfyxjytwvwmwbqo`.
 
-## Free storage path
+Do not add a second GPG-based workflow or a second backup credential set. The canonical workflow validates the project target, AGE recipient, Google Drive OAuth, available quota, exported archive, remote byte equality, and checksum before retention cleanup.
 
-- GitHub Actions runs the Supabase CLI backup daily at 00:17 Asia/Jakarta (17:17 UTC).
-- Backup files are encrypted with GPG AES-256 before upload.
-- Only the encrypted archive and its checksum are stored as a GitHub Actions artifact.
-- Artifacts expire after 14 days, creating a rolling recovery window without adding a paid storage provider.
-- No SQL dump, user data, database URL, or encryption passphrase is committed to Git.
+## Data-safety scope
 
-The repository is public. Therefore plaintext database dumps must never be uploaded as workflow artifacts. The workflow encrypts the archive before the upload step. The passphrase is stored as a GitHub Actions secret and must also be kept in a secure password manager outside GitHub. If the passphrase is lost, the backup cannot be decrypted.
+The canonical script backs up application schemas and durable Auth account/identity data. It deliberately excludes transient Auth sessions and provider secrets. It fails closed if Supabase Storage contains buckets or objects because object-byte backup is not yet implemented.
 
-## One-time repository secrets
+A database dump is not a complete disaster-recovery image. Keep a separate secure inventory of external configuration and secrets. Never commit private AGE keys, OAuth refresh tokens, database URLs, service-role/secret keys, or VAPID/HMAC secrets.
 
-In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+## Recovery policy
 
-| Secret name | Value |
-|---|---|
-| `YUFA_SUPABASE_DB_URL` | PostgreSQL connection string for project `hepnfyfyxjytwvwmwbqo`. Use the direct database endpoint or the **Session pooler** on port 5432; do not use the transaction pooler. |
-| `YUFA_BACKUP_PASSPHRASE` | A newly generated, unique passphrase with at least 32 characters. Store a separate copy in a password manager. |
+- Never restore over the currently connected live project as a test.
+- First download and verify the encrypted archive and checksum.
+- Decrypt only in a trusted private environment using the offline AGE private key.
+- Rehearse restoration in a separate disposable PostgreSQL/Supabase environment.
+- Reconcile schema, Auth identities, foreign keys, application records, and row counts before any approved recovery.
+- Do not switch Cloudflare Pages or migrate users to the empty production project until a separately approved, verified data/Auth migration and end-to-end acceptance are complete.
 
-Do not paste either secret into a GitHub issue, PR, commit, workflow log, or ChatGPT conversation.
-
-The workflow checks the connection string host/project reference before running any dump:
-- Direct: `db.hepnfyfyxjytwvwmwbqo.supabase.co:5432`
-- Session pooler: a `*.pooler.supabase.com:5432` host with username `postgres.hepnfyfyxjytwvwmwbqo`
-
-The password portion of the URI must be URL-encoded if it contains reserved URL characters.
-
-## Running the first backup
-
-The first push of `.github/workflows/supabase-free-backup.yml` on the feature branch triggers the workflow automatically. If the repository secrets are not configured yet, the run fails at the preflight step without connecting to Supabase or exporting data.
-
-After the two repository secrets are saved:
-1. Open the repository's **Actions** tab.
-2. Open the initial **YUFA Finance encrypted Supabase backup** run.
-3. Select **Re-run all jobs** so the same trusted feature-branch revision uses the newly saved secrets.
-4. Confirm the workflow completes successfully and has an artifact named `yufa-finance-db-backup-...`.
-5. Confirm the run log states that decryption and all SHA-256 checks passed. Download the artifact and keep the encrypted file and checksum; decrypt only in a trusted, private environment.
-
-The `workflow_dispatch` button becomes available after the workflow is present on the default branch. After PR #126 is merged, the daily schedule runs from `main`.
-
-## What the archive contains
-
-The Supabase CLI creates:
-- `roles.sql`: custom database roles included by the CLI dump.
-- `schema.sql`: application database schema.
-- `data.sql`: application data, using PostgreSQL COPY output.
-- `MANIFEST.txt` and `SHA256SUMS`: source project reference, timestamp, CLI version, scope notes, and checksums.
-
-The workflow decrypts the archive on the ephemeral runner and verifies every checksum before uploading the encrypted artifact.
-
-## Important scope limits
-
-Supabase CLI `db dump` intentionally excludes Supabase-managed `auth`, `storage`, and extension schemas. The archive therefore protects application database schema/data for controlled migrations and recovery, but it is **not a full Supabase project disaster-recovery image** and does not contain Auth password hashes, Auth identities, Storage object bytes, Edge Function secrets, Cloudflare Worker secrets, or Pages environment variables.
-
-YUFA Finance keeps the existing live Supabase project as the source of truth, so this workflow does not change Auth identities or move users. Do not use these SQL files to restore over the live database. A restore rehearsal must use a separate disposable project and confirm required extensions, roles, and privileges before any live recovery is attempted.
-
-Supabase recommends CLI exports and off-site backups for Free projects:
-https://supabase.com/docs/guides/platform/backups
-
-CLI reference:
-https://supabase.com/docs/reference/cli/supabase-config
+See [the canonical Google Drive backup setup](./GOOGLE_DRIVE_BACKUP_SETUP.md) for required repository settings and operational steps.
