@@ -1098,6 +1098,29 @@ async function main() {
     if (!timezonePreview?.includes('Africa/Casablanca')) {
       throw new Error('Manual Casablanca timezone selection did not update its preview: ' + timezonePreview);
     }
+
+    // Verify reporting currency is an independent control: selecting it must not
+    // alter the account base currency or wealth display currency. Do not save this
+    // preview choice, so browser smoke never writes financial preferences.
+    const reportingCurrencySelect = page.locator('#yufa-intl-reporting-currency');
+    const baseCurrencySelect = page.locator('#yufa-intl-base-currency');
+    const wealthCurrencySelect = page.locator('#yufa-intl-wealth-currency');
+    const originalReportingCurrency = await reportingCurrencySelect.inputValue();
+    const originalBaseCurrency = await baseCurrencySelect.inputValue();
+    const originalWealthCurrency = await wealthCurrencySelect.inputValue();
+    await reportingCurrencySelect.selectOption('EUR');
+    const selectedReportingCurrency = await reportingCurrencySelect.inputValue();
+    const unchangedBaseCurrency = await baseCurrencySelect.inputValue();
+    const unchangedWealthCurrency = await wealthCurrencySelect.inputValue();
+    if (selectedReportingCurrency !== 'EUR' ||
+        unchangedBaseCurrency !== originalBaseCurrency ||
+        unchangedWealthCurrency !== originalWealthCurrency) {
+      throw new Error('Reporting currency control is not independent: ' + JSON.stringify({
+        selectedReportingCurrency,originalReportingCurrency,originalBaseCurrency,
+        unchangedBaseCurrency,originalWealthCurrency,unchangedWealthCurrency
+      }));
+    }
+    await reportingCurrencySelect.selectOption(originalReportingCurrency);
     const rtlLayouts = [];
     for (const width of [390, 1024, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
