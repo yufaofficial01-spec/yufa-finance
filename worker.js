@@ -529,8 +529,9 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
   const language = ["id","en","ar"].includes(String(international.language || "").toLowerCase())
     ? String(international.language).toLowerCase() : "id";
   const locale = language === "ar" ? "ar" : language === "en" ? "en-US" : "id-ID";
-  const reportingCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
-  const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || reportingCurrency);
+  const accountBaseCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
+  const reportingCurrency = aiCurrencyCode(settings.reportingCurrency || accountBaseCurrency);
+  const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || accountBaseCurrency);
   const wallets = Array.isArray(state?.wallets) ? state.wallets.filter(item => item && typeof item === "object") : [];
   const walletIds = new Set(wallets.map(wallet => String(wallet.id)));
   const validTransactions = (Array.isArray(state?.transactions) ? state.transactions : [])
@@ -699,7 +700,7 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
   const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment);
   const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment) || wantsHabits;
   const context = {
-    asOf:today,timeZone,language,locale,reportingCurrency,wealthDisplayCurrency,
+    asOf:today,timeZone,language,locale,accountBaseCurrency,reportingCurrency,wealthDisplayCurrency,
     netWorthCurrency:mixedCurrency ? null : totalsByCurrency[0]?.currency || reportingCurrency,
     invalidCurrencyTransactionCount,
     currencyBreakdown:totalsByCurrency,
@@ -1111,7 +1112,7 @@ async function handleYufaAiRequest(request, env) {
       ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً."
       : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain.";
   const system = "You are Smart Finance Assistant, the personal finance assistant inside YUFA Finance. " + languageInstruction +
-    " Use account time zone " + context.timeZone + " and reporting currency " + context.reportingCurrency + ". " +
+    " Use account time zone " + context.timeZone + ", account base currency " + context.accountBaseCurrency + ", reporting currency " + context.reportingCurrency + ", and wealth display currency " + context.wealthDisplayCurrency + ". " +
     "Never add amounts from different currencies directly. Use only verified currencyBreakdown values or immutable reporting conversion snapshots. " +
     "If netWorth or monthly totals are null or incomplete, explain that the aggregate is not available and list the original amounts by currency. " +
     "A wallet or transaction currencyCode is the unit of its native amount. A destination transfer amount is a different amount in the destination wallet currency. " +
@@ -1392,8 +1393,9 @@ function buildSmartFinanceActionContext(state, baseContext) {
   const today = String(baseContext?.asOf || aiDateStringInZone(Date.now(),timeZone) || utcDateString());
   const month = today.slice(0,7);
   const settings = state?.settings && typeof state.settings === "object" ? state.settings : {};
-  const reportingCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
-  const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || reportingCurrency);
+  const accountBaseCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
+  const reportingCurrency = aiCurrencyCode(settings.reportingCurrency || accountBaseCurrency);
+  const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || accountBaseCurrency);
   const locale = String(baseContext?.locale || "id-ID");
   const wallets = (Array.isArray(state?.wallets)?state.wallets:[]).filter(item=>item&&typeof item==="object")
     .map(item=>({
@@ -1416,6 +1418,7 @@ function buildSmartFinanceActionContext(state, baseContext) {
     timeZone,
     locale,
     language:baseContext?.language || "id",
+    accountBaseCurrency,
     reportingCurrency,
     wealthDisplayCurrency,
     localDateTime:new Date().toLocaleString(locale,{timeZone}),
@@ -1478,7 +1481,7 @@ function validateSmartFinanceActionProposal(value, context) {
   const payload={...value};
   delete payload.action;
   const missing=[];
-  const reportingCurrency = aiCurrencyCode(context.reportingCurrency || "IDR");
+  const accountBaseCurrency = aiCurrencyCode(context.accountBaseCurrency || context.reportingCurrency || "IDR");
   const moneyActions = new Set(["upsert_budget","create_bill","create_dream","create_debt"]);
   const currencyWasExplicit = typeof payload.currency === "string" && payload.currency.trim() !== "";
   const fallbackCurrencyCodes = [
@@ -1508,7 +1511,7 @@ function validateSmartFinanceActionProposal(value, context) {
       return null;
     }
   };
-  let proposedCurrency = currencyWasExplicit ? isValidCurrency(payload.currency) : reportingCurrency;
+  let proposedCurrency = currencyWasExplicit ? isValidCurrency(payload.currency) : accountBaseCurrency;
   if(moneyActions.has(action) && !proposedCurrency) missing.push("kode mata uang ISO 4217 yang valid");
   if(!moneyActions.has(action)) delete payload.currency;
   let currencyFractionDigits = 2;
