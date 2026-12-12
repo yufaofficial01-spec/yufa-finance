@@ -878,21 +878,21 @@ async function main() {
     await page.locator('#stage13-range-end').fill(rangeEndDate);
     await page.locator('#stage13-range-generate').click();
     const rangePdf = page.locator('#stage13-range-pdf');
-    await page.waitForFunction(() => {
-      const button = document.getElementById('stage13-range-pdf');
-      const error = document.getElementById('stage13-range-error');
-      return !!(button && !button.disabled) ||
-        !!(error && !error.classList.contains('hidden') && error.textContent.trim());
-    }, null, { timeout: 10000 });
+    await page.waitForTimeout(50);
     const rangeGenerationState = await page.evaluate(() => ({
       enabled: !!document.getElementById('stage13-range-pdf') &&
         !document.getElementById('stage13-range-pdf').disabled,
       error: document.getElementById('stage13-range-error')?.textContent || '',
+      errorHidden: document.getElementById('stage13-range-error')?.classList.contains('hidden') ?? true,
       start: document.getElementById('stage13-range-start')?.value || '',
-      end: document.getElementById('stage13-range-end')?.value || ''
+      end: document.getElementById('stage13-range-end')?.value || '',
+      generateExists: !!document.getElementById('stage13-range-generate'),
+      reportArchiveExists: !!document.getElementById('stage13-report-archive'),
+      previewText: document.getElementById('stage13-range-preview')?.textContent || ''
     }));
     if (!rangeGenerationState.enabled) {
-      throw new Error('Custom range report did not generate: ' + JSON.stringify(rangeGenerationState));
+      throw new Error('Custom range report did not generate: ' +
+        JSON.stringify({ ...rangeGenerationState, runtimeErrors:runtimeErrors.slice(-5) }));
     }
     await rangePdf.click();
     await page.waitForSelector('#stage13-report-preview-layer', { timeout: 5000 });
