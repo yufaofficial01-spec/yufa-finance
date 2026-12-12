@@ -19,11 +19,11 @@ test('transaction notifications identify amount, category, description, date, an
   assert.match(html, /payload\.date \? t\('dateLabel'\) \+ ': ' \+ displayDate\(payload\.date\)/);
 });
 
-test('deletion and batch-import notifications summarize the affected financial activity', () => {
+test('deletion notifications and batch-import summaries retain currency and activity details', () => {
   assert.match(html, /t\('transactionDeleted'\) \+ ' · ' \+ deletedDetails \+ ' · ' \+ t\('balanceUpdated'\)/);
   assert.match(html, /formatMoneyLocalized\(Number\(tx\.amount\) \|\| 0,tx\.currencyCode \|\| getWalletCurrency\(deletedWallet \|\| \{\}\)\)/);
   assert.match(html, /Pemasukan: ' \+ incomeLabel/);
   assert.match(html, /Pengeluaran: ' \+ expenseLabel/);
-  assert.match(html, /formatMoneyLocalized\(d\.amount,getWalletCurrency\(wallet \|\| \{\}\)\)/);
+  assert.match(html, /formatMoneyLocalized\(d\.amount,getWalletCurrency\(wallet\|\|\{\}\)\)/);
   assert.match(html, /createCurrencySnapshot\(d\.amount,sourceCurrency,destinationCurrency\)/);
 });
