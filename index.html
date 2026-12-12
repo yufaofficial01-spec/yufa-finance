@@ -6424,7 +6424,7 @@
             !Number.isFinite(original) || Math.abs(original - manualPriceOriginal) > Math.max(0.00000001,Math.abs(manualPriceOriginal)*1e-10) ||
             !Number.isFinite(converted) || Math.abs(converted - manualPrice) > Math.max(0.00000001,Math.abs(manualPrice)*1e-10) ||
             !Number.isFinite(rate) || rate <= 0 || !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
-            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || ['stale-cache','stale-source'].includes(snapshot.rateStatus)) {
+            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || (snapshot.rateStatus === 'stale-cache' || snapshot.rateStatus === 'stale-source')) {
           return { isValid:false, error:'Snapshot kurs valuasi tidak valid atau kedaluwarsa. Perbarui kurs sebelum menyimpan harga aset.' };
         }
       }
