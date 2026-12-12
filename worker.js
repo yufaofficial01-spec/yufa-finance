@@ -501,13 +501,17 @@ function aiValidFxSnapshot(snapshot, amount, fromCurrency, toCurrency) {
   const rate = Number(snapshot.exchangeRate);
   const timestamp = Date.parse(String(snapshot.rateTimestamp || ""));
   const age = Date.now() - timestamp;
+  // A signed FX snapshot is historical evidence captured when a transaction
+  // was saved. Its provider rate must have been fresh at save time (enforced by
+  // the database HMAC validator), but the evidence must remain usable forever
+  // for later reports and AI context. Only reject timestamps in the future.
   if (!Number.isFinite(originalAmount) || originalAmount <= 0 ||
       Math.abs(originalAmount - amount) > Math.max(0.00000001,Math.abs(amount)*1e-10) ||
       !Number.isFinite(convertedAmount) || convertedAmount <= 0 ||
       !Number.isFinite(rate) || rate <= 0 ||
       !Number.isFinite(sourceRate) || sourceRate <= 0 ||
       !Number.isFinite(targetRate) || targetRate <= 0 ||
-      !Number.isFinite(timestamp) || age > 24*60*60*1000 || age < -5*60*1000 ||
+      !Number.isFinite(timestamp) || age < -5*60*1000 ||
       typeof snapshot.rateSource !== "string" || !snapshot.rateSource.trim()) return null;
   const expectedRate = targetRate / sourceRate;
   if (Math.abs(rate - expectedRate) > Math.max(1e-12,Math.abs(expectedRate)*1e-10)) return null;
@@ -562,13 +566,15 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
       const manualPriceVerified = manualPrice > 0 && convertedManualPrice !== null &&
         Math.abs(convertedManualPrice-manualPrice) <= Math.max(0.00000001,Math.abs(manualPrice)*1e-10);
       const averageCost = ledger ? ledger.averageBuyPricePerGram : aiFinite(wallet.investmentBuyPricePerGram,0);
-      const value = currency === "IDR"
-        ? manualPriceVerified
-          ? grams * manualPrice * purity / 999.9
-          : (ledger && ledger.remainingCostBasis !== null
-            ? ledger.remainingCostBasis * purity / 999.9
-            : (averageCost > 0 ? grams * averageCost * purity / 999.9 : null))
-        : null;
+      // Wallet values and the investment ledger are denominated in the
+      // wallet's own currency. Restricting valuation to IDR would silently
+      // mark every USD/EUR/MAD investment as unknown even when its manually
+      // verified price and purchase cost are already in that currency.
+      const value = manualPriceVerified
+        ? grams * manualPrice * purity / 999.9
+        : (ledger && ledger.remainingCostBasis !== null
+          ? ledger.remainingCostBasis * purity / 999.9
+          : (averageCost > 0 ? grams * averageCost * purity / 999.9 : null));
       balances.set(id,value);
       if (value === null) netWorthComplete = false;
       else assetTotalsByCurrency.set(currency,(assetTotalsByCurrency.get(currency)||0)+value);
