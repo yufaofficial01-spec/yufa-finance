@@ -5701,6 +5701,8 @@
       const quoteCurrency = String(wallet?.investmentManualPriceCurrency || assetCurrency).toUpperCase();
       const conversionSnapshot = _isPlainObject(wallet?.investmentManualPriceConversionSnapshot)
         ? wallet.investmentManualPriceConversionSnapshot : null;
+      if (quoteCurrency !== assetCurrency &&
+          !_hasFxRateProofShape(conversionSnapshot, quoteCurrency, assetCurrency)) return null;
       return {
         metal, grams, purity,
         pricePerGram:manualPrice * purity / 999.9,
@@ -5792,9 +5794,8 @@
             const candidate = Number(tx.destinationAmount ?? snapshot?.conversionAmount);
             if (!snapshot || snapshot.originalCurrency !== sourceWallet.currency ||
                 snapshot.conversionCurrency !== destinationWallet.currency ||
-                !Number.isFinite(candidate) || candidate <= 0 ||
-                !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
-                !Number.isFinite(Number(snapshot.exchangeRate)) || Number(snapshot.exchangeRate) <= 0) {
+                !_hasFxRateProofShape(snapshot, sourceWallet.currency, destinationWallet.currency) ||
+                !Number.isFinite(candidate) || candidate <= 0) {
               invalidCurrencyTransactionCount += 1;
               continue;
             }
@@ -5849,6 +5850,33 @@
       return String(tx?.currencyCode || getWalletCurrency(wallet) || 'IDR').toUpperCase();
     }
 
+    function _hasFxRateProofShape(snapshot, sourceCurrency, targetCurrency) {
+      if (!_isPlainObject(snapshot) || !_isPlainObject(snapshot.rateProof)) return false;
+      const proof = snapshot.rateProof;
+      const source = String(sourceCurrency || '').toUpperCase();
+      const target = String(targetCurrency || '').toUpperCase();
+      const sourceRate = Number(proof.sourceRate);
+      const targetRate = Number(proof.targetRate);
+      const exchangeRate = Number(snapshot.exchangeRate);
+      if (Number(proof.version) !== 1 ||
+          snapshot.originalCurrency !== source || snapshot.conversionCurrency !== target ||
+          proof.sourceCurrency !== source || proof.targetCurrency !== target ||
+          !/^[A-Z]{3}$/.test(String(proof.baseCurrency || '')) ||
+          snapshot.rateBaseCurrency !== proof.baseCurrency ||
+          !['fresh','cache'].includes(String(snapshot.rateStatus || '')) ||
+          !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
+          proof.updatedAt !== snapshot.rateTimestamp ||
+          typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() ||
+          proof.provider !== snapshot.rateSource ||
+          !/^[a-f0-9]{64}$/i.test(String(proof.sourceSignature || '')) ||
+          !/^[a-f0-9]{64}$/i.test(String(proof.targetSignature || '')) ||
+          !Number.isFinite(sourceRate) || sourceRate <= 0 ||
+          !Number.isFinite(targetRate) || targetRate <= 0 ||
+          !Number.isFinite(exchangeRate) || exchangeRate <= 0) return false;
+      const expectedRate = targetRate / sourceRate;
+      return Math.abs(exchangeRate - expectedRate) <= Math.max(1e-12, Math.abs(expectedRate) * 1e-10);
+    }
+
     function _toReportingAmount(amount, sourceCurrency, reportingCurrency, snapshot) {
       const value = _engineAmount(amount, NaN);
       if (!Number.isFinite(value) || value < 0) return null;
@@ -5860,9 +5888,7 @@
           Math.abs(Number(snapshot.originalAmount) - value) > Math.max(0.00000001, Math.abs(value) * 1e-10) ||
           !Number.isFinite(Number(snapshot.conversionAmount)) ||
           Number(snapshot.conversionAmount) < 0 ||
-          !Number.isFinite(Number(snapshot.exchangeRate)) || Number(snapshot.exchangeRate) <= 0 ||
-          !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
-          typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim()) return null;
+          !_hasFxRateProofShape(snapshot, sourceCurrency, reportingCurrency)) return null;
       return Number(snapshot.conversionAmount);
     }
 
@@ -6425,7 +6451,8 @@
             !Number.isFinite(original) || Math.abs(original - manualPriceOriginal) > Math.max(0.00000001,Math.abs(manualPriceOriginal)*1e-10) ||
             !Number.isFinite(converted) || Math.abs(converted - manualPrice) > Math.max(0.00000001,Math.abs(manualPrice)*1e-10) ||
             !Number.isFinite(rate) || rate <= 0 || !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
-            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() || (snapshot.rateStatus === 'stale-cache' || snapshot.rateStatus === 'stale-source')) {
+            typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() ||
+            !_hasFxRateProofShape(snapshot, manualPriceCurrency, currency)) {
           return { isValid:false, error:'Snapshot kurs valuasi tidak valid atau kedaluwarsa. Perbarui kurs sebelum menyimpan harga aset.' };
         }
       }
@@ -7127,7 +7154,8 @@
             exchangeSnapshot.conversionCurrency !== destinationCurrency ||
             !Number.isFinite(Number(exchangeSnapshot.exchangeRate)) || Number(exchangeSnapshot.exchangeRate) <= 0 ||
             !_isValidIsoTimestamp(exchangeSnapshot.rateTimestamp) ||
-            typeof exchangeSnapshot.rateSource !== 'string' || !exchangeSnapshot.rateSource.trim()) {
+            typeof exchangeSnapshot.rateSource !== 'string' || !exchangeSnapshot.rateSource.trim() ||
+            !_hasFxRateProofShape(exchangeSnapshot, sourceCurrency, destinationCurrency)) {
           return { ok:false, error:'Transfer antar mata uang memerlukan kurs tervalidasi beserta waktu dan sumbernya. Periksa koneksi lalu coba kembali.' };
         }
         const snapshotOriginal = Number(exchangeSnapshot.originalAmount);
@@ -7158,7 +7186,8 @@
             !Number.isFinite(Number(reportingConversion.conversionAmount)) ||
             !Number.isFinite(Number(reportingConversion.exchangeRate)) || Number(reportingConversion.exchangeRate) <= 0 ||
             !_isValidIsoTimestamp(reportingConversion.rateTimestamp) ||
-            typeof reportingConversion.rateSource !== 'string' || !reportingConversion.rateSource.trim()) {
+            typeof reportingConversion.rateSource !== 'string' || !reportingConversion.rateSource.trim() ||
+            (sourceCurrency !== reportingCurrency && !_hasFxRateProofShape(reportingConversion, sourceCurrency, reportingCurrency))) {
           return { ok:false, error:'Snapshot konversi laporan tidak valid.' };
         }
       }
@@ -7173,7 +7202,8 @@
             !Number.isFinite(Number(feeReportingConversion.conversionAmount)) ||
             !Number.isFinite(Number(feeReportingConversion.exchangeRate)) || Number(feeReportingConversion.exchangeRate) <= 0 ||
             !_isValidIsoTimestamp(feeReportingConversion.rateTimestamp) ||
-            typeof feeReportingConversion.rateSource !== 'string' || !feeReportingConversion.rateSource.trim()) {
+            typeof feeReportingConversion.rateSource !== 'string' || !feeReportingConversion.rateSource.trim() ||
+            (sourceCurrency !== reportingCurrency && !_hasFxRateProofShape(feeReportingConversion, sourceCurrency, reportingCurrency))) {
           return { ok:false, error:'Snapshot konversi biaya transfer tidak valid.' };
         }
       }
@@ -7588,8 +7618,16 @@
           Math.abs(Number(tx.adminFee || 0) - feeValue) < 1e-9 &&
           String(tx.currencyCode || getWalletCurrency(sourceWallet || {})) === sourceCurrency);
 
+        const canReuseFxSnapshots = Boolean(tx &&
+          (!(kind === 'transfer' && sourceCurrency !== destinationCurrency) ||
+            _hasFxRateProofShape(tx.exchangeSnapshot, sourceCurrency, destinationCurrency)) &&
+          (sourceCurrency === reportingCurrency ||
+            _hasFxRateProofShape(tx.reportingConversion, sourceCurrency, reportingCurrency)) &&
+          (feeValue <= 0 || sourceCurrency === reportingCurrency ||
+            _hasFxRateProofShape(tx.feeReportingConversion, sourceCurrency, reportingCurrency)));
+
         try {
-          if (unchangedFinancialValues) {
+          if (unchangedFinancialValues && canReuseFxSnapshots) {
             payload.exchangeSnapshot = tx.exchangeSnapshot || null;
             payload.destinationAmount = tx.destinationAmount;
             payload.reportingConversion = tx.reportingConversion || null;
