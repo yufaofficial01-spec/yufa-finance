@@ -1947,12 +1947,7 @@ export default {
             Object.keys(rateProofs).length === Object.keys(rates).length,
           rateProofs
         }, {
-          headers: {
-            "Cache-Control": Object.keys(rates).length > 0 &&
-              Object.keys(rateProofs).length === Object.keys(rates).length
-              ? "public, max-age=60, s-maxage=300"
-              : "no-store"
-          }
+          headers: { "Cache-Control": "no-store" }
         });
       } catch (_) {
         return secureJson({
