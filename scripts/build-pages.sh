@@ -34,7 +34,7 @@ const decoded = Buffer.from(vapidKey.replace(/-/g, '+').replace(/_/g, '/') + '='
 if (decoded.length !== 65 || decoded[0] !== 4) {
   throw new Error('YUFA_VAPID_PUBLIC_KEY must decode to a valid uncompressed P-256 public key.');
 }
-const publishableAssignment = /publishableKey:\\s*(['"])([^'"]*)\\1/g;
+const publishableAssignment = /publishableKey:\s*(['"])([^'"]*)\\1/g;
 const publishableMatches = [...source.matchAll(publishableAssignment)];
 if (publishableMatches.length !== 1) throw new Error('Expected exactly one publishableKey assignment.');
 const publishableKey = process.env.YUFA_SUPABASE_PUBLISHABLE_KEY || publishableMatches[0][2];
@@ -46,8 +46,8 @@ const updated = source
   .replace(publishableAssignment, 'publishableKey: ' + JSON.stringify(publishableKey));
 fs.writeFileSync(path, updated);
 const verified = fs.readFileSync(path, 'utf8');
-if (!/pushVapidPublicKey:\\s*"([A-Za-z0-9_-]{80,100})"/.test(verified) ||
-    !/publishableKey:\\s*"sb_publishable_[A-Za-z0-9_-]{20,}"/.test(verified)) {
+if (!/pushVapidPublicKey:\s*"([A-Za-z0-9_-]{80,100})"/.test(verified) ||
+    !/publishableKey:\s*"sb_publishable_[A-Za-z0-9_-]{20,}"/.test(verified)) {
   throw new Error('Pages public-key configuration validation failed.');
 }
 NODE
