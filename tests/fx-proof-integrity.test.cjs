@@ -168,4 +168,12 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
   assert.match(migration, /destinationAmount/);
   assert.match(migration, /before insert or update of state/);
   assert.match(migration, /yufa_fx_snapshot_nodes/);
+  assert.match(migration, /reportingConversion/);
+  assert.match(migration, /feeReportingConversion/);
+  assert.match(migration, /investmentManualPriceConversionSnapshot/);
+  assert.match(migration, /investmentManualPricePerGram/);
+  assert.match(migration, /INITIAL_BASELINE_NOT_AUTHORIZED/);
+  assert.match(migration, /INITIAL_BASELINE_MUST_BE_EMPTY/);
+  assert.match(migration, /yufa_initial_baseline_authorized/);
+  assert.match(migration, /yufa_consume_initial_baseline_authorization/);
 });
