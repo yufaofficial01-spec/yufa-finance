@@ -78,7 +78,13 @@ Deno.test("Supabase Edge Function accepts new secret API keys and safely falls b
   if (resolveSupabaseSecretKey("not-json", "legacy-service-role") !== "") {
     throw new Error("Malformed new secret key configuration must fail closed");
   }
-  if (resolveSupabaseSecretKey('{"other":"sb_secret_other"}', "legacy-service-role") !== "") {
-    throw new Error("Missing default secret key must fail closed when new key config exists");
+  if (resolveSupabaseSecretKey('{"other":"sb_secret_other"}', "legacy-service-role") !== "legacy-service-role") {
+    throw new Error("Legacy service role should remain available when no default secret key is configured");
+  }
+  if (resolveSupabaseSecretKey("{}", "legacy-service-role") !== "legacy-service-role") {
+    throw new Error("Empty secret key map should use the supported legacy fallback");
+  }
+  if (resolveSupabaseSecretKey('{"default":""}', "legacy-service-role") !== "") {
+    throw new Error("An explicitly empty default secret key must fail closed");
   }
 });
