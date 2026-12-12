@@ -1876,13 +1876,34 @@ export default {
         const nextUpdateAt = Number.isFinite(nextEpoch) && nextEpoch > 0
           ? new Date(nextEpoch * 1000).toISOString()
           : null;
+        const provider = "Rates By Exchange Rate API";
+        const proofSecret = String(env.YUFA_FX_HMAC_SECRET || "");
+        const rateProofs = {};
+        if (proofSecret) {
+          const signingKey = await crypto.subtle.importKey(
+            "raw",
+            new TextEncoder().encode(proofSecret),
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign"]
+          );
+          for (const [quote, rate] of Object.entries(rates)) {
+            const canonicalRate = Number(rate).toFixed(12).replace(/0+$/, "").replace(/\\.$/, "");
+            const payload = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate}|${providerUpdatedAt}|${provider}`;
+            const signature = await crypto.subtle.sign("HMAC", signingKey, new TextEncoder().encode(payload));
+            rateProofs[quote] = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
+          }
+        }
         return secureJson({
           base,
           rates,
           updatedAt: providerUpdatedAt,
           nextUpdateAt,
-          provider: "Rates By Exchange Rate API",
-          attribution: "Indicative public exchange rates. Provider updates are periodic, not real-time."
+          provider,
+          attribution: "Indicative public exchange rates. Provider updates are periodic, not real-time.",
+          proofVersion: proofSecret ? 1 : 0,
+          proofsAvailable: Boolean(proofSecret),
+          rateProofs
         }, {
           headers: { "Cache-Control": "public, max-age=60, s-maxage=300" }
         });
