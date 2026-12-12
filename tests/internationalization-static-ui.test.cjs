@@ -130,3 +130,47 @@ test('dynamic finance and export notifications translate fixed labels without al
   assert.match(app,/window\.YufaInternationalization\?\.t\?\.\('pdfCreationFailed', \{ detail \}\)/);
   assert.match(app,/window\.YufaInternationalization\?\.t\?\.\('restoreFailed',\{detail\}\)/);
 });
+
+test('authentication, account approval and cloud recovery messages have English and Arabic translations',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Akun YUFA Finance',
+    'Masuk untuk mengakses akun dan sinkronisasi pribadi.',
+    'Masuk menggunakan email dan kata sandi akun YUFA Finance.',
+    'Pendaftaran terbuka untuk siapa pun. Masukkan nama, email aktif, dan kata sandi; verifikasi email diperlukan sebelum mengajukan persetujuan akun.',
+    'Gunakan email aktif. Verifikasi email hanya diperlukan satu kali saat membuat akun baru.',
+    'Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.',
+    'Simpan kata sandi baru',
+    'Sudah punya akun? Masuk',
+    'Kami akan meminta Supabase mengirim tautan pemulihan ke email.',
+    'Lengkapi nama, email, dan kata sandi yang diperlukan.',
+    'Kata sandi baru minimal 8 karakter.',
+    'Konfirmasi kata sandi belum cocok.',
+    'Akun baru berhasil dibuat dan sesi tersedia.',
+    'Pendaftaran pertama diterima. Verifikasi email satu kali diperlukan sebelum login. Jika email tidak masuk, periksa folder spam atau pengaturan SMTP.',
+    'Jika alamat tersebut terdaftar, instruksi pemulihan akan dikirim melalui email.',
+    'Email atau kata sandi tidak cocok. Jika email sudah terdaftar, tetap gunakan menu Masuk, bukan Buat akun.',
+    'Tautan pemulihan diterima. Atur kata sandi baru untuk melanjutkan.',
+    'Kamu sudah keluar dari akun.',
+    'Periksa status persetujuan',
+    'Menunggu verifikasi email',
+    'Menunggu persetujuan pengembang',
+    'Status belum dapat diverifikasi',
+    'Akses perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi untuk mendaftarkan sesi baru.',
+    'Login berhasil, tetapi sesi perangkat belum dapat diverifikasi. Aplikasi tetap terkunci.',
+    'Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.',
+    'Pemulihan belum selesai. Periksa koneksi lalu tekan Masuk untuk mencoba kembali.',
+    'Perangkat yang login',
+    'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.',
+    'Belum ada riwayat perangkat. Perangkat ini akan tercatat setelah login terverifikasi.',
+    'Notifikasi Agenda',
+    'Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.'
+  ];
+  for(const label of labels){
+    assert.equal(id.translateUiText(label),label);
+    assert.notEqual(en.translateUiText(label),label,'English authentication translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic authentication translation missing: '+label);
+  }
+});
