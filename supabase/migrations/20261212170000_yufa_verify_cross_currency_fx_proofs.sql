@@ -237,7 +237,8 @@ as $function$
   select n.value
   from nodes as n
   where pg_catalog.jsonb_typeof(n.value) = 'object'
-    and n.value ?& array['originalCurrency','conversionCurrency','exchangeRate','rateTimestamp','rateSource'];
+    and n.value ? 'originalCurrency'
+    and n.value ? 'conversionCurrency';
 $function$;
 
 create or replace function private.yufa_state_fx_snapshots_valid(
@@ -252,12 +253,18 @@ set search_path = ''
 as $function$
 declare
   v_snapshot jsonb;
+  v_tx jsonb;
+  v_old_tx jsonb;
+  v_source_currency text;
+  v_destination_currency text;
+  v_original_amount numeric;
+  v_conversion_amount numeric;
 begin
+  -- Validate all newly introduced or modified snapshot-shaped objects, including incomplete ones.
   for v_snapshot in
     select current_snapshot.value
     from private.yufa_fx_snapshot_nodes(p_state) as current_snapshot(value)
   loop
-    -- Legacy unsigned snapshots are grandfathered only while the exact snapshot remains unchanged.
     if not exists (
       select 1
       from private.yufa_fx_snapshot_nodes(coalesce(p_previous_state, '{}'::jsonb)) as previous_snapshot(value)
@@ -268,7 +275,106 @@ begin
       end if;
     end if;
   end loop;
+
+  -- A cross-currency transfer must carry a matching, signed conversion snapshot.
+  -- Existing legacy transfers are grandfathered only when their currency, amounts,
+  -- status, and snapshot are unchanged from the previous saved state.
+  for v_tx in
+    select tx.value
+    from pg_catalog.jsonb_array_elements(
+      case when pg_catalog.jsonb_typeof(p_state -> 'transactions') = 'array'
+        then p_state -> 'transactions' else '[]'::jsonb end
+    ) as tx(value)
+  loop
+    if lower(coalesce(v_tx ->> 'type', '')) <> 'transfer'
+       or coalesce((v_tx ->> 'isDeleted')::boolean, false)
+       or lower(coalesce(v_tx ->> 'status', 'completed')) in ('pending','cancelled','canceled','void','deleted') then
+      continue;
+    end if;
+
+    v_source_currency := null;
+    v_destination_currency := null;
+
+    select upper(coalesce(wallet.value ->> 'currency', 'IDR'))
+      into v_source_currency
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(p_state -> 'wallets') = 'array'
+          then p_state -> 'wallets' else '[]'::jsonb end
+      ) as wallet(value)
+     where wallet.value ->> 'id' = v_tx ->> 'walletId'
+     limit 1;
+
+    select upper(coalesce(wallet.value ->> 'currency', 'IDR'))
+      into v_destination_currency
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(p_state -> 'wallets') = 'array'
+          then p_state -> 'wallets' else '[]'::jsonb end
+      ) as wallet(value)
+     where wallet.value ->> 'id' = v_tx ->> 'toWalletId'
+     limit 1;
+
+    if v_source_currency is null or v_destination_currency is null
+       or v_source_currency = v_destination_currency then
+      continue;
+    end if;
+
+    v_old_tx := null;
+    select old_tx.value
+      into v_old_tx
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(coalesce(p_previous_state, '{}'::jsonb) -> 'transactions') = 'array'
+          then coalesce(p_previous_state, '{}'::jsonb) -> 'transactions' else '[]'::jsonb end
+      ) as old_tx(value)
+     where old_tx.value ->> 'id' = v_tx ->> 'id'
+     limit 1;
+
+    v_snapshot := v_tx -> 'exchangeSnapshot';
+    if pg_catalog.jsonb_typeof(v_snapshot) <> 'object' then
+      if v_old_tx is not null
+         and v_old_tx ->> 'walletId' is not distinct from v_tx ->> 'walletId'
+         and v_old_tx ->> 'toWalletId' is not distinct from v_tx ->> 'toWalletId'
+         and v_old_tx ->> 'amount' is not distinct from v_tx ->> 'amount'
+         and v_old_tx ->> 'destinationAmount' is not distinct from v_tx ->> 'destinationAmount'
+         and v_old_tx ->> 'status' is not distinct from v_tx ->> 'status'
+         and v_old_tx -> 'exchangeSnapshot' is not distinct from v_snapshot then
+        continue;
+      end if;
+      return false;
+    end if;
+
+    if v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
+       or v_snapshot ->> 'conversionCurrency' is distinct from v_destination_currency
+       or coalesce(v_tx ->> 'amount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(v_tx ->> 'destinationAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(v_snapshot ->> 'conversionAmount', '') !~ '^[0-9]+([.][0-9]+)?$' then
+      return false;
+    end if;
+
+    v_original_amount := (v_tx ->> 'amount')::numeric;
+    v_conversion_amount := (v_tx ->> 'destinationAmount')::numeric;
+    if (v_snapshot ->> 'originalAmount')::numeric <> v_original_amount
+       or (v_snapshot ->> 'conversionAmount')::numeric <> v_conversion_amount then
+      return false;
+    end if;
+
+    if v_old_tx is null
+       or v_old_tx ->> 'walletId' is distinct from v_tx ->> 'walletId'
+       or v_old_tx ->> 'toWalletId' is distinct from v_tx ->> 'toWalletId'
+       or v_old_tx ->> 'amount' is distinct from v_tx ->> 'amount'
+       or v_old_tx ->> 'destinationAmount' is distinct from v_tx ->> 'destinationAmount'
+       or v_old_tx ->> 'status' is distinct from v_tx ->> 'status'
+       or v_old_tx -> 'exchangeSnapshot' is distinct from v_snapshot then
+      if not private.yufa_fx_snapshot_valid(v_snapshot) then
+        return false;
+      end if;
+    end if;
+  end loop;
+
   return true;
+exception
+  when others then
+    return false;
 end;
 $function$;
 
