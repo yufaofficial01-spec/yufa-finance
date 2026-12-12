@@ -465,14 +465,34 @@ function aiCurrencyCode(value) {
 function aiValidFxSnapshot(snapshot, amount, fromCurrency, toCurrency) {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;
   if (snapshot.originalCurrency !== fromCurrency || snapshot.conversionCurrency !== toCurrency) return null;
+  const proof = snapshot.rateProof;
+  if (!proof || typeof proof !== "object" || Array.isArray(proof) ||
+      Number(proof.version) !== 1 ||
+      proof.sourceCurrency !== fromCurrency || proof.targetCurrency !== toCurrency ||
+      !/^[A-Z]{3}$/.test(String(proof.baseCurrency || "")) ||
+      snapshot.rateBaseCurrency !== proof.baseCurrency ||
+      proof.updatedAt !== snapshot.rateTimestamp ||
+      proof.provider !== snapshot.rateSource ||
+      !/^[a-f0-9]{64}$/i.test(String(proof.sourceSignature || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(proof.targetSignature || "")) ||
+      !["fresh","cache"].includes(String(snapshot.rateStatus || ""))) return null;
+  const sourceRate = Number(proof.sourceRate);
+  const targetRate = Number(proof.targetRate);
   const originalAmount = Number(snapshot.originalAmount);
   const convertedAmount = Number(snapshot.conversionAmount);
   const rate = Number(snapshot.exchangeRate);
   const timestamp = Date.parse(String(snapshot.rateTimestamp || ""));
-  if (!Number.isFinite(originalAmount) || Math.abs(originalAmount - amount) > Math.max(0.00000001,Math.abs(amount)*1e-10) ||
-      !Number.isFinite(convertedAmount) || convertedAmount < 0 ||
-      !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(timestamp) ||
+  const age = Date.now() - timestamp;
+  if (!Number.isFinite(originalAmount) || originalAmount <= 0 ||
+      Math.abs(originalAmount - amount) > Math.max(0.00000001,Math.abs(amount)*1e-10) ||
+      !Number.isFinite(convertedAmount) || convertedAmount <= 0 ||
+      !Number.isFinite(rate) || rate <= 0 ||
+      !Number.isFinite(sourceRate) || sourceRate <= 0 ||
+      !Number.isFinite(targetRate) || targetRate <= 0 ||
+      !Number.isFinite(timestamp) || age > 24*60*60*1000 || age < -5*60*1000 ||
       typeof snapshot.rateSource !== "string" || !snapshot.rateSource.trim()) return null;
+  const expectedRate = targetRate / sourceRate;
+  if (Math.abs(rate - expectedRate) > Math.max(1e-12,Math.abs(expectedRate)*1e-10)) return null;
   return convertedAmount;
 }
 
@@ -514,9 +534,17 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
       const grams = ledger ? ledger.grams : Math.max(0,aiFinite(wallet.investmentGrams,0));
       const purity = Math.max(1,Math.min(1000,aiFinite(wallet.investmentPurity,999.9)));
       const manualPrice = Math.max(0,aiFinite(wallet.investmentManualPricePerGram,0));
+      const manualPriceOriginal = Math.max(0,aiFinite(wallet.investmentManualPriceOriginalPerGram,manualPrice));
+      const manualPriceCurrency = aiCurrencyCode(wallet.investmentManualPriceCurrency || currency);
+      const manualSnapshot = wallet.investmentManualPriceConversionSnapshot || null;
+      const convertedManualPrice = manualPriceCurrency === currency
+        ? manualPriceOriginal
+        : aiValidFxSnapshot(manualSnapshot,manualPriceOriginal,manualPriceCurrency,currency);
+      const manualPriceVerified = manualPrice > 0 && convertedManualPrice !== null &&
+        Math.abs(convertedManualPrice-manualPrice) <= Math.max(0.00000001,Math.abs(manualPrice)*1e-10);
       const averageCost = ledger ? ledger.averageBuyPricePerGram : aiFinite(wallet.investmentBuyPricePerGram,0);
       const value = currency === "IDR"
-        ? manualPrice > 0
+        ? manualPriceVerified
           ? grams * manualPrice * purity / 999.9
           : (ledger && ledger.remainingCostBasis !== null
             ? ledger.remainingCostBasis * purity / 999.9
@@ -530,7 +558,7 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
         metal:wallet.investmentMetal, currency,
         identity:String(wallet.investmentIdentity || wallet.investmentBrand || ""),
         grams,purity,averageCostPerGram:averageCost,
-        currentPricePerGram:manualPrice || null,currentValue:value,
+        currentPricePerGram:manualPriceVerified ? manualPrice : null,currentValue:value,
         realizedProfitLoss:ledger ? ledger.realizedProfitLoss : null,
         costBasisKnown:ledger ? ledger.costBasisKnown : averageCost > 0
       });
@@ -695,20 +723,29 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
     context.recentTransactions = validTransactions.slice().sort((a,b)=>
       String(b.date||"").localeCompare(String(a.date||""))||
       String(b.createdAt||"").localeCompare(String(a.createdAt||""))
-    ).slice(0,historyLimit).map(tx=>({
-      date:tx.date,type:tx.type,amount:aiFinite(tx.amount,0),
-      currency:aiCurrencyCode(tx.currencyCode||walletById.get(String(tx.walletId||""))?.currency),
-      destinationAmount:tx.destinationAmount===undefined?null:aiFinite(tx.destinationAmount,0),
-      destinationCurrency:walletById.get(String(tx.toWalletId||"")) ? aiCurrencyCode(walletById.get(String(tx.toWalletId||"")).currency):null,
-      category:String(tx.category||""),
-      note:wantsHabits?"":String(tx.note||tx.description||"").slice(0,160),
-      from:walletById.get(String(tx.walletId||""))?.name||"",
-      to:walletById.get(String(tx.toWalletId||""))?.name||"",
-      investment:tx.investmentAsset?{
-        action:tx.investmentAsset.action,metal:tx.investmentAsset.metal,
-        grams:aiFinite(tx.investmentAsset.grams,0),pricePerGram:aiFinite(tx.investmentAsset.pricePerGram,0)
-      }:null
-    }));
+    ).slice(0,historyLimit).map(tx=>{
+      const sourceCurrency = aiCurrencyCode(tx.currencyCode||walletById.get(String(tx.walletId||""))?.currency);
+      const destinationWallet = walletById.get(String(tx.toWalletId||""));
+      const destinationCurrency = destinationWallet ? aiCurrencyCode(destinationWallet.currency) : null;
+      const crossCurrency = tx.type === "transfer" && destinationCurrency && sourceCurrency !== destinationCurrency;
+      const verifiedDestination = crossCurrency
+        ? aiValidFxSnapshot(tx.exchangeSnapshot,aiFinite(tx.amount,0),sourceCurrency,destinationCurrency)
+        : (tx.destinationAmount===undefined?null:aiFinite(tx.destinationAmount,0));
+      return {
+        date:tx.date,type:tx.type,amount:aiFinite(tx.amount,0),
+        currency:sourceCurrency,
+        destinationAmount:verifiedDestination,
+        destinationCurrency,
+        category:String(tx.category||""),
+        note:wantsHabits?"":String(tx.note||tx.description||"").slice(0,160),
+        from:walletById.get(String(tx.walletId||""))?.name||"",
+        to:destinationWallet?.name||"",
+        investment:tx.investmentAsset?{
+          action:tx.investmentAsset.action,metal:tx.investmentAsset.metal,
+          grams:aiFinite(tx.investmentAsset.grams,0),pricePerGram:aiFinite(tx.investmentAsset.pricePerGram,0)
+        }:null
+      };
+    });
   }
   return context;
 }
