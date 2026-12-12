@@ -123,12 +123,12 @@ assert.match(pagesDeploy, /Pages did not publish the exact commit and valid Push
 assert.match(pagesSmoke, /YUFA_VAPID_PUBLIC_KEY/);
 assert.match(pagesSmoke, /Push configuration within 6 minutes/);
 assert.match(html, /YUFA_NOTIFY_DEVICE\('YUFA Finance', message,/);
-assert.match(html, /activityType \+ \(tx \? ' diperbarui' : ' dicatat'\)/);
-assert.match(html, /'Transaksi ' \+ deletedType \+ ' dihapus/);
-assert.match(html, /payload\.date \? 'Tanggal: ' \+ formatDateID\(payload\.date\)/);
+assert.match(html, /t\(activityTypeKey\) \+ ' ' \+ t\(tx \? 'modified' : 'recorded'\)/);
+assert.match(html, /t\('transactionDeleted'\) \+ ' · ' \+ deletedDetails \+ ' · ' \+ t\('balanceUpdated'\)/);
+assert.match(html, /payload\.date \? t\('dateLabel'\) \+ ': ' \+ displayDate\(payload\.date\)/);
 assert.match(html, /deletedTargetWallet/);
 assert.match(html, /tx\.type === 'transfer' && deletedTargetWallet/);
-assert.match(html, /tx\.note \? 'Keterangan: ' \+ tx\.note/);
+assert.match(html, /tx\.note \? t\('noteLabel'\) \+ ': ' \+ tx\.note/);
 assert.match(html, /tx\.type === 'transfer' && deletedWallet/);
 assert.match(html, /deletedTargetWallet/);
 
