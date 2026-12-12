@@ -382,7 +382,7 @@ test('investment valuation currency is independent and converted into the asset 
   assert.match(html, /snapshot\.conversionCurrency !== currency/);
   assert.match(html, /snapshot\.rateSource/);
   assert.match(html, /snapshot\.rateTimestamp/);
-  assert.match(html, /snapshot\.rateStatus === 'stale-cache'/);
+  assert.match(html, /!_hasFxRateProofShape\\(snapshot, manualPriceCurrency, currency\\)/);
 });
 
 test('investment quote is consolidated only after valuation is normalized to the asset wallet currency', () => {
@@ -404,12 +404,12 @@ test('investment valuation snapshot preserves the original quote while net-worth
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   const timestampStart = html.indexOf('    function _isValidIsoTimestamp(');
-  const timestampEnd = html.indexOf('\n    function ', timestampStart + 10);
+  const timestampEnd = html.indexOf('\\n    function ', timestampStart + 10);
   const proofStart = html.indexOf('    function _hasFxRateProofShape(');
-  const proofEnd = html.indexOf('    function _toReportingAmount(', proofStart);
-  assert.ok(timestampStart >= 0 && timestampEnd > timestampStart, 'production ISO timestamp validator is available');
-  assert.ok(proofStart >= 0 && proofEnd > proofStart, 'production FX proof-shape validator is available');
-  const productionProofHelpers = html.slice(timestampStart, timestampEnd) + '\n' + html.slice(proofStart, proofEnd);
+  const proofEnd = html.indexOf('\\n    function ', proofStart + 10);
+  assert.ok(timestampStart >= 0 && timestampEnd > timestampStart);
+  assert.ok(proofStart >= 0 && proofEnd > proofStart);
+  const validationSource = html.slice(timestampStart, timestampEnd) + '\\n' + html.slice(proofStart, proofEnd);
   const context = {
     Date,
     String,
@@ -419,17 +419,19 @@ test('investment valuation snapshot preserves the original quote while net-worth
     _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
     getWalletCurrency:wallet=>String(wallet?.currency || 'IDR').toUpperCase()
   };
-  vm.runInNewContext(productionProofHelpers + '\n' + source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  vm.runInNewContext(validationSource + '\\n' + source + '\\nthis.quote = _getInvestmentQuoteForWallet;', context);
   const rateTimestamp = '2026-12-11T20:00:00.000Z';
+  const rateSource = 'Rates By Exchange Rate API';
   const snapshot = {
     originalAmount:12.5, originalCurrency:'USD',
     conversionAmount:125, conversionCurrency:'MAD',
-    exchangeRate:10, rateTimestamp, rateBaseCurrency:'USD',
-    rateSource:'Verified FX provider', rateStatus:'fresh',
+    exchangeRate:10, rateTimestamp,
+    rateSource, rateBaseCurrency:'USD', rateStatus:'fresh',
     rateProof:{
-      version:1, baseCurrency:'USD', sourceCurrency:'USD', sourceRate:'1', sourceSignature:'a'.repeat(64),
+      version:1, baseCurrency:'USD',
+      sourceCurrency:'USD', sourceRate:'1', sourceSignature:'a'.repeat(64),
       targetCurrency:'MAD', targetRate:'10', targetSignature:'b'.repeat(64),
-      updatedAt:rateTimestamp, provider:'Verified FX provider'
+      updatedAt:rateTimestamp, provider:rateSource
     }
   };
   const result = context.quote({
