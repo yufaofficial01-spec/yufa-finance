@@ -112,3 +112,20 @@ test('financial status, error, backup, reminder and AI messages have English and
     assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
   }
 });
+
+test('dynamic finance and export notifications translate fixed labels without altering user-provided details',()=>{
+  const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  for(const key of ['investmentWalletRequired','recorded','modified','received','fee','noteLabel','withoutNote','dateLabel','sourceLabel','fromLabel','toLabel','transactionDeleted','balanceUpdated','pdfCreationFailed','restoreFailed']){
+    assert.notEqual(id.t(key),key,'Indonesian message missing: '+key);
+    assert.notEqual(en.t(key),key,'English message missing: '+key);
+    assert.notEqual(ar.t(key),key,'Arabic message missing: '+key);
+  }
+  assert.match(app,/t\('investmentWalletRequired', \{ currency:investmentCurrency \}\)/);
+  assert.match(app,/showToast\(t\(activityTypeKey\) \+ ' ' \+ t\(tx \? 'modified' : 'recorded'\)/);
+  assert.match(app,/t\('transactionDeleted'\).*t\('balanceUpdated'\)/);
+  assert.match(app,/t\('pdfCreationFailed', \{ detail \}\)/);
+  assert.match(app,/t\('restoreFailed',\{detail\}\)/);
+});
