@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');\nconst pushMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'), 'utf8');
 
 function resolveTimeZone(state, deviceTimeZone) {
   const start = worker.indexOf('function aiAccountTimeZone(');
@@ -34,9 +34,9 @@ test('AI manual timezone takes priority over the current device timezone', () =>
 
 test('AI timezone resolver validates identifiers and uses legacy fallback only when necessary', () => {
   const invalidDevice = { settings:{ internationalization:{ timezoneMode:'auto', timezone:'Asia/Jakarta' } } };
-  assert.equal(resolveTimeZone(invalidDevice, 'not/a-zone'), 'Asia/Jakarta');
+  assert.equal(resolveTimeZone(invalidDevice, 'not/a-zone'), 'UTC');
   const invalidManual = { settings:{ internationalization:{ timezoneMode:'manual', timezone:'invalid/zone' } } };
-  assert.equal(resolveTimeZone(invalidManual, 'Asia/Tokyo'), 'Asia/Jakarta');
+  assert.equal(resolveTimeZone(invalidManual, 'Asia/Tokyo'), 'UTC');
 });
 
 test('frontend sends validated device timezone and AI-created agenda stores active timezone', () => {
@@ -49,6 +49,6 @@ test('frontend sends validated device timezone and AI-created agenda stores acti
 test('Worker passes the device timezone to AI context and derives action local datetime from context timezone', () => {
   assert.match(worker, /const clientTimeZone = typeof body\.deviceTimeZone === "string"/);
   assert.match(worker, /buildAiFinancialContext\(authenticated\.state,contextIntent,clientTimeZone\)/);
-  assert.match(worker, /input\.context\?\.timeZone \|\| "Asia\/Jakarta"/);
-  assert.match(worker, /using the verified asOf date and IANA timeZone/);
+  assert.match(worker, /input\.context\?\.timeZone \|\| "UTC"/);
+  assert.match(worker, /using the verified asOf date and IANA timeZone/);\n  assert.match(worker, /function utcDateString\(date = new Date\(\)\)/);\n  assert.doesNotMatch(worker, /function jakartaDateString\(/);\n  assert.match(worker, /new Date\(Date\.UTC\(year,month-1,day-1\)\)\.toISOString\(\)\.slice\(0,10\)/);
 });
