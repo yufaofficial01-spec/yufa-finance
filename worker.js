@@ -2,8 +2,21 @@ import { DurableObject } from "cloudflare:workers";
 import { nextMinuteBoundary } from "./agenda-clock.mjs";
 import "./investment-transaction-ledger.js";
 
-const SUPABASE_ORIGIN = "https://hepnfyfyxjytwvwmwbqo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX";
+function getSupabaseOrigin(env) {
+  const configured = String(env?.YUFA_SUPABASE_URL || env?.SUPABASE_URL || "").trim();
+  if (!configured) return null;
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        parsed.search || parsed.hash || parsed.pathname !== "/" ||
+        !/^[a-z0-9-]+\.supabase\.co$/i.test(parsed.hostname)) return null;
+    return parsed.origin;
+  } catch (_) { return null; }
+}
+function getSupabasePublishableKey(env) {
+  const key = String(env?.SUPABASE_PUBLISHABLE_KEY || "").trim();
+  return /^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key) ? key : "";
+}
 const SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -332,12 +345,17 @@ function bridgeWebSockets(serverSocket, upstreamSocket) {
 
 async function dispatchAgendaNotifications(env) {
   const cronSecret = String(env.YUFA_AGENDA_CRON_SECRET || "");
+  const supabaseOrigin = getSupabaseOrigin(env);
+  if (!supabaseOrigin) {
+    console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_or_invalid_supabase_origin" }));
+    return false;
+  }
   if (!cronSecret) {
     console.error(JSON.stringify({ event: "yufa_agenda_dispatch", ok: false, reason: "missing_worker_secret" }));
     return false;
   }
   try {
-    const response = await fetch(SUPABASE_ORIGIN + "/functions/v1/agenda-push-dispatch", {
+    const response = await fetch(supabaseOrigin + "/functions/v1/agenda-push-dispatch", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -889,10 +907,12 @@ async function readAuthenticatedFinancialState(request, env) {
   const authorization = request.headers.get("Authorization") || "";
   const tokenMatch = authorization.match(/^Bearer\s+([A-Za-z0-9._~-]{20,8192})$/i);
   if (!tokenMatch) return {error:"AUTH_REQUIRED",status:401};
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY;
+  const supabaseOrigin = getSupabaseOrigin(env);
+  const publishableKey = getSupabasePublishableKey(env);
+  if (!supabaseOrigin || !publishableKey) return {error:"SUPABASE_ENVIRONMENT_NOT_CONFIGURED",status:503};
   let authResponse;
   try {
-    authResponse = await fetch(SUPABASE_ORIGIN + "/auth/v1/user", {
+    authResponse = await fetch(supabaseOrigin + "/auth/v1/user", {
       headers:{apikey:publishableKey,Authorization:"Bearer " + tokenMatch[1],Accept:"application/json"},
       signal:AbortSignal.timeout(6000)
     });
@@ -919,7 +939,7 @@ async function readAuthenticatedFinancialState(request, env) {
   const rateLimit = await checkAiRateLimit(env,user.id);
   if (!rateLimit.available) return {error:"AI_RATE_LIMIT_UNAVAILABLE",status:503};
   if (!rateLimit.allowed) return {error:"RATE_LIMITED",status:429,retryAfter:rateLimit.retryAfter || 60};
-  const dataUrl = new URL("/rest/v1/yufa_user_data", SUPABASE_ORIGIN);
+  const dataUrl = new URL("/rest/v1/yufa_user_data", supabaseOrigin);
   dataUrl.searchParams.set("select","state");
   dataUrl.searchParams.set("user_id","eq." + user.id);
   dataUrl.searchParams.set("limit","1");
@@ -2085,10 +2105,11 @@ export default {
         });
       }
 
-      const upstreamUrl = new URL(
-        url.pathname.slice("/supabase".length) + url.search,
-        SUPABASE_ORIGIN
-      );
+      const supabaseOrigin = getSupabaseOrigin(env);
+      if (!supabaseOrigin) {
+        return secureJson({ code: "SUPABASE_ENVIRONMENT_NOT_CONFIGURED" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      const upstreamUrl = new URL(url.pathname.slice("/supabase".length) + url.search, supabaseOrigin);
       const isWebSocket = request.headers.get("Upgrade")?.toLowerCase() === "websocket";
 
       try {
