@@ -15,6 +15,10 @@ const budgetTimezoneMigration = fs.readFileSync(
   'utf8'
 );
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
+const approvalReadMigration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261212190000_yufa_grant_push_approval_service_role_select.sql'),
+  'utf8'
+);
 
 test('financial due reminders resolve each account timezone from a validated IANA identifier', () => {
   assert.match(migration, /pg_catalog\.pg_timezone_names/);
@@ -33,6 +37,13 @@ test('push locale RPC returns only a user identifier and an approved language co
   assert.match(migration, /revoke all on function public\.yufa_get_push_notification_languages\(uuid\[\]\) from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.yufa_get_push_notification_languages\(uuid\[\]\) to service_role/);
   assert.doesNotMatch(migration.slice(migration.indexOf('create or replace function public.yufa_get_push_notification_languages'), migration.length), /select\s+d\.user_id,\s*d\.state/s);
+});
+
+test('push dispatcher can read approved recipients using only the server role', () => {
+  assert.match(edge, /from\("yufa_account_approvals"\)[\s\S]*select\("user_id"\)[\s\S]*eq\("status", "approved"\)/);
+  assert.match(approvalReadMigration, /grant select on table public\.yufa_account_approvals to service_role/i);
+  assert.doesNotMatch(approvalReadMigration, /grant select on table public\.yufa_account_approvals to (anon|authenticated)/i);
+  assert.doesNotMatch(approvalReadMigration, /disable row level security/i);
 });
 
 test('Edge Function batches language lookups and falls back without blocking reminder delivery', () => {
