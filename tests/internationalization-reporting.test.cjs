@@ -133,6 +133,6 @@ test('daily budget can use an explicitly supplied reporting-currency override',(
 
 test('custom date-range report state is initialized before UI event handlers use it', () => {
   assert.match(source, /let _stage13CustomRangeReport = null;/);
-  assert.match(source, /_stage13CustomRangeReport = _stage13GenerateRangeReport\(getState\(\),start,end\)/);
+  assert.match(source, /_stage13CustomRangeReport\\s*=\\s*_stage13GenerateRangeReport\\(getState\\(\\),start,end\\)/);
   assert.match(source, /if\(!_stage13CustomRangeReport\)return/);
 });
