@@ -288,7 +288,10 @@ begin
   loop
     if lower(coalesce(v_tx ->> 'type', '')) <> 'transfer'
        or coalesce((v_tx ->> 'isDeleted')::boolean, false)
-       or lower(coalesce(v_tx ->> 'status', 'completed')) in ('pending','cancelled','canceled','void','deleted') then
+       or coalesce((v_tx ->> 'deleted')::boolean, false)
+       or coalesce((v_tx ->> 'isCancelled')::boolean, false)
+       or coalesce((v_tx ->> 'cancelled')::boolean, false)
+       or lower(coalesce(v_tx ->> 'status', 'completed')) in ('pending','cancelled','canceled','void','voided','deleted') then
       continue;
     end if;
 
