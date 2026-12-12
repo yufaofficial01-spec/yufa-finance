@@ -1,0 +1,44 @@
+name: YUFA Finance encrypted Google Drive backup
+
+on:
+  schedule:
+    # 02:00 WIB (Asia/Jakarta) every day.
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yufa-finance-drive-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Manual runs from non-main branches are intentionally refused so secrets
+    # cannot be exposed to an unreviewed workflow revision.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SUPABASE_PROJECT_REF: hepnfyfyxjytwvwmwbqo
+      SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+      RCLONE_CONFIG_CONTENT: ${{ secrets.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG }}
+      AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Checkout the protected production branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Install age encryption utility
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age
+          age --version
+
+      - name: Create, encrypt, upload and verify backup
+        shell: bash
+        run: bash scripts/backup-supabase-to-drive.sh
