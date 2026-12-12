@@ -1,7 +1,17 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const currency = require('../currency-core.js');
+
+const FX_TEST_SECRET = 'test-only-fx-proof-secret';
+function canonicalRate(value) {
+  return Number(value).toFixed(12).replace(/0+$/, '').replace(/\\.$/, '');
+}
+function signRate(base, quote, rate, updatedAt, provider) {
+  const payload = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
+  return crypto.createHmac('sha256', FX_TEST_SECRET).update(payload, 'utf8').digest('hex');
+}
 
 test('currency catalogue includes ISO currencies and per-currency fractional precision', () => {
   assert.ok(currency.getCurrencyCodes().includes('IDR'));
@@ -45,11 +55,20 @@ test('currency conversion fails closed when a required rate is missing or malfor
 });
 
 test('immutable transaction conversion snapshot preserves original amount and rate timestamp', () => {
+  const updatedAt = '2026-12-12T02:00:00.000Z';
+  const provider = 'Test FX provider';
+  const rates = { USD: '1', MAD: '10' };
   const snapshot = currency.createConversionSnapshot('100.00', 'MAD', 'USD', {
     base: 'USD',
-    rates: { USD: '1', MAD: '10' },
-    updatedAt: '2026-12-11T00:00:00.000Z',
-    provider: 'Test FX provider',
+    rates,
+    rateProofs: {
+      USD: signRate('USD', 'USD', rates.USD, updatedAt, provider),
+      MAD: signRate('USD', 'MAD', rates.MAD, updatedAt, provider)
+    },
+    proofVersion: 1,
+    proofsAvailable: true,
+    updatedAt,
+    provider,
     status: 'fresh'
   });
   assert.equal(snapshot.ok, true);
@@ -90,7 +109,8 @@ test('provider timestamps outside the freshness window are never reported as fre
     assert.equal(stale.status, 'stale-source');
     assert.equal(stale.stale, true);
     const snapshot = currency.createConversionSnapshot('10', 'USD', 'EUR', stale);
-    assert.equal(snapshot.rateStatus, 'stale-source');
+    assert.equal(snapshot.ok, false);
+    assert.equal(snapshot.code, 'FX_RATE_STALE');
 
     updatedAt = '2030-01-01T00:00:00.000Z';
     const future = await currency.fetchLatestRates('USD', { force: true });
