@@ -157,6 +157,32 @@ test('FX Worker does not fabricate proofs when its secret binding is absent', as
   }
 });
 
+test('database and client use identical currency fraction digits', () => {
+  const migration = fs.readFileSync(
+    path.join(__dirname, '..', 'supabase', 'migrations', '20261212170000_yufa_verify_cross_currency_fx_proofs.sql'),
+    'utf8'
+  );
+  const sourceZero = migration.match(/when v_from in \(([^)]*)\) then 0/);
+  const targetZero = migration.match(/when v_to in \(([^)]*)\) then 0/);
+  const sourceThree = migration.match(/when v_from in \(([^)]*)\) then 3/);
+  const targetThree = migration.match(/when v_to in \(([^)]*)\) then 3/);
+  const codes = value => Array.from(value.matchAll(/'([A-Z]{3})'/g), match => match[1]).sort();
+  assert.ok(sourceZero && targetZero && sourceThree && targetThree);
+  assert.deepEqual(codes(sourceZero[1]), codes(targetZero[1]));
+  assert.deepEqual(codes(sourceThree[1]), codes(targetThree[1]));
+
+  const sqlZero = new Set(codes(sourceZero[1]));
+  const sqlThree = new Set(codes(sourceThree[1]));
+  const appZero = currency.getCurrencyCodes().filter(code => currency.getCurrency(code, 'en').fractionDigits === 0).sort();
+  const appThree = currency.getCurrencyCodes().filter(code => currency.getCurrency(code, 'en').fractionDigits === 3).sort();
+  assert.deepEqual(Array.from(sqlZero).sort(), appZero);
+  assert.deepEqual(Array.from(sqlThree).sort(), appThree);
+  for (const code of currency.getCurrencyCodes()) {
+    const expected = sqlZero.has(code) ? 0 : sqlThree.has(code) ? 3 : 2;
+    assert.equal(currency.getCurrency(code, 'en').fractionDigits, expected, `fraction digits mismatch for ${code}`);
+  }
+});
+
 test('server-side migration validates FX signatures inside the cloud-save boundary', () => {
   const migrationPath = path.join(__dirname, '..', 'supabase', 'migrations', '20261212170000_yufa_verify_cross_currency_fx_proofs.sql');
   assert.ok(fs.existsSync(migrationPath), 'database FX proof validation migration exists');
