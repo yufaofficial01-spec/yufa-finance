@@ -9,7 +9,7 @@ const currency = require('../currency-core.js');
 const PROVIDER = 'Rates By Exchange Rate API';
 const UPDATED_AT = '2026-12-12T02:00:00.000Z';
 const BASE = 'USD';
-const SECRET = 'test-only-fx-proof-secret';
+const SECRET = 'test-only-fx-proof-secret-for-ci';
 
 function canonicalRate(value) {
   const fixed = Number(value).toFixed(12);
@@ -166,7 +166,12 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
   assert.match(migration, /private\.yufa_state_fx_snapshots_valid\([\s\S]*?p_state/);
   assert.match(migration, /exchangeSnapshot/);
   assert.match(migration, /destinationAmount/);
-  assert.match(migration, /before insert or update of state/);
+  assert.match(migration, /before insert or update of state, reports/i);
+  assert.match(migration, /yufa_reports_fx_snapshots_valid/);
+  assert.match(migration, /old\\.reports/);
+  assert.match(migration, /new\\.reports/);
+  assert.match(migration, /INITIAL_BASELINE_MUST_BE_EMPTY/);
+  assert.match(migration, /yufa_consume_initial_baseline_authorization/);
   assert.match(migration, /yufa_fx_snapshot_nodes/);
   assert.match(migration, /reportingConversion/);
   assert.match(migration, /feeReportingConversion/);
