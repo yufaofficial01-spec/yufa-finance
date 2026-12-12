@@ -44,8 +44,7 @@ Rclone now recommends using your own OAuth client rather than its shared client 
 
 ## age encryption key
 
-On a trusted local machine with `age`installed:
-
+On a trusted local machine, generate the key with the pinned `age` v1.4.0 release (the workflow also installs v1.4.0 and verifies its official Linux AMD64 SHA-256 before use):
 
 ```sh
 age-keygen -o yufa-finance-backup-key.txt
