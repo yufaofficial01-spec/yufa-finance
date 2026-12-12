@@ -100,3 +100,15 @@ test('provider timestamps outside the freshness window are never reported as fre
     global.fetch = originalFetch;
   }
 });
+
+test('stale provider data is visibly distinguished and cannot price new investment quotes', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const i18n = fs.readFileSync(path.join(__dirname, '..', 'internationalization.js'), 'utf8');
+  assert.match(app, /loaded\.status === 'stale-source'/);
+  assert.match(app, /\['stale-cache','stale-source'\]\.includes\(rates\.status\)/);
+  assert.match(i18n, /sourceStale: 'Sumber kurs mengembalikan data yang lebih lama/);
+  assert.match(i18n, /sourceStale: 'The provider returned rates older/);
+  assert.match(i18n, /sourceStale: 'أعاد مزود الأسعار بيانات أقدم/);
+});
