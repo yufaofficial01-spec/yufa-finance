@@ -16,7 +16,6 @@ declare
   v_new_count integer := 0;
   v_old_count integer := 0;
   v_new_type text;
-  v_new_debt_kind text;
   v_budget_alert_label text;
 begin
   if auth.uid() is null or auth.uid() <> new.user_id then
@@ -103,37 +102,7 @@ begin
       v_activity_label := 'Data dompet berhasil diperbarui';
 
     elsif new.state -> 'debts' is distinct from old.state -> 'debts' then
-      v_new_items := case
-        when pg_catalog.jsonb_typeof(new.state -> 'debts') = 'array'
-          then new.state -> 'debts'
-        else '[]'::jsonb
-      end;
-      v_old_items := case
-        when pg_catalog.jsonb_typeof(old.state -> 'debts') = 'array'
-          then old.state -> 'debts'
-        else '[]'::jsonb
-      end;
-      v_new_count := pg_catalog.jsonb_array_length(v_new_items);
-      v_old_count := pg_catalog.jsonb_array_length(v_old_items);
-
-      if v_new_count > v_old_count then
-        select item.value ->> 'kind'
-          into v_new_debt_kind
-          from pg_catalog.jsonb_array_elements(v_new_items) as item(value)
-         where not exists (
-           select 1 from pg_catalog.jsonb_array_elements(v_old_items) as previous(value)
-            where previous.value ->> 'id' = item.value ->> 'id'
-         )
-         limit 1;
-        v_activity_label := case
-          when v_new_debt_kind = 'receivable' then 'Piutang baru ditambahkan'
-          else 'Utang baru ditambahkan'
-        end;
-      elsif v_new_count < v_old_count then
-        v_activity_label := 'Data utang diperbarui';
-      else
-        v_activity_label := 'Data utang diperbarui';
-      end if;
+      v_activity_label := 'Aktivitas umum YUFA Finance diperbarui';
 
     elsif new.state -> 'budgets' is distinct from old.state -> 'budgets' then
       v_activity_label := 'Anggaran diperbarui';
