@@ -147,7 +147,7 @@ test('rclone config normalizer fails closed when no Google Drive remote is prese
 });
 
 test('backup normalizes the rclone config and confirms drive: exists before database export', () => {
-  assert.match(script, /node scripts\\/normalize-rclone-config\\.cjs "\\$RCLONE_CONFIG_FILE"/);
+  assert.ok(script.includes('node scripts/normalize-rclone-config.cjs "$RCLONE_CONFIG_FILE"'));
   const driveList = script.indexOf('rclone listremotes');
   const driveCheck = script.indexOf('rclone about drive: --json');
   const dbDump = script.indexOf('pg_dump "$SUPABASE_DB_URL"');
