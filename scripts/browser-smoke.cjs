@@ -3,6 +3,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { normalizeVisibleText } = require('./browser-smoke-helpers.cjs');
 
@@ -1151,6 +1152,13 @@ async function main() {
       }
       const rates = Object.fromEntries(Object.entries(usdRates).map(([code,value]) => [code,String(value / baseRate)]));
       rates[requestedBase] = '1';
+      const provider = 'YUFA FX browser fixture';
+      const proofSecret = 'test-only-fx-proof-secret';
+      const canonicalRate = value => Number(value).toFixed(12).replace(/0+$/, '').replace(/\\.$/, '');
+      const rateProofs = Object.fromEntries(Object.entries(rates).map(([quote,rate]) => {
+        const payload = `yufa-fx-proof-v1|${requestedBase}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
+        return [quote, crypto.createHmac('sha256', proofSecret).update(payload, 'utf8').digest('hex')];
+      }));
       await route.fulfill({
         status:200,
         contentType:'application/json',
@@ -1159,8 +1167,11 @@ async function main() {
           rates,
           updatedAt,
           nextUpdateAt:new Date(Date.now()+60*60*1000).toISOString(),
-          provider:'YUFA FX browser fixture',
-          attribution:'Automated browser fixture; not live market data.'
+          provider,
+          attribution:'Automated browser fixture; not live market data.',
+          proofVersion:1,
+          proofsAvailable:true,
+          rateProofs
         })
       });
     });
