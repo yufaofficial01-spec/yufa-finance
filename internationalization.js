@@ -487,7 +487,7 @@
     "Tambahkan dompet terlebih dahulu.": ["Add a wallet first.", "أضف محفظة أولاً."],
     "State profil diperbarui (autosave dijadwalkan 400 ms).": ["Profile state updated (autosave scheduled).", "تم تحديث حالة الملف الشخصي (تمت جدولة الحفظ التلقائي)."],
     "Data akun dimuat ulang dari cloud.": ["Account data reloaded from the cloud.", "تم إعادة تحميل بيانات الحساب من السحابة."],
-    "Nominal berhasil diverifikasi dengan format Rupiah.": ["Amount validation succeeded for the selected currency.", "تم التحقق من المبلغ وفقاً للعملة المحددة."],
+    "Nominal berhasil diverifikasi sesuai mata uang yang dipilih.": ["Amount validation succeeded for the selected currency.", "تم التحقق من المبلغ وفقاً للعملة المحددة."],
     "Format input tidak valid. Periksa kembali angka Anda.": ["The input format is invalid. Check the number and try again.", "تنسيق الإدخال غير صالح. تحقق من الرقم وحاول مرة أخرى."],
     "Pengeluaran mendekati batas anggaran harian.": ["Spending is approaching the daily budget limit.", "الإنفاق يقترب من حد الميزانية اليومي."],
     "Tema tampilan tersinkronisasi melalui appState.ui.theme.": ["Display theme synchronized with your account preferences.", "تمت مزامنة سمة العرض مع تفضيلات حسابك."],
