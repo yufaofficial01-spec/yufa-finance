@@ -162,3 +162,25 @@ test('backup normalizes the rclone config and confirms drive: exists before data
   assert.ok(driveList >= 0 && driveList < driveCheck);
   assert.ok(driveCheck < dbDump);
 });
+
+test('rclone config normalizer accepts official drive connection strings with quoted JSON token values', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const connection = `:drive,client_id='client-id',token='{"access_token":"test-only","refresh_token":"r,2","token_type":"Bearer"}',scope=drive:`;
+  const result = normalizeConfigContent(connection);
+  assert.equal(result.format, 'plain-connection-string');
+  assert.ok(result.content.startsWith('[drive]\\ntype = drive'));
+  assert.ok(result.content.includes('token = {"access_token":"test-only","refresh_token":"r,2","token_type":"Bearer"}'));
+});
+
+test('rclone config normalizer handles doubled quotes in connection-string values', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const connection = `:drive,scope=drive,client_tag='owner''s-device':`;
+  const result = normalizeConfigContent(connection);
+  assert.equal(result.format, 'plain-connection-string');
+  assert.ok(result.content.includes("client_tag = owner's-device"));
+});
+
+test('rclone config normalizer rejects unsupported connection-string backends', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  assert.throws(() => normalizeConfigContent(':s3,provider=AWS:'), /Unsupported rclone config input/);
+});
