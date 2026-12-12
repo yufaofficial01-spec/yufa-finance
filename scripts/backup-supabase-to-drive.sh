@@ -219,13 +219,13 @@ if [[ "$drive_free_bytes" -lt "$required_bytes" ]]; then
 fi
 
 archive_name="$(basename "$ENCRYPTED_ARCHIVE")"
-rclone copyto "$ENCRYPTED_ARCHIVE" "$REMOTE_DIR/$archive_name" --retries 3 --low-level-retries 5
-rclone copyto "$ENCRYPTED_ARCHIVE.sha256" "$REMOTE_DIR/$archive_name.sha256" --retries 3 --low-level-retries 5
+rclone copyto "/work/$archive_name" "$REMOTE_DIR/$archive_name" --retries 3 --low-level-retries 5
+rclone copyto "/work/$archive_name.sha256" "$REMOTE_DIR/$archive_name.sha256" --retries 3 --low-level-retries 5
 
 # Download remote bytes for an end-to-end content comparison. Retention is
 # performed only after this comparison and checksum sidecar upload succeed.
-rclone check "$ENCRYPTED_ARCHIVE" "$REMOTE_DIR/$archive_name" --download --one-way
-rclone check "$ENCRYPTED_ARCHIVE.sha256" "$REMOTE_DIR/$archive_name.sha256" --download --one-way
+rclone check "/work/$archive_name" "$REMOTE_DIR/$archive_name" --download --one-way
+rclone check "/work/$archive_name.sha256" "$REMOTE_DIR/$archive_name.sha256" --download --one-way
 
 # Retain the 14 most recent encrypted backups. Never prune before a new copy
 # has uploaded and passed the remote-byte verification above.
