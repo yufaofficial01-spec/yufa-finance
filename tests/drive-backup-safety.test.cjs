@@ -12,6 +12,7 @@ const guide = fs.readFileSync(path.join(root, 'docs/GOOGLE_DRIVE_BACKUP_SETUP.md
 test('scheduled Drive backup runs only on protected main and has read-only repository permission', () => {
   assert.match(workflow, /schedule:\s*[\s\S]*?cron:\s*'0 19 \* \* \*'/);
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*- main\s*\n\s*paths:\s*\n\s*- \.github\/workflows\/supabase-drive-backup\.yml\s*\n\s*- scripts\/backup-supabase-to-drive\.sh/);
   assert.match(workflow, /if:\s*github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /permissions:\s*\n\s*contents:\s*read/);
   assert.doesNotMatch(workflow, /pull_request:/);
