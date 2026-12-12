@@ -470,9 +470,9 @@ begin
     v_source_currency := upper(coalesce(
       v_wallet ->> 'investmentManualPriceCurrency',
       v_wallet ->> 'currency',
-      ''
+      'IDR'
     ));
-    v_destination_currency := upper(coalesce(v_wallet ->> 'currency', ''));
+    v_destination_currency := upper(coalesce(v_wallet ->> 'currency', 'IDR'));
     v_original_amount := null;
     v_conversion_amount := null;
 
