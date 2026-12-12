@@ -33,7 +33,8 @@ function loadFunction(name) {
       typeof value === 'number' && Number.isFinite(value) ? value : fallback,
     getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _recordCurrencyCode: (record, fallback = 'IDR') => String(record && (record.currencyCode || record.currency) || fallback).toUpperCase(),
-    _chartsReportingCurrency: state => String((state.settings && (state.settings.accountBaseCurrency || state.settings.currency)) || 'IDR').toUpperCase(),
+    _reportingCurrency: state => String((state.settings && (state.settings.reportingCurrency || state.settings.accountBaseCurrency || state.settings.currency)) || 'IDR').toUpperCase(),
+    _chartsReportingCurrency: state => String((state.settings && (state.settings.reportingCurrency || state.settings.accountBaseCurrency || state.settings.currency)) || 'IDR').toUpperCase(),
     _accountBaseCurrency: state => String((state.settings && (state.settings.accountBaseCurrency || state.settings.currency)) || 'IDR').toUpperCase(),
     _transactionCurrencyCode: (tx,state) => {
       const wallet = (state.wallets || []).find(item => String(item.id) === String(tx.walletId));
