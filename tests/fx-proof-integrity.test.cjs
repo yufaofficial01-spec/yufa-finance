@@ -124,6 +124,9 @@ test('FX Worker signs each normalized provider rate with its secret binding', as
     const payload = `yufa-fx-proof-v1|USD|EUR|${canonicalRate(data.rates.EUR)}|${data.updatedAt}|${data.provider}`;
     const expected = crypto.createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex');
     assert.equal(data.rateProofs.EUR, expected);
+    const basePayload = `yufa-fx-proof-v1|USD|USD|${canonicalRate(data.rates.USD)}|${data.updatedAt}|${data.provider}`;
+    const expectedBase = crypto.createHmac('sha256', SECRET).update(basePayload, 'utf8').digest('hex');
+    assert.equal(data.rateProofs.USD, expectedBase, 'integer base rates must use the same canonical decimal format');
     assert.equal(JSON.stringify(data).includes(SECRET), false);
   } finally {
     global.fetch = originalFetch;
