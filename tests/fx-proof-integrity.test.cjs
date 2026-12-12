@@ -265,3 +265,98 @@ test('Worker source contains no hard-coded Supabase project URL or publishable k
   assert.doesNotMatch(workerSource, /sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX/);
   assert.match(workerSource, /getSupabaseOrigin\(env\)/);
 });
+
+
+test('AI financial context keeps signed historical FX snapshots usable after the provider freshness window', () => {
+  const start = workerSource.indexOf('function utcDateString(');
+  const end = workerSource.indexOf('function aiFormatMoney(', start);
+  assert.ok(start >= 0 && end > start, 'AI financial-context helpers exist');
+  const sandbox = {};
+  vm.createContext(sandbox);
+  vm.runInContext(workerSource.slice(start, end) + '\\nthis.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
+  const updatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const snapshot = {
+    originalAmount: 100,
+    originalCurrency: 'USD',
+    conversionAmount: 90,
+    conversionCurrency: 'EUR',
+    exchangeRate: 0.9,
+    rateTimestamp: updatedAt,
+    rateSource: PROVIDER,
+    rateBaseCurrency: 'USD',
+    rateStatus: 'fresh',
+    rateProof: {
+      version: 1, baseCurrency: 'USD',
+      sourceCurrency: 'USD', sourceRate: '1', sourceSignature: 'a'.repeat(64),
+      targetCurrency: 'EUR', targetRate: '0.9', targetSignature: 'b'.repeat(64),
+      updatedAt, provider: PROVIDER
+    }
+  };
+  assert.equal(sandbox.validateFxSnapshot(snapshot, 100, 'USD', 'EUR'), 90);
+});
+
+test('AI financial context still rejects future-dated signed FX snapshots', () => {
+  const start = workerSource.indexOf('function utcDateString(');
+  const end = workerSource.indexOf('function aiFormatMoney(', start);
+  const sandbox = {};
+  vm.createContext(sandbox);
+  vm.runInContext(workerSource.slice(start, end) + '\\nthis.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
+  const updatedAt = new Date(Date.now() + 6 * 60 * 1000).toISOString();
+  const snapshot = {
+    originalAmount: 100, originalCurrency: 'USD', conversionAmount: 90,
+    conversionCurrency: 'EUR', exchangeRate: 0.9, rateTimestamp: updatedAt,
+    rateSource: PROVIDER, rateBaseCurrency: 'USD', rateStatus: 'fresh',
+    rateProof: {
+      version: 1, baseCurrency: 'USD',
+      sourceCurrency: 'USD', sourceRate: '1', sourceSignature: 'a'.repeat(64),
+      targetCurrency: 'EUR', targetRate: '0.9', targetSignature: 'b'.repeat(64),
+      updatedAt, provider: PROVIDER
+    }
+  };
+  assert.equal(sandbox.validateFxSnapshot(snapshot, 100, 'USD', 'EUR'), null);
+});
+
+test('Smart Finance AI values an investment wallet in its own non-IDR currency', () => {
+  const start = workerSource.indexOf('function utcDateString(');
+  const end = workerSource.indexOf('function aiFormatMoney(', start);
+  assert.ok(start >= 0 && end > start, 'AI financial-context helpers exist');
+  const sandbox = {
+    YufaInvestmentLedger: {
+      calculate(wallet) {
+        const grams = Number(wallet.investmentGrams || 0);
+        const price = Number(wallet.investmentBuyPricePerGram || 0);
+        return {
+          grams,
+          averageBuyPricePerGram: price,
+          remainingCostBasis: grams * price,
+          realizedProfitLoss: 0,
+          costBasisKnown: price > 0
+        };
+      }
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(workerSource.slice(start, end) + '\\nthis.buildContext = buildAiFinancialContext;', sandbox);
+  const state = {
+    settings: {
+      accountBaseCurrency: 'USD',
+      reportingCurrency: 'EUR',
+      wealthDisplayCurrency: 'MAD',
+      internationalization: { language: 'en', timezoneMode: 'manual', timezone: 'UTC' }
+    },
+    wallets: [{
+      id: 'gold-usd', name: 'Gold USD', type: 'investment', investmentMetal: 'gold',
+      currency: 'USD', investmentGrams: 2, investmentPurity: 999.9,
+      investmentBuyPricePerGram: 2000, investmentManualPricePerGram: 2200,
+      investmentManualPriceOriginalPerGram: 2200, investmentManualPriceCurrency: 'USD'
+    }],
+    transactions: []
+  };
+  const result = sandbox.buildContext(state, 'show wallet balance', 'Asia/Jakarta');
+  assert.equal(result.netWorthCurrency, 'USD');
+  assert.equal(result.netWorth, 4400);
+  assert.equal(result.netWorthComplete, true);
+  assert.equal(result.wallets[0].currency, 'USD');
+  assert.equal(result.wallets[0].balance, 4400);
+  assert.equal(result.investments[0].currentValue, 4400);
+});
