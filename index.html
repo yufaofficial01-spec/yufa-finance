@@ -13211,7 +13211,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           if(!confirmed)return;
           const restored=_stage13Restore(parsed);
           if(restored.ok){showToast('Backup berhasil dipulihkan.','success');renderStage8Page('settings',getState());}
-          else {showToast('Restore gagal: '+(restored.errors||[]).join(' '),'error');if(preview)preview.textContent=(restored.errors||[]).join(' ');}
+          else {const detail=(restored.errors||[]).join(' ');const message=window.YufaInternationalization?.t?.('restoreFailed',{detail})||'Restore gagal: '+detail;showToast(message,'error');if(preview)preview.textContent=detail;}
         });
         importFile.value='';
       });
