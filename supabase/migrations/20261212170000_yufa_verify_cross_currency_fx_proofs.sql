@@ -136,13 +136,13 @@ begin
   v_source_digits := (p_snapshot #>> '{precision,originalFractionDigits}')::integer;
   v_target_digits := (p_snapshot #>> '{precision,conversionFractionDigits}')::integer;
   v_expected_source_digits := case
-    when v_from in ('AFN','ALL','BIF','CLP','COP','DJF','GNF','HUF','IDR','IQD','IRR','ISK','JPY','KMF','KPW','KRW','LAK','LBP','MGA','MMK','PKR','PYG','RSD','RWF','SLL','SOS','SYP','UGX','VND','VUV','XAF','XOF','XPF','YER') then 0
-    when v_from in ('BHD','JOD','KWD','LYD','OMR','TND') then 3
+    when v_from in ('BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF') then 0
+    when v_from in ('BHD','IQD','JOD','KWD','LYD','OMR','TND') then 3
     else 2
   end;
   v_expected_target_digits := case
-    when v_to in ('AFN','ALL','BIF','CLP','COP','DJF','GNF','HUF','IDR','IQD','IRR','ISK','JPY','KMF','KPW','KRW','LAK','LBP','MGA','MMK','PKR','PYG','RSD','RWF','SLL','SOS','SYP','UGX','VND','VUV','XAF','XOF','XPF','YER') then 0
-    when v_to in ('BHD','JOD','KWD','LYD','OMR','TND') then 3
+    when v_to in ('BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF') then 0
+    when v_to in ('BHD','IQD','JOD','KWD','LYD','OMR','TND') then 3
     else 2
   end;
   if v_source_digits <> v_expected_source_digits
