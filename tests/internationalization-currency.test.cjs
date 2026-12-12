@@ -23,6 +23,27 @@ test('currency catalogue includes ISO currencies and per-currency fractional pre
   assert.equal(currency.getCurrency('EUR', 'en').fractionDigits, 2);
 });
 
+test('current ISO 4217 currencies use their published minor-unit exponents independent of ICU', () => {
+  const expectedFractionDigits = {
+    AFN:2, ALL:2, BIF:0, CLP:0, COP:2, HUF:2,
+    IDR:2, IQD:3, IRR:2, ISK:0, JPY:0, LBP:2,
+    KWD:3, MAD:2, SLL:undefined, SLE:2, VED:2, VES:2,
+    VND:0, XCG:2, ZWG:2
+  };
+  const codes = currency.getCurrencyCodes();
+  for (const [code, digits] of Object.entries(expectedFractionDigits)) {
+    if (digits === undefined) {
+      assert.equal(codes.includes(code), false, code + ' is no longer a current List One currency');
+      continue;
+    }
+    assert.ok(codes.includes(code), code + ' must be present in the current ISO 4217 List One catalogue');
+    assert.equal(currency.getCurrency(code, 'en').fractionDigits, digits, 'wrong minor-unit exponent for ' + code);
+  }
+  for (const withdrawnOrFundCode of ['ANG','BGN','CUC','HRK','XDR','XSU','ZWL']) {
+    assert.equal(codes.includes(withdrawnOrFundCode), false, withdrawnOrFundCode + ' must not be treated as a current circulating currency');
+  }
+});
+  
 test('minor-unit parser handles decimal and localized group separators without floating-point arithmetic', () => {
   assert.equal(currency.toMinorUnits('100.25', 'USD').minorUnits, '10025');
   assert.equal(currency.toMinorUnits('1.234,50', 'EUR').minorUnits, '123450');
