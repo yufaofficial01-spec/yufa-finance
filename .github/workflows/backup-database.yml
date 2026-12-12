@@ -1,0 +1,120 @@
+name: YUFA Finance encrypted database backup
+
+on:
+  schedule:
+    # Daily at 18:20 UTC (01:20 WIB). Scheduled workflows run from the default branch.
+    - cron: "20 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: yufa-finance-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump, restore-check, encrypt, and archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      EXPECTED_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Validate protected configuration and target identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL EXPECTED_SUPABASE_PROJECT_REF BACKUP_AGE_RECIPIENT; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required GitHub Actions secret/variable $name is missing."
+              exit 1
+            fi
+          done
+          node <<'NODE'
+          const u = new URL(process.env.SUPABASE_DB_URL);
+          const expected = process.env.EXPECTED_SUPABASE_PROJECT_REF;
+          const username = decodeURIComponent(u.username);
+          const hostMatches = u.hostname === `db.${expected}.supabase.co`;
+          const poolerMatches = username === `postgres.${expected}`;
+          if (!hostMatches && !poolerMatches) {
+            console.error("Database URL does not identify the approved Supabase project. Backup stopped.");
+            process.exit(1);
+          }
+          if (u.protocol !== "postgresql:" && u.protocol !== "postgres:") {
+            console.error("Database URL must use PostgreSQL.");
+            process.exit(1);
+          }
+          console.log("Approved Supabase project reference verified; connection details withheld.");
+          NODE
+          if [[ "$EXPECTED_SUPABASE_PROJECT_REF" != "hepnfyfyxjytwvwmwbqo" ]]; then
+            echo "::error::The backup target is not the currently approved live Pages data source."
+            exit 1
+          fi
+
+      - name: Install Supabase CLI and age
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install PostgreSQL client and age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client age
+
+      - name: Dump database roles, schema, and application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/yufa-backup"
+          cd "$RUNNER_TEMP/yufa-backup"
+          supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          for file in roles.sql schema.sql data.sql; do
+            test -s "$file" || { echo "::error::Backup output $file is empty."; exit 1; }
+          done
+          sha256sum roles.sql schema.sql data.sql > SHA256SUMS
+          echo "Database dump files created and checksummed."
+
+      - name: Restore-check dump in isolated local Supabase database
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase init --workdir "$RUNNER_TEMP/yufa-restore-check"
+          supabase db start --workdir "$RUNNER_TEMP/yufa-restore-check"
+          psql --single-transaction --variable ON_ERROR_STOP=1 \
+            --file "$RUNNER_TEMP/yufa-backup/roles.sql" \
+            --file "$RUNNER_TEMP/yufa-backup/schema.sql" \
+            --command 'SET session_replication_role = replica' \
+            --file "$RUNNER_TEMP/yufa-backup/data.sql" \
+            --dbname 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          supabase db stop --workdir "$RUNNER_TEMP/yufa-restore-check"
+          echo "Dump restored successfully into isolated local database."
+
+      - name: Encrypt archive and remove plaintext dumps
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          tar -czf yufa-finance-db-backup.tar.gz yufa-backup
+          age --recipient "$BACKUP_AGE_RECIPIENT" --output yufa-finance-db-backup.tar.gz.age yufa-finance-db-backup.tar.gz
+          test -s yufa-finance-db-backup.tar.gz.age
+          sha256sum yufa-finance-db-backup.tar.gz.age > yufa-finance-db-backup.tar.gz.age.sha256
+          rm -rf "$RUNNER_TEMP/yufa-backup" "$RUNNER_TEMP/yufa-finance-db-backup.tar.gz"
+          echo "Only encrypted backup archive remains for upload."
+
+      - name: Upload encrypted off-site backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yufa-finance-db-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/yufa-finance-db-backup.tar.gz.age
+            ${{ runner.temp }}/yufa-finance-db-backup.tar.gz.age.sha256
+          if-no-files-found: error
+          retention-days: 30
