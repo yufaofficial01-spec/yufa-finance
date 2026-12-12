@@ -179,6 +179,28 @@
       return new Intl.DateTimeFormat(getActiveLocale(), { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' }).format(stable);
     } catch (_) { return d.getDate()+' '+MONTHS_SHORT[d.getMonth()]+' '+d.getFullYear(); }
   }
+  function calendarMessage(key, fallback) {
+    const translator = window.YufaInternationalization;
+    const value = translator && typeof translator.t === 'function' ? translator.t(key) : '';
+    return typeof value === 'string' && value !== key ? value : fallback;
+  }
+  function formatAgendaNotification(action, agenda) {
+    const row = agenda && typeof agenda === 'object' ? agenda : {};
+    const title = String(row.title || calendarMessage('defaultAgenda', 'Agenda'));
+    const dateLabel = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(row.date || ''))
+      ? formatShort(fromKey(row.date))
+      : '';
+    const timeLabel = row.time
+      ? ' ' + calendarMessage('atTime', 'pukul') + ' ' + String(row.time)
+      : '';
+    const dateSuffix = dateLabel ? ' · ' + dateLabel : '';
+    if (action === 'deleted') {
+      return calendarMessage('agendaDeleted', 'Agenda dihapus') + ': ' + title + dateSuffix + timeLabel;
+    }
+    const isUpdate = action === 'updated';
+    const actionLabel = calendarMessage(isUpdate ? 'agendaUpdated' : 'agendaAdded', isUpdate ? 'Agenda diperbarui' : 'Agenda ditambahkan');
+    return actionLabel + ': ' + title + dateSuffix + timeLabel + (row.note ? ' · ' + String(row.note) : '');
+  }
   function agendaRows() { const s=getState(); return Array.isArray(s.calendarAgendas)?s.calendarAgendas:[]; }
   function render(root) {
     if(!root) return;
@@ -241,9 +263,7 @@
         if(idx>=0)rows[idx]={...rows[idx],title,date,time,note,timeZone,updatedAt:new Date().toISOString()};
       }else rows.push({id:'agenda-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title,date,time,note,timeZone,createdAt:new Date().toISOString()});
       if(saveState({calendarAgendas:rows})){
-        const action=previous?'Agenda diperbarui':'Agenda ditambahkan';
-        const agendaDateLabel=formatShort(fromKey(date));
-        window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',action+': '+title+' · '+agendaDateLabel+' pukul '+time+(note?' · '+note:''),'yufa-agenda-'+(editingId||'new')+'-'+Date.now());
+        window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',formatAgendaNotification(previous?'updated':'added',{title,date,time,note}),'yufa-agenda-'+(editingId||'new')+'-'+Date.now());
         selectedDate=date;viewDate=new Date(fromKey(date).getFullYear(),fromKey(date).getMonth(),1);editingId=null;render(root);
       }
     });
@@ -255,7 +275,7 @@
       const removed=agendaRows().find(a=>a.id===id);
       const rows=agendaRows().filter(a=>a.id!==id);
       if(saveState({calendarAgendas:rows})){
-        if(removed)window.YUFA_NOTIFY_DEVICE?.('YUFA Finance','Agenda dihapus: '+String(removed.title||'Agenda')+' · '+(removed.date?formatShort(fromKey(removed.date)):'')+(removed.time?' pukul '+removed.time:''),'yufa-agenda-delete-'+id);
+        if(removed)window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',formatAgendaNotification('deleted',removed),'yufa-agenda-delete-'+id);
         editingId=null;render(root);
       }
     }));
@@ -266,5 +286,5 @@
       if (lastRenderRoot && lastRenderRoot.isConnected) render(lastRenderRoot);
     });
   }
-  window.YufaCalendar={render,localDateKey,pasaran,hijriParts,hijriMonthSpan,eventsForDate,getActiveTimeZone,getTodayDateKey};
+  window.YufaCalendar={render,localDateKey,pasaran,hijriParts,hijriMonthSpan,eventsForDate,getActiveTimeZone,getTodayDateKey,formatAgendaNotification};
 })();
