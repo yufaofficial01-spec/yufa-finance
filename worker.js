@@ -14,7 +14,7 @@ function getSupabaseOrigin(env) {
   } catch (_) { return null; }
 }
 function getSupabasePublishableKey(env) {
-  const key = String(env?.SUPABASE_PUBLISHABLE_KEY || "").trim();
+  const key = String(env?.YUFA_SUPABASE_PUBLISHABLE_KEY || env?.SUPABASE_PUBLISHABLE_KEY || "").trim();
   return /^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(key) ? key : "";
 }
 const SECURITY_HEADERS = Object.freeze({
