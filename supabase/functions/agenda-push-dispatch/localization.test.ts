@@ -1,0 +1,61 @@
+import {
+  localizeActivityNotification,
+  localizeActivityLabel,
+  localizeAgendaReminder,
+  localizeFinancialReminder,
+  normalizePushLanguage,
+} from "./localization.ts";
+
+Deno.test("push language accepts only the three approved locales", () => {
+  if (normalizePushLanguage("en-US") !== "en") throw new Error("English locale must normalize to en");
+  if (normalizePushLanguage("ar-EG") !== "ar") throw new Error("Arabic locale must normalize to ar");
+  if (normalizePushLanguage("id-ID") !== "id") throw new Error("Indonesian locale must normalize to id");
+  if (normalizePushLanguage("fr-FR") !== "id") throw new Error("Unsupported locale must fall back to id");
+});
+
+Deno.test("agenda reminders preserve user content and localize reminder copy", () => {
+  const english = localizeAgendaReminder("Doctor visit", "09:30", "30_MINUTES", "en");
+  if (english.title !== "Agenda starts in 30 minutes") throw new Error("English agenda title mismatch");
+  if (english.body !== "Doctor visit · Starts at 09:30") throw new Error("English agenda body mismatch");
+
+  const arabic = localizeAgendaReminder("موعد الطبيب", "09:30", "AT_START", "ar");
+  if (arabic.title !== "يبدأ الموعد الآن") throw new Error("Arabic agenda title mismatch");
+  if (!arabic.body.includes("موعد الطبيب") || !arabic.body.includes("09:30")) throw new Error("Arabic agenda body lost user content");
+
+  const indonesian = localizeAgendaReminder("Konsultasi", "10:00", "AT_START", "id");
+  if (indonesian.title !== "Agenda dimulai sekarang") throw new Error("Indonesian fallback title mismatch");
+});
+
+Deno.test("financial reminders localize fixed templates while preserving bill and counterparty names", () => {
+  const bill = { reminder_kind:"DUE_TODAY" as const, title:"Sewa rumah", body:"Sewa rumah jatuh tempo hari ini." };
+  const englishBill = localizeFinancialReminder(bill, "en");
+  if (englishBill.title !== "Financial reminder" || englishBill.body !== "Sewa rumah is due today.") {
+    throw new Error("English bill reminder mismatch");
+  }
+
+  const debt = { reminder_kind:"ONE_DAY_BEFORE" as const, title:"Utang kepada Ahmad", body:"Utang kepada Ahmad jatuh tempo besok." };
+  const arabicDebt = localizeFinancialReminder(debt, "ar");
+  if (arabicDebt.title !== "تذكير مالي" || !arabicDebt.body.includes("Ahmad") || !arabicDebt.body.includes("غداً")) {
+    throw new Error("Arabic debt reminder mismatch");
+  }
+
+  const indonesian = localizeFinancialReminder(debt, "id");
+  if (indonesian.title !== debt.title || indonesian.body !== debt.body) {
+    throw new Error("Indonesian financial reminder must preserve original copy");
+  }
+});
+
+Deno.test("activity notifications translate only fixed privacy-safe labels", () => {
+  if (localizeActivityLabel("Pemasukan baru berhasil dicatat", "en") !== "New income recorded") {
+    throw new Error("English activity label mismatch");
+  }
+  if (localizeActivityLabel("Pengeluaran baru berhasil dicatat", "ar") !== "تم تسجيل مصروف جديد") {
+    throw new Error("Arabic activity label mismatch");
+  }
+  const unknown = "Label khusus tanpa data terjemahan";
+  if (localizeActivityLabel(unknown, "en") !== unknown) throw new Error("Unmapped activity label must be preserved");
+  const notice = localizeActivityNotification("Agenda berhasil ditambahkan", "en");
+  if (notice.title !== "YUFA Finance activity" || notice.body !== "Agenda added") {
+    throw new Error("Activity notification localization mismatch");
+  }
+});
