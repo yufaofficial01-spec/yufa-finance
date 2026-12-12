@@ -69,9 +69,11 @@ test('currency exchange interface has complete English and Arabic copy for actio
   const staticStart = i18n.indexOf('const STATIC_TEXT = Object.freeze(');
   const staticEnd = i18n.indexOf('const staticTextOriginals', staticStart);
   assert.ok(staticStart >= 0 && staticEnd > staticStart, 'central static translation catalogue exists');
-  const catalogueMatch = i18n.slice(staticStart, staticEnd).match(/Object\\.freeze\\((\\{[\\s\\S]*?)\\}\\);/);
-  assert.ok(catalogueMatch, 'static translation catalogue can be parsed');
-  const catalogue = Function('"use strict"; return (' + catalogueMatch[1] + '});')();
+  const catalogueSource = i18n.slice(staticStart, staticEnd);
+  const objectStart = catalogueSource.indexOf('Object.freeze(') + 'Object.freeze('.length;
+  const objectEnd = catalogueSource.lastIndexOf(');');
+  assert.ok(objectStart >= 'Object.freeze('.length && objectEnd > objectStart, 'static translation catalogue can be parsed');
+  const catalogue = Function('"use strict"; return (' + catalogueSource.slice(objectStart, objectEnd) + ');')();
   const phrases = [
     'Informasi pasar mata uang',
     'Kurs Mata Uang',
