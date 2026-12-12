@@ -131,7 +131,8 @@ test('stale provider data is visibly distinguished and cannot price new investme
   const i18n = fs.readFileSync(path.join(__dirname, '..', 'internationalization.js'), 'utf8');
   assert.match(app, /loaded\.status === 'stale-source'/);
   assert.match(app, /\['stale-cache','stale-source'\]\.includes\(rates\.status\)/);
-  assert.match(app, /snapshot\.rateStatus === 'stale-cache' \|\| snapshot\.rateStatus === 'stale-source'/);
+  assert.match(app, /!_hasFxRateProofShape\\(snapshot, manualPriceCurrency, currency\\)/);
+  assert.match(app, /!_hasFxRateProofShape\\(conversionSnapshot, quoteCurrency, assetCurrency\\)/);
   assert.match(i18n, /sourceStale: 'Sumber kurs mengembalikan data yang lebih lama/);
   assert.match(i18n, /sourceStale: 'The provider returned rates older/);
   assert.match(i18n, /sourceStale: 'أعاد مزود الأسعار بيانات أقدم/);
