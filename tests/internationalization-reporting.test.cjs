@@ -186,3 +186,14 @@ test('settings UI persists and verifies an independent reporting currency',()=>{
   assert.match(intl,/reportingCurrency: 'Reporting currency'/);
   assert.match(intl,/reportingCurrency: 'عملة التقارير'/);
 });
+
+
+test('editing an existing transaction preserves its original reporting FX snapshot after reporting currency changes',()=>{
+  assert.match(source,/preserveHistoricalReportingConversion/);
+  assert.match(source,/preserveHistoricalFeeReportingConversion/);
+  assert.match(source,/historicalTarget === sourceCurrency \|\|/);
+  assert.match(source,/hasReusableHistoricalReportingSnapshot\(tx\.reportingConversion, amountValue\)/);
+  assert.match(source,/hasReusableHistoricalReportingSnapshot\(tx\.feeReportingConversion, feeValue\)/);
+  assert.match(source,/payload\.reportingConversion = tx\.reportingConversion \|\| null/);
+  assert.match(source,/payload\.feeReportingConversion = tx\.feeReportingConversion \|\| null/);
+});
