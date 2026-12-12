@@ -640,6 +640,7 @@ revoke all on function private.yufa_validate_fx_snapshots_before_save() from pub
 
 
 -- Enforce signed FX validation inside the existing cloud-save RPC before writes.
+-- Keep the existing initial-baseline authorization and empty-state protections unchanged.
 create or replace function public.yufa_save_my_data(
   p_state jsonb,
   p_reports jsonb,
@@ -691,18 +692,56 @@ begin
   end if;
 
   if p_expected_revision = 0 then
+    if exists (
+      select 1
+      from public.yufa_user_data as d
+      where d.user_id = v_user_id
+    ) then
+      return query
+        select false, 'REVISION_CONFLICT'::text, null::bigint, null::timestamptz;
+      return;
+    end if;
+
+    if not private.yufa_initial_baseline_authorized() then
+      return query
+        select false, 'INITIAL_BASELINE_NOT_AUTHORIZED'::text, null::bigint, null::timestamptz;
+      return;
+    end if;
+
+    if p_reports is distinct from '[]'::jsonb
+       or coalesce(p_onboarding_complete, false) is distinct from false
+       or p_state -> 'wallets' is distinct from '[]'::jsonb
+       or p_state -> 'transactions' is distinct from '[]'::jsonb
+       or p_state -> 'budgets' is distinct from '[]'::jsonb
+       or p_state -> 'bills' is distinct from '[]'::jsonb
+       or p_state -> 'debts' is distinct from '[]'::jsonb
+       or p_state -> 'dreams' is distinct from '[]'::jsonb
+       or p_state -> 'customCategories' is distinct from '[]'::jsonb
+       or p_state #> '{profile,monthlyIncome}' is distinct from '0'::jsonb
+       or p_state #> '{license,activated}' is distinct from 'false'::jsonb then
+      return query
+        select false, 'INITIAL_BASELINE_MUST_BE_EMPTY'::text, null::bigint, null::timestamptz;
+      return;
+    end if;
+
     insert into public.yufa_user_data (
       user_id, state, reports, onboarding_complete,
       revision, created_at, updated_at
     )
     values (
       v_user_id, p_state, p_reports,
-      coalesce(p_onboarding_complete, false),
+      false,
       1, pg_catalog.now(), pg_catalog.now()
     )
     on conflict (user_id) do nothing
     returning yufa_user_data.revision, yufa_user_data.updated_at
       into v_revision, v_updated_at;
+
+    if v_revision is not null
+       and not private.yufa_consume_initial_baseline_authorization() then
+      raise exception 'INITIAL_BASELINE_AUTHORIZATION_CONSUME_FAILED'
+        using errcode = '42501';
+    end if;
   else
     update public.yufa_user_data as d
        set state = p_state,
@@ -726,7 +765,6 @@ begin
     select true, 'SAVED'::text, v_revision, v_updated_at;
 end;
 $function$;
-
 
 revoke all on function public.yufa_save_my_data(jsonb, jsonb, boolean, bigint) from public, anon;
 grant execute on function public.yufa_save_my_data(jsonb, jsonb, boolean, bigint) to authenticated;
