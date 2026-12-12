@@ -91,13 +91,50 @@ const ACTIVITY_TRANSLATIONS: Readonly<Record<string, { en: string; ar: string }>
   "Data aplikasi berhasil disinkronkan": { en: "App data synchronized", ar: "تمت مزامنة بيانات التطبيق" },
   "Laporan keuangan berhasil diperbarui": { en: "Financial reports updated", ar: "تم تحديث التقارير المالية" },
   "Pengaturan awal akun berhasil diperbarui": { en: "Account setup updated", ar: "تم تحديث إعداد الحساب" },
+  "Pemasukan diperbarui": { en: "Income updated", ar: "تم تحديث الدخل" },
+  "Pengeluaran diperbarui": { en: "Expense updated", ar: "تم تحديث المصروف" },
+  "Transfer diperbarui": { en: "Transfer updated", ar: "تم تحديث التحويل" },
+  "Transaksi diperbarui": { en: "Transaction updated", ar: "تم تحديث المعاملة" },
+  "Dompet diperbarui": { en: "Wallet updated", ar: "تم تحديث المحفظة" },
+  "Piutang baru ditambahkan": { en: "New receivable added", ar: "تمت إضافة مبلغ مستحق جديد" },
+  "Data piutang diperbarui": { en: "Receivable updated", ar: "تم تحديث بيانات المبلغ المستحق" },
+  "Utang baru ditambahkan": { en: "New debt added", ar: "تمت إضافة دين جديد" },
+  "Data utang diperbarui": { en: "Debt updated", ar: "تم تحديث بيانات الدين" },
+  "Anggaran harian terlampaui": { en: "Daily budget exceeded", ar: "تم تجاوز الميزانية اليومية" },
+  "Pengeluaran hari ini mendekati batas anggaran harian": { en: "Today's spending is approaching the daily budget limit", ar: "إنفاق اليوم يقترب من حد الميزانية اليومية" },
+  "Tagihan rutin baru ditambahkan": { en: "New recurring bill added", ar: "تمت إضافة فاتورة متكررة جديدة" },
+  "Tagihan rutin diperbarui": { en: "Recurring bill updated", ar: "تم تحديث الفاتورة المتكررة" },
+  "Target impian diperbarui": { en: "Financial goal updated", ar: "تم تحديث الهدف المالي" },
+  "Kategori transaksi diperbarui": { en: "Transaction categories updated", ar: "تم تحديث فئات المعاملات" },
+  "Anggaran diperbarui": { en: "Budget updated", ar: "تم تحديث الميزانية" },
 });
 
 export function localizeActivityLabel(value: string, languageValue: unknown): string {
   const language = normalizePushLanguage(languageValue);
   const label = String(value || "Aktivitas akun diperbarui").slice(0, 100);
   if (language === "id") return label;
-  return ACTIVITY_TRANSLATIONS[label]?.[language] || label;
+
+  const separator = label.indexOf(" · ");
+  const prefix = separator >= 0 ? label.slice(0, separator) : label;
+  const userSuffix = separator >= 0 ? label.slice(separator + 3) : "";
+  const known = ACTIVITY_TRANSLATIONS[prefix]?.[language];
+  if (known) return known + (userSuffix ? " · " + userSuffix : "");
+
+  const exceeded = label.match(/^Anggaran (.+) terlampaui$/);
+  if (exceeded) {
+    const category = exceeded[1];
+    return language === "en"
+      ? "Budget " + category + " exceeded"
+      : "تم تجاوز حد ميزانية " + category;
+  }
+  const approaching = label.match(/^Anggaran (.+) mendekati batas$/);
+  if (approaching) {
+    const category = approaching[1];
+    return language === "en"
+      ? "Budget " + category + " is approaching its limit"
+      : "ميزانية " + category + " تقترب من حدها";
+  }
+  return label;
 }
 
 export function localizeActivityNotification(
