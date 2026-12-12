@@ -692,6 +692,14 @@ create trigger yufa_validate_fx_snapshots_before_save
 before insert or update of state, reports on public.yufa_user_data
 for each row execute function private.yufa_validate_fx_snapshots_before_save();
 
+-- Keep all low-level proof helpers private. Only the one-argument state validator is
+-- callable by an authenticated owner; it fetches that owner's prior state itself.
+revoke all on function private.yufa_fx_rate_proof_valid(text,text,text,text,text,text) from public, anon, authenticated;
+revoke all on function private.yufa_fx_snapshot_valid(jsonb) from public, anon, authenticated;
+revoke all on function private.yufa_fx_snapshot_nodes(jsonb) from public, anon, authenticated;
+revoke all on function private.yufa_state_fx_snapshots_valid(jsonb,jsonb) from public, anon, authenticated;
+revoke all on function private.yufa_state_fx_snapshots_valid(jsonb) from public, anon;
+grant execute on function private.yufa_state_fx_snapshots_valid(jsonb) to authenticated;
 revoke all on function private.yufa_reports_fx_snapshots_valid(jsonb,jsonb) from public, anon, authenticated;
 revoke all on function private.yufa_validate_fx_snapshots_before_save() from public, anon, authenticated;
 
