@@ -1,3 +1,4 @@
+import { resolveSupabaseSecretKey } from "./environment.ts";
 import {
   localizeActivityNotification,
   localizeActivityLabel,
