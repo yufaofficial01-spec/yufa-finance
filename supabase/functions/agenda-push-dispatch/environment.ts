@@ -2,12 +2,13 @@ export function resolveSupabaseSecretKey(
   secretKeysValue: string | undefined,
   legacyServiceRoleValue: string | undefined,
 ): string {
-  if (secretKeysValue !== undefined) {
-    if (!secretKeysValue.trim()) return "";
+  if (secretKeysValue !== undefined && secretKeysValue.trim()) {
     try {
       const parsed = JSON.parse(secretKeysValue) as Record<string, unknown>;
-      const value = parsed.default;
-      return typeof value === "string" ? value.trim() : "";
+      if (Object.prototype.hasOwnProperty.call(parsed, "default")) {
+        const value = parsed.default;
+        return typeof value === "string" ? value.trim() : "";
+      }
     } catch {
       return "";
     }
