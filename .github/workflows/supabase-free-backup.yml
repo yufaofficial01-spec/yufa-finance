@@ -1,14 +1,7 @@
 name: YUFA Finance encrypted Supabase backup
 
 on:
-  # The feature-branch push enables the first backup before PR #126 is merged.
-  # Scheduled backups then run from main after this workflow lands there.
-  push:
-    branches:
-      - main
-      - feat/internationalization-foundation-20261211
-    paths:
-      - .github/workflows/supabase-free-backup.yml
+  # Backups run only from the protected production branch after merge.
   workflow_dispatch:
   schedule:
     # 00:17 Asia/Jakarta every day (UTC is 7 hours behind Jakarta).
@@ -23,6 +16,8 @@ concurrency:
 
 jobs:
   backup:
+    # Never expose repository secrets to a feature-branch workflow revision.
+    if: github.ref == 'refs/heads/main'
     name: Export, encrypt and verify active YUFA PostgreSQL
     runs-on: ubuntu-24.04
     timeout-minutes: 45
