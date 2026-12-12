@@ -281,6 +281,10 @@ declare
   v_old_wallet jsonb;
   v_expected_amount numeric;
 begin
+  if p_state is null or pg_catalog.jsonb_typeof(p_state) is distinct from 'object' then
+    return false;
+  end if;
+
   -- Validate all newly introduced or modified snapshot-shaped objects, including incomplete ones.
   for v_snapshot in
     select current_snapshot.value
@@ -634,7 +638,7 @@ as $function$
 declare
   v_snapshot jsonb;
 begin
-  if pg_catalog.jsonb_typeof(p_reports) <> 'array' then
+  if p_reports is null or pg_catalog.jsonb_typeof(p_reports) is distinct from 'array' then
     return false;
   end if;
 
