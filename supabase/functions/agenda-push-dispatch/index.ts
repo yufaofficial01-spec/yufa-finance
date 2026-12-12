@@ -71,6 +71,18 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+function safeErrorCode(error: unknown): string {
+  const code = String((error as { code?: unknown } | null)?.code || "");
+  return /^[A-Z0-9_]{1,48}$/.test(code) ? code : "UNCLASSIFIED";
+}
+
+function logPushFailure(stage: string, error: unknown): string {
+  const code = safeErrorCode(error);
+  // Never log exception messages, request headers, user IDs, payloads, or secrets.
+  console.error(JSON.stringify({ event: "agenda_push_dispatch_failure", stage, code }));
+  return code;
+}
+
 function constantTimeEqual(left: string, right: string): boolean {
   if (!left || !right || left.length !== right.length) return false;
   let mismatch = 0;
@@ -345,8 +357,25 @@ Deno.serve(async (req: Request) => {
   const vapidPublicKey = Deno.env.get("YUFA_VAPID_PUBLIC_KEY") || "";
   const vapidPrivateKey = Deno.env.get("YUFA_VAPID_PRIVATE_KEY") || "";
   const vapidSubject = Deno.env.get("YUFA_VAPID_SUBJECT") || "";
-  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
-    return json({ error: "PUSH_SERVER_CONFIGURATION_INCOMPLETE" }, 503);
+  const missingConfiguration = [
+    !supabaseUrl && "SUPABASE_URL",
+    !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY",
+    !vapidPublicKey && "YUFA_VAPID_PUBLIC_KEY",
+    !vapidPrivateKey && "YUFA_VAPID_PRIVATE_KEY",
+    !vapidSubject && "YUFA_VAPID_SUBJECT",
+  ].filter(Boolean);
+  if (missingConfiguration.length) {
+    console.error(JSON.stringify({
+      event: "agenda_push_dispatch_failure",
+      stage: "server_configuration",
+      code: "PUSH_SERVER_CONFIGURATION_INCOMPLETE",
+      missing: missingConfiguration,
+    }));
+    return json({
+      error: "PUSH_SERVER_CONFIGURATION_INCOMPLETE",
+      stage: "server_configuration",
+      missing: missingConfiguration,
+    }, 503);
   }
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
@@ -354,9 +383,10 @@ Deno.serve(async (req: Request) => {
   let approvedUserIds: Set<string>;
   try {
     approvedUserIds = await fetchAllApprovedUserIds(db);
-  } catch (_) {
+  } catch (error) {
     // Approval metadata is a mandatory authorization dependency. Fail closed.
-    return json({ error: "ACCOUNT_APPROVAL_SCAN_FAILED" }, 503);
+    const code = logPushFailure("account_approval_scan", error);
+    return json({ error: "ACCOUNT_APPROVAL_SCAN_FAILED", stage: "account_approval_scan", code }, 503);
   }
   const now = Date.now();
   // Cron runs once per minute. The extra minute permits recovery of a stale
@@ -370,15 +400,17 @@ Deno.serve(async (req: Request) => {
   try {
     agendaRows = (await fetchAllAgendaCandidates(db))
       .filter((row) => approvedUserIds.has(String(row.user_id || "")));
-  } catch (_) {
-    return json({ error: "AGENDA_SCAN_FAILED" }, 503);
+  } catch (error) {
+    const code = logPushFailure("agenda_scan", error);
+    return json({ error: "AGENDA_SCAN_FAILED", stage: "agenda_scan", code }, 503);
   }
   let subscriptions: StoredSubscription[];
   try {
     subscriptions = (await fetchAllSubscriptions(db))
       .filter((row) => approvedUserIds.has(String(row.user_id || "")));
-  } catch (_) {
-    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED" }, 503);
+  } catch (error) {
+    const code = logPushFailure("push_subscription_scan", error);
+    return json({ error: "PUSH_SUBSCRIPTION_SCAN_FAILED", stage: "push_subscription_scan", code }, 503);
   }
 
   const subscriptionsByUser = new Map<string, StoredSubscription[]>();
@@ -490,9 +522,10 @@ Deno.serve(async (req: Request) => {
   try {
     financialCandidates = (await fetchAllFinancialCandidates(db))
       .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
-  } catch (_) {
+  } catch (error) {
     financialScanFailed = true;
     financialFailed += 1;
+    logPushFailure("financial_reminder_scan", error);
   }
 
   const financialLanguages = await fetchNotificationLanguagesOrDefault(
@@ -561,9 +594,10 @@ Deno.serve(async (req: Request) => {
   try {
     activityCandidates = (await fetchAllActivityCandidates(db))
       .filter((candidate) => approvedUserIds.has(String(candidate.user_id || "")));
-  } catch (_) {
+  } catch (error) {
     activityScanFailed = true;
     activityFailed += 1;
+    logPushFailure("activity_push_scan", error);
   }
 
   const activityLanguages = await fetchNotificationLanguagesOrDefault(
