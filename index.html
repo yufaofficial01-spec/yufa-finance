@@ -12105,6 +12105,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       };
     }
 
+    let _stage13CustomRangeReport = null;
     function _stage13GenerateRangeReport(state,start,end,createdAt=new Date()){
       const current=_stage13PeriodMetrics(state,start,end);
       const assessment=current.conversionComplete
