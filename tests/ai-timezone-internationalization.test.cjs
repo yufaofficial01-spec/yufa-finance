@@ -59,5 +59,5 @@ test('Worker passes the device timezone to AI context and derives action local d
   assert.match(worker, /using the verified asOf date and IANA timeZone/);
   assert.match(worker, /function utcDateString\(date = new Date\(\)\)/);
   assert.doesNotMatch(worker, /function jakartaDateString\(/);
-  assert.match(worker, /new Date\(Date\.UTC\(year,month-1,day-1\)\)\.toISOString\(\)\.slice\(0,10\)/);
+  assert.ok(worker.includes('const parsed = new Date(date + "T12:00:00Z");'));
 });
