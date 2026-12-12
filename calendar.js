@@ -187,7 +187,7 @@
   function formatAgendaNotification(action, agenda) {
     const row = agenda && typeof agenda === 'object' ? agenda : {};
     const title = String(row.title || calendarMessage('defaultAgenda', 'Agenda'));
-    const dateLabel = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(row.date || ''))
+    const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || ''))
       ? formatShort(fromKey(row.date))
       : '';
     const timeLabel = row.time
