@@ -695,7 +695,9 @@
       heading: 'Preferensi Internasional',
       description: 'Atur bahasa, wilayah, dan zona waktu akun secara terpisah.',
       language: 'Bahasa aplikasi',
-      baseCurrency: 'Mata uang dasar akun dan laporan',
+      baseCurrency: 'Mata uang dasar akun',
+      reportingCurrency: 'Mata uang laporan',
+      reportingCurrencyHint: 'Digunakan untuk mengonsolidasikan laporan. Transaksi lama tanpa snapshot kurs yang cocok akan ditandai belum lengkap; histori tidak diubah.',
       wealthCurrency: 'Mata uang tampilan kekayaan',
       baseCurrencyLocked: 'Mata uang dasar dikunci karena akun sudah memiliki saldo atau histori. Gunakan mata uang tampilan untuk mengubah cara melihat kekayaan.',
       wealthCurrencyHint: 'Hanya mengubah tampilan. Nominal asli dompet dan transaksi tidak berubah.',
@@ -767,7 +769,9 @@
       heading: 'International Preferences',
       description: 'Set the account language, region, and time zone independently.',
       language: 'Application language',
-      baseCurrency: 'Account and reporting base currency',
+      baseCurrency: 'Account base currency',
+      reportingCurrency: 'Reporting currency',
+      reportingCurrencyHint: 'Used to consolidate reports. Older transactions without a matching FX snapshot remain incomplete; history is never rewritten.',
       wealthCurrency: 'Wealth display currency',
       baseCurrencyLocked: 'The base currency is locked because this account already has balances or transaction history. Use the display currency to change how wealth is shown.',
       wealthCurrencyHint: 'Display only. Original wallet and transaction amounts are not changed.',
@@ -839,7 +843,9 @@
       heading: 'التفضيلات الدولية',
       description: 'يمكنك ضبط لغة الحساب والبلد والمنطقة الزمنية بشكل مستقل.',
       language: 'لغة التطبيق',
-      baseCurrency: 'العملة الأساسية للحساب والتقارير',
+      baseCurrency: 'العملة الأساسية للحساب',
+      reportingCurrency: 'عملة التقارير',
+      reportingCurrencyHint: 'تُستخدم لتجميع التقارير. ستظل المعاملات القديمة التي لا تملك لقطة صرف مطابقة غير مكتملة، ولن يُعاد تعديل السجل التاريخي.',
       wealthCurrency: 'عملة عرض الثروة',
       baseCurrencyLocked: 'تم قفل العملة الأساسية لوجود أرصدة أو سجل معاملات. يمكنك تغيير عملة العرض فقط.',
       wealthCurrencyHint: 'للعرض فقط، ولا تتغير المبالغ الأصلية للمحافظ أو المعاملات.',
@@ -937,6 +943,7 @@
     const legacyChoice = legacyLocale !== 'id-ID' ? legacyLocale : inferred;
     const deviceZone = root.YufaTimezone ? root.YufaTimezone.getDeviceTimeZone() : 'UTC';
     const baseCurrency = root.YufaCurrency?.normalizeCode(settings.accountBaseCurrency || settings.currency || 'IDR') || 'IDR';
+    const reportingCurrency = root.YufaCurrency?.normalizeCode(settings.reportingCurrency || baseCurrency) || baseCurrency;
     const wealthCurrency = root.YufaCurrency?.normalizeCode(settings.wealthDisplayCurrency || baseCurrency) || baseCurrency;
     const wallets = Array.isArray(state.wallets) ? state.wallets : [];
     const hasFinancialData = (Array.isArray(state.transactions) && state.transactions.length > 0) ||
@@ -951,6 +958,7 @@
       timezone: root.YufaTimezone && root.YufaTimezone.isValidTimeZone(saved.timezone)
         ? String(saved.timezone) : deviceZone,
       baseCurrency,
+      reportingCurrency,
       wealthCurrency,
       baseCurrencyLocked: hasFinancialData
     };
@@ -1263,6 +1271,7 @@
         actual.timezoneMode === expected.timezoneMode &&
         actual.timezone === expected.timezone &&
         remoteSettings.accountBaseCurrency === expected.baseCurrency &&
+        remoteSettings.reportingCurrency === expected.reportingCurrency &&
         remoteSettings.wealthDisplayCurrency === expected.wealthCurrency &&
         remoteSettings.currency === expected.baseCurrency;
     })();
@@ -1297,9 +1306,12 @@
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('baseCurrency') +
                 '<select id="yufa-intl-base-currency" class="yufa-field mt-1 w-full px-3"></select>' +
                 '<small id="yufa-intl-base-currency-note" class="mt-1 block text-[10px] font-normal"></small></label>' +
+              '<label class="block text-xs font-semibold text-yufa-secondary">' + message('reportingCurrency') +
+                '<select id="yufa-intl-reporting-currency" class="yufa-field mt-1 w-full px-3"></select>' +
+                '<small class="mt-1 block text-[10px] font-normal">' + message('reportingCurrencyHint') + '</small></label>' +
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('wealthCurrency') +
                 '<select id="yufa-intl-wealth-currency" class="yufa-field mt-1 w-full px-3"></select>' +
-                '<small class="mt-1 block text-[10px] font-normal">' + message('wealthCurrencyHint') + '</small></label>' +
+                '<small class="mt-1 block text-[10px] font-normal">' + message('wealthCurrencyHint') + '</small></label>'
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('timezoneMode') +
                 '<select id="yufa-intl-timezone-mode" class="yufa-field mt-1 w-full px-3">' +
                   '<option value="auto">' + message('auto') + '</option><option value="manual">' + message('manual') + '</option>' +
@@ -1346,6 +1358,7 @@
       const languageSelect = section.querySelector('#yufa-intl-language');
       const countryInput = section.querySelector('#yufa-intl-country');
       const baseCurrencySelect = section.querySelector('#yufa-intl-base-currency');
+      const reportingCurrencySelect = section.querySelector('#yufa-intl-reporting-currency');
       const wealthCurrencySelect = section.querySelector('#yufa-intl-wealth-currency');
       const baseCurrencyNote = section.querySelector('#yufa-intl-base-currency-note');
       const modeSelect = section.querySelector('#yufa-intl-timezone-mode');
@@ -1373,6 +1386,7 @@
         select.value = selected;
       };
       fillCurrencySelect(baseCurrencySelect,current.baseCurrency);
+      fillCurrencySelect(reportingCurrencySelect,current.reportingCurrency);
       fillCurrencySelect(wealthCurrencySelect,current.wealthCurrency);
       baseCurrencySelect.disabled = current.baseCurrencyLocked;
       if (baseCurrencyNote) baseCurrencyNote.textContent = current.baseCurrencyLocked ? translate('baseCurrencyLocked') : '';
@@ -1396,6 +1410,7 @@
         setLabel('#yufa-intl-language', 'language');
         setLabel('#yufa-intl-country', 'country');
         setLabel('#yufa-intl-base-currency', 'baseCurrency');
+        setLabel('#yufa-intl-reporting-currency', 'reportingCurrency');
         setLabel('#yufa-intl-wealth-currency', 'wealthCurrency');
         setLabel('#yufa-intl-timezone-mode', 'timezoneMode');
         setLabel('#yufa-intl-timezone-search', 'timezoneSearch');
@@ -1419,6 +1434,7 @@
         if (saveButton && !saveButton.disabled) saveButton.textContent = translate('save');
         if (baseCurrencyNote && current.baseCurrencyLocked) baseCurrencyNote.textContent = translate('baseCurrencyLocked');
         fillCurrencySelect(baseCurrencySelect,baseCurrencySelect.value || current.baseCurrency);
+        fillCurrencySelect(reportingCurrencySelect,reportingCurrencySelect.value || current.reportingCurrency);
         fillCurrencySelect(wealthCurrencySelect,wealthCurrencySelect.value || current.wealthCurrency);
         baseCurrencySelect.disabled = current.baseCurrencyLocked;
 
@@ -1528,6 +1544,7 @@
           timezone: modeSelect.value === 'manual' && root.YufaTimezone.isValidTimeZone(zoneSelect.value)
             ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone(),
           baseCurrency: root.YufaCurrency.normalizeCode(baseCurrencySelect.value) || current.baseCurrency,
+          reportingCurrency: root.YufaCurrency.normalizeCode(reportingCurrencySelect.value) || current.reportingCurrency,
           wealthCurrency: root.YufaCurrency.normalizeCode(wealthCurrencySelect.value) || current.wealthCurrency
         };
         if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency) {
@@ -1545,6 +1562,7 @@
             internationalization: next,
             locale: LANGUAGE_LOCALES[next.language],
             accountBaseCurrency: next.baseCurrency,
+            reportingCurrency: next.reportingCurrency,
             wealthDisplayCurrency: next.wealthCurrency,
             currency: next.baseCurrency
           },
