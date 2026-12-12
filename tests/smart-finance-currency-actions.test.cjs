@@ -35,7 +35,8 @@ function loadValidator() {
 }
 
 const context = {
-  reportingCurrency:'USD',
+  accountBaseCurrency:'USD',
+  reportingCurrency:'EUR',
   month:'2026-12',
   categories:[{name:'Food',type:'expense'}],
   wallets:[
@@ -55,7 +56,7 @@ test('AI budget action accepts an explicitly requested supported native currency
   assert.equal(result.action.payload.amount,100.25);
 });
 
-test('AI goal and debt actions default to account base currency only when no currency is specified', () => {
+test('AI goal and debt actions default to account base currency independently of reporting currency', () => {
   const validate = loadValidator();
   const goal = validate({action:'create_dream',title:'Emergency fund',targetAmount:1000},context);
   const debt = validate({action:'create_debt',kind:'payable',counterparty:'Alex',amount:100.5},context);
