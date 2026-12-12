@@ -67,3 +67,18 @@ Deno.test("activity notifications allow only exact server-defined privacy-safe l
     throw new Error("Activity notification localization mismatch");
   }
 });
+
+Deno.test("Supabase Edge Function accepts new secret API keys and safely falls back to the legacy service role key", () => {
+  if (resolveSupabaseSecretKey('{"default":"sb_secret_production"}', "legacy-key") !== "sb_secret_production") {
+    throw new Error("New default Supabase secret key was not selected");
+  }
+  if (resolveSupabaseSecretKey(undefined, "legacy-service-role") !== "legacy-service-role") {
+    throw new Error("Legacy service role fallback mismatch");
+  }
+  if (resolveSupabaseSecretKey("not-json", "legacy-service-role") !== "") {
+    throw new Error("Malformed new secret key configuration must fail closed");
+  }
+  if (resolveSupabaseSecretKey('{"other":"sb_secret_other"}', "legacy-service-role") !== "") {
+    throw new Error("Missing default secret key must fail closed when new key config exists");
+  }
+});
