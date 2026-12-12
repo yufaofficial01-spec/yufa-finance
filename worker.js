@@ -1929,7 +1929,7 @@ export default {
             ["sign"]
           );
           for (const [quote, rate] of Object.entries(rates)) {
-            const canonicalRate = Number(rate).toFixed(12).replace(/0+$/, "").replace(/\\.$/, "");
+            const canonicalRate = Number(rate).toFixed(12).replace(/0+$/, "").replace(/\.$/, "");
             const payload = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate}|${providerUpdatedAt}|${provider}`;
             const signature = await crypto.subtle.sign("HMAC", signingKey, new TextEncoder().encode(payload));
             rateProofs[quote] = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
