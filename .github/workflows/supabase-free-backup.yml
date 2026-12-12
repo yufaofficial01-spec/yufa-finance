@@ -153,11 +153,11 @@ jobs:
 
           docker info >/dev/null
 
-          dump_with_redacted_log roles             supabase db dump --remote="$YUFA_SUPABASE_DB_URL" --role-only -f "$BACKUP_DIR/roles.sql"
+          dump_with_redacted_log roles             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" --role-only -f "$BACKUP_DIR/roles.sql"
 
-          dump_with_redacted_log schema             supabase db dump --remote="$YUFA_SUPABASE_DB_URL" -f "$BACKUP_DIR/schema.sql"
+          dump_with_redacted_log schema             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" -f "$BACKUP_DIR/schema.sql"
 
-          dump_with_redacted_log data             supabase db dump --remote="$YUFA_SUPABASE_DB_URL" --use-copy --data-only \
+          dump_with_redacted_log data             supabase db dump --db-url "$YUFA_SUPABASE_DB_URL" --use-copy --data-only \
               -x "storage.buckets_vectors" \
               -x "storage.vector_indexes" \
               -f "$BACKUP_DIR/data.sql"
