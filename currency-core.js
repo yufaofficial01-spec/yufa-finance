@@ -5,42 +5,40 @@
   const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
   const CACHE_REUSE_MS = 60 * 60 * 1000;
   const RATE_SCALE = 1000000000000n;
-  const FALLBACK_CODES = Object.freeze([
-    'AED','AFN','ALL','AMD','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BHD','BIF','BMD','BND','BOB','BRL',
-    'BSD','BTN','BWP','BYN','BZD','CAD','CDF','CHF','CLP','CNY','COP','CRC','CUP','CVE','CZK','DJF','DKK','DOP','DZD','EGP',
-    'ERN','ETB','EUR','FJD','FKP','GBP','GEL','GHS','GIP','GMD','GNF','GTQ','GYD','HKD','HNL','HTG','HUF','IDR','ILS','INR',
-    'IQD','IRR','ISK','JMD','JOD','JPY','KES','KGS','KHR','KMF','KRW','KWD','KYD','KZT','LAK','LBP','LKR','LRD','LSL','LYD',
-    'MAD','MDL','MGA','MKD','MMK','MNT','MOP','MRU','MUR','MVR','MWK','MXN','MYR','MZN','NAD','NGN','NIO','NOK','NPR','NZD',
-    'OMR','PAB','PEN','PGK','PHP','PKR','PLN','PYG','QAR','RON','RSD','RUB','RWF','SAR','SBD','SCR','SDG','SEK','SGD','SHP',
-    'SLE','SOS','SRD','SSP','STN','SYP','SZL','THB','TJS','TMT','TND','TOP','TRY','TTD','TWD','TZS','UAH','UGX','USD','UYU',
-    'UZS','VED','VES','VND','VUV','WST','XAF','XCD','XCG','XOF','XPF','YER','ZAR','ZMW','ZWG'
-  ]);;
-
-  const WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES = new Set([
-    'ANG','BGN','CUC','HRK','SLL','XDR','XSU','ZWL'
+  // Current circulating currency codes from SIX Group / ISO 4217 Maintenance Agency List One.
+  // Snapshot published 2026-09-17. Fund codes and withdrawn/historic denominations are excluded.
+  // Runtime ICU data is used for localized names/symbols only, never to decide codes or minor-unit exponents.
+  const ISO4217_CURRENCY_CODES = Object.freeze([
+    'AED', 'AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AUD', 'AWG',
+    'AZN', 'BAM', 'BBD', 'BDT', 'BHD', 'BIF', 'BMD', 'BND',
+    'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD',
+    'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE',
+    'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB',
+    'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD',
+    'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR',
+    'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY',
+    'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD',
+    'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD',
+    'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR',
+    'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO',
+    'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP',
+    'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF',
+    'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE',
+    'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB',
+    'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS',
+    'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VED', 'VES', 'VND',
+    'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER',
+    'ZAR', 'ZMW', 'ZWG'
   ]);
-
-  function supportedCodes() {
-    try {
-      if (typeof Intl.supportedValuesOf === 'function') {
-        const values = Intl.supportedValuesOf('currency').filter(function (code) {
-          return /^[A-Z]{3}$/.test(code) && !WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES.has(code);
-        });
-        if (values.length) return Array.from(new Set(values.concat(FALLBACK_CODES))).sort();
-      }
-    } catch (_) {}
-    return FALLBACK_CODES.filter(function (code) {
-      return !WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES.has(code);
-    }).sort();
-  }
-
-  const CODES = Object.freeze(supportedCodes());
+  const CODES = ISO4217_CURRENCY_CODES;
   const codeSet = new Set(CODES);
-  // Freeze fraction digits so browser, Worker, and PostgreSQL agree even when ICU/CLDR versions differ.
   const ZERO_FRACTION_CURRENCIES = new Set([
-    'BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'
+    'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW',
+    'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'
   ]);
-  const THREE_FRACTION_CURRENCIES = new Set(['BHD','IQD','JOD','KWD','LYD','OMR','TND']);
+  const THREE_FRACTION_CURRENCIES = new Set([
+    'BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'
+  ]);
   const displayNameCache = new Map();
   const metadataCache = new Map();
 
