@@ -1142,12 +1142,21 @@ async function main() {
     await page.route('**/market-data/fx**', async route => {
       fxRequestCount += 1;
       const updatedAt = new Date().toISOString();
+      const usdRates = { USD:1, EUR:0.92, MAD:10, IDR:16000, GBP:0.78, JPY:150 };
+      const requestedBase = new URL(route.request().url()).searchParams.get('base') || 'USD';
+      const baseRate = Number(usdRates[requestedBase]);
+      if (!(baseRate > 0)) {
+        await route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({code:'FX_CURRENCY_NOT_AVAILABLE'})});
+        return;
+      }
+      const rates = Object.fromEntries(Object.entries(usdRates).map(([code,value]) => [code,String(value / baseRate)]));
+      rates[requestedBase] = '1';
       await route.fulfill({
         status:200,
         contentType:'application/json',
         body:JSON.stringify({
-          base:'USD',
-          rates:{ USD:'1', EUR:'0.92', MAD:'10', IDR:'16000', GBP:'0.78', JPY:'150' },
+          base:requestedBase,
+          rates,
           updatedAt,
           nextUpdateAt:new Date(Date.now()+60*60*1000).toISOString(),
           provider:'YUFA FX browser fixture',
