@@ -299,6 +299,18 @@
         if (Number.isFinite(value) && value > 0 && value < 1000000000) validatedRates[code] = String(value);
       }
       if (!validatedRates[base]) validatedRates[base] = '1';
+      const validatedProofs = {};
+      if (Number(data.proofVersion) === 1 && data.proofsAvailable === true &&
+          data.rateProofs && typeof data.rateProofs === 'object') {
+        for (const code of Object.keys(validatedRates)) {
+          const signature = data.rateProofs[code];
+          if (typeof signature === 'string' && /^[a-f0-9]{64}$/i.test(signature)) {
+            validatedProofs[code] = signature.toLowerCase();
+          }
+        }
+      }
+      const proofsAvailable = Object.keys(validatedRates).length > 0 &&
+        Object.keys(validatedProofs).length === Object.keys(validatedRates).length;
       const normalized = {
         version: 1,
         base: base,
@@ -307,9 +319,9 @@
         nextUpdateAt: data.nextUpdateAt || null,
         provider: String(data.provider || 'ExchangeRate-API Open Access'),
         attribution: String(data.attribution || 'Rates are indicative and may be delayed.'),
-        proofVersion: Number(data.proofVersion) || 0,
-        proofsAvailable: data.proofsAvailable === true,
-        rateProofs: data.rateProofs && typeof data.rateProofs === 'object' ? data.rateProofs : {},
+        proofVersion: proofsAvailable ? 1 : 0,
+        proofsAvailable,
+        rateProofs: proofsAvailable ? validatedProofs : {},
         receivedAt: new Date().toISOString()
       };
       saveRatesCache(normalized);
@@ -334,46 +346,63 @@
     const to = normalizeCode(toCurrency);
     const source = toMinorUnits(amount, from, locale);
     if (!source.ok) return source;
-    if (from !== to) {
-      const status = String(rates && rates.status || 'fresh');
-      const proofTimestamp = Date.parse(rates && rates.updatedAt || '');
-      if (!['fresh','cache'].includes(status) || !Number.isFinite(proofTimestamp) ||
-          proofTimestamp > Date.now() + 5 * 60 * 1000 ||
-          Date.now() - proofTimestamp > CACHE_MAX_AGE_MS) {
-        return { ok:false, code:'FX_RATE_STALE' };
-      }
-      const sourceRate = String(rates && rates.rates && rates.rates[from] || '');
-      const targetRate = String(rates && rates.rates && rates.rates[to] || '');
-      const sourceSignature = String(rates && rates.rateProofs && rates.rateProofs[from] || '');
-      const targetSignature = String(rates && rates.rateProofs && rates.rateProofs[to] || '');
-      if (Number(rates && rates.proofVersion) !== 1 || rates.proofsAvailable !== true ||
-          !/^[a-f0-9]{64}$/i.test(sourceSignature) || !/^[a-f0-9]{64}$/i.test(targetSignature) ||
-          !parseRateScaled(sourceRate) || !parseRateScaled(targetRate) ||
-          !Number.isFinite(Date.parse(rates && rates.updatedAt || '')) ||
-          typeof (rates && rates.provider) !== 'string' || !rates.provider.trim()) {
-        return { ok:false, code:'FX_RATE_PROOF_REQUIRED' };
-      }
+    const sourceAmount = fromMinorUnits(source.minorUnits, from);
+    const sourceNumber = Number(sourceAmount);
+    if (!Number.isFinite(sourceNumber)) return { ok: false, code: 'AMOUNT_OUT_OF_RANGE' };
+
+    if (from === to) {
+      return {
+        ok: true,
+        originalAmount: sourceNumber,
+        originalCurrency: from,
+        conversionAmount: sourceNumber,
+        conversionCurrency: to,
+        exchangeRate: 1,
+        rateTimestamp: new Date().toISOString(),
+        rateSource: 'Identity conversion',
+        rateBaseCurrency: from,
+        rateStatus: 'identity',
+        roundingMode: 'HALF_UP',
+        precision: {
+          originalFractionDigits: source.fractionDigits,
+          conversionFractionDigits: currencyMeta(to, 'en').fractionDigits
+        }
+      };
     }
+
+    const providerTimestamp = Date.parse(rates && rates.updatedAt || '');
+    const now = Date.now();
+    const status = String(rates && rates.status || 'fresh');
+    if (!rates || Number(rates.proofVersion) !== 1 || rates.proofsAvailable !== true ||
+        !rates.rateProofs || !Number.isFinite(providerTimestamp) ||
+        providerTimestamp > now + 5 * 60 * 1000 ||
+        now - providerTimestamp > CACHE_MAX_AGE_MS ||
+        !['fresh', 'cache'].includes(status)) {
+      return { ok: false, code: 'FX_RATE_PROOF_REQUIRED' };
+    }
+
+    const base = normalizeCode(rates.base);
+    const sourceRate = String(rates.rates && rates.rates[from] || '');
+    const targetRate = String(rates.rates && rates.rates[to] || '');
+    const sourceSignature = rates.rateProofs[from];
+    const targetSignature = rates.rateProofs[to];
+    if (!base || !parseRateScaled(sourceRate) || !parseRateScaled(targetRate) ||
+        typeof sourceSignature !== 'string' || !/^[a-f0-9]{64}$/i.test(sourceSignature) ||
+        typeof targetSignature !== 'string' || !/^[a-f0-9]{64}$/i.test(targetSignature) ||
+        typeof rates.provider !== 'string' || !rates.provider.trim()) {
+      return { ok: false, code: 'FX_RATE_PROOF_REQUIRED' };
+    }
+
     const converted = convertMinorUnits(source.minorUnits, from, to, rates);
     if (!converted.ok) return converted;
-    const sourceAmount = fromMinorUnits(source.minorUnits, from);
     const targetAmount = fromMinorUnits(converted.targetMinorUnits, to);
-    const sourceNumber = Number(sourceAmount);
     const targetNumber = Number(targetAmount);
-    if (![sourceNumber, targetNumber].every(Number.isFinite)) return { ok: false, code: 'AMOUNT_OUT_OF_RANGE' };
-    const rateStatus = rates.status || 'fresh';
-    const rateProof = from === to ? undefined : {
-      version: 1,
-      baseCurrency: rates.base,
-      sourceCurrency: from,
-      sourceRate: String(rates.rates[from]),
-      sourceSignature: String(rates.rateProofs[from]),
-      targetCurrency: to,
-      targetRate: String(rates.rates[to]),
-      targetSignature: String(rates.rateProofs[to]),
-      updatedAt: rates.updatedAt,
-      provider: rates.provider
+    if (!Number.isFinite(targetNumber)) return { ok: false, code: 'AMOUNT_OUT_OF_RANGE' };
+    const canonicalRate = value => {
+      const fixed = Number(value).toFixed(12);
+      return fixed.replace(/0+$/, '').replace(/\.$/, '');
     };
+
     return {
       ok: true,
       originalAmount: sourceNumber,
@@ -383,14 +412,25 @@
       exchangeRate: converted.exchangeRate,
       rateTimestamp: rates.updatedAt,
       rateSource: rates.provider,
-      rateBaseCurrency: rates.base,
-      rateStatus,
+      rateBaseCurrency: base,
+      rateStatus: status,
+      rateProof: {
+        version: 1,
+        baseCurrency: base,
+        sourceCurrency: from,
+        sourceRate: canonicalRate(sourceRate),
+        sourceSignature: sourceSignature.toLowerCase(),
+        targetCurrency: to,
+        targetRate: canonicalRate(targetRate),
+        targetSignature: targetSignature.toLowerCase(),
+        updatedAt: rates.updatedAt,
+        provider: rates.provider
+      },
       roundingMode: 'HALF_UP',
       precision: {
         originalFractionDigits: source.fractionDigits,
         conversionFractionDigits: currencyMeta(to, 'en').fractionDigits
-      },
-      ...(rateProof ? { rateProof } : {})
+      }
     };
   }
 
