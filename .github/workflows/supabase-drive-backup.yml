@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/supabase-drive-backup.yml
       - scripts/backup-supabase-to-drive.sh
+      - scripts/normalize-rclone-config.cjs
 
 permissions:
   contents: read
