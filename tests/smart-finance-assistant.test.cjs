@@ -213,6 +213,15 @@ test('Smart Finance Assistant keeps account base, reporting, and wealth display 
   assert.equal(financial.accountBaseCurrency,'USD');
   assert.equal(financial.reportingCurrency,'EUR');
   assert.equal(financial.wealthDisplayCurrency,'MAD');
+  const actionStart = worker.indexOf('function buildSmartFinanceActionContext(');
+  const actionEnd = worker.indexOf('\\nconst YUFA_FINANCE_ACTION_TOOL', actionStart);
+  assert.ok(actionStart >= 0 && actionEnd > actionStart);
+  Object.assign(context, {
+    aiCurrencyCode: value => String(value || 'IDR').trim().toUpperCase(),
+    aiAccountTimeZone: () => 'Africa/Casablanca',
+    aiDateStringInZone: () => '2026-12-12'
+  });
+  vm.runInNewContext(worker.slice(actionStart,actionEnd),context);
   const action = context.buildSmartFinanceActionContext(state,financial);
   assert.equal(action.accountBaseCurrency,'USD');
   assert.equal(action.reportingCurrency,'EUR');
