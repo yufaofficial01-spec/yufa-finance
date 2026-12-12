@@ -284,8 +284,11 @@
       });
       if (!response.ok) throw new Error('FX_HTTP_' + response.status);
       const data = await response.json();
+      const providerTimestamp = Date.parse(data && data.updatedAt || '');
       if (!data || data.base !== base || !data.rates || typeof data.rates !== 'object' ||
-          !Number.isFinite(Date.parse(data.updatedAt))) throw new Error('FX_RESPONSE_INVALID');
+          !Number.isFinite(providerTimestamp)) throw new Error('FX_RESPONSE_INVALID');
+      if (providerTimestamp - now > 5 * 60 * 1000) throw new Error('FX_PROVIDER_TIMESTAMP_IN_FUTURE');
+      const providerDataStale = now - providerTimestamp > CACHE_MAX_AGE_MS;
       const validatedRates = {};
       for (const code of CODES) {
         const value = Number(data.rates[code]);
@@ -303,7 +306,12 @@
         receivedAt: new Date().toISOString()
       };
       saveRatesCache(normalized);
-      return Object.assign({}, normalized, { ok: true, status: 'fresh', stale: false });
+      return Object.assign({}, normalized, {
+        ok: true,
+        status: providerDataStale ? 'stale-source' : 'fresh',
+        stale: providerDataStale,
+        ...(providerDataStale ? { warning: 'FX_PROVIDER_DATA_STALE' } : {})
+      });
     } catch (error) {
       if (cached && cached.base === base) return Object.assign({}, cached, {
         ok: true, status: Date.now() - Date.parse(cached.updatedAt) > CACHE_MAX_AGE_MS ? 'stale-cache' : 'cache',
