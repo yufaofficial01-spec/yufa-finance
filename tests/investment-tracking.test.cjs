@@ -403,10 +403,13 @@ test('investment valuation snapshot preserves the original quote while net-worth
   const end = html.indexOf('    function calculateNetWorth(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
+  const timestampStart = html.indexOf('    function _isValidIsoTimestamp(');
+  const timestampEnd = html.indexOf('\n    function ', timestampStart + 10);
   const proofStart = html.indexOf('    function _hasFxRateProofShape(');
   const proofEnd = html.indexOf('    function _toReportingAmount(', proofStart);
-  assert.ok(proofStart >= 0 && proofEnd > proofStart);
-  const proofHelper = html.slice(proofStart, proofEnd);
+  assert.ok(timestampStart >= 0 && timestampEnd > timestampStart, 'production ISO timestamp validator is available');
+  assert.ok(proofStart >= 0 && proofEnd > proofStart, 'production FX proof-shape validator is available');
+  const productionProofHelpers = html.slice(timestampStart, timestampEnd) + '\n' + html.slice(proofStart, proofEnd);
   const context = {
     Date,
     String,
@@ -414,20 +417,19 @@ test('investment valuation snapshot preserves the original quote while net-worth
     Math,
     _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
     _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
-    _isValidIsoTimestamp:value=>Number.isFinite(Date.parse(String(value || ''))),
     getWalletCurrency:wallet=>String(wallet?.currency || 'IDR').toUpperCase()
   };
-  vm.runInNewContext(proofHelper + '\n' + source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  vm.runInNewContext(productionProofHelpers + '\n' + source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  const rateTimestamp = '2026-12-11T20:00:00.000Z';
   const snapshot = {
     originalAmount:12.5, originalCurrency:'USD',
     conversionAmount:125, conversionCurrency:'MAD',
-    exchangeRate:10, rateTimestamp:'2026-12-11T20:00:00.000Z',
-    rateSource:'Verified FX provider', rateStatus:'fresh', rateBaseCurrency:'USD',
+    exchangeRate:10, rateTimestamp, rateBaseCurrency:'USD',
+    rateSource:'Verified FX provider', rateStatus:'fresh',
     rateProof:{
-      version:1,baseCurrency:'USD',sourceCurrency:'USD',sourceRate:'1',
-      sourceSignature:'a'.repeat(64),targetCurrency:'MAD',targetRate:'10',
-      targetSignature:'b'.repeat(64),updatedAt:'2026-12-11T20:00:00.000Z',
-      provider:'Verified FX provider'
+      version:1, baseCurrency:'USD', sourceCurrency:'USD', sourceRate:'1', sourceSignature:'a'.repeat(64),
+      targetCurrency:'MAD', targetRate:'10', targetSignature:'b'.repeat(64),
+      updatedAt:rateTimestamp, provider:'Verified FX provider'
     }
   };
   const result = context.quote({
