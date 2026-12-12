@@ -105,3 +105,60 @@ test('PostgreSQL connection must use port 5432 for Direct or Session Pooler', ()
   assert.match(script, /url\.port !== '5432'/);
   assert.match(script, /port 5432 \(Direct or Session Pooler\)/);
 });
+
+test('rclone config normalizer accepts complete plaintext INI and preserves the named drive remote', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const ini = ['[drive]','type = drive','token = {"access_token":"test-only"}','[other]','type = local',''].join(eol);
+  const result = normalizeConfigContent(ini);
+  assert.equal(result.format, 'plain-ini');
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive'));
+  assert.ok(result.content.includes('[other]' + eol + 'type = local'));
+});
+
+test('rclone config normalizer accepts a single drive remote body without a section header', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const body = ['type = drive','token = {"access_token":"test-only"}',''].join(eol);
+  const result = normalizeConfigContent(body);
+  assert.equal(result.format, 'plain-single-remote');
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive'));
+});
+
+test('rclone config normalizer accepts base64-encoded and escaped-newline INI', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const ini = ['[drive]','type = drive','token = {"access_token":"test-only"}',''].join(eol);
+  const encoded = Buffer.from(ini).toString('base64');
+  const base64Result = normalizeConfigContent(encoded);
+  assert.equal(base64Result.format, 'base64-ini');
+  assert.ok(base64Result.content.startsWith('[drive]'));
+  const slashN = String.fromCharCode(92) + 'n';
+  const escapedResult = normalizeConfigContent(ini.split(eol).join(slashN));
+  assert.equal(escapedResult.format, 'escaped-newline-ini');
+  assert.ok(escapedResult.content.startsWith('[drive]'));
+});
+
+test('rclone config normalizer accepts JSON drive remote objects without logging their values', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const result = normalizeConfigContent(JSON.stringify({drive:{type:'drive',scope:'drive',token:{access_token:'test-only'}}}));
+  assert.equal(result.format, 'plain-json');
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive'));
+  assert.ok(result.content.includes('token = {"access_token":"test-only"}'));
+});
+
+test('rclone config normalizer fails closed when no Google Drive remote is present', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  assert.throws(() => normalizeConfigContent(['[other]','type = local',''].join(eol)), /Unsupported rclone config input/);
+});
+
+test('backup normalizes the rclone config and confirms drive: exists before database export', () => {
+  assert.ok(script.includes('node scripts/normalize-rclone-config.cjs "$RCLONE_CONFIG_FILE"'));
+  const driveList = script.indexOf('rclone listremotes');
+  const driveCheck = script.indexOf('rclone about drive: --json');
+  const dbDump = script.indexOf('pg_dump "$SUPABASE_DB_URL"');
+  assert.ok(driveList >= 0 && driveList < driveCheck);
+  assert.ok(driveCheck < dbDump);
+});

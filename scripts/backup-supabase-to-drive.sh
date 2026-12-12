@@ -74,6 +74,10 @@ mkdir -p "$DUMP_DIR"
 printf '%s' "$RCLONE_CONFIG_CONTENT" > "$RCLONE_CONFIG_FILE"
 chmod 600 "$RCLONE_CONFIG_FILE"
 
+# Normalize common secure handoff formats without ever printing config values.
+node scripts/normalize-rclone-config.cjs "$RCLONE_CONFIG_FILE"
+chmod 600 "$RCLONE_CONFIG_FILE"
+
 # Verify Google Drive OAuth and quota before reading the database.
 docker pull "$RCLONE_IMAGE" >/dev/null
 rclone() {
@@ -83,6 +87,11 @@ rclone() {
     --env RCLONE_CONFIG=/work/rclone.conf \
     "$RCLONE_IMAGE" "$@"
 }
+remote_list="$(rclone listremotes)"
+if ! grep -Fxq 'drive:' <<< "$remote_list"; then
+  echo "::error::The configured rclone file does not define the drive: remote."
+  exit 1
+fi
 rclone about drive: --json > "$BACKUP_DIR/drive-about.json"
 
 # Always use TLS for the PostgreSQL connection unless the connection URI
