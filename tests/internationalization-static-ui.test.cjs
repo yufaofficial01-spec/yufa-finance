@@ -176,3 +176,15 @@ test('authentication, account approval and cloud recovery messages have English 
   assert.equal(en.translateUiText('Login gagal: AUTH_TEMPORARY_FAILURE'),'Sign-in failed: AUTH_TEMPORARY_FAILURE');
   assert.equal(ar.translateUiText('Login gagal: AUTH_TEMPORARY_FAILURE'),'تعذّر تسجيل الدخول: AUTH_TEMPORARY_FAILURE');
 });
+
+test('calendar reminder messages are available in all official application languages',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const keys=['agendaAdded','agendaUpdated','agendaDeleted','atTime','defaultAgenda'];
+  for(const key of keys){
+    assert.notEqual(id.t(key),key,'Indonesian calendar message missing: '+key);
+    assert.notEqual(en.t(key),key,'English calendar message missing: '+key);
+    assert.notEqual(ar.t(key),key,'Arabic calendar message missing: '+key);
+  }
+});
