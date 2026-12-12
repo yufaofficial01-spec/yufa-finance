@@ -112,30 +112,14 @@ const ACTIVITY_TRANSLATIONS: Readonly<Record<string, { en: string; ar: string }>
 
 export function localizeActivityLabel(value: string, languageValue: unknown): string {
   const language = normalizePushLanguage(languageValue);
-  const label = String(value || "Aktivitas akun diperbarui").slice(0, 100);
-  if (language === "id") return label;
-
-  const separator = label.indexOf(" · ");
-  const prefix = separator >= 0 ? label.slice(0, separator) : label;
-  const userSuffix = separator >= 0 ? label.slice(separator + 3) : "";
-  const known = ACTIVITY_TRANSLATIONS[prefix]?.[language];
-  if (known) return known + (userSuffix ? " · " + userSuffix : "");
-
-  const exceeded = label.match(/^Anggaran (.+) terlampaui$/);
-  if (exceeded) {
-    const category = exceeded[1];
-    return language === "en"
-      ? "Budget " + category + " exceeded"
-      : "تم تجاوز حد ميزانية " + category;
-  }
-  const approaching = label.match(/^Anggaran (.+) mendekati batas$/);
-  if (approaching) {
-    const category = approaching[1];
-    return language === "en"
-      ? "Budget " + category + " is approaching its limit"
-      : "ميزانية " + category + " تقترب من حدها";
-  }
-  return label;
+  const fallback = "Aktivitas umum YUFA Finance diperbarui";
+  const label = String(value || "").trim().slice(0, 100);
+  // Only exact, server-defined labels are allowed onto a lock screen.
+  // Legacy suffixes and unknown labels may contain categories, titles, names,
+  // or free-form text, so collapse them to the generic fixed activity label.
+  const translated = ACTIVITY_TRANSLATIONS[label];
+  if (!translated) return language === "id" ? fallback : ACTIVITY_TRANSLATIONS[fallback][language];
+  return language === "id" ? label : translated[language];
 }
 
 export function localizeActivityNotification(
