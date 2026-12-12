@@ -124,9 +124,9 @@ test('dynamic finance and export notifications translate fixed labels without al
     else assert.notEqual(en.t(key),key,'English message missing: '+key);
     assert.notEqual(ar.t(key),key,'Arabic message missing: '+key);
   }
-  assert.match(app,/t\('investmentWalletRequired', \{ currency:investmentCurrency \}\)/);
+  assert.match(app,/window\.YufaInternationalization\?\.t\?\.\('investmentWalletRequired', \{ currency:investmentCurrency \}\)/);
   assert.match(app,/showToast\(t\(activityTypeKey\) \+ ' ' \+ t\(tx \? 'modified' : 'recorded'\)/);
   assert.match(app,/t\('transactionDeleted'\).*t\('balanceUpdated'\)/);
-  assert.match(app,/t\('pdfCreationFailed', \{ detail \}\)/);
-  assert.match(app,/t\('restoreFailed',\{detail\}\)/);
+  assert.match(app,/window\.YufaInternationalization\?\.t\?\.\('pdfCreationFailed', \{ detail \}\)/);
+  assert.match(app,/window\.YufaInternationalization\?\.t\?\.\('restoreFailed',\{detail\}\)/);
 });
