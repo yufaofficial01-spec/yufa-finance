@@ -42,6 +42,11 @@
     'Email': ['Email','البريد الإلكتروني'],
     'Kata sandi': ['Password','كلمة المرور'],
     "Akun YUFA Finance": ["YUFA Finance account","حساب YUFA Finance"],
+    "kesalahan layanan email": ["email service error","خطأ في خدمة البريد الإلكتروني"],
+    "coba kembali.": ["try again.","حاول مجدداً."],
+    "periksa koneksi dan coba lagi.": ["check your connection and try again.","تحقق من الاتصال وحاول مجدداً."],
+    "coba lagi nanti.": ["try again later.","حاول مجدداً لاحقاً."],
+    "periksa izin server dan koneksi.": ["check server permissions and the connection.","تحقق من أذونات الخادم والاتصال."],
     "Permintaan pengiriman ulang email verifikasi diterima. Periksa kotak masuk dan folder spam.": ["The request to resend the verification email was accepted. Check your inbox and spam folder.","تم قبول طلب إعادة إرسال رسالة التحقق. تحقق من صندوق الوارد ومجلد البريد العشوائي."],
     "Sesi akun perlu diverifikasi ulang. Silakan masuk menggunakan email dan kata sandi.": ["The account session must be verified again. Please sign in with your email and password.","يجب التحقق من جلسة الحساب مرة أخرى. يُرجى تسجيل الدخول باستخدام بريدك الإلكتروني وكلمة المرور."],
     "Permintaan masuk berhasil. Membuka ruang keuangan…": ["Sign-in request accepted. Opening your finance workspace…","تم قبول طلب تسجيل الدخول. جارٍ فتح مساحة إدارة أموالك…"],
@@ -999,7 +1004,10 @@
     if (!matchingPrefix) return original;
     const prefixTranslation = STATIC_TEXT_PREFIX[matchingPrefix][targetIndex];
     if (!prefixTranslation) return original;
-    return leading + prefixTranslation + body.slice(matchingPrefix.length) + trailing;
+    const suffix = body.slice(matchingPrefix.length);
+    const suffixEntry = STATIC_TEXT[suffix];
+    const suffixTranslation = suffixEntry && suffixEntry[targetIndex];
+    return leading + prefixTranslation + (suffixTranslation || suffix) + trailing;
   }
 
   function applyStaticDomTranslations(scope) {
