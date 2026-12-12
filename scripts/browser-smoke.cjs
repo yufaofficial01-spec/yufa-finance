@@ -1659,6 +1659,104 @@ async function main() {
     }
     console.log('PASS transfer E2E: create, edit without duplicates, fee treatment, and delete balance replay');
 
+    // Exercise native multi-currency wallet creation and a real cross-currency
+    // transfer using the deterministic FX fixture installed by the i18n smoke.
+    const createCurrencyWallet = async (name, currency) => {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+      await page.waitForSelector('#stage8-add-wallet', { timeout:10000 });
+      await page.locator('#stage8-add-wallet').click();
+      await page.locator('#wallet-editor-name').fill(name);
+      await page.locator('#wallet-editor-type').selectOption('cash');
+      await page.locator('#wallet-editor-currency').selectOption(currency);
+      await page.locator('#wallet-editor-balance').fill('0');
+      await page.locator('#wallet-editor-save').click();
+      await page.waitForFunction(() => !document.getElementById('wallet-editor-form'), { timeout:10000 });
+    };
+    await createCurrencyWallet('E2E MAD', 'MAD');
+    await createCurrencyWallet('E2E USD', 'USD');
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    await page.locator('#wb7-amount').fill('16000');
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
+    await selectWalletOption(page, '#wb7-target', 'E2E MAD');
+    await page.locator('#wb7-admin-fee').fill('100');
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E cross currency transfer');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), { timeout:15000 });
+    const crossCurrencySnapshot = await page.evaluate(() => {
+      const state = window.YUFA_INTL_BRIDGE?.getState?.();
+      const tx = state?.transactions?.find(item => item.note === 'E2E cross currency transfer');
+      return tx ? {
+        type:tx.type, amount:tx.amount, currencyCode:tx.currencyCode,
+        destinationCurrencyCode:tx.destinationCurrencyCode,
+        destinationAmount:tx.destinationAmount,
+        rateSource:tx.exchangeSnapshot?.rateSource,
+        rateTimestamp:tx.exchangeSnapshot?.rateTimestamp,
+        exchangeRate:tx.exchangeSnapshot?.exchangeRate
+      } : null;
+    });
+    if (!crossCurrencySnapshot ||
+        crossCurrencySnapshot.type !== 'transfer' ||
+        crossCurrencySnapshot.amount !== 16000 ||
+        crossCurrencySnapshot.currencyCode !== 'IDR' ||
+        crossCurrencySnapshot.destinationCurrencyCode !== 'MAD' ||
+        Math.abs(Number(crossCurrencySnapshot.destinationAmount) - 10) > 1e-9 ||
+        crossCurrencySnapshot.rateSource !== 'YUFA FX browser fixture' ||
+        !crossCurrencySnapshot.rateTimestamp ||
+        !(Number(crossCurrencySnapshot.exchangeRate) > 0)) {
+      throw new Error('Cross-currency transfer did not preserve its native amount and FX snapshot: ' + JSON.stringify(crossCurrencySnapshot));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout:10000 });
+    const crossCash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const crossMad = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E MAD'}).innerText();
+    const crossUsd = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E USD'}).innerText();
+    if (!crossCash.includes('8.283.900') || !crossMad.includes('10') || !crossUsd.includes('0')) {
+      throw new Error('Cross-currency transfer must debit IDR amount plus fee, credit converted MAD amount, and leave USD unchanged: ' +
+        JSON.stringify({crossCash,crossMad,crossUsd}));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+    let crossRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E cross currency transfer'});
+    await crossRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-note').fill('E2E cross currency transfer edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), { timeout:10000 });
+    const editedCrossSnapshot = await page.evaluate(() => {
+      const state = window.YUFA_INTL_BRIDGE?.getState?.();
+      const tx = state?.transactions?.find(item => item.note === 'E2E cross currency transfer edited');
+      return tx ? { amount:tx.amount, destinationAmount:tx.destinationAmount, rateSource:tx.exchangeSnapshot?.rateSource } : null;
+    });
+    if (!editedCrossSnapshot || editedCrossSnapshot.amount !== 16000 ||
+        Math.abs(Number(editedCrossSnapshot.destinationAmount) - 10) > 1e-9 ||
+        editedCrossSnapshot.rateSource !== 'YUFA FX browser fixture') {
+      throw new Error('Editing a cross-currency transfer note must preserve its immutable FX snapshot: ' + JSON.stringify(editedCrossSnapshot));
+    }
+    crossRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E cross currency transfer edited'});
+    await crossRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() =>
+      !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E cross currency transfer edited')
+    );
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout:10000 });
+    const restoredCash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const restoredMad = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E MAD'}).innerText();
+    if (!restoredCash.includes('8.300.000') || !restoredMad.includes('0')) {
+      throw new Error('Deleting a cross-currency transfer must restore both native wallet balances: ' +
+        JSON.stringify({restoredCash,restoredMad}));
+    }
+    console.log('PASS multi-currency E2E: IDR/MAD/USD wallets, cross-currency transfer snapshot, edit preservation, fee and delete replay');
+
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+
     // Change a normal transaction from expense to income and move its wallet.
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
