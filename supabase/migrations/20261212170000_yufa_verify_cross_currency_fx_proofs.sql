@@ -458,6 +458,7 @@ begin
   end loop;
 
   -- Investment manual-price conversions are also financial FX snapshots.
+  -- Same-currency valuations are identity conversions; different-currency valuations require a signed proof.
   for v_wallet in
     select wallet.value
     from pg_catalog.jsonb_array_elements(
@@ -466,24 +467,39 @@ begin
     ) as wallet(value)
   loop
     v_snapshot := v_wallet -> 'investmentManualPriceConversionSnapshot';
-    if pg_catalog.jsonb_typeof(v_snapshot) <> 'object' then
+    v_source_currency := upper(coalesce(
+      v_wallet ->> 'investmentManualPriceCurrency',
+      v_wallet ->> 'currency',
+      ''
+    ));
+    v_destination_currency := upper(coalesce(v_wallet ->> 'currency', ''));
+    v_original_amount := null;
+    v_conversion_amount := null;
+
+    if coalesce(v_wallet ->> 'investmentManualPricePerGram', '') = '' then
+      if pg_catalog.jsonb_typeof(v_snapshot) = 'object' then
+        return false;
+      end if;
       continue;
     end if;
 
-    if coalesce(v_wallet ->> 'investmentManualPriceOriginalPerGram', '') !~ '^[0-9]+([.][0-9]+)?$' then
+    if coalesce(v_wallet ->> 'investmentManualPricePerGram', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(
+         v_wallet ->> 'investmentManualPriceOriginalPerGram',
+         v_wallet ->> 'investmentManualPricePerGram',
+         ''
+       ) !~ '^[0-9]+([.][0-9]+)?$'
+       or v_source_currency !~ '^[A-Z]{3}$'
+       or v_destination_currency !~ '^[A-Z]{3}$' then
       return false;
     end if;
-    v_expected_amount := (v_wallet ->> 'investmentManualPriceOriginalPerGram')::numeric;
-    v_source_currency := upper(coalesce(v_wallet ->> 'investmentManualPriceCurrency', v_wallet ->> 'currency', ''));
-    v_destination_currency := upper(coalesce(v_wallet ->> 'currency', ''));
 
-    if v_expected_amount <= 0
-       or v_source_currency !~ '^[A-Z]{3}$'
-       or v_destination_currency !~ '^[A-Z]{3}$'
-       or v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
-       or v_snapshot ->> 'conversionCurrency' is distinct from v_destination_currency
-       or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
-       or (v_snapshot ->> 'originalAmount')::numeric <> v_expected_amount then
+    v_original_amount := coalesce(
+      v_wallet ->> 'investmentManualPriceOriginalPerGram',
+      v_wallet ->> 'investmentManualPricePerGram'
+    )::numeric;
+    v_conversion_amount := (v_wallet ->> 'investmentManualPricePerGram')::numeric;
+    if v_original_amount <= 0 or v_conversion_amount <= 0 then
       return false;
     end if;
 
@@ -496,6 +512,46 @@ begin
       ) as old_wallet(value)
      where old_wallet.value ->> 'id' = v_wallet ->> 'id'
      limit 1;
+
+    if v_source_currency = v_destination_currency then
+      if v_conversion_amount <> v_original_amount then
+        return false;
+      end if;
+      if pg_catalog.jsonb_typeof(v_snapshot) = 'object' then
+        if v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
+           or v_snapshot ->> 'conversionCurrency' is distinct from v_destination_currency
+           or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+           or coalesce(v_snapshot ->> 'conversionAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+           or (v_snapshot ->> 'originalAmount')::numeric <> v_original_amount
+           or (v_snapshot ->> 'conversionAmount')::numeric <> v_conversion_amount
+           or not private.yufa_fx_snapshot_valid(v_snapshot) then
+          return false;
+        end if;
+      end if;
+      continue;
+    end if;
+
+    if pg_catalog.jsonb_typeof(v_snapshot) <> 'object' then
+      if v_old_wallet is not null
+         and v_old_wallet ->> 'currency' is not distinct from v_wallet ->> 'currency'
+         and v_old_wallet ->> 'investmentMetal' is not distinct from v_wallet ->> 'investmentMetal'
+         and v_old_wallet ->> 'investmentManualPriceOriginalPerGram' is not distinct from v_wallet ->> 'investmentManualPriceOriginalPerGram'
+         and v_old_wallet ->> 'investmentManualPricePerGram' is not distinct from v_wallet ->> 'investmentManualPricePerGram'
+         and v_old_wallet ->> 'investmentManualPriceCurrency' is not distinct from v_wallet ->> 'investmentManualPriceCurrency'
+         and v_old_wallet -> 'investmentManualPriceConversionSnapshot' is not distinct from v_snapshot then
+        continue;
+      end if;
+      return false;
+    end if;
+
+    if v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
+       or v_snapshot ->> 'conversionCurrency' is distinct from v_destination_currency
+       or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(v_snapshot ->> 'conversionAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or (v_snapshot ->> 'originalAmount')::numeric <> v_original_amount
+       or (v_snapshot ->> 'conversionAmount')::numeric <> v_conversion_amount then
+      return false;
+    end if;
 
     if v_old_wallet is not null
        and v_old_wallet ->> 'currency' is not distinct from v_wallet ->> 'currency'
