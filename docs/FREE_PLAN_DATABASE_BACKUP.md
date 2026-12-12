@@ -35,14 +35,16 @@ The password portion of the URI must be URL-encoded if it contains reserved URL 
 
 ## Running the first backup
 
+The first push of `.github/workflows/supabase-free-backup.yml` on the feature branch triggers the workflow automatically. If the repository secrets are not configured yet, the run fails at the preflight step without connecting to Supabase or exporting data.
+
 After the two repository secrets are saved:
 1. Open the repository's **Actions** tab.
-2. Select **YUFA Finance encrypted Supabase backup**.
-3. Select **Run workflow** and choose branch `feat/internationalization-foundation-20261211` for the first run.
+2. Open the initial **YUFA Finance encrypted Supabase backup** run.
+3. Select **Re-run all jobs** so the same trusted feature-branch revision uses the newly saved secrets.
 4. Confirm the workflow completes successfully and has an artifact named `yufa-finance-db-backup-...`.
-5. Download the artifact and keep the encrypted file and checksum; decrypt only in a trusted, private environment.
+5. Confirm the run log states that decryption and all SHA-256 checks passed. Download the artifact and keep the encrypted file and checksum; decrypt only in a trusted, private environment.
 
-A push to the backup workflow file on the feature branch also triggers an initial run. After this PR is merged, the daily schedule runs from `main`.
+The `workflow_dispatch` button becomes available after the workflow is present on the default branch. After PR #126 is merged, the daily schedule runs from `main`.
 
 ## What the archive contains
 
