@@ -1116,6 +1116,103 @@ async function main() {
     if (englishHeading?.trim() !== 'International Preferences') {
       throw new Error('English language preview did not translate the international settings heading: ' + englishHeading);
     }
+    await languageControl.selectOption('en');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+
+    // Exercise the dedicated FX page with deterministic provider data. The
+    // test never treats this fixture as live market data.
+    let fxRequestCount = 0;
+    await page.route('**/market-data/fx**', async route => {
+      fxRequestCount += 1;
+      const updatedAt = new Date().toISOString();
+      await route.fulfill({
+        status:200,
+        contentType:'application/json',
+        body:JSON.stringify({
+          base:'USD',
+          rates:{ USD:'1', EUR:'0.92', MAD:'10', IDR:'16000', GBP:'0.78', JPY:'150' },
+          updatedAt,
+          nextUpdateAt:new Date(Date.now()+60*60*1000).toISOString(),
+          provider:'YUFA FX browser fixture',
+          attribution:'Automated browser fixture; not live market data.'
+        })
+      });
+    });
+    await page.locator('#yufa-intl-open-currency-rates').click();
+    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-fx-provider')?.textContent === 'YUFA FX browser fixture',
+      null, { timeout:10000 }
+    );
+    await page.locator('#yufa-fx-from').selectOption('USD');
+    await page.locator('#yufa-fx-to').selectOption('EUR');
+    await page.locator('#yufa-fx-amount').fill('10');
+    await page.waitForFunction(() =>
+      /9[,.]20/.test(document.getElementById('yufa-fx-result')?.textContent || ''),
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-fx-search').fill('MAD');
+    await page.waitForFunction(() =>
+      (document.getElementById('yufa-fx-comparison')?.innerText || '').includes('MAD'),
+      null, { timeout:5000 }
+    );
+    const englishFx = await page.evaluate(() => ({
+      language:document.documentElement.lang,
+      direction:document.documentElement.dir,
+      provider:document.getElementById('yufa-fx-provider')?.textContent || '',
+      result:document.getElementById('yufa-fx-result')?.textContent || '',
+      comparison:document.getElementById('yufa-fx-comparison')?.innerText || ''
+    }));
+    if (englishFx.language !== 'en' || englishFx.direction !== 'ltr' ||
+        !englishFx.provider.includes('YUFA FX browser fixture') ||
+        !/9[,.]20/.test(englishFx.result) || !englishFx.comparison.includes('MAD') || fxRequestCount < 1) {
+      throw new Error('English currency rates workflow failed: ' + JSON.stringify(englishFx));
+    }
+    await page.locator('#yufa-fx-swap').click();
+    const swappedCurrencies = await page.evaluate(() => ({
+      from:document.getElementById('yufa-fx-from')?.value,
+      to:document.getElementById('yufa-fx-to')?.value
+    }));
+    if (swappedCurrencies.from !== 'EUR' || swappedCurrencies.to !== 'USD') {
+      throw new Error('Currency swap did not exchange source and destination: ' + JSON.stringify(swappedCurrencies));
+    }
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.waitForSelector('#yufa-intl-language', { timeout:5000 });
+
+    await languageControl.selectOption('ar');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-open-currency-rates').click();
+    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await page.waitForFunction(() =>
+      document.querySelector('#app-main h2')?.textContent?.trim() === 'صرف العملات',
+      null, { timeout:5000 }
+    );
+    const arabicFxLayout = await page.evaluate(() => ({
+      language:document.documentElement.lang,
+      direction:document.documentElement.dir,
+      viewport:window.innerWidth,
+      documentWidth:document.documentElement.scrollWidth,
+      bodyWidth:document.body.scrollWidth,
+      mainWidth:document.getElementById('app-main')?.clientWidth || 0,
+      mainScrollWidth:document.getElementById('app-main')?.scrollWidth || 0,
+      sourceCode:document.getElementById('yufa-fx-from')?.value,
+      resultDirection:document.getElementById('yufa-fx-result')?.getAttribute('dir')
+    }));
+    if (arabicFxLayout.language !== 'ar' || arabicFxLayout.direction !== 'rtl' ||
+        arabicFxLayout.documentWidth > arabicFxLayout.viewport + 1 ||
+        arabicFxLayout.bodyWidth > arabicFxLayout.viewport + 1 ||
+        arabicFxLayout.mainScrollWidth > arabicFxLayout.mainWidth + 1 ||
+        arabicFxLayout.resultDirection !== 'auto') {
+      throw new Error('Arabic currency rates RTL layout failed: ' + JSON.stringify(arabicFxLayout));
+    }
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    await page.waitForSelector('#yufa-intl-language', { timeout:5000 });
     await languageControl.selectOption('id');
     await page.waitForFunction(() =>
       document.documentElement.lang === 'id' && document.documentElement.dir === 'ltr',
@@ -1123,7 +1220,7 @@ async function main() {
     );
     await page.locator('#yufa-intl-timezone-mode').selectOption('auto');
     await page.setViewportSize({ width:390, height:844 });
-    console.log('PASS internationalization browser smoke: Indonesian/English/Arabic preview, RTL at mobile/tablet/desktop, and Casablanca timezone search');
+    console.log('PASS internationalization browser smoke: ID/EN/AR preview, Arabic RTL, Casablanca timezone search, FX convert/swap/search and currency-rate cache fixture');
 
     await page.evaluate(() => {
       document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
