@@ -871,7 +871,7 @@ async function main() {
     console.log('PASS reports: weekly, monthly, yearly in-app preview, return control, and aligned mobile content');
 
     const rangeEndDate = await page.locator('#stage13-range-end').inputValue();
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rangeEndDate)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rangeEndDate)) {
       throw new Error('Report range end date is not initialized: ' + rangeEndDate);
     }
     await page.locator('#stage13-range-start').fill(rangeEndDate.slice(0, 7) + '-01');
