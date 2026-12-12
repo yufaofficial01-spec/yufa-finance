@@ -1360,7 +1360,24 @@ async function main() {
     await page.locator('#wallet-investment-buy-price').fill('0');
     await page.locator('#wallet-investment-manual-price').fill('0');
     await page.locator('#wallet-editor-save').click();
-    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'), { timeout: 10000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const form = document.getElementById('wallet-editor-form');
+        const error = document.getElementById('wallet-editor-error');
+        const controls = form ? Array.from(form.elements).map(element => ({
+          id: element.id, value: element.value, required: element.required,
+          valid: element.validity?.valid, validationMessage: element.validationMessage
+        })) : [];
+        return {
+          error: error?.textContent || '',
+          formValid: form?.checkValidity(),
+          controls,
+          walletCount: window.getState?.()?.wallets?.length ?? null,
+          walletEditorSaveDisabled: document.getElementById('wallet-editor-save')?.disabled
+        };
+      });
+      throw new Error('Investment wallet creation did not complete: ' + JSON.stringify(diagnostic));
+    });
     await page.locator('#app-main [data-yufa-menu-back]').click();
     await page.locator('#app-main [data-yufa-menu="investments"]').click();
     await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
