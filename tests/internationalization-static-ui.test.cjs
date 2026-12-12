@@ -33,6 +33,25 @@ test('central static UI translations cover navigation and common finance control
   assert.equal(i18n.translateUiText('Kata sandi'),'كلمة المرور');
 });
 
+test('expanded finance modules, onboarding, report and empty-state labels have English and Arabic translations',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Kembali ke Menu','Jenis kelamin','Total pemasukan','Total pengeluaran','Nama dompet',
+    'Jenis transaksi','Pilih dompet tujuan','Surplus / defisit','Terlambat','Nama impian',
+    'Perbandingan Periode Sebelumnya','Cetak / Simpan PDF','Mata uang pelaporan:',
+    'Tambah Progres','Masuk untuk melanjutkan ke ruang keuanganmu.','Kenali profil Anda',
+    'Belum ada agenda pada tanggal ini.','Belum ada laporan yang tersimpan.',
+    'Kelola pemasukan, pengeluaran, dan transfer antar-dompet.','Kesehatan Keuangan'
+  ];
+  for(const label of labels){
+    assert.equal(id.translateUiText(label),label);
+    assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
+  }
+});
+
 test('unmapped user-generated text is preserved and unsupported languages fall back to Indonesian',()=>{
   const i18n=loadForLanguage('fr-FR');
   assert.equal(i18n.getLanguage(),'id');
