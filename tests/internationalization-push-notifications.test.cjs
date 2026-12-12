@@ -50,7 +50,7 @@ test('push subscription RLS remains owner-scoped and uses initplan-safe auth che
     'Users can update own push subscriptions',
     'Users can delete own push subscriptions'
   ]) assert.ok(pushRlsPerformanceMigration.includes(`drop policy if exists "${policy}"`));
-  assert.equal((pushRlsPerformanceMigration.match(/\\(select auth\\.uid\\(\\)\\) = user_id/g) || []).length, 5);
+  assert.equal(pushRlsPerformanceMigration.split('(select auth.uid()) = user_id').length - 1, 5);
   assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_approval_audit_actor_user_id_idx/);
   assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_approvals_decided_by_idx/);
   assert.match(pushRlsPerformanceMigration, /create index if not exists yufa_account_devices_revoked_by_idx/);
