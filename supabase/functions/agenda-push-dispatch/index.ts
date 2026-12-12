@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import { resolveSupabaseSecretKey } from "./environment.ts";
 import webpush from "web-push";
 import { localDateTimeToUtc } from "./time.ts";
 import {
@@ -353,7 +354,10 @@ Deno.serve(async (req: Request) => {
   if (!constantTimeEqual(cronSecret, req.headers.get("x-yufa-cron-secret") || "")) return json({ error: "UNAUTHORIZED" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const serviceRoleKey = resolveSupabaseSecretKey(
+    Deno.env.get("SUPABASE_SECRET_KEYS"),
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  );
   const vapidPublicKey = Deno.env.get("YUFA_VAPID_PUBLIC_KEY") || "";
   const vapidPrivateKey = Deno.env.get("YUFA_VAPID_PRIVATE_KEY") || "";
   const vapidSubject = Deno.env.get("YUFA_VAPID_SUBJECT") || "";
