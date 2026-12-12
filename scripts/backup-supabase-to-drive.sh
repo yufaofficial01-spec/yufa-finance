@@ -37,6 +37,9 @@ const poolerMatch = url.hostname.endsWith('.pooler.supabase.com') && username.in
 if (!directMatch && !poolerMatch) {
   throw new Error('Database endpoint does not match the verified YUFA Finance project.');
 }
+if (url.port !== '5432') {
+  throw new Error('Database connection must use port 5432 (Direct or Session Pooler).');
+}
 const sslMode = url.searchParams.get('sslmode');
 if (sslMode && ['disable', 'allow', 'prefer'].includes(sslMode.toLowerCase())) {
   throw new Error('Database connection URI must not disable or downgrade TLS.');
@@ -47,6 +50,10 @@ if [[ ! "$AGE_RECIPIENT" =~ ^age1[0-9a-z]{40,}$ ]]; then
   echo "::error::AGE recipient does not look like a valid age public recipient."
   exit 1
 fi
+
+# Validate the actual age recipient before exporting any database data.
+printf 'YUFA Finance AGE recipient preflight\n' |
+  age --encrypt --recipient "$AGE_RECIPIENT" --output /dev/null
 
 readonly WORK_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 readonly BACKUP_DIR="$(mktemp -d "$WORK_ROOT/yufa-drive-backup.XXXXXX")"
@@ -66,6 +73,17 @@ umask 077
 mkdir -p "$DUMP_DIR"
 printf '%s' "$RCLONE_CONFIG_CONTENT" > "$RCLONE_CONFIG_FILE"
 chmod 600 "$RCLONE_CONFIG_FILE"
+
+# Verify Google Drive OAuth and quota before reading the database.
+docker pull "$RCLONE_IMAGE" >/dev/null
+rclone() {
+  docker run --rm \
+    --volume "$BACKUP_DIR:/work" \
+    --user "$(id -u):$(id -g)" \
+    --env RCLONE_CONFIG=/work/rclone.conf \
+    "$RCLONE_IMAGE" "$@"
+}
+rclone about drive: --json > "$BACKUP_DIR/drive-about.json"
 
 # Always use TLS for the PostgreSQL connection unless the connection URI
 # explicitly overrides it. The URI should be copied from Supabase Dashboard.
@@ -197,16 +215,6 @@ test -s "$ENCRYPTED_ARCHIVE"
 )
 
 # Use the user's own OAuth client and least-privilege Drive remote.
-docker pull "$RCLONE_IMAGE" >/dev/null
-rclone() {
-  docker run --rm \
-    --volume "$BACKUP_DIR:/work" \
-    --user "$(id -u):$(id -g)" \
-    --env RCLONE_CONFIG=/work/rclone.conf \
-    "$RCLONE_IMAGE" "$@"
-}
-
-rclone about drive: --json > "$BACKUP_DIR/drive-about.json"
 rclone mkdir "$REMOTE_DIR"
 
 archive_bytes="$(stat -c '%s' "$ENCRYPTED_ARCHIVE")"
