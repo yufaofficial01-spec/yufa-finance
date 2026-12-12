@@ -744,7 +744,28 @@
         'html[dir="rtl"] #app-root [data-directional="ltr"]{direction:ltr;unicode-bidi:isolate}',
         'html[dir="rtl"] #app-root .yufa-settings-section summary{ text-align:start }',
         'html[dir="rtl"] #app-root table{direction:rtl}',
-        'html[dir="rtl"] #app-root .yufa-intl-timezone-preview{direction:ltr;unicode-bidi:isolate;text-align:start}'
+        'html[dir="rtl"] #app-root .yufa-intl-timezone-preview{direction:ltr;unicode-bidi:isolate;text-align:start}',
+        'html[dir="rtl"] #app-root .text-left:not(.yufa-ltr):not([dir="ltr"]){text-align:right!important}',
+        'html[dir="rtl"] #app-root .text-right:not(.yufa-ltr):not([dir="ltr"]){text-align:left!important}',
+        'html[dir="rtl"] #app-root input[type="email"],html[dir="rtl"] #app-root input[type="url"],html[dir="rtl"] #app-root input[dir="ltr"],html[dir="rtl"] #app-root .yufa-ltr{text-align:left!important}',
+        'html[dir="rtl"] #app-root select{padding-left:2.5rem;padding-right:.75rem;background-position:left .8rem center;text-align:right}',
+        'html[dir="rtl"] #app-root .left-0{left:auto!important;right:0!important}',
+        'html[dir="rtl"] #app-root .left-3\\.5{left:auto!important;right:.875rem!important}',
+        'html[dir="rtl"] #app-root .right-2{right:auto!important;left:.5rem!important}',
+        'html[dir="rtl"] #app-root .right-3{right:auto!important;left:.75rem!important}',
+        'html[dir="rtl"] #app-root .right-3\\.5{right:auto!important;left:.875rem!important}',
+        'html[dir="rtl"] #app-root .ml-1{margin-left:0!important;margin-right:.25rem!important}',
+        'html[dir="rtl"] #app-root .mr-1{margin-right:0!important;margin-left:.25rem!important}',
+        'html[dir="rtl"] #app-root .mr-2{margin-right:0!important;margin-left:.5rem!important}',
+        'html[dir="rtl"] #app-root .pl-3\\.5{padding-left:0!important;padding-right:.875rem!important}',
+        'html[dir="rtl"] #app-root .pl-4{padding-left:0!important;padding-right:1rem!important}',
+        'html[dir="rtl"] #app-root .pl-11{padding-left:0!important;padding-right:2.75rem!important}',
+        'html[dir="rtl"] #app-root .pr-3\\.5{padding-right:0!important;padding-left:.875rem!important}',
+        'html[dir="rtl"] #app-root .pr-10{padding-right:0!important;padding-left:2.5rem!important}',
+        'html[dir="rtl"] #app-root .pr-11{padding-right:0!important;padding-left:2.75rem!important}',
+        'html[dir="rtl"] #app-root .pr-20{padding-right:0!important;padding-left:5rem!important}',
+        'html[dir="rtl"] #app-root .float-right{float:left!important}',
+        'html[dir="rtl"] #app-root .float-left{float:right!important}'
       ].join('\n');
       root.document.head.appendChild(style);
     }
