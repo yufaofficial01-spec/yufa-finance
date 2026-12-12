@@ -65,16 +65,53 @@ test('currency rates page controls are wired and comparison search is functional
   assert.match(page, /catalog\.filter\(item => item\.code !== sourceCode/);
 });
 
-test('currency exchange interface has English and Arabic translations', () => {
-  for (const phrase of [
+test('currency exchange interface has complete English and Arabic copy for actions and cache states', () => {
+  const staticStart = i18n.indexOf('const STATIC_TEXT = Object.freeze(');
+  const staticEnd = i18n.indexOf('const staticTextOriginals', staticStart);
+  assert.ok(staticStart >= 0 && staticEnd > staticStart, 'central static translation catalogue exists');
+  const catalogueMatch = i18n.slice(staticStart, staticEnd).match(/Object\\.freeze\\((\\{[\\s\\S]*?)\\}\\);/);
+  assert.ok(catalogueMatch, 'static translation catalogue can be parsed');
+  const catalogue = Function('"use strict"; return (' + catalogueMatch[1] + '});')();
+  const phrases = [
+    'Informasi pasar mata uang',
+    'Kurs Mata Uang',
+    'Konversi dan bandingkan kurs indikatif menggunakan sumber data yang tersedia.',
     'Konverter mata uang',
     'Perbarui kurs',
+    'Nominal',
     'Mata uang sumber',
+    'Tukar mata uang',
     'Mata uang tujuan',
+    'Konversi',
+    'Hasil konversi',
+    'Kurs belum dimuat.',
     'Bandingkan kurs',
+    'Nilai per satu unit mata uang sumber.',
+    'Cari mata uang',
+    'Cari kode atau nama mata uang',
+    'Memuat kurs…',
+    'Sumber data:',
     'Terakhir diperbarui:',
-    'Data diperbarui dari sumber. Nilai bersifat indikatif, bukan real-time.'
-  ]) {
-    assert.ok(i18n.includes("'" + phrase + "'"), 'missing translation key: ' + phrase);
+    'Kurs bersifat indikatif dan dapat tertunda. Bukan kuotasi transaksi langsung.',
+    'Kurs belum tersedia. Perbarui data saat koneksi tersedia.',
+    'Mata uang sumber tidak valid.',
+    'Tidak ada mata uang yang cocok.',
+    'Kurs tidak tersedia',
+    'Nominal tidak valid untuk mata uang sumber.',
+    'Kurs untuk pasangan ini belum tersedia.',
+    'Pembulatan HALF_UP sesuai presisi mata uang.',
+    'Offline: belum ada kurs tersimpan untuk ditampilkan.',
+    'Sumber kurs tidak tersedia dan cache tidak dapat digunakan.',
+    'Data diperbarui dari sumber. Nilai bersifat indikatif, bukan real-time.',
+    'Menampilkan cache kedaluwarsa. Jangan gunakan sebagai kurs terkini.',
+    'Menampilkan data cache. Waktu pembaruan ditampilkan di bawah.'
+  ];
+  for (const phrase of phrases) {
+    const translations = catalogue[phrase];
+    assert.ok(Array.isArray(translations) && translations.length === 2,
+      'missing English/Arabic translation pair: ' + phrase);
+    assert.ok(translations[0] && translations[1], 'empty translation: ' + phrase);
+    assert.notEqual(translations[0], phrase, 'English translation is missing: ' + phrase);
+    assert.notEqual(translations[1], phrase, 'Arabic translation is missing: ' + phrase);
   }
 });
