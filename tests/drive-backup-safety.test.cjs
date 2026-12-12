@@ -54,6 +54,8 @@ test('backup is encrypted before upload and verified before any retention deleti
   assert.ok(pruneAt > verifyAt);
   assert.match(script, /rclone check .*--download --one-way/);
   assert.match(script, /readonly RETAIN_BACKUPS=14/);
+  assert.match(script, /backup_listing=\"\$\(rclone lsf .*\\| sort -r\)\"/);
+  assert.doesNotMatch(script, /<\(rclone lsf/);
 });
 
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
