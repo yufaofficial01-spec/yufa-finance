@@ -76,7 +76,10 @@ test('immutable transaction conversion snapshot preserves original amount and ra
   assert.equal(snapshot.originalCurrency, 'MAD');
   assert.equal(snapshot.conversionAmount, 10);
   assert.equal(snapshot.conversionCurrency, 'USD');
-  assert.equal(snapshot.rateTimestamp, '2026-12-11T00:00:00.000Z');
+  assert.equal(snapshot.rateTimestamp, updatedAt);
+  assert.equal(snapshot.rateProof.version, 1);
+  assert.equal(snapshot.rateProof.sourceSignature.length, 64);
+  assert.equal(snapshot.rateProof.targetSignature.length, 64);
   assert.equal(snapshot.rateSource, 'Test FX provider');
   assert.equal(snapshot.roundingMode, 'HALF_UP');
 });
