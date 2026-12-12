@@ -173,4 +173,6 @@ test('authentication, account approval and cloud recovery messages have English 
     assert.notEqual(en.translateUiText(label),label,'English authentication translation missing: '+label);
     assert.notEqual(ar.translateUiText(label),label,'Arabic authentication translation missing: '+label);
   }
+  assert.equal(en.translateUiText('Login gagal: AUTH_TEMPORARY_FAILURE'),'Sign-in failed: AUTH_TEMPORARY_FAILURE');
+  assert.equal(ar.translateUiText('Login gagal: AUTH_TEMPORARY_FAILURE'),'تعذّر تسجيل الدخول: AUTH_TEMPORARY_FAILURE');
 });
