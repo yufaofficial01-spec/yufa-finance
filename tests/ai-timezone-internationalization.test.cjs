@@ -7,7 +7,8 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const worker = fs.readFileSync(path.join(root, 'worker.js'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');\nconst pushMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const pushMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'), 'utf8');
 
 function resolveTimeZone(state, deviceTimeZone) {
   const start = worker.indexOf('function aiAccountTimeZone(');
@@ -50,5 +51,8 @@ test('Worker passes the device timezone to AI context and derives action local d
   assert.match(worker, /const clientTimeZone = typeof body\.deviceTimeZone === "string"/);
   assert.match(worker, /buildAiFinancialContext\(authenticated\.state,contextIntent,clientTimeZone\)/);
   assert.match(worker, /input\.context\?\.timeZone \|\| "UTC"/);
-  assert.match(worker, /using the verified asOf date and IANA timeZone/);\n  assert.match(worker, /function utcDateString\(date = new Date\(\)\)/);\n  assert.doesNotMatch(worker, /function jakartaDateString\(/);\n  assert.match(worker, /new Date\(Date\.UTC\(year,month-1,day-1\)\)\.toISOString\(\)\.slice\(0,10\)/);
+  assert.match(worker, /using the verified asOf date and IANA timeZone/);
+  assert.match(worker, /function utcDateString\(date = new Date\(\)\)/);
+  assert.doesNotMatch(worker, /function jakartaDateString\(/);
+  assert.match(worker, /new Date(Date\.UTC\(year,month-1,day-1\)\)\.toISOString\(\)\.slice\(0,10\)/);
 });
