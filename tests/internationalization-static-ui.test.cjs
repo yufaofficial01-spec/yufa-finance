@@ -87,3 +87,28 @@ test('static localization uses mutation observers and applies translations to dy
   assert.ok(source.includes('attributeFilter:[\'placeholder\',\'title\',\'aria-label\']'));
   assert.ok(source.includes('html.dir = direction'));
 });
+
+test('financial status, error, backup, reminder and AI messages have English and Arabic translations',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Koneksi cloud belum terverifikasi. Data keuangan hanya dapat dilihat sampai cloud tersambung.',
+    'Masuk dan hubungkan akun sebelum mengubah data keuangan.',
+    'Perubahan data tidak valid dan dibatalkan.',
+    'Profil dan pengaturan awal berhasil disimpan serta dikonfirmasi oleh cloud.',
+    'Nominal berhasil diverifikasi sesuai mata uang yang dipilih.',
+    'Format input tidak valid. Periksa kembali angka Anda.',
+    'Draft berhasil dianalisis. Konfirmasi dan periksa sebelum menyimpan.',
+    'Sesi akun belum dapat diverifikasi. Draft tidak disimpan.',
+    'Backup cloud terverifikasi siap diunduh.',
+    'Import gagal validasi. Data aktif tidak berubah.',
+    'Pembayaran tagihan berhasil dicatat.',
+    'Tagihan dihapus. Transaksi historis tetap dipertahankan.'
+  ];
+  for(const label of labels){
+    assert.equal(id.translateUiText(label),label);
+    assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
+  }
+});
