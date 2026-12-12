@@ -45,21 +45,23 @@ Deno.test("financial reminders localize fixed templates while preserving bill an
   }
 });
 
-Deno.test("activity notifications translate fixed labels and preserve user-provided suffixes", () => {
+Deno.test("activity notifications allow only exact server-defined privacy-safe labels", () => {
   if (localizeActivityLabel("Pemasukan baru berhasil dicatat", "en") !== "New income recorded") {
     throw new Error("English activity label mismatch");
   }
   if (localizeActivityLabel("Pengeluaran baru berhasil dicatat", "ar") !== "تم تسجيل مصروف جديد") {
     throw new Error("Arabic activity label mismatch");
   }
-  const dynamicCategory = localizeActivityLabel("Pemasukan baru berhasil dicatat · Freelance", "en");
-  if (dynamicCategory !== "New income recorded · Freelance") throw new Error("User category was not preserved");
+  const withSuffix = localizeActivityLabel("Pemasukan baru berhasil dicatat · Freelance", "en");
+  if (withSuffix !== "YUFA Finance activity updated") throw new Error("User-provided suffix must be discarded");
   const dynamicBudget = localizeActivityLabel("Anggaran Makanan terlampaui", "en");
-  if (dynamicBudget !== "Budget Makanan exceeded") throw new Error("Dynamic budget category was not translated");
+  if (dynamicBudget !== "YUFA Finance activity updated") throw new Error("Dynamic category must be discarded");
   const dynamicBudgetArabic = localizeActivityLabel("Anggaran Makanan mendekati batas", "ar");
-  if (!dynamicBudgetArabic.includes("Makanan")) throw new Error("Arabic dynamic budget category was not preserved");
-  const unknown = "Label khusus tanpa data terjemahan";
-  if (localizeActivityLabel(unknown, "en") !== unknown) throw new Error("Unmapped activity label must be preserved");
+  if (dynamicBudgetArabic !== "تم تحديث نشاط YUFA Finance") throw new Error("Arabic dynamic category must be discarded");
+  const unknown = "Label khusus berisi data pribadi";
+  if (localizeActivityLabel(unknown, "id") !== "Aktivitas umum YUFA Finance diperbarui") {
+    throw new Error("Unknown label must use the generic Indonesian fallback");
+  }
   const notice = localizeActivityNotification("Agenda berhasil ditambahkan", "en");
   if (notice.title !== "YUFA Finance activity" || notice.body !== "Agenda added") {
     throw new Error("Activity notification localization mismatch");
