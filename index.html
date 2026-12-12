@@ -5702,7 +5702,8 @@
       const conversionSnapshot = _isPlainObject(wallet?.investmentManualPriceConversionSnapshot)
         ? wallet.investmentManualPriceConversionSnapshot : null;
       if (quoteCurrency !== assetCurrency &&
-          !_hasFxRateProofShape(conversionSnapshot, quoteCurrency, assetCurrency)) return null;
+          (conversionSnapshot?.rateStatus === 'stale-cache' || conversionSnapshot?.rateStatus === 'stale-source' ||
+           !_hasFxRateProofShape(conversionSnapshot, quoteCurrency, assetCurrency))) return null;
       return {
         metal, grams, purity,
         pricePerGram:manualPrice * purity / 999.9,
@@ -5864,6 +5865,7 @@
           !/^[A-Z]{3}$/.test(String(proof.baseCurrency || '')) ||
           snapshot.rateBaseCurrency !== proof.baseCurrency ||
           !['fresh','cache'].includes(String(snapshot.rateStatus || '')) ||
+          snapshot.rateStatus === 'stale-cache' || snapshot.rateStatus === 'stale-source' ||
           !_isValidIsoTimestamp(snapshot.rateTimestamp) ||
           proof.updatedAt !== snapshot.rateTimestamp ||
           typeof snapshot.rateSource !== 'string' || !snapshot.rateSource.trim() ||
