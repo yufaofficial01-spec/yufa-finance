@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const timezone = require('../timezone-core.js');
+const vm = require('node:vm');
 
 test('IANA catalogue covers international zones and validates identifiers', () => {
   const zones = timezone.getTimeZones();
@@ -61,4 +62,20 @@ test('invalid local calendar date and wall clock are rejected', () => {
   assert.equal(timezone.localDateTimeToEpoch('2026-02-30', '10:00', 'Asia/Jakarta').code, 'INVALID_LOCAL_DATE_TIME');
   assert.equal(timezone.localDateTimeToEpoch('2026-12-03', '25:00', 'Asia/Jakarta').code, 'INVALID_LOCAL_DATE_TIME');
   assert.equal(timezone.localDateTimeToEpoch('2026-12-03', '10:00', 'UTC+7').code, 'INVALID_TIME_ZONE');
+});
+
+test('bundled fallback catalogue remains global when Intl.supportedValuesOf is unavailable', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'timezone-core.js'), 'utf8');
+  const fallbackIntl = Object.create(Intl);
+  Object.defineProperty(fallbackIntl, 'supportedValuesOf', { value: undefined });
+  const sandbox = { window:{ Intl:fallbackIntl }, Intl:fallbackIntl, Date, Map, Set, Object, Array, String, Number, Math, RegExp };
+  vm.runInNewContext(source, sandbox);
+  const fallback = sandbox.window.YufaTimezone;
+  const zones = fallback.getTimeZones();
+  assert.ok(zones.length >= 400, 'fallback should include the global IANA catalogue');
+  for (const zone of ['Africa/Monrovia','America/Argentina/Ushuaia','Asia/Beirut','Asia/Jakarta','Asia/Kathmandu','Europe/Paris','Pacific/Auckland']) {
+    assert.ok(zones.includes(zone), 'fallback zone exists: ' + zone);
+    assert.equal(fallback.isValidTimeZone(zone), true);
+  }
+  assert.ok(fallback.searchTimeZones('Casablanca').some(item => item.id === 'Africa/Casablanca'));
 });
