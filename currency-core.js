@@ -141,8 +141,11 @@
     const match = /^(\+)?(\d+)(?:\.(\d+))?$/.exec(text);
     if (!match) return null;
     const whole = BigInt(match[2]);
-    const fraction = String(match[3] || '').slice(0, 12).padEnd(12, '0');
-    const scaled = whole * RATE_SCALE + BigInt(fraction || '0');
+    const rawFraction = String(match[3] || '');
+    const fraction = rawFraction.slice(0, 12).padEnd(12, '0');
+    let scaled = whole * RATE_SCALE + BigInt(fraction || '0');
+    // Match the server's canonical 12-decimal rate proof rounding.
+    if (rawFraction.length > 12 && Number(rawFraction[12]) >= 5) scaled += 1n;
     return scaled > 0n ? scaled : null;
   }
 
@@ -303,6 +306,9 @@
         nextUpdateAt: data.nextUpdateAt || null,
         provider: String(data.provider || 'ExchangeRate-API Open Access'),
         attribution: String(data.attribution || 'Rates are indicative and may be delayed.'),
+        proofVersion: Number(data.proofVersion) || 0,
+        proofsAvailable: data.proofsAvailable === true,
+        rateProofs: data.rateProofs && typeof data.rateProofs === 'object' ? data.rateProofs : {},
         receivedAt: new Date().toISOString()
       };
       saveRatesCache(normalized);
@@ -327,6 +333,21 @@
     const to = normalizeCode(toCurrency);
     const source = toMinorUnits(amount, from, locale);
     if (!source.ok) return source;
+    if (from !== to) {
+      const status = String(rates && rates.status || 'fresh');
+      if (!['fresh','cache'].includes(status)) return { ok:false, code:'FX_RATE_STALE' };
+      const sourceRate = String(rates && rates.rates && rates.rates[from] || '');
+      const targetRate = String(rates && rates.rates && rates.rates[to] || '');
+      const sourceSignature = String(rates && rates.rateProofs && rates.rateProofs[from] || '');
+      const targetSignature = String(rates && rates.rateProofs && rates.rateProofs[to] || '');
+      if (Number(rates && rates.proofVersion) !== 1 || rates.proofsAvailable !== true ||
+          !/^[a-f0-9]{64}$/i.test(sourceSignature) || !/^[a-f0-9]{64}$/i.test(targetSignature) ||
+          !parseRateScaled(sourceRate) || !parseRateScaled(targetRate) ||
+          !Number.isFinite(Date.parse(rates && rates.updatedAt || '')) ||
+          typeof (rates && rates.provider) !== 'string' || !rates.provider.trim()) {
+        return { ok:false, code:'FX_RATE_PROOF_REQUIRED' };
+      }
+    }
     const converted = convertMinorUnits(source.minorUnits, from, to, rates);
     if (!converted.ok) return converted;
     const sourceAmount = fromMinorUnits(source.minorUnits, from);
@@ -334,6 +355,19 @@
     const sourceNumber = Number(sourceAmount);
     const targetNumber = Number(targetAmount);
     if (![sourceNumber, targetNumber].every(Number.isFinite)) return { ok: false, code: 'AMOUNT_OUT_OF_RANGE' };
+    const rateStatus = rates.status || 'fresh';
+    const rateProof = from === to ? undefined : {
+      version: 1,
+      baseCurrency: rates.base,
+      sourceCurrency: from,
+      sourceRate: String(rates.rates[from]),
+      sourceSignature: String(rates.rateProofs[from]),
+      targetCurrency: to,
+      targetRate: String(rates.rates[to]),
+      targetSignature: String(rates.rateProofs[to]),
+      updatedAt: rates.updatedAt,
+      provider: rates.provider
+    };
     return {
       ok: true,
       originalAmount: sourceNumber,
@@ -344,12 +378,13 @@
       rateTimestamp: rates.updatedAt,
       rateSource: rates.provider,
       rateBaseCurrency: rates.base,
-      rateStatus: rates.status || 'fresh',
+      rateStatus,
       roundingMode: 'HALF_UP',
       precision: {
         originalFractionDigits: source.fractionDigits,
         conversionFractionDigits: currencyMeta(to, 'en').fractionDigits
-      }
+      },
+      ...(rateProof ? { rateProof } : {})
     };
   }
 
