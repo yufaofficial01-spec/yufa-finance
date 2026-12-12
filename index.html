@@ -10227,10 +10227,10 @@
       if(!current||!snapshot)return false;
       if(snapshot.updatedAt&&String(current.updatedAt||"")!==String(snapshot.updatedAt))return false;
       if(kind==="create_agenda")return ["title","date","time","timeZone","note"].every(key=>String(current[key]||"")===String(snapshot[key]||""));
-      if(kind==="create_debt")return ["kind","counterparty","description","amount","dueDate","notes"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
-      if(kind==="upsert_budget")return ["category","limit","month","period","active","isArchived"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
-      if(kind==="create_bill")return ["title","amount","category","walletId","frequency","nextDueDate","startDate","endDate","isActive","note"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
-      if(kind==="create_dream")return ["title","targetAmount","currentAmount","monthlyPlan","deadline"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="create_debt")return ["kind","counterparty","description","amount","currencyCode","dueDate","notes"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="upsert_budget")return ["category","limit","currencyCode","month","period","active","isArchived"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="create_bill")return ["title","amount","currencyCode","category","walletId","frequency","nextDueDate","startDate","endDate","isActive","note"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
+      if(kind==="create_dream")return ["title","targetAmount","currentAmount","monthlyPlan","currencyCode","deadline"].every(key=>String(current[key]??"")===String(snapshot[key]??""));
       return false;
     }
     function _smartFinanceCreateCloudSyncBarrier(expectedUserId, previousRevision) {
@@ -10294,25 +10294,35 @@
         let result=null,record=null,before=null,route="";
         if(action.kind==="upsert_budget") {
           const month=String(p.month||getCurrentMonthString());
-          const existing=(state.budgets||[]).find(item=>item.category===p.category&&String(item.month||item.period||"")===month&&item.isArchived!==true);
+          const currencyCode=_normalizeFinanceCurrency(p.currency||_accountBaseCurrency(state),_accountBaseCurrency(state));
+          const existing=(state.budgets||[]).find(item=>item.category===p.category&&_recordCurrencyCode(item,'IDR')===currencyCode&&String(item.month||item.period||"")===month&&item.isArchived!==true);
           before=existing?JSON.parse(JSON.stringify(existing)):null;
-          result=existing?updateBudget(existing.id,{category:p.category,limit:p.amount,month:month,active:true,isArchived:false}):createBudget({category:p.category,limit:p.amount,month:month,active:true,isArchived:false});
+          result=existing
+            ? updateBudget(existing.id,{category:p.category,limit:p.amount,currencyCode,month:month,active:true,isArchived:false})
+            : createBudget({category:p.category,limit:p.amount,currencyCode,month:month,active:true,isArchived:false});
           record=result&&result.budget||null;route="budget";
         } else if(action.kind==="create_agenda") {
           result=_smartFinanceCreateAgenda(p,state);record=result&&result.record||null;route="calendar";
         } else if(action.kind==="create_bill") {
           const wallet=(state.wallets||[]).find(item=>String(item.name||"").toLocaleLowerCase("id-ID")===String(p.walletName||"").toLocaleLowerCase("id-ID"));
           if(!wallet)throw new Error("Dompet pembayaran tidak ditemukan. Pilih nama dompet yang tersedia terlebih dahulu.");
-          result=createBill({title:p.title,amount:p.amount,category:p.category,walletId:String(wallet.id),frequency:p.frequency,startDate:p.startDate||p.nextDueDate,nextDueDate:p.nextDueDate,note:String(p.note||"").slice(0,300),isActive:true});
+          const currencyCode=getWalletCurrency(wallet);
+          const requestedCurrency=_normalizeFinanceCurrency(p.currency||currencyCode,currencyCode);
+          if(requestedCurrency!==currencyCode)throw new Error("Mata uang tagihan harus sama dengan mata uang dompet pembayaran ("+currencyCode+").");
+          result=createBill({title:p.title,amount:p.amount,category:p.category,walletId:String(wallet.id),currencyCode,frequency:p.frequency,startDate:p.startDate||p.nextDueDate,nextDueDate:p.nextDueDate,note:String(p.note||"").slice(0,300),isActive:true});
           record=result&&result.bill||null;route="bills";
         } else if(action.kind==="create_dream") {
-          result=createDream({title:p.title,targetAmount:p.targetAmount,currentAmount:0,monthlyPlan:Number(p.monthlyPlan||0),deadline:p.deadline||""});
+          const currencyCode=_normalizeFinanceCurrency(p.currency||_accountBaseCurrency(state),_accountBaseCurrency(state));
+          result=createDream({title:p.title,targetAmount:p.targetAmount,currentAmount:0,monthlyPlan:Number(p.monthlyPlan||0),currencyCode,deadline:p.deadline||""});
           record=result&&result.dream||null;route="dreams";
         } else if(action.kind==="create_debt") {
-          const person=String(p.counterparty||"").trim(),amount=Number(p.amount);
-          if(!person||!Number.isSafeInteger(amount)||amount<=0)throw new Error("Nama pihak dan nominal utang/piutang belum valid.");
+          const person=String(p.counterparty||"").trim();
+          const currencyCode=_normalizeFinanceCurrency(p.currency||_accountBaseCurrency(state),_accountBaseCurrency(state));
+          const parsedAmount=window.YufaCurrency?.toMinorUnits?.(String(p.amount??""),currencyCode,"en-US");
+          if(!person||!parsedAmount?.ok||!Number.isFinite(parsedAmount.amount)||parsedAmount.amount<=0)throw new Error("Nama pihak dan nominal utang/piutang belum valid untuk mata uang "+currencyCode+".");
+          const amount=parsedAmount.amount;
           const rows=Array.isArray(state.debts)?state.debts.slice():[],now=new Date().toISOString();
-          record={id:_debtId(),kind:p.kind,counterparty:person,description:String(p.description||"").trim().slice(0,160),amount:amount,dueDate:p.dueDate||null,notes:String(p.notes||"").trim().slice(0,500),payments:[],createdAt:now,updatedAt:now};
+          record={id:_debtId(),kind:p.kind,counterparty:person,description:String(p.description||"").trim().slice(0,160),amount,currencyCode,dueDate:p.dueDate||null,notes:String(p.notes||"").trim().slice(0,500),payments:[],createdAt:now,updatedAt:now};
           if(!updateState({debts:rows.concat([record])},{reason:"smart-ai-debt-create"}))throw new Error("Catatan utang/piutang gagal tersimpan ke state dan Cloud Sync.");
           result={ok:true,id:record.id};route="debts";
         } else throw new Error("Jenis aksi tidak dikenali.");
@@ -10370,7 +10380,7 @@
         let result=null;
         if(kind==="upsert_budget") {
           result=message.actionBefore
-            ? updateBudget(id,{category:message.actionBefore.category,limit:message.actionBefore.limit,month:message.actionBefore.month||message.actionBefore.period,active:message.actionBefore.active!==false,isArchived:message.actionBefore.isArchived===true})
+            ? updateBudget(id,{category:message.actionBefore.category,limit:message.actionBefore.limit,currencyCode:message.actionBefore.currencyCode,month:message.actionBefore.month||message.actionBefore.period,active:message.actionBefore.active!==false,isArchived:message.actionBefore.isArchived===true})
             : deleteBudget(id);
         } else if(kind==="create_agenda") {
           const changed=updateState({calendarAgendas:(state.calendarAgendas||[]).filter(item=>String(item.id)!==id)},{reason:"smart-ai-agenda-undo"});
