@@ -274,7 +274,7 @@ test('AI financial context keeps signed historical FX snapshots usable after the
   assert.ok(start >= 0 && end > start, 'AI financial-context helpers exist');
   const sandbox = {};
   vm.createContext(sandbox);
-  vm.runInContext(workerSource.slice(start, end) + '\\nthis.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
+  vm.runInContext(workerSource.slice(start, end) + String.fromCharCode(10) + 'this.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
   const updatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const snapshot = {
     originalAmount: 100,
@@ -301,7 +301,7 @@ test('AI financial context still rejects future-dated signed FX snapshots', () =
   const end = workerSource.indexOf('function aiFormatMoney(', start);
   const sandbox = {};
   vm.createContext(sandbox);
-  vm.runInContext(workerSource.slice(start, end) + '\\nthis.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
+  vm.runInContext(workerSource.slice(start, end) + String.fromCharCode(10) + 'this.validateFxSnapshot = aiValidFxSnapshot;', sandbox);
   const updatedAt = new Date(Date.now() + 6 * 60 * 1000).toISOString();
   const snapshot = {
     originalAmount: 100, originalCurrency: 'USD', conversionAmount: 90,
@@ -337,7 +337,7 @@ test('Smart Finance AI values an investment wallet in its own non-IDR currency',
     }
   };
   vm.createContext(sandbox);
-  vm.runInContext(workerSource.slice(start, end) + '\\nthis.buildContext = buildAiFinancialContext;', sandbox);
+  vm.runInContext(workerSource.slice(start, end) + String.fromCharCode(10) + 'this.buildContext = buildAiFinancialContext;', sandbox);
   const state = {
     settings: {
       accountBaseCurrency: 'USD',
