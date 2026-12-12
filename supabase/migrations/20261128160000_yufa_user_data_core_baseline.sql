@@ -35,29 +35,37 @@ create policy "Users can read own YUFA data"
 
 grant select on table public.yufa_user_data to authenticated;
 
-create or replace function public.yufa_save_my_data(
-  p_state jsonb,
-  p_reports jsonb,
-  p_onboarding_complete boolean,
-  p_expected_revision bigint
-)
-returns table (
-  ok boolean,
-  code text,
-  revision bigint,
-  updated_at timestamptz
-)
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
+-- Existing installations created this table outside the tracked migration chain.
+-- Never replace an already-deployed save RPC: the guarded four-argument version
+-- may already be serving live authenticated clients on dev.
+do $baseline$
 begin
-  raise exception 'YUFA_SCHEMA_MIGRATION_INCOMPLETE'
-    using errcode = '55000';
+  if to_regprocedure('public.yufa_save_my_data(jsonb,jsonb,boolean,bigint)') is null then
+    execute $definition$
+      create function public.yufa_save_my_data(
+        p_state jsonb,
+        p_reports jsonb,
+        p_onboarding_complete boolean,
+        p_expected_revision bigint
+      )
+      returns table (
+        ok boolean,
+        code text,
+        revision bigint,
+        updated_at timestamptz
+      )
+      language plpgsql
+      security invoker
+      set search_path = ''
+      as $function$
+      begin
+        raise exception 'YUFA_SCHEMA_MIGRATION_INCOMPLETE'
+          using errcode = '55000';
+      end;
+      $function$
+    $definition$;
+    execute 'revoke all on function public.yufa_save_my_data(jsonb,jsonb,boolean,bigint) from public, anon';
+    execute 'grant execute on function public.yufa_save_my_data(jsonb,jsonb,boolean,bigint) to authenticated';
+  end if;
 end;
-$function$;
-
-revoke all on function public.yufa_save_my_data(jsonb,jsonb,boolean,bigint)
-  from public, anon;
-grant execute on function public.yufa_save_my_data(jsonb,jsonb,boolean,bigint)
-  to authenticated;
+$baseline$;
