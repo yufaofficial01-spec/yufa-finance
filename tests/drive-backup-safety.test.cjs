@@ -91,3 +91,16 @@ test('database URI validation reads the secret from the environment, not process
   assert.match(script, /process\.env\.SUPABASE_DB_URL/);
   assert.doesNotMatch(script, /node - "\$SUPABASE_DB_URL"/);
 });
+
+test('backup preflights the AGE recipient and Drive OAuth before database export', () => {
+  const recipientCheck = script.indexOf('age --encrypt --recipient');
+  const driveCheck = script.indexOf('rclone about drive: --json');
+  const dbDump = script.indexOf('pg_dump "$SUPABASE_DB_URL"');
+  assert.ok(recipientCheck >= 0 && recipientCheck < dbDump);
+  assert.ok(driveCheck >= 0 && driveCheck < dbDump);
+});
+
+test('PostgreSQL connection must use port 5432 for Direct or Session Pooler', () => {
+  assert.match(script, /url\.port !== '5432'/);
+  assert.match(script, /port 5432 \(Direct or Session Pooler\)/);
+});
