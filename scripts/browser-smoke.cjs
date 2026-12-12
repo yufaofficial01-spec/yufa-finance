@@ -1058,9 +1058,21 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 });
     console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
 
+    // The international preferences section is nested in the account/settings accordion.
+    // Re-open its parent before interacting; otherwise the controls exist but are not visible.
+    await accountAccordion.locator(':scope > summary').click();
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-settings-account-details')?.open === true,
+      null, { timeout:5000 }
+    );
+
     // Exercise the real language preview and Arabic RTL document direction without saving preferences.
     const internationalSettings = page.locator('#yufa-intl-settings-details');
     await internationalSettings.locator(':scope > summary').click();
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-settings-details')?.open === true,
+      null, { timeout:5000 }
+    );
     const languageControl = page.locator('#yufa-intl-language');
     await languageControl.selectOption('ar');
     await page.waitForFunction(() =>
