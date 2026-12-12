@@ -1423,18 +1423,40 @@ function validateSmartFinanceActionProposal(value, context) {
   delete payload.action;
   const missing=[];
   const reportingCurrency = aiCurrencyCode(context.reportingCurrency || "IDR");
-  const proposedCurrency = payload.currency ? aiCurrencyCode(payload.currency) : reportingCurrency;
-  if (proposedCurrency !== reportingCurrency) missing.push("mata uang dasar akun " + reportingCurrency);
-  payload.currency = reportingCurrency;
+  const moneyActions = new Set(["upsert_budget","create_bill","create_dream","create_debt"]);
+  const currencyWasExplicit = typeof payload.currency === "string" && payload.currency.trim() !== "";
+  const isValidCurrency = code => {
+    const normalized = String(code || "").trim().toUpperCase();
+    if(!/^[A-Z]{3}$/.test(normalized)) return null;
+    try {
+      new Intl.NumberFormat("en-US",{style:"currency",currency:normalized}).format(1);
+      return normalized;
+    } catch (_) {
+      return null;
+    }
+  };
+  let proposedCurrency = currencyWasExplicit ? isValidCurrency(payload.currency) : reportingCurrency;
+  if(moneyActions.has(action) && !proposedCurrency) missing.push("kode mata uang ISO 4217 yang valid");
+  if(!moneyActions.has(action)) delete payload.currency;
   let currencyFractionDigits = 2;
-  try {
-    currencyFractionDigits = new Intl.NumberFormat("en-US",{style:"currency",currency:reportingCurrency}).resolvedOptions().maximumFractionDigits;
-  } catch (_) {}
+  const resolveFractionDigits = currencyCode => {
+    try {
+      return Math.max(0,Math.min(4,new Intl.NumberFormat("en-US",{
+        style:"currency",currency:currencyCode
+      }).resolvedOptions().maximumFractionDigits));
+    } catch (_) {
+      return 2;
+    }
+  };
+  if(moneyActions.has(action) && proposedCurrency) {
+    payload.currency = proposedCurrency;
+    currencyFractionDigits = resolveFractionDigits(proposedCurrency);
+  }
   const positive=(key,label)=>{
     const n=Number(payload[key]);
     if(!Number.isFinite(n)||n<=0)missing.push(label);
     else {
-      const scale=10 ** Math.max(0,Math.min(4,currencyFractionDigits));
+      const scale=10 ** currencyFractionDigits;
       const rounded=Math.round((n + Number.EPSILON) * scale) / scale;
       if (rounded <= 0) missing.push(label);
       else payload[key]=rounded;
@@ -1454,14 +1476,26 @@ function validateSmartFinanceActionProposal(value, context) {
     if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(payload.time||"")))missing.push("waktu agenda");
   }else if(action==="create_bill"){
     requireText("title","nama tagihan");
-    positive("amount","nominal tagihan");
     requireText("category","kategori tagihan");
     requireText("walletName","dompet pembayaran");
     if(!["weekly","monthly","yearly"].includes(payload.frequency))missing.push("frekuensi tagihan");
     if(!dateOk(payload.nextDueDate))missing.push("tanggal jatuh tempo pertama");
     if(!dateOk(payload.startDate))payload.startDate=payload.nextDueDate;
     if(!context.categories.some(item=>item.type==="expense"&&item.name===payload.category))missing.push("kategori pengeluaran yang tersedia");
-    if(!context.wallets.some(item=>item.name.toLocaleLowerCase("id-ID")===String(payload.walletName||"").toLocaleLowerCase("id-ID")))missing.push("dompet yang tersedia");
+    const wallet=context.wallets.find(item=>item.name.toLocaleLowerCase("id-ID")===String(payload.walletName||"").toLocaleLowerCase("id-ID"));
+    if(!wallet)missing.push("dompet yang tersedia");
+    else {
+      const walletCurrency=isValidCurrency(wallet.currency);
+      if(!walletCurrency)missing.push("mata uang dompet yang valid");
+      else if(currencyWasExplicit && proposedCurrency !== walletCurrency) {
+        missing.push("mata uang " + walletCurrency + " yang sesuai dengan dompet pembayaran");
+      } else {
+        proposedCurrency=walletCurrency;
+        payload.currency=walletCurrency;
+        currencyFractionDigits=resolveFractionDigits(walletCurrency);
+      }
+    }
+    positive("amount","nominal tagihan");
   }else if(action==="create_dream"){
     requireText("title","nama impian");
     positive("targetAmount","target dana impian");
@@ -1477,7 +1511,6 @@ function validateSmartFinanceActionProposal(value, context) {
   if(missing.length)return {ok:true,action:null,clarification:payload.clarificationQuestion||("Saya perlu memastikan "+missing.join(", ")+". Bisa dilengkapi?")};
   return {ok:true,action:{kind:action,payload}};
 }
-
 function extractGeminiInteractionText(payload) {
   if(typeof payload?.output_text==="string"&&payload.output_text.trim())return payload.output_text.trim();
   const steps=Array.isArray(payload?.steps)?payload.steps:[];
