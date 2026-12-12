@@ -30,6 +30,12 @@
 
   const CODES = Object.freeze(supportedCodes());
   const codeSet = new Set(CODES);
+  // Freeze fraction digits so browser, Worker, and PostgreSQL agree even when ICU/CLDR versions differ.
+  const ZERO_FRACTION_CURRENCIES = new Set([
+    'AFN','ALL','BIF','CLP','COP','DJF','GNF','HUF','IDR','IQD','IRR','ISK','JPY','KMF','KPW','KRW',
+    'LAK','LBP','MGA','MMK','PKR','PYG','RSD','RWF','SLL','SOS','SYP','UGX','VND','VUV','XAF','XOF','XPF','YER'
+  ]);
+  const THREE_FRACTION_CURRENCIES = new Set(['BHD','JOD','KWD','LYD','OMR','TND']);
   const displayNameCache = new Map();
   const metadataCache = new Map();
 
@@ -46,14 +52,15 @@
     if (metadataCache.has(cacheKey)) return metadataCache.get(cacheKey);
     let name = normalized;
     let symbol = normalized;
-    let fractionDigits = 2;
+    const fractionDigits = ZERO_FRACTION_CURRENCIES.has(normalized)
+      ? 0
+      : THREE_FRACTION_CURRENCIES.has(normalized) ? 3 : 2;
     try {
       const names = new Intl.DisplayNames([activeLocale], { type: 'currency' });
       name = names.of(normalized) || normalized;
     } catch (_) {}
     try {
       const formatter = new Intl.NumberFormat(activeLocale, { style: 'currency', currency: normalized });
-      fractionDigits = formatter.resolvedOptions().maximumFractionDigits;
       const parts = formatter.formatToParts(0);
       symbol = (parts.find(function (part) { return part.type === 'currency'; }) || {}).value || normalized;
     } catch (_) {}
@@ -61,7 +68,7 @@
       code: normalized,
       name: name,
       symbol: symbol,
-      fractionDigits: Math.max(0, Math.min(4, Number(fractionDigits) || 0))
+      fractionDigits: fractionDigits
     });
     metadataCache.set(cacheKey, result);
     return result;
