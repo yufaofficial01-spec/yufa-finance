@@ -1311,7 +1311,7 @@
                 '<small class="mt-1 block text-[10px] font-normal">' + message('reportingCurrencyHint') + '</small></label>' +
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('wealthCurrency') +
                 '<select id="yufa-intl-wealth-currency" class="yufa-field mt-1 w-full px-3"></select>' +
-                '<small class="mt-1 block text-[10px] font-normal">' + message('wealthCurrencyHint') + '</small></label>'
+                '<small class="mt-1 block text-[10px] font-normal">' + message('wealthCurrencyHint') + '</small></label>' +
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('timezoneMode') +
                 '<select id="yufa-intl-timezone-mode" class="yufa-field mt-1 w-full px-3">' +
                   '<option value="auto">' + message('auto') + '</option><option value="manual">' + message('manual') + '</option>' +
