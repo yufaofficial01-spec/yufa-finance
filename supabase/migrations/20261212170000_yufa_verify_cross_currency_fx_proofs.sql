@@ -56,7 +56,7 @@ begin
    order by s.updated_at desc
    limit 1;
 
-  if v_secret is null or pg_catalog.length(v_secret) < 24 then
+  if v_secret is null or pg_catalog.octet_length(v_secret) < 32 then
     return false;
   end if;
 
@@ -104,6 +104,8 @@ declare
   v_expected_amount numeric;
   v_source_digits integer;
   v_target_digits integer;
+  v_expected_source_digits integer;
+  v_expected_target_digits integer;
   v_proof jsonb;
   v_base text;
   v_updated_at text;
@@ -133,6 +135,22 @@ begin
   v_exchange_rate := (p_snapshot ->> 'exchangeRate')::numeric;
   v_source_digits := (p_snapshot #>> '{precision,originalFractionDigits}')::integer;
   v_target_digits := (p_snapshot #>> '{precision,conversionFractionDigits}')::integer;
+  v_expected_source_digits := case
+    when v_from in ('BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','UYI','VND','VUV','XAF','XOF','XPF') then 0
+    when v_from in ('BHD','IQD','JOD','KWD','LYD','OMR','TND') then 3
+    when v_from in ('CLF','UYW') then 4
+    else 2
+  end;
+  v_expected_target_digits := case
+    when v_to in ('BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','UYI','VND','VUV','XAF','XOF','XPF') then 0
+    when v_to in ('BHD','IQD','JOD','KWD','LYD','OMR','TND') then 3
+    when v_to in ('CLF','UYW') then 4
+    else 2
+  end;
+  if v_source_digits <> v_expected_source_digits
+     or v_target_digits <> v_expected_target_digits then
+    return false;
+  end if;
 
   if v_original_amount <= 0 or v_conversion_amount <= 0
      or v_exchange_rate <= 0
@@ -605,6 +623,47 @@ exception
 end;
 $function$;
 
+create or replace function private.yufa_reports_fx_snapshots_valid(
+  p_reports jsonb,
+  p_previous_reports jsonb
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_snapshot jsonb;
+begin
+  if pg_catalog.jsonb_typeof(p_reports) <> 'array' then
+    return false;
+  end if;
+
+  for v_snapshot in
+    select current_snapshot.value
+    from private.yufa_fx_snapshot_nodes(p_reports) as current_snapshot(value)
+  loop
+    if exists (
+      select 1
+      from private.yufa_fx_snapshot_nodes(coalesce(p_previous_reports, '[]'::jsonb)) as previous_snapshot(value)
+      where previous_snapshot.value = v_snapshot
+    ) then
+      continue;
+    end if;
+
+    if not private.yufa_fx_snapshot_valid(v_snapshot) then
+      return false;
+    end if;
+  end loop;
+
+  return true;
+exception
+  when others then
+    return false;
+end;
+$function$;
+
 create or replace function private.yufa_validate_fx_snapshots_before_save()
 returns trigger
 language plpgsql
@@ -613,12 +672,15 @@ set search_path = ''
 as $function$
 declare
   v_previous_state jsonb := '{}'::jsonb;
+  v_previous_reports jsonb := '[]'::jsonb;
 begin
   if tg_op = 'UPDATE' then
     v_previous_state := old.state;
+    v_previous_reports := old.reports;
   end if;
 
-  if not private.yufa_state_fx_snapshots_valid(new.state, v_previous_state) then
+  if not private.yufa_state_fx_snapshots_valid(new.state, v_previous_state)
+     or not private.yufa_reports_fx_snapshots_valid(new.reports, v_previous_reports) then
     raise exception 'FX_RATE_PROOF_INVALID' using errcode = '22023';
   end if;
   return new;
@@ -627,17 +689,11 @@ $function$;
 
 drop trigger if exists yufa_validate_fx_snapshots_before_save on public.yufa_user_data;
 create trigger yufa_validate_fx_snapshots_before_save
-before insert or update of state on public.yufa_user_data
+before insert or update of state, reports on public.yufa_user_data
 for each row execute function private.yufa_validate_fx_snapshots_before_save();
 
-revoke all on function private.yufa_fx_rate_proof_valid(text,text,text,text,text,text) from public, anon, authenticated;
-revoke all on function private.yufa_fx_snapshot_valid(jsonb) from public, anon, authenticated;
-revoke all on function private.yufa_fx_snapshot_nodes(jsonb) from public, anon, authenticated;
-revoke all on function private.yufa_state_fx_snapshots_valid(jsonb,jsonb) from public, anon, authenticated;
-revoke all on function private.yufa_state_fx_snapshots_valid(jsonb) from public, anon;
-grant execute on function private.yufa_state_fx_snapshots_valid(jsonb) to authenticated;
+revoke all on function private.yufa_reports_fx_snapshots_valid(jsonb,jsonb) from public, anon, authenticated;
 revoke all on function private.yufa_validate_fx_snapshots_before_save() from public, anon, authenticated;
-
 
 -- Enforce signed FX validation inside the existing cloud-save RPC before writes.
 -- Keep the existing initial-baseline authorization and empty-state protections unchanged.
