@@ -223,7 +223,7 @@ test('AI transaction parsing returns a local reviewable draft and never persists
 
 test('AI date validation rejects impossible calendar dates instead of accepting ISO-shaped strings', () => {
   const context = {};
-  const start = source.indexOf('function jakartaDateString');
+  const start = source.indexOf('function utcDateString');
   const end = source.indexOf('async function readAuthenticatedFinancialState', start);
   vm.runInNewContext(source.slice(start, end), context);
   assert.equal(context.aiValidDateString('2026-02-28'), true);
