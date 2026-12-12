@@ -62,6 +62,76 @@ function jsonDriveRemote(text) {
   }
 }
 
+function parseDriveConnectionString(value) {
+  const input = String(value || '').trim();
+  if (!input) return null;
+  let index = input[0] === ':' ? 1 : 0;
+  const nameStart = index;
+  while (index < input.length && input[index] !== ',' && input[index] !== ':') index++;
+  if (input.slice(nameStart,index).toLowerCase() !== 'drive') return null;
+  if (index >= input.length) return null;
+
+  const options = Object.create(null);
+  if (input[index] === ':') {
+    index++;
+  } else {
+    index++;
+    while (index < input.length && input[index] !== ':') {
+      const keyStart = index;
+      while (index < input.length && /[A-Za-z0-9_.]/.test(input[index])) index++;
+      const key = input.slice(keyStart,index);
+      if (!key) return null;
+      let valueText = 'true';
+      if (input[index] === '=') {
+        index++;
+        if (input[index] === '"' || input[index] === "'") {
+          const quote = input[index++];
+          let parsed = '';
+          let closed = false;
+          while (index < input.length) {
+            const char = input[index++];
+            if (char === quote) {
+              if (input[index] === quote) {
+                parsed += quote;
+                index++;
+                continue;
+              }
+              closed = true;
+              break;
+            }
+            parsed += char;
+          }
+          if (!closed) return null;
+          valueText = parsed;
+          if (index < input.length && input[index] !== ',' && input[index] !== ':') return null;
+        } else {
+          const valueStart = index;
+          while (index < input.length && input[index] !== ',' && input[index] !== ':') index++;
+          valueText = input.slice(valueStart,index);
+          if (!valueText) return null;
+        }
+      } else if (index < input.length && input[index] !== ',' && input[index] !== ':') {
+        return null;
+      }
+      options[key] = valueText;
+      if (input[index] === ',') {
+        index++;
+        continue;
+      }
+      if (input[index] !== ':') return null;
+    }
+    if (input[index] !== ':') return null;
+    index++;
+  }
+  if (input.slice(index).trim() !== '') return null;
+
+  const lines = ['[drive]', 'type = drive'];
+  for (const [key, optionValue] of Object.entries(options)) {
+    lines.push(key + ' = ' + optionValue);
+  }
+  return lines.join('\n') + '\n';
+}
+
 function normalizeConfigContent(raw) {
   for (const candidate of configCandidates(raw)) {
     const text = candidate.text;
@@ -71,6 +141,8 @@ function normalizeConfigContent(raw) {
     if (!/^\s*\[[^\]]+\]\s*$/m.test(text) && /^\s*type\s*=\s*drive\s*$/im.test(text)) {
       return {content:'[drive]\n' + text + '\n',format:candidate.format + '-single-remote'};
     }
+    const connectionConfig = parseDriveConnectionString(text);
+    if (connectionConfig) return {content:connectionConfig,format:candidate.format + '-connection-string'};
     const jsonConfig = jsonDriveRemote(text);
     if (jsonConfig) return {content:jsonConfig,format:candidate.format + '-json'};
   }
@@ -96,4 +168,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { normalizeConfigContent, normalizeConfigFile };
+module.exports = { normalizeConfigContent, normalizeConfigFile, parseDriveConnectionString };
