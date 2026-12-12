@@ -71,7 +71,7 @@ test('rclone container reads encrypted backup and checksum from its mounted /wor
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
   assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
   assert.match(workflow, /secrets\.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG/);
-  assert.match(workflow, /vars\.YUFA_BACKUP_AGE_RECIPIENT/);
+  assert.match(workflow, /vars\.YUFA_BACKUP_AGE_RECIPIENT \\|\\| secrets\.YUFA_BACKUP_AGE_RECIPIENT/);
   assert.doesNotMatch(script, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(guide, /Do not commit or paste this content into chat/);
   assert.match(guide, /private key stays offline/);
