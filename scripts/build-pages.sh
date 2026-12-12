@@ -16,7 +16,8 @@ cp agenda-clock.mjs dist/agenda-clock.mjs
 # The public VAPID key is stored in the browser config source; it is public by design.
 # A build-time override is accepted for controlled release verification.
 YUFA_VAPID_PUBLIC_KEY="${YUFA_VAPID_PUBLIC_KEY:-}"
-YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" node <<'NODE'
+YUFA_SUPABASE_PUBLISHABLE_KEY="${YUFA_SUPABASE_PUBLISHABLE_KEY:-}"
+YUFA_VAPID_PUBLIC_KEY="$YUFA_VAPID_PUBLIC_KEY" YUFA_SUPABASE_PUBLISHABLE_KEY="$YUFA_SUPABASE_PUBLISHABLE_KEY" node <<'NODE'
 const fs = require('node:fs');
 const path = 'dist/cloud/supabase-config.js';
 const source = fs.readFileSync(path, 'utf8');
@@ -25,18 +26,29 @@ const matches = [...source.matchAll(assignment)];
 if (matches.length !== 1) {
   throw new Error('Expected exactly one pushVapidPublicKey assignment in the Pages config.');
 }
-const key = process.env.YUFA_VAPID_PUBLIC_KEY || matches[0][2];
-if (!/^[A-Za-z0-9_-]{80,100}$/.test(key)) {
+const vapidKey = process.env.YUFA_VAPID_PUBLIC_KEY || matches[0][2];
+if (!/^[A-Za-z0-9_-]{80,100}$/.test(vapidKey)) {
   throw new Error('Pages production config has no valid public VAPID key; refusing to publish a disabled Push feature.');
 }
-const decoded = Buffer.from(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4), 'base64');
+const decoded = Buffer.from(vapidKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - vapidKey.length % 4) % 4), 'base64');
 if (decoded.length !== 65 || decoded[0] !== 4) {
   throw new Error('YUFA_VAPID_PUBLIC_KEY must decode to a valid uncompressed P-256 public key.');
 }
-const updated = source.replace(assignment, 'pushVapidPublicKey: ' + JSON.stringify(key));
+const publishableAssignment = /publishableKey:\\s*(['"])([^'"]*)\\1/g;
+const publishableMatches = [...source.matchAll(publishableAssignment)];
+if (publishableMatches.length !== 1) throw new Error('Expected exactly one publishableKey assignment.');
+const publishableKey = process.env.YUFA_SUPABASE_PUBLISHABLE_KEY || publishableMatches[0][2];
+if (!/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(publishableKey)) {
+  throw new Error('Pages config has no valid Supabase publishable key for this deployment environment.');
+}
+const updated = source
+  .replace(assignment, 'pushVapidPublicKey: ' + JSON.stringify(vapidKey))
+  .replace(publishableAssignment, 'publishableKey: ' + JSON.stringify(publishableKey));
 fs.writeFileSync(path, updated);
-if (!/pushVapidPublicKey:\s*"[A-Za-z0-9_-]{80,100}"/.test(fs.readFileSync(path, 'utf8'))) {
-  throw new Error('Pages VAPID public-key validation failed.');
+const verified = fs.readFileSync(path, 'utf8');
+if (!/pushVapidPublicKey:\\s*"([A-Za-z0-9_-]{80,100})"/.test(verified) ||
+    !/publishableKey:\\s*"sb_publishable_[A-Za-z0-9_-]{20,}"/.test(verified)) {
+  throw new Error('Pages public-key configuration validation failed.');
 }
 NODE
 
