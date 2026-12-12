@@ -6,36 +6,41 @@
   const CACHE_REUSE_MS = 60 * 60 * 1000;
   const RATE_SCALE = 1000000000000n;
   const FALLBACK_CODES = Object.freeze([
-    'AED','AFN','ALL','AMD','ANG','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BGN','BHD','BIF','BMD','BND','BOB','BRL',
+    'AED','AFN','ALL','AMD','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BHD','BIF','BMD','BND','BOB','BRL',
     'BSD','BTN','BWP','BYN','BZD','CAD','CDF','CHF','CLP','CNY','COP','CRC','CUP','CVE','CZK','DJF','DKK','DOP','DZD','EGP',
     'ERN','ETB','EUR','FJD','FKP','GBP','GEL','GHS','GIP','GMD','GNF','GTQ','GYD','HKD','HNL','HTG','HUF','IDR','ILS','INR',
     'IQD','IRR','ISK','JMD','JOD','JPY','KES','KGS','KHR','KMF','KRW','KWD','KYD','KZT','LAK','LBP','LKR','LRD','LSL','LYD',
     'MAD','MDL','MGA','MKD','MMK','MNT','MOP','MRU','MUR','MVR','MWK','MXN','MYR','MZN','NAD','NGN','NIO','NOK','NPR','NZD',
     'OMR','PAB','PEN','PGK','PHP','PKR','PLN','PYG','QAR','RON','RSD','RUB','RWF','SAR','SBD','SCR','SDG','SEK','SGD','SHP',
     'SLE','SOS','SRD','SSP','STN','SYP','SZL','THB','TJS','TMT','TND','TOP','TRY','TTD','TWD','TZS','UAH','UGX','USD','UYU',
-    'UZS','VES','VND','VUV','WST','XAF','XCD','XOF','XPF','YER','ZAR','ZMW','ZWL'
+    'UZS','VED','VES','VND','VUV','WST','XAF','XCD','XCG','XOF','XPF','YER','ZAR','ZMW','ZWG'
+  ]);;
+
+  const WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES = new Set([
+    'ANG','BGN','CUC','HRK','SLL','XDR','XSU','ZWL'
   ]);
 
   function supportedCodes() {
     try {
       if (typeof Intl.supportedValuesOf === 'function') {
         const values = Intl.supportedValuesOf('currency').filter(function (code) {
-          return /^[A-Z]{3}$/.test(code);
+          return /^[A-Z]{3}$/.test(code) && !WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES.has(code);
         });
         if (values.length) return Array.from(new Set(values.concat(FALLBACK_CODES))).sort();
       }
     } catch (_) {}
-    return FALLBACK_CODES.slice().sort();
+    return FALLBACK_CODES.filter(function (code) {
+      return !WITHDRAWN_OR_NON_CIRCULATING_CURRENCIES.has(code);
+    }).sort();
   }
 
   const CODES = Object.freeze(supportedCodes());
   const codeSet = new Set(CODES);
   // Freeze fraction digits so browser, Worker, and PostgreSQL agree even when ICU/CLDR versions differ.
   const ZERO_FRACTION_CURRENCIES = new Set([
-    'AFN','ALL','BIF','CLP','COP','DJF','GNF','HUF','IDR','IQD','IRR','ISK','JPY','KMF','KPW','KRW',
-    'LAK','LBP','MGA','MMK','PKR','PYG','RSD','RWF','SLL','SOS','SYP','UGX','VND','VUV','XAF','XOF','XPF','YER'
+    'BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'
   ]);
-  const THREE_FRACTION_CURRENCIES = new Set(['BHD','JOD','KWD','LYD','OMR','TND']);
+  const THREE_FRACTION_CURRENCIES = new Set(['BHD','IQD','JOD','KWD','LYD','OMR','TND']);
   const displayNameCache = new Map();
   const metadataCache = new Map();
 
@@ -55,12 +60,14 @@
     const fractionDigits = ZERO_FRACTION_CURRENCIES.has(normalized)
       ? 0
       : THREE_FRACTION_CURRENCIES.has(normalized) ? 3 : 2;
+    let displayFractionDigits = fractionDigits;
     try {
       const names = new Intl.DisplayNames([activeLocale], { type: 'currency' });
       name = names.of(normalized) || normalized;
     } catch (_) {}
     try {
       const formatter = new Intl.NumberFormat(activeLocale, { style: 'currency', currency: normalized });
+      displayFractionDigits = formatter.resolvedOptions().maximumFractionDigits;
       const parts = formatter.formatToParts(0);
       symbol = (parts.find(function (part) { return part.type === 'currency'; }) || {}).value || normalized;
     } catch (_) {}
@@ -68,7 +75,8 @@
       code: normalized,
       name: name,
       symbol: symbol,
-      fractionDigits: fractionDigits
+      fractionDigits: fractionDigits,
+      displayFractionDigits: displayFractionDigits
     });
     metadataCache.set(cacheKey, result);
     return result;
@@ -204,11 +212,11 @@
       return new Intl.NumberFormat(locale || 'en', Object.assign({
         style: 'currency',
         currency: meta.code,
-        minimumFractionDigits: meta.fractionDigits,
-        maximumFractionDigits: meta.fractionDigits
+        minimumFractionDigits: meta.displayFractionDigits,
+        maximumFractionDigits: meta.displayFractionDigits
       }, options || {})).format(number);
     } catch (_) {
-      return meta.code + ' ' + number.toFixed(meta.fractionDigits);
+      return meta.code + ' ' + number.toFixed(meta.displayFractionDigits);
     }
   }
 
