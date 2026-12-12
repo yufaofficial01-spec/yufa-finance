@@ -40,6 +40,11 @@ test('AI timezone resolver validates identifiers and uses legacy fallback only w
   assert.equal(resolveTimeZone(invalidManual, 'Asia/Tokyo'), 'UTC');
 });
 
+test('financial reminder SQL uses the saved IANA timezone and a neutral UTC fallback', () => {
+  assert.match(pushMigration, /settings,internationalization,timezone/);
+  assert.match(pushMigration, /\), 'UTC'\) as local_time_zone/);
+});
+
 test('frontend sends validated device timezone and AI-created agenda stores active timezone', () => {
   assert.match(html, /deviceTimeZone = window\.YufaTimezone\?\.getDeviceTimeZone/);
   assert.match(html, /JSON\.stringify\(\{ \.\.\.payload, deviceTimeZone \}\)/);
