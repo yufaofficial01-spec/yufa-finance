@@ -274,3 +274,41 @@ test('account lifecycle, cloud sync, device management and push statuses are loc
     assert.equal(ar.translateUiText(original),arabic);
   }
 });
+
+test('remaining sign-in, recovery, and admin account messages are localized',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+  "Permintaan pengiriman ulang email verifikasi diterima. Periksa kotak masuk dan folder spam.",
+  "Sesi akun perlu diverifikasi ulang. Silakan masuk menggunakan email dan kata sandi.",
+  "Permintaan masuk berhasil. Membuka ruang keuangan…",
+  "Login berhasil. Menyiapkan sesi perangkat dan memulihkan data cloud…",
+  "Email ini sudah terdaftar. Tidak perlu membuat akun atau verifikasi ulang. Silakan masuk menggunakan kata sandi akun yang sudah ada.",
+  "Kata sandi berhasil diperbarui. Akun siap digunakan.",
+  "Akun ini belum menyelesaikan verifikasi email saat pendaftaran pertama. Akun yang sudah terverifikasi tidak perlu verifikasi lagi untuk login.",
+  "Permintaan pengiriman ulang diterima. Periksa kotak masuk dan folder spam. Jika email tidak tiba, pengiriman SMTP Supabase perlu diperiksa.",
+  "Login belum dapat menjangkau server autentikasi. Sistem sudah mencoba ulang tiga kali. Periksa jaringan perangkat dan coba kembali; akun dan data tidak diubah.",
+  "Pendaftaran belum berhasil. Jika email sudah terdaftar, pilih “Sudah punya akun? Masuk”. Verifikasi hanya dilakukan satu kali saat pendaftaran pertama.",
+  "Pengiriman tautan reset dibatasi sementara karena terlalu banyak permintaan. Tunggu beberapa menit, lalu coba kembali.",
+  "Permintaan reset belum dapat terhubung ke layanan autentikasi. Periksa koneksi internet dan coba kembali.",
+  "Kata sandi baru belum berhasil disimpan. Periksa koneksi lalu coba lagi.",
+  "Belum berhasil keluar. Coba lagi.",
+  "Masuk untuk mengakses akun YUFA Finance.",
+  "Audit log tindakan admin",
+  "Belum ada tindakan persetujuan yang tercatat.",
+  "Data diperbarui:",
+  "Coba muat Admin Center lagi",
+  "Akses pengelola terverifikasi · pemantauan akun platform",
+  "Kirim ulang email verifikasi",
+  "Kirim ulang verifikasi pendaftaran",
+  "Konfirmasi kata sandi baru",
+  "Batalkan pemulihan",
+  "Kembali ke masuk"
+];
+  for(const label of labels){
+    assert.equal(id.translateUiText(label),label);
+    assert.notEqual(en.translateUiText(label),label,'English sign-in/admin translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic sign-in/admin translation missing: '+label);
+  }
+});
