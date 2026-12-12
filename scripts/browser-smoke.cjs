@@ -875,8 +875,10 @@ async function main() {
       const end = document.getElementById('stage13-range-end');
       const generate = document.getElementById('stage13-range-generate');
       if (!start || !end || !generate) return { ok:false, reason:'range controls are missing' };
-      const today = typeof window.getTodayDateString === 'function'
-        ? window.getTodayDateString() : new Date().toISOString().slice(0, 10);
+      // Reuse the page's default account-local date instead of deriving
+      // the range from UTC, which can cross a local calendar boundary.
+      const today = end.value || (typeof window.getTodayDateString === 'function'
+        ? window.getTodayDateString() : new Date().toISOString().slice(0, 10));
       start.value = today.slice(0, 7) + '-01';
       end.value = today;
       start.dispatchEvent(new Event('change', { bubbles:true }));
