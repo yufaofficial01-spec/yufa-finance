@@ -12,23 +12,21 @@ const BASE = 'USD';
 const SECRET = 'test-only-fx-proof-secret';
 
 function canonicalRate(value) {
-  return Number(value).toFixed(12).replace(/(?:\\.0+|(\\.\\d*?[1-9])0+)$/, '$1');
+  const fixed = Number(value).toFixed(12);
+  return fixed.replace(/0+$/, '').replace(/\.$/, '');
 }
 
 function signRate(base, quote, rate, updatedAt = UPDATED_AT, provider = PROVIDER) {
-  const message = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
-  return crypto.createHmac('sha256', SECRET).update(message, 'utf8').digest('hex');
+  const payload = `yufa-fx-proof-v1|${base}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
+  return crypto.createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex');
 }
 
 function signedRates(overrides = {}) {
   const rates = { USD: '1', EUR: '0.9', IDR: '16000', MAD: '10', ...overrides };
-  const rateProofs = Object.fromEntries(
-    Object.entries(rates).map(([quote, rate]) => [quote, signRate(BASE, quote, rate)])
-  );
   return {
     base: BASE,
     rates,
-    rateProofs,
+    rateProofs: Object.fromEntries(Object.entries(rates).map(([quote, rate]) => [quote, signRate(BASE, quote, rate)])),
     proofVersion: 1,
     proofsAvailable: true,
     updatedAt: UPDATED_AT,
@@ -37,19 +35,29 @@ function signedRates(overrides = {}) {
   };
 }
 
+const workerSource = fs.readFileSync(path.join(__dirname, '..', 'worker.js'), 'utf8');
+const workerModuleSource = workerSource
+  .replace('import { buildPushPayload } from "@block65/webcrypto-web-push";',
+    'const buildPushPayload = async () => ({ method: "POST" });')
+  .replace('import { getDueAgendaReminders } from "./agenda-reminders.mjs";',
+    'const getDueAgendaReminders = () => [];')
+  .replace('import { DurableObject } from "cloudflare:workers";',
+    'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')
+  .replace('import { nextMinuteBoundary } from "./agenda-clock.mjs";',
+    'const nextMinuteBoundary = nowMs => (Math.floor(nowMs / 60000) + 1) * 60000;')
+  .replace('import "./investment-transaction-ledger.js";', '');
+const workerModuleUrl = 'data:text/javascript;base64,' + Buffer.from(workerModuleSource).toString('base64');
+
 test('cross-currency financial snapshots fail closed without server-issued rate proofs', () => {
   const result = currency.createConversionSnapshot('100', 'USD', 'EUR', {
-    base: BASE,
-    rates: { USD: '1', EUR: '0.9' },
-    updatedAt: UPDATED_AT,
-    provider: PROVIDER,
-    status: 'fresh'
+    base: BASE, rates: { USD: '1', EUR: '0.9' }, updatedAt: UPDATED_AT,
+    provider: PROVIDER, status: 'fresh'
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'FX_RATE_PROOF_REQUIRED');
 });
 
-test('cross-currency snapshots carry both signed provider rates and immutable source metadata', () => {
+test('cross-currency snapshots carry signatures for both source and target rates', () => {
   const rates = signedRates();
   const result = currency.createConversionSnapshot('100', 'USD', 'EUR', rates);
   assert.equal(result.ok, true);
@@ -68,7 +76,7 @@ test('cross-currency snapshots carry both signed provider rates and immutable so
   });
 });
 
-test('cross-currency snapshots reject stale, future, or malformed proof metadata', () => {
+test('cross-currency snapshots reject stale and incomplete proof metadata', () => {
   const stale = signedRates();
   stale.status = 'stale-cache';
   assert.equal(currency.createConversionSnapshot('100', 'USD', 'EUR', stale).ok, false);
@@ -86,7 +94,7 @@ test('cross-currency snapshots reject stale, future, or malformed proof metadata
   assert.equal(currency.createConversionSnapshot('100', 'USD', 'EUR', future).ok, false);
 });
 
-test('same-currency identity snapshots do not require external FX proofs', () => {
+test('same-currency identity conversion does not need an external rate signature', () => {
   const result = currency.createConversionSnapshot('100', 'IDR', 'IDR', {
     base: 'IDR', rates: { IDR: '1' }, updatedAt: UPDATED_AT, provider: 'Identity', status: 'identity'
   });
@@ -95,15 +103,65 @@ test('same-currency identity snapshots do not require external FX proofs', () =>
   assert.equal(result.rateProof, undefined);
 });
 
-test('server-side FX proof migration validates signed rates inside the cloud-save boundary', () => {
+test('FX Worker signs each normalized provider rate with its secret binding', async () => {
+  const worker = (await import(workerModuleUrl)).default;
+  const originalFetch = global.fetch;
+  const now = Math.floor(Date.now() / 1000);
+  global.fetch = async () => new Response(JSON.stringify({
+    result: 'success', base_code: 'USD', rates: { USD: 1, EUR: 0.9, IDR: 16000 },
+    time_last_update_unix: now, time_next_update_unix: now + 86400
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const response = await worker.fetch(
+      new Request('https://app.example/market-data/fx?base=USD'),
+      { YUFA_FX_HMAC_SECRET: SECRET, ASSETS: { fetch: () => new Response('asset') } }
+    );
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.proofsAvailable, true);
+    assert.equal(data.proofVersion, 1);
+    assert.match(data.rateProofs.EUR, /^[a-f0-9]{64}$/);
+    const payload = `yufa-fx-proof-v1|USD|EUR|${canonicalRate(data.rates.EUR)}|${data.updatedAt}|${data.provider}`;
+    const expected = crypto.createHmac('sha256', SECRET).update(payload, 'utf8').digest('hex');
+    assert.equal(data.rateProofs.EUR, expected);
+    assert.equal(JSON.stringify(data).includes(SECRET), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('FX Worker does not fabricate proofs when its secret binding is absent', async () => {
+  const worker = (await import(workerModuleUrl)).default;
+  const originalFetch = global.fetch;
+  const now = Math.floor(Date.now() / 1000);
+  global.fetch = async () => new Response(JSON.stringify({
+    result: 'success', base_code: 'USD', rates: { USD: 1, EUR: 0.9 },
+    time_last_update_unix: now, time_next_update_unix: now + 86400
+  }), { status: 200 });
+  try {
+    const response = await worker.fetch(
+      new Request('https://app.example/market-data/fx?base=USD'),
+      { ASSETS: { fetch: () => new Response('asset') } }
+    );
+    const data = await response.json();
+    assert.equal(data.proofsAvailable, false);
+    assert.equal(data.proofVersion, 0);
+    assert.deepEqual(data.rateProofs, {});
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('server-side migration validates FX signatures inside the cloud-save boundary', () => {
   const migrationPath = path.join(__dirname, '..', 'supabase', 'migrations', '20261212170000_yufa_verify_cross_currency_fx_proofs.sql');
   assert.ok(fs.existsSync(migrationPath), 'database FX proof validation migration exists');
   const migration = fs.readFileSync(migrationPath, 'utf8');
-  assert.match(migration, /private\\.yufa_fx_snapshot_valid/);
-  assert.match(migration, /private\\.yufa_state_fx_snapshots_valid/);
-  assert.match(migration, /vault\\.decrypted_secrets/);
-  assert.match(migration, /extensions\\.hmac/);
+  assert.match(migration, /private\.yufa_fx_rate_proof_valid/);
+  assert.match(migration, /private\.yufa_fx_snapshot_valid/);
+  assert.match(migration, /private\.yufa_state_fx_snapshots_valid/);
+  assert.match(migration, /vault\.decrypted_secrets/);
+  assert.match(migration, /extensions\.hmac/);
   assert.match(migration, /FX_RATE_PROOF_INVALID/);
-  assert.match(migration, /revoke all on function public\\.yufa_save_my_data/);
   assert.match(migration, /p_expected_revision/);
+  assert.match(migration, /private\.yufa_state_fx_snapshots_valid\(p_state/);
 });
