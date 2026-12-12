@@ -243,7 +243,7 @@ $function$;
 
 create or replace function private.yufa_state_fx_snapshots_valid(
   p_state jsonb,
-  p_previous_state jsonb default '{}'::jsonb
+  p_previous_state jsonb
 )
 returns boolean
 language plpgsql
@@ -259,6 +259,11 @@ declare
   v_destination_currency text;
   v_original_amount numeric;
   v_conversion_amount numeric;
+  v_reporting_currency text;
+  v_field text;
+  v_wallet jsonb;
+  v_old_wallet jsonb;
+  v_expected_amount numeric;
 begin
   -- Validate all newly introduced or modified snapshot-shaped objects, including incomplete ones.
   for v_snapshot in
@@ -374,7 +379,170 @@ begin
     end if;
   end loop;
 
+  -- Validate reporting-currency snapshots and transfer-fee snapshots.
+  -- A legacy unsigned snapshot is accepted only for the same transaction with unchanged inputs.
+  v_reporting_currency := upper(coalesce(
+    p_state -> 'settings' ->> 'accountBaseCurrency',
+    p_state -> 'settings' ->> 'currency',
+    'IDR'
+  ));
+
+  for v_tx in
+    select tx.value
+    from pg_catalog.jsonb_array_elements(
+      case when pg_catalog.jsonb_typeof(p_state -> 'transactions') = 'array'
+        then p_state -> 'transactions' else '[]'::jsonb end
+    ) as tx(value)
+  loop
+    v_source_currency := null;
+    select upper(coalesce(wallet.value ->> 'currency', 'IDR'))
+      into v_source_currency
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(p_state -> 'wallets') = 'array'
+          then p_state -> 'wallets' else '[]'::jsonb end
+      ) as wallet(value)
+     where wallet.value ->> 'id' = v_tx ->> 'walletId'
+     limit 1;
+    v_source_currency := upper(coalesce(v_tx ->> 'currencyCode', v_source_currency, 'IDR'));
+
+    v_old_tx := null;
+    select old_tx.value
+      into v_old_tx
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(coalesce(p_previous_state, '{}'::jsonb) -> 'transactions') = 'array'
+          then coalesce(p_previous_state, '{}'::jsonb) -> 'transactions' else '[]'::jsonb end
+      ) as old_tx(value)
+     where old_tx.value ->> 'id' = v_tx ->> 'id'
+     limit 1;
+
+    foreach v_field in array array['reportingConversion','feeReportingConversion']
+    loop
+      v_snapshot := v_tx -> v_field;
+      if pg_catalog.jsonb_typeof(v_snapshot) <> 'object' then
+        continue;
+      end if;
+
+      if v_field = 'feeReportingConversion' then
+        if coalesce(v_tx ->> 'adminFee', '') !~ '^[0-9]+([.][0-9]+)?$' then
+          return false;
+        end if;
+        v_expected_amount := (v_tx ->> 'adminFee')::numeric;
+      else
+        if coalesce(v_tx ->> 'amount', '') !~ '^[0-9]+([.][0-9]+)?$' then
+          return false;
+        end if;
+        v_expected_amount := (v_tx ->> 'amount')::numeric;
+      end if;
+
+      if v_expected_amount <= 0
+         or v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
+         or v_snapshot ->> 'conversionCurrency' is distinct from v_reporting_currency
+         or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+         or (v_snapshot ->> 'originalAmount')::numeric <> v_expected_amount then
+        return false;
+      end if;
+
+      if v_old_tx is not null
+         and v_old_tx ->> 'walletId' is not distinct from v_tx ->> 'walletId'
+         and v_old_tx ->> 'currencyCode' is not distinct from v_tx ->> 'currencyCode'
+         and v_old_tx ->> 'amount' is not distinct from v_tx ->> 'amount'
+         and v_old_tx ->> 'adminFee' is not distinct from v_tx ->> 'adminFee'
+         and v_old_tx -> v_field is not distinct from v_snapshot then
+        continue;
+      end if;
+
+      if not private.yufa_fx_snapshot_valid(v_snapshot) then
+        return false;
+      end if;
+    end loop;
+  end loop;
+
+  -- Investment manual-price conversions are also financial FX snapshots.
+  for v_wallet in
+    select wallet.value
+    from pg_catalog.jsonb_array_elements(
+      case when pg_catalog.jsonb_typeof(p_state -> 'wallets') = 'array'
+        then p_state -> 'wallets' else '[]'::jsonb end
+    ) as wallet(value)
+  loop
+    v_snapshot := v_wallet -> 'investmentManualPriceConversionSnapshot';
+    if pg_catalog.jsonb_typeof(v_snapshot) <> 'object' then
+      continue;
+    end if;
+
+    if coalesce(v_wallet ->> 'investmentManualPriceOriginalPerGram', '') !~ '^[0-9]+([.][0-9]+)?$' then
+      return false;
+    end if;
+    v_expected_amount := (v_wallet ->> 'investmentManualPriceOriginalPerGram')::numeric;
+    v_source_currency := upper(coalesce(v_wallet ->> 'investmentManualPriceCurrency', v_wallet ->> 'currency', ''));
+    v_destination_currency := upper(coalesce(v_wallet ->> 'currency', ''));
+
+    if v_expected_amount <= 0
+       or v_source_currency !~ '^[A-Z]{3}$'
+       or v_destination_currency !~ '^[A-Z]{3}$'
+       or v_snapshot ->> 'originalCurrency' is distinct from v_source_currency
+       or v_snapshot ->> 'conversionCurrency' is distinct from v_destination_currency
+       or coalesce(v_snapshot ->> 'originalAmount', '') !~ '^[0-9]+([.][0-9]+)?$'
+       or (v_snapshot ->> 'originalAmount')::numeric <> v_expected_amount then
+      return false;
+    end if;
+
+    v_old_wallet := null;
+    select old_wallet.value
+      into v_old_wallet
+      from pg_catalog.jsonb_array_elements(
+        case when pg_catalog.jsonb_typeof(coalesce(p_previous_state, '{}'::jsonb) -> 'wallets') = 'array'
+          then coalesce(p_previous_state, '{}'::jsonb) -> 'wallets' else '[]'::jsonb end
+      ) as old_wallet(value)
+     where old_wallet.value ->> 'id' = v_wallet ->> 'id'
+     limit 1;
+
+    if v_old_wallet is not null
+       and v_old_wallet ->> 'currency' is not distinct from v_wallet ->> 'currency'
+       and v_old_wallet ->> 'investmentMetal' is not distinct from v_wallet ->> 'investmentMetal'
+       and v_old_wallet ->> 'investmentManualPriceOriginalPerGram' is not distinct from v_wallet ->> 'investmentManualPriceOriginalPerGram'
+       and v_old_wallet ->> 'investmentManualPricePerGram' is not distinct from v_wallet ->> 'investmentManualPricePerGram'
+       and v_old_wallet ->> 'investmentManualPriceCurrency' is not distinct from v_wallet ->> 'investmentManualPriceCurrency'
+       and v_old_wallet -> 'investmentManualPriceConversionSnapshot' is not distinct from v_snapshot then
+      continue;
+    end if;
+
+    if not private.yufa_fx_snapshot_valid(v_snapshot) then
+      return false;
+    end if;
+  end loop;
+
   return true;
+exception
+  when others then
+    return false;
+end;
+$function$;
+
+create or replace function private.yufa_state_fx_snapshots_valid(p_state jsonb)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_previous_state jsonb := '{}'::jsonb;
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then
+    return false;
+  end if;
+
+  select d.state
+    into v_previous_state
+    from public.yufa_user_data as d
+   where d.user_id = v_user_id;
+
+  return private.yufa_state_fx_snapshots_valid(
+    p_state,
+    coalesce(v_previous_state, '{}'::jsonb)
+  );
 exception
   when others then
     return false;
@@ -410,4 +578,99 @@ revoke all on function private.yufa_fx_rate_proof_valid(text,text,text,text,text
 revoke all on function private.yufa_fx_snapshot_valid(jsonb) from public, anon, authenticated;
 revoke all on function private.yufa_fx_snapshot_nodes(jsonb) from public, anon, authenticated;
 revoke all on function private.yufa_state_fx_snapshots_valid(jsonb,jsonb) from public, anon, authenticated;
+revoke all on function private.yufa_state_fx_snapshots_valid(jsonb) from public, anon;
+grant execute on function private.yufa_state_fx_snapshots_valid(jsonb) to authenticated;
 revoke all on function private.yufa_validate_fx_snapshots_before_save() from public, anon, authenticated;
+
+
+-- Enforce signed FX validation inside the existing cloud-save RPC before writes.
+create or replace function public.yufa_save_my_data(
+  p_state jsonb,
+  p_reports jsonb,
+  p_onboarding_complete boolean,
+  p_expected_revision bigint
+)
+returns table(
+  ok boolean,
+  code text,
+  revision bigint,
+  updated_at timestamptz
+)
+language plpgsql
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_revision bigint;
+  v_updated_at timestamptz;
+begin
+  if v_user_id is null then
+    return query
+      select false, 'AUTH_REQUIRED'::text, null::bigint, null::timestamptz;
+    return;
+  end if;
+
+  if not private.yufa_current_device_session_active() then
+    return query
+      select false, 'ACTIVE_DEVICE_SESSION_REQUIRED'::text,
+             null::bigint, null::timestamptz;
+    return;
+  end if;
+
+  if p_state is null
+     or pg_catalog.jsonb_typeof(p_state) <> 'object'
+     or p_reports is null
+     or pg_catalog.jsonb_typeof(p_reports) <> 'array'
+     or p_expected_revision is null
+     or p_expected_revision < 0 then
+    return query
+      select false, 'INVALID_PAYLOAD'::text, null::bigint, null::timestamptz;
+    return;
+  end if;
+
+  if not private.yufa_state_fx_snapshots_valid(p_state) then
+    return query
+      select false, 'FX_RATE_PROOF_INVALID'::text, null::bigint, null::timestamptz;
+    return;
+  end if;
+
+  if p_expected_revision = 0 then
+    insert into public.yufa_user_data (
+      user_id, state, reports, onboarding_complete,
+      revision, created_at, updated_at
+    )
+    values (
+      v_user_id, p_state, p_reports,
+      coalesce(p_onboarding_complete, false),
+      1, pg_catalog.now(), pg_catalog.now()
+    )
+    on conflict (user_id) do nothing
+    returning yufa_user_data.revision, yufa_user_data.updated_at
+      into v_revision, v_updated_at;
+  else
+    update public.yufa_user_data as d
+       set state = p_state,
+           reports = p_reports,
+           onboarding_complete = coalesce(p_onboarding_complete, false),
+           revision = d.revision + 1,
+           updated_at = pg_catalog.now()
+     where d.user_id = v_user_id
+       and d.revision = p_expected_revision
+    returning d.revision, d.updated_at
+      into v_revision, v_updated_at;
+  end if;
+
+  if v_revision is null then
+    return query
+      select false, 'REVISION_CONFLICT'::text, null::bigint, null::timestamptz;
+    return;
+  end if;
+
+  return query
+    select true, 'SAVED'::text, v_revision, v_updated_at;
+end;
+$function$;
+
+
+revoke all on function public.yufa_save_my_data(jsonb, jsonb, boolean, bigint) from public, anon;
+grant execute on function public.yufa_save_my_data(jsonb, jsonb, boolean, bigint) to authenticated;
