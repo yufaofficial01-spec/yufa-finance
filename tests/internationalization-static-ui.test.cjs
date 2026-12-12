@@ -312,3 +312,23 @@ test('remaining sign-in, recovery, and admin account messages are localized',()=
     assert.notEqual(ar.translateUiText(label),label,'Arabic sign-in/admin translation missing: '+label);
   }
 });
+
+test('known authentication fallback fragments are localized without rewriting dynamic provider details',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const cases=[
+    ['Email verifikasi belum dapat dikirim: kesalahan layanan email','Verification email could not be sent: email service error','تعذّر إرسال رسالة تأكيد البريد الإلكتروني: خطأ في خدمة البريد الإلكتروني'],
+    ['Login gagal: periksa koneksi dan coba lagi.','Sign-in failed: check your connection and try again.','تعذّر تسجيل الدخول: تحقق من الاتصال وحاول مجدداً.'],
+    ['Permintaan reset belum berhasil: coba lagi nanti.','Password reset request failed: try again later.','فشل طلب إعادة تعيين كلمة المرور: حاول مجدداً لاحقاً.'],
+    ['Tindakan admin gagal: periksa izin server dan koneksi.','Admin action failed: check server permissions and the connection.','فشل إجراء المسؤول: تحقق من أذونات الخادم والاتصال.']
+  ];
+  for(const [original,english,arabic] of cases){
+    assert.equal(id.translateUiText(original),original);
+    assert.equal(en.translateUiText(original),english);
+    assert.equal(ar.translateUiText(original),arabic);
+  }
+  const providerDetail='Login gagal: AUTH_TIMEOUT Supabase upstream unavailable';
+  assert.equal(en.translateUiText(providerDetail),'Sign-in failed: AUTH_TIMEOUT Supabase upstream unavailable');
+  assert.equal(ar.translateUiText(providerDetail),'تعذّر تسجيل الدخول: AUTH_TIMEOUT Supabase upstream unavailable');
+});
