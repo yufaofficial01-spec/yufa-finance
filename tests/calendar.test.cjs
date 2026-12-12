@@ -69,3 +69,16 @@ test('calendar keeps the Menu back control when re-rendering after month navigat
   assert.match(source, /const persistentMenuBack = root\.querySelector\('\[data-yufa-menu-back\]'\)/);
   assert.match(source, /if \(persistentMenuBack\) root\.prepend\(persistentMenuBack\)/);
 });
+
+test('calendar local reminder notifications use the active app language without translating user agenda text', () => {
+  const english = { agendaAdded:'Agenda added', agendaUpdated:'Agenda updated', agendaDeleted:'Agenda deleted', atTime:'at', defaultAgenda:'Agenda' };
+  context.window.YufaInternationalization = { t:(key)=>english[key] || key };
+  assert.equal(calendar.formatAgendaNotification('added',{title:'Study Arabic',time:'09:30',note:'Bring notebook'}),'Agenda added: Study Arabic at 09:30 · Bring notebook');
+  assert.equal(calendar.formatAgendaNotification('updated',{title:'Study Arabic',time:'09:30'}),'Agenda updated: Study Arabic at 09:30');
+  assert.equal(calendar.formatAgendaNotification('deleted',{title:'Study Arabic',date:'2026-12-12',time:'09:30'}),'Agenda deleted: Study Arabic · 12 Des 2026 at 09:30');
+
+  const arabic = { agendaAdded:'تمت إضافة الموعد', agendaUpdated:'تم تحديث الموعد', agendaDeleted:'تم حذف الموعد', atTime:'في الساعة', defaultAgenda:'موعد' };
+  context.window.YufaInternationalization = { t:(key)=>arabic[key] || key };
+  assert.equal(calendar.formatAgendaNotification('added',{title:'Study Arabic',time:'09:30',note:'Bring notebook'}),'تمت إضافة الموعد: Study Arabic في الساعة 09:30 · Bring notebook');
+  assert.equal(calendar.formatAgendaNotification('deleted',{time:'09:30'}),'تم حذف الموعد: موعد في الساعة 09:30');
+});
