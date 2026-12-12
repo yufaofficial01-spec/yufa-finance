@@ -1,0 +1,54 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const edge = fs.readFileSync(path.join(root, 'supabase/functions/agenda-push-dispatch/index.ts'), 'utf8');
+const migration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'),
+  'utf8'
+);
+const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
+
+test('financial due reminders resolve each account timezone from a validated IANA identifier', () => {
+  assert.match(migration, /pg_catalog\.pg_timezone_names/);
+  assert.match(migration, /settings,internationalization,timezone/);
+  assert.match(migration, /'Asia\/Jakarta'\) as local_time_zone/);
+  assert.match(migration, /\(pg_catalog\.now\(\) at time zone zone\.local_time_zone\)::date as local_today/);
+  assert.ok((migration.match(/at time zone local_time_zone/g) || []).length >= 6);
+  assert.doesNotMatch(migration, /\(due_date(?: - 1)?\)::timestamp at time zone 'Asia\/Jakarta'/);
+});
+
+test('push locale RPC returns only a user identifier and an approved language code', () => {
+  assert.match(migration, /function public\.yufa_get_push_notification_languages\(p_user_ids uuid\[\]\)/);
+  assert.match(migration, /returns table \(\s*user_id uuid,\s*language text/s);
+  assert.match(migration, /when 'en' then 'en'\s*when 'ar' then 'ar'/s);
+  assert.match(migration, /d\.user_id = any\(coalesce\(p_user_ids, array\[\]::uuid\[\]\)\)/);
+  assert.match(migration, /revoke all on function public\.yufa_get_push_notification_languages\(uuid\[\]\) from public, anon, authenticated/);
+  assert.match(migration, /grant execute on function public\.yufa_get_push_notification_languages\(uuid\[\]\) to service_role/);
+  assert.doesNotMatch(migration.slice(migration.indexOf('create or replace function public.yufa_get_push_notification_languages'), migration.length), /select\s+d\.user_id,\s*d\.state/s);
+});
+
+test('Edge Function batches language lookups and falls back without blocking reminder delivery', () => {
+  assert.match(edge, /function fetchNotificationLanguages\(/);
+  assert.match(edge, /const pageSize = 500/);
+  assert.match(edge, /yufa_get_push_notification_languages/);
+  assert.match(edge, /function fetchNotificationLanguagesOrDefault\(/);
+  assert.match(edge, /catch \(_\) \{\s*\/\/ Keep reminders deliverable/s);
+});
+
+test('agenda, financial and activity push payloads use the account language', () => {
+  assert.match(edge, /localizeAgendaReminder\(/);
+  assert.match(edge, /localizeFinancialReminder\(/);
+  assert.match(edge, /localizeActivityNotification\(/);
+  assert.match(edge, /agendaLanguages\.get\(userId\) \|\| "id"/);
+  assert.match(edge, /financialLanguages\.get\(userId\) \|\| "id"/);
+  assert.match(edge, /activityLanguages\.get\(String\(candidate\.user_id\)\) \|\| "id"/);
+});
+
+test('CI executes timezone and push localization tests and type-checks the Edge Function', () => {
+  assert.match(workflow, /deno test supabase\/functions\/agenda-push-dispatch\/time\.test\.ts supabase\/functions\/agenda-push-dispatch\/localization\.test\.ts/);
+  assert.match(workflow, /deno check --config supabase\/functions\/agenda-push-dispatch\/deno\.json supabase\/functions\/agenda-push-dispatch\/index\.ts/);
+});
