@@ -10,6 +10,10 @@ const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'),
   'utf8'
 );
+const budgetTimezoneMigration = fs.readFileSync(
+  path.join(root, 'supabase/migrations/20261212140000_yufa_budget_alert_account_timezone.sql'),
+  'utf8'
+);
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8');
 
 test('financial due reminders resolve each account timezone from a validated IANA identifier', () => {
@@ -51,4 +55,13 @@ test('agenda, financial and activity push payloads use the account language', ()
 test('CI executes timezone and push localization tests and type-checks the Edge Function', () => {
   assert.match(workflow, /deno test supabase\/functions\/agenda-push-dispatch\/time\.test\.ts supabase\/functions\/agenda-push-dispatch\/localization\.test\.ts/);
   assert.match(workflow, /deno check --config supabase\/functions\/agenda-push-dispatch\/deno\.json supabase\/functions\/agenda-push-dispatch\/index\.ts/);
+});
+
+test('daily and category budget threshold alerts use the account IANA time zone', () => {
+  assert.match(budgetTimezoneMigration, /pg_catalog\.pg_timezone_names/);
+  assert.match(budgetTimezoneMigration, /settings,internationalization,timezone/);
+  assert.match(budgetTimezoneMigration, /v_today := \(pg_catalog\.now\(\) at time zone v_time_zone\)::date/);
+  assert.match(budgetTimezoneMigration, /v_time_zone := coalesce\(v_time_zone, 'Asia\/Jakarta'\)/);
+  assert.doesNotMatch(budgetTimezoneMigration, /at time zone 'Asia\/Jakarta'/);
+  assert.match(budgetTimezoneMigration, /create or replace function private\.yufa_budget_transition_label/);
 });
