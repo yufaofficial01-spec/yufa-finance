@@ -1240,7 +1240,20 @@ async function main() {
       throw new Error('Arabic currency rates RTL layout failed: ' + JSON.stringify(arabicFxLayout));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    await page.waitForSelector('#yufa-intl-language', { timeout:5000 });
+    // The Arabic FX return also remounts Settings with the preference accordion closed.
+    await page.waitForFunction(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      return !!details && details.isConnected;
+    }, null, { timeout:5000 });
+    await page.evaluate(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      if (!details) throw new Error('International preferences were not remounted after Arabic FX navigation');
+      details.open = true;
+    });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-language')?.getClientRects().length > 0,
+      null, { timeout:5000 }
+    );
     await languageControl.selectOption('id');
     await page.waitForFunction(() =>
       document.documentElement.lang === 'id' && document.documentElement.dir === 'ltr',
