@@ -217,6 +217,7 @@ test('server-side migration validates FX signatures inside the cloud-save bounda
   assert.ok(fs.existsSync(nullGuardPath), 'SQL NULL-safe optional snapshot guard migration exists');
   const nullGuardMigration = fs.readFileSync(nullGuardPath, 'utf8');
   const nullGuard = "v_snapshot is null or pg_catalog.jsonb_typeof(v_snapshot) <> 'object'";
+  assert.ok(nullGuardMigration.includes("p_state is null or pg_catalog.jsonb_typeof(p_state) is distinct from 'object'"));
   assert.equal(
     nullGuardMigration.split(nullGuard).length - 1,
     3,
