@@ -30,7 +30,7 @@ jobs:
       SUPABASE_PROJECT_REF: hepnfyfyxjytwvwmwbqo
       SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
       RCLONE_CONFIG_CONTENT: ${{ secrets.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG }}
-      AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT }}
+      AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT || secrets.YUFA_BACKUP_AGE_RECIPIENT }}
     steps:
       - name: Checkout the protected production branch
         uses: actions/checkout@v7
