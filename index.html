@@ -6836,7 +6836,11 @@
       const investmentFractionDigits = Number.isInteger(investmentCurrencyMeta?.fractionDigits) ? investmentCurrencyMeta.fractionDigits : 2;
       const investmentAmountStep = String(1 / Math.pow(10, investmentFractionDigits));
       const cashWallets = (state.wallets || []).filter(wallet => wallet.type !== 'investment' && getWalletCurrency(wallet) === investmentCurrency);
-      if (!cashWallets.length) return showToast('Tambahkan dompet tunai atau bank dengan mata uang ' + investmentCurrency + ' untuk mencatat transaksi aset ini.', 'warning');
+      if (!cashWallets.length) {
+        const message = window.YufaInternationalization?.t?.('investmentWalletRequired', { currency:investmentCurrency }) ||
+          'Tambahkan dompet tunai atau bank dengan mata uang ' + investmentCurrency + ' untuk mencatat transaksi aset ini.';
+        return showToast(message, 'warning');
+      }
       const currentAction = String(tx?.investmentAsset?.action || action || 'buy');
       const currentType = currentAction === 'sell' ? 'income' : 'expense';
       const selectedCashWalletId = String(tx?.walletId || cashWallets[0].id);
@@ -7617,20 +7621,30 @@
           renderTransactionManagementPanel();
           renderWalletManagementPanel();
           triggerHapticFeedback('success');
-          const activityType = kind === 'income' ? 'Pemasukan' : kind === 'expense' ? 'Pengeluaran' : 'Transfer antar dompet';
+          const i18n = window.YufaInternationalization;
+          const t = (key, values) => i18n?.t?.(key, values) || ({
+            income:'Pemasukan', expense:'Pengeluaran', walletTransfer:'Transfer antar dompet',
+            recorded:'dicatat', modified:'diperbarui', received:'Diterima', fee:'Biaya',
+            noteLabel:'Keterangan', withoutNote:'Tanpa keterangan', dateLabel:'Tanggal',
+            sourceLabel:'Sumber', fromLabel:'Dari', toLabel:'Ke'
+          }[key] || key);
+          const activityTypeKey = kind === 'income' ? 'income' : kind === 'expense' ? 'expense' : 'walletTransfer';
+          const displayDate = value => i18n?.formatDate
+            ? i18n.formatDate(String(value) + 'T12:00:00Z', { timeZone:'UTC' })
+            : formatDateID(value);
           const activityDetails = [
             formatMoneyLocalized(amountValue,sourceCurrency),
             kind === 'transfer' && destinationCurrency && destinationCurrency !== sourceCurrency
-              ? 'Diterima ' + formatMoneyLocalized(Number(payload.destinationAmount || payload.exchangeSnapshot?.conversionAmount || 0),destinationCurrency)
+              ? t('received') + ' ' + formatMoneyLocalized(Number(payload.destinationAmount || payload.exchangeSnapshot?.conversionAmount || 0),destinationCurrency)
               : null,
-            kind === 'transfer' && feeValue > 0 ? 'Biaya ' + formatMoneyLocalized(feeValue,sourceCurrency) : null,
+            kind === 'transfer' && feeValue > 0 ? t('fee') + ' ' + formatMoneyLocalized(feeValue,sourceCurrency) : null,
             payload.category || null,
-            payload.note ? 'Keterangan: ' + payload.note : 'Tanpa keterangan',
-            payload.date ? 'Tanggal: ' + formatDateID(payload.date) : null,
-            kind === 'income' ? (sourceWallet ? 'Sumber: ' + sourceWallet.name : null) : (sourceWallet ? 'Dari: ' + sourceWallet.name : null),
-            kind === 'transfer' && destinationWallet ? 'Ke: ' + destinationWallet.name : null
+            payload.note ? t('noteLabel') + ': ' + payload.note : t('withoutNote'),
+            payload.date ? t('dateLabel') + ': ' + displayDate(payload.date) : null,
+            kind === 'income' ? (sourceWallet ? t('sourceLabel') + ': ' + sourceWallet.name : null) : (sourceWallet ? t('fromLabel') + ': ' + sourceWallet.name : null),
+            kind === 'transfer' && destinationWallet ? t('toLabel') + ': ' + destinationWallet.name : null
           ].filter(Boolean).join(' · ');
-          showToast(activityType + (tx ? ' diperbarui' : ' dicatat') + ' · ' + activityDetails, 'success');
+          showToast(t(activityTypeKey) + ' ' + t(tx ? 'modified' : 'recorded') + ' · ' + activityDetails, 'success');
         } catch (error) {
           if (errorNode) {
             errorNode.textContent = String(error && error.message || 'Transaksi tidak berhasil disimpan.');
@@ -7659,16 +7673,24 @@
       const deletedTargetWallet = tx.type === 'transfer'
         ? (deletedState.wallets || []).find(wallet => String(wallet.id) === String(tx.toWalletId))
         : null;
-      const deletedType = tx.type === 'income' ? 'pemasukan' : tx.type === 'expense' ? 'pengeluaran' : 'transfer antar dompet';
+      const i18n = window.YufaInternationalization;
+      const t = key => i18n?.t?.(key) || ({
+        transactionDeleted:'Transaksi dihapus', balanceUpdated:'saldo diperbarui',
+        dateLabel:'Tanggal', noteLabel:'Keterangan', withoutNote:'Tanpa keterangan',
+        fromLabel:'Dari', toLabel:'Ke', walletLabel:'Dompet'
+      }[key] || key);
+      const displayDate = value => i18n?.formatDate
+        ? i18n.formatDate(String(value) + 'T12:00:00Z', { timeZone:'UTC' })
+        : formatDateID(value);
       const deletedDetails = [
         formatMoneyLocalized(Number(tx.amount) || 0,tx.currencyCode || getWalletCurrency(deletedWallet || {})),
         tx.category || null,
-        tx.date ? 'Tanggal: ' + formatDateID(tx.date) : null,
-        tx.note ? 'Keterangan: ' + tx.note : 'Tanpa keterangan',
-        tx.type === 'transfer' && deletedWallet ? 'Dari: ' + deletedWallet.name : (deletedWallet ? 'Dompet: ' + deletedWallet.name : null),
-        tx.type === 'transfer' && deletedTargetWallet ? 'Ke: ' + deletedTargetWallet.name : null
+        tx.date ? t('dateLabel') + ': ' + displayDate(tx.date) : null,
+        tx.note ? t('noteLabel') + ': ' + tx.note : t('withoutNote'),
+        tx.type === 'transfer' && deletedWallet ? t('fromLabel') + ': ' + deletedWallet.name : (deletedWallet ? t('walletLabel') + ': ' + deletedWallet.name : null),
+        tx.type === 'transfer' && deletedTargetWallet ? t('toLabel') + ': ' + deletedTargetWallet.name : null
       ].filter(Boolean).join(' · ');
-      showToast('Transaksi ' + deletedType + ' dihapus · ' + deletedDetails + ' · saldo diperbarui.', 'success');
+      showToast(t('transactionDeleted') + ' · ' + deletedDetails + ' · ' + t('balanceUpdated'), 'success');
     }
 
     function runStage7AutomatedTests() {
@@ -12370,7 +12392,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         window.setTimeout(()=>URL.revokeObjectURL(url),60000);
         showToast('Berkas PDF dibuat. Periksa Unduhan atau buka berkas lalu pilih Bagikan → Simpan ke File.','success');
       }catch(error){
-        showToast('PDF gagal dibuat: '+String(error&&error.message||error),'error');
+        const detail = String(error&&error.message||error);
+        const message = window.YufaInternationalization?.t?.('pdfCreationFailed', { detail }) || 'PDF gagal dibuat: ' + detail;
+        showToast(message,'error');
       }
     }
     function _stage13CloseReportPreview(){
