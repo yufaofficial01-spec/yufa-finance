@@ -870,18 +870,38 @@ async function main() {
     }
     console.log('PASS reports: weekly, monthly, yearly in-app preview, return control, and aligned mobile content');
 
-    await page.evaluate(() => {
+    const rangeInputState = await page.evaluate(() => {
       const start = document.getElementById('stage13-range-start');
       const end = document.getElementById('stage13-range-end');
-      if (start) start.value = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-01';
-      if (end) end.value = new Date().toISOString().slice(0, 10);
-      document.getElementById('stage13-range-generate')?.click();
+      const generate = document.getElementById('stage13-range-generate');
+      if (!start || !end || !generate) return { ok:false, reason:'range controls are missing' };
+      const today = typeof window.getTodayDateString === 'function'
+        ? window.getTodayDateString() : new Date().toISOString().slice(0, 10);
+      start.value = today.slice(0, 7) + '-01';
+      end.value = today;
+      start.dispatchEvent(new Event('change', { bubbles:true }));
+      end.dispatchEvent(new Event('change', { bubbles:true }));
+      generate.click();
+      return { ok:true, start:start.value, end:end.value };
     });
+    if (!rangeInputState.ok) throw new Error('Custom range report controls unavailable: ' + JSON.stringify(rangeInputState));
     const rangePdf = page.locator('#stage13-range-pdf');
     await page.waitForFunction(() => {
       const button = document.getElementById('stage13-range-pdf');
-      return button && !button.disabled;
-    }, { timeout: 10000 });
+      const error = document.getElementById('stage13-range-error');
+      return !!(button && !button.disabled) ||
+        !!(error && !error.classList.contains('hidden') && error.textContent.trim());
+    }, null, { timeout: 10000 });
+    const rangeGenerationState = await page.evaluate(() => ({
+      enabled: !!document.getElementById('stage13-range-pdf') &&
+        !document.getElementById('stage13-range-pdf').disabled,
+      error: document.getElementById('stage13-range-error')?.textContent || '',
+      start: document.getElementById('stage13-range-start')?.value || '',
+      end: document.getElementById('stage13-range-end')?.value || ''
+    }));
+    if (!rangeGenerationState.enabled) {
+      throw new Error('Custom range report did not generate: ' + JSON.stringify(rangeGenerationState));
+    }
     await rangePdf.click();
     await page.waitForSelector('#stage13-report-preview-layer', { timeout: 5000 });
     await page.locator('#stage13-report-preview-layer [data-stage13-preview-save]').click();
@@ -1045,6 +1065,73 @@ async function main() {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
+
+    // Exercise the real language preview and Arabic RTL document direction without saving preferences.
+    const internationalSettings = page.locator('#yufa-intl-settings-details');
+    await internationalSettings.locator(':scope > summary').click();
+    const languageControl = page.locator('#yufa-intl-language');
+    await languageControl.selectOption('ar');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+      null, { timeout:5000 }
+    );
+    const rtlHeading = await page.locator('#yufa-intl-settings-details summary strong').textContent();
+    if (rtlHeading?.trim() !== 'التفضيلات الدولية') {
+      throw new Error('Arabic language preview did not translate the international settings heading: ' + rtlHeading);
+    }
+    await page.locator('#yufa-intl-timezone-mode').selectOption('manual');
+    await page.locator('#yufa-intl-timezone-search').fill('Casablanca');
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('#yufa-intl-timezone')?.options || [])
+        .some(option => option.value === 'Africa/Casablanca'),
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-timezone').selectOption('Africa/Casablanca');
+    const timezonePreview = await page.locator('#yufa-intl-timezone-offset').textContent();
+    if (!timezonePreview?.includes('Africa/Casablanca')) {
+      throw new Error('Manual Casablanca timezone selection did not update its preview: ' + timezonePreview);
+    }
+    const rtlLayouts = [];
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      rtlLayouts.push(await page.evaluate(() => {
+        const main = document.getElementById('app-main');
+        const details = document.getElementById('yufa-intl-settings-details')?.getBoundingClientRect();
+        const search = document.getElementById('yufa-intl-timezone-search')?.getBoundingClientRect();
+        return {
+          viewport:window.innerWidth,
+          documentWidth:document.documentElement.scrollWidth,
+          bodyWidth:document.body.scrollWidth,
+          mainWidth:main?.clientWidth || 0,
+          mainScrollWidth:main?.scrollWidth || 0,
+          detailsInside:!!details && details.left >= -1 && details.right <= window.innerWidth + 1,
+          searchInside:!!search && search.left >= -1 && search.right <= window.innerWidth + 1
+        };
+      }));
+    }
+    if (rtlLayouts.some(layout => layout.documentWidth > layout.viewport + 1 ||
+        layout.bodyWidth > layout.viewport + 1 ||
+        layout.mainScrollWidth > layout.mainWidth + 1 ||
+        !layout.detailsInside || !layout.searchInside)) {
+      throw new Error('Arabic RTL layout overflow or clipped settings controls: ' + JSON.stringify(rtlLayouts));
+    }
+    await languageControl.selectOption('en');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+    const englishHeading = await page.locator('#yufa-intl-settings-details summary strong').textContent();
+    if (englishHeading?.trim() !== 'International Preferences') {
+      throw new Error('English language preview did not translate the international settings heading: ' + englishHeading);
+    }
+    await languageControl.selectOption('id');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'id' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-timezone-mode').selectOption('auto');
+    await page.setViewportSize({ width:390, height:844 });
+    console.log('PASS internationalization browser smoke: Indonesian/English/Arabic preview, RTL at mobile/tablet/desktop, and Casablanca timezone search');
 
     await page.evaluate(() => {
       document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
