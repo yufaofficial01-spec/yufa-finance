@@ -7479,8 +7479,14 @@
           const color = tx.type === 'income' ? 'text-yufa-emerald' : tx.type === 'expense' ? 'text-yufa-danger' : 'text-yufa-info';
           const sourceCurrency = getWalletCurrency(source || {});
           const targetCurrency = getWalletCurrency(target || {});
-          const amountMarkup = tx.type === 'transfer' && sourceCurrency !== targetCurrency
-            ? formatMoneyLocalized(tx.amount,sourceCurrency) + ' → ' + formatMoneyLocalized(tx.destinationAmount ?? tx.exchangeSnapshot?.conversionAmount,targetCurrency)
+          const crossCurrencyTransfer = tx.type === 'transfer' && sourceCurrency !== targetCurrency;
+          const verifiedTransferRate = crossCurrencyTransfer &&
+            _hasFxRateProofShape(tx.exchangeSnapshot, sourceCurrency, targetCurrency);
+          const amountMarkup = crossCurrencyTransfer
+            ? formatMoneyLocalized(tx.amount,sourceCurrency) + ' → ' +
+              (verifiedTransferRate
+                ? formatMoneyLocalized(tx.destinationAmount ?? tx.exchangeSnapshot?.conversionAmount,targetCurrency)
+                : '—')
             : formatMoneyLocalized(tx.amount,tx.currencyCode || sourceCurrency);
           return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 flex items-start gap-3">
             <span class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
