@@ -267,6 +267,7 @@
     }
     const lastReceivedAt = Date.parse(cached && cached.receivedAt || '');
     if (opts.force !== true && cached && cached.base === base &&
+        cached.proofsAvailable === true && Number(cached.proofVersion) === 1 &&
         now - Date.parse(cached.updatedAt) <= CACHE_MAX_AGE_MS &&
         Number.isFinite(lastReceivedAt) && now - lastReceivedAt < CACHE_REUSE_MS) {
       return Object.assign({}, cached, { ok:true, status:'cache', stale:false });
