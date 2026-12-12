@@ -40,7 +40,7 @@ test('AI timezone resolver validates identifiers and uses legacy fallback only w
   assert.equal(resolveTimeZone(invalidManual, 'Asia/Tokyo'), 'UTC');
 });
 
-test('financial reminder SQL uses the saved IANA timezone and a neutral UTC fallback', () => {
+test('financial reminder SQL uses the saved IANA timezone and preserves the legacy Jakarta fallback', () => {
   assert.match(pushMigration, /settings,internationalization,timezone/);
   assert.match(pushMigration, /\), 'UTC'\) as local_time_zone/);
 });
