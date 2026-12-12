@@ -197,3 +197,11 @@ test('editing an existing transaction preserves its original reporting FX snapsh
   assert.match(source,/payload\.reportingConversion = tx\.reportingConversion \|\| null/);
   assert.match(source,/payload\.feeReportingConversion = tx\.feeReportingConversion \|\| null/);
 });
+
+
+test('Smart Paste creates historical reporting snapshots in the independent reporting currency',()=>{
+  const start=source.indexOf('async function saveSmartPasteTransactions()');
+  const end=source.indexOf('function ',start+30);
+  assert.ok(start>=0&&end>start);
+  assert.match(source.slice(start,end),/const reportingCurrency = _reportingCurrency\(state\)/);
+});
