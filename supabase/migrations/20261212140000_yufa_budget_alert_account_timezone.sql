@@ -28,7 +28,7 @@ begin
     p_new #>> '{settings,internationalization,timezone}'
   ), '')
   limit 1;
-  v_time_zone := coalesce(v_time_zone, 'Asia/Jakarta');
+  v_time_zone := coalesce(v_time_zone, 'UTC');
   v_today := (pg_catalog.now() at time zone v_time_zone)::date;
 
   for v_budget in
