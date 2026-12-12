@@ -199,6 +199,26 @@ test('AI Worker route is intercepted and rate limited by a per-user Durable Obje
   assert.match(worker, /AI_RATE_LIMIT_MAX_REQUESTS = 8/);
 });
 
+test('Smart Finance Assistant keeps account base, reporting, and wealth display currencies independent', () => {
+  const start = worker.indexOf('function utcDateString');
+  const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
+  assert.ok(start >= 0 && end > start);
+  const context = {YufaInvestmentLedger:ledger};
+  vm.runInNewContext(worker.slice(start,end),context);
+  const state = {
+    settings:{accountBaseCurrency:'USD',reportingCurrency:'EUR',wealthDisplayCurrency:'MAD'},
+    wallets:[],transactions:[]
+  };
+  const financial = context.buildAiFinancialContext(state,'ringkasan pemasukan pengeluaran');
+  assert.equal(financial.accountBaseCurrency,'USD');
+  assert.equal(financial.reportingCurrency,'EUR');
+  assert.equal(financial.wealthDisplayCurrency,'MAD');
+  const action = context.buildSmartFinanceActionContext(state,financial);
+  assert.equal(action.accountBaseCurrency,'USD');
+  assert.equal(action.reportingCurrency,'EUR');
+  assert.equal(action.wealthDisplayCurrency,'MAD');
+});
+
 test('server-side financial context reuses the investment ledger and excludes internal transfers from income/expense', () => {
   const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
