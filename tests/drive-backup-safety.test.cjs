@@ -78,10 +78,10 @@ test('credentials are external GitHub settings and the guide does not request se
 });
 
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
-  assert.match(workflow, /AGE_VERSION:\s*"1\\.4\\.0"/);
-  assert.match(workflow, /AGE_SHA256:\s*"63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"/);
-  assert.match(workflow, /sha256sum --check/);
-  assert.match(workflow, /install -m 0755 .*age\\/age/);
-  assert.match(workflow, /age --version/);
-  assert.doesNotMatch(workflow, /apt-get install --yes age/);
+  assert.ok(workflow.includes('AGE_VERSION: "1.4.0"'));
+  assert.ok(workflow.includes('AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"'));
+  assert.ok(workflow.includes('sha256sum --check'));
+  assert.ok(workflow.includes('sudo install -m 0755 "$RUNNER_TEMP/age/age"'));
+  assert.ok(workflow.includes('age --version'));
+  assert.ok(!workflow.includes('apt-get install --yes age'));
 });
