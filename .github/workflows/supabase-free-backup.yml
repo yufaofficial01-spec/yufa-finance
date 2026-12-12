@@ -166,7 +166,7 @@ jobs:
           test -s "$BACKUP_DIR/schema.sql"
           test -s "$BACKUP_DIR/data.sql"
 
-          if ! grep -Eq '^CREATE TABLE (public|private)\.yufa_' "$BACKUP_DIR/schema.sql"; then
+          if ! grep -Eq '^CREATE TABLE( IF NOT EXISTS)? (public|private)\.yufa_' "$BACKUP_DIR/schema.sql"; then
             echo "::error::The schema export does not contain expected YUFA application tables."
             exit 1
           fi
