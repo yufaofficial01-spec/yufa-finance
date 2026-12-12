@@ -34,7 +34,7 @@ const decoded = Buffer.from(vapidKey.replace(/-/g, '+').replace(/_/g, '/') + '='
 if (decoded.length !== 65 || decoded[0] !== 4) {
   throw new Error('YUFA_VAPID_PUBLIC_KEY must decode to a valid uncompressed P-256 public key.');
 }
-const publishableAssignment = /publishableKey:\s*(['"])([^'"]*)\\1/g;
+const publishableAssignment = /publishableKey:\s*(['"])([^'"]*)\1/g;
 const publishableMatches = [...source.matchAll(publishableAssignment)];
 if (publishableMatches.length !== 1) throw new Error('Expected exactly one publishableKey assignment.');
 const publishableKey = process.env.YUFA_SUPABASE_PUBLISHABLE_KEY || publishableMatches[0][2];
