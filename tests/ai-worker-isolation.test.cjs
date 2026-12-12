@@ -40,7 +40,7 @@ const TEST_SUPABASE_ENV = Object.freeze({
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key_for_ci_1234567890'
 });
 function fetchWorker(worker, request, env = {}) {
-  return fetchWorker(worker, request, { ...TEST_SUPABASE_ENV, ...env });
+  return worker.fetch(request, { ...TEST_SUPABASE_ENV, ...env });
 }
 
 test('AI endpoint derives account identity from verified Supabase session, not frontend userId', async () => {
