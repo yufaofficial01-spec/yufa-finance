@@ -263,5 +263,5 @@ test('Supabase Worker proxy uses the configured project origin', async () => {
 test('Worker source contains no hard-coded Supabase project URL or publishable key', () => {
   assert.doesNotMatch(workerSource, /hepnfyfyxjytwvwmwbqo/);
   assert.doesNotMatch(workerSource, /sb_publishable_70sFCnnBJsi71E7Dr9F-DA_mg9sSJQX/);
-  assert.match(workerSource, /getSupabaseOrigin\\(env\\)/);
+  assert.match(workerSource, /getSupabaseOrigin\(env\)/);
 });
