@@ -1686,7 +1686,29 @@ async function main() {
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E cross currency transfer');
     await page.locator('button[form="wb7-transaction-form"]').click();
-    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), { timeout:15000 });
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), null, { timeout:15000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const form = document.getElementById('wb7-transaction-form');
+        const state = window.YUFA_INTL_BRIDGE?.getState?.();
+        const source = state?.wallets?.find(wallet => wallet.name === 'E2E Cash');
+        const target = state?.wallets?.find(wallet => wallet.name === 'E2E MAD');
+        const cache = window.YufaCurrency?.readRatesCache?.();
+        return {
+          error:document.getElementById('wb7-error')?.textContent || '',
+          formValid:form?.checkValidity(),
+          type:document.getElementById('wb7-type')?.value,
+          amount:document.getElementById('wb7-amount')?.value,
+          sourceCurrency:source?.currency,
+          targetCurrency:target?.currency,
+          sourceBalance:source?.balance,
+          cachedBase:cache?.base,
+          cachedProvider:cache?.provider,
+          cachedUpdatedAt:cache?.updatedAt,
+          cachedRates:{IDR:cache?.rates?.IDR,MAD:cache?.rates?.MAD}
+        };
+      });
+      throw new Error('Cross-currency transfer did not save: ' + JSON.stringify(diagnostic));
+    });
     const crossCurrencySnapshot = await page.evaluate(() => {
       const state = window.YUFA_INTL_BRIDGE?.getState?.();
       const tx = state?.transactions?.find(item => item.note === 'E2E cross currency transfer');
