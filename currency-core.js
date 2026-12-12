@@ -336,7 +336,12 @@
     if (!source.ok) return source;
     if (from !== to) {
       const status = String(rates && rates.status || 'fresh');
-      if (!['fresh','cache'].includes(status)) return { ok:false, code:'FX_RATE_STALE' };
+      const proofTimestamp = Date.parse(rates && rates.updatedAt || '');
+      if (!['fresh','cache'].includes(status) || !Number.isFinite(proofTimestamp) ||
+          proofTimestamp > Date.now() + 5 * 60 * 1000 ||
+          Date.now() - proofTimestamp > CACHE_MAX_AGE_MS) {
+        return { ok:false, code:'FX_RATE_STALE' };
+      }
       const sourceRate = String(rates && rates.rates && rates.rates[from] || '');
       const targetRate = String(rates && rates.rates && rates.rates[to] || '');
       const sourceSignature = String(rates && rates.rateProofs && rates.rateProofs[from] || '');
