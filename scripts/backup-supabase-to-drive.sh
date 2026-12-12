@@ -22,9 +22,9 @@ fi
 
 # Validate the actual PostgreSQL endpoint and pooler username instead of merely
 # searching the URI text; this prevents an accidental cross-project dump.
-node - "$SUPABASE_DB_URL" "$EXPECTED_PROJECT_REF" <<'NODE'
-const raw = process.argv[2];
-const expectedRef = process.argv[3];
+node - "$EXPECTED_PROJECT_REF" <<'NODE'
+const raw = process.env.SUPABASE_DB_URL || '';
+const expectedRef = process.argv[2];
 let url;
 try { url = new URL(raw); } catch { throw new Error('YUFA_SUPABASE_DB_URL is not a valid PostgreSQL URI.'); }
 if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
