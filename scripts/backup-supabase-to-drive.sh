@@ -74,6 +74,77 @@ mkdir -p "$DUMP_DIR"
 printf '%s' "$RCLONE_CONFIG_CONTENT" > "$RCLONE_CONFIG_FILE"
 chmod 600 "$RCLONE_CONFIG_FILE"
 
+# Normalize common secure handoff formats without ever printing config values.
+# Supported input: complete INI, a single [drive] body, base64-encoded INI,
+# escaped-newline INI, or JSON containing a top-level drive remote object.
+node - "$RCLONE_CONFIG_FILE" <<'NODE'
+const fs = require('node:fs');
+const file = process.argv[2];
+const raw = fs.readFileSync(file, 'utf8').replace(/^\\uFEFF/, '').trim();
+const candidates = [{text:raw, format:'plain'}];
+if (!raw.includes('\\n') && raw.includes('\\\\n')) {
+  candidates.push({text:raw.replace(/\\\\n/g, '\\n'), format:'escaped-newline'});
+}
+try {
+  const decoded = Buffer.from(raw, 'base64').toString('utf8');
+  if (decoded && Buffer.from(decoded, 'utf8').toString('base64').replace(/=+$/,'') === raw.replace(/=+$/,'')) {
+    candidates.push({text:decoded, format:'base64'});
+  }
+} catch (_) {}
+let normalized = null;
+let detectedFormat = '';
+function sectionIsDrive(text) {
+  const match = text.match(/^\\s*\\[drive\\]\\s*\\r?\\n([\\s\\S]*?)(?=^\\s*\\[[^\\]]+\\]\\s*$|\\s*$)/im);
+  return !!(match && /^\\s*type\\s*=\\s*drive\\s*$/im.test(match[1]));
+}
+function jsonRemote(text) {
+  try {
+    const parsed = JSON.parse(text);
+    const remote = parsed && parsed.drive && typeof parsed.drive === 'object'
+      ? parsed.drive
+      : (parsed && parsed.type === 'drive' ? parsed : null);
+    if (!remote || String(remote.type || '').toLowerCase() !== 'drive') return null;
+    const lines = ['[drive]'];
+    for (const [key, value] of Object.entries(remote)) {
+      if (!/^[a-zA-Z0-9_.-]+$/.test(key)) continue;
+      const encoded = value !== null && typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value ?? '');
+      lines.push(key + ' = ' + encoded);
+    }
+    return lines.join('\\n') + '\\n';
+  } catch (_) {
+    return null;
+  }
+}
+for (const candidate of candidates) {
+  let text = candidate.text.replace(/\\r\\n?/g, '\\n').trim();
+  if (sectionIsDrive(text)) {
+    normalized = text + '\\n';
+    detectedFormat = candidate.format + '-ini';
+    break;
+  }
+  if (!/^\\s*\\[[^\\]]+\\]\\s*$/m.test(text) && /^\\s*type\\s*=\\s*drive\\s*$/im.test(text)) {
+    normalized = '[drive]\\n' + text + '\\n';
+    detectedFormat = candidate.format + '-single-remote';
+    break;
+  }
+  const converted = jsonRemote(text);
+  if (converted) {
+    normalized = converted;
+    detectedFormat = candidate.format + '-json';
+    break;
+  }
+}
+if (!normalized) {
+  console.error('::error::Google Drive rclone config is not a supported config file. Provide a complete [drive] INI remote or JSON remote object. Config values were not printed.');
+  process.exit(1);
+}
+fs.writeFileSync(file, normalized, {encoding:'utf8', mode:0o600});
+console.log('Rclone config format normalized (' + detectedFormat + '); [drive] section verified.');
+NODE
+chmod 600 "$RCLONE_CONFIG_FILE"
+
 # Verify Google Drive OAuth and quota before reading the database.
 docker pull "$RCLONE_IMAGE" >/dev/null
 rclone() {
@@ -83,6 +154,11 @@ rclone() {
     --env RCLONE_CONFIG=/work/rclone.conf \
     "$RCLONE_IMAGE" "$@"
 }
+remote_list="$(rclone listremotes)"
+if ! grep -Fxq 'drive:' <<< "$remote_list"; then
+  echo "::error::The configured rclone file does not define the drive: remote."
+  exit 1
+fi
 rclone about drive: --json > "$BACKUP_DIR/drive-about.json"
 
 # Always use TLS for the PostgreSQL connection unless the connection URI
