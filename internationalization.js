@@ -41,6 +41,37 @@
     'Nama pengguna': ['Display name','اسم العرض'],
     'Email': ['Email','البريد الإلكتروني'],
     'Kata sandi': ['Password','كلمة المرور'],
+    "Akun YUFA Finance": ["YUFA Finance account","حساب YUFA Finance"],
+    "Masuk untuk mengakses akun dan sinkronisasi pribadi.": ["Sign in to access your personal account and synchronization.","سجّل الدخول للوصول إلى حسابك الشخصي ومزامنته."],
+    "Masuk menggunakan email dan kata sandi akun YUFA Finance.": ["Sign in with your YUFA Finance account email and password.","سجّل الدخول باستخدام البريد الإلكتروني وكلمة مرور حساب YUFA Finance."],
+    "Pendaftaran terbuka untuk siapa pun. Masukkan nama, email aktif, dan kata sandi; verifikasi email diperlukan sebelum mengajukan persetujuan akun.": ["Registration is open to everyone. Enter your name, an active email address, and a password; email verification is required before requesting account approval.","التسجيل متاح للجميع. أدخل الاسم والبريد الإلكتروني النشط وكلمة المرور؛ يلزم تأكيد البريد الإلكتروني قبل طلب الموافقة على الحساب."],
+    "Gunakan email aktif. Verifikasi email hanya diperlukan satu kali saat membuat akun baru.": ["Use an active email address. Email verification is required only once when creating a new account.","استخدم بريداً إلكترونياً نشطاً. يلزم تأكيد البريد الإلكتروني مرة واحدة فقط عند إنشاء حساب جديد."],
+    "Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.": ["Passwords must be at least 8 characters long. No additional uppercase, lowercase, number, or symbol requirements apply.","يجب ألا تقل كلمة المرور عن 8 أحرف. لا توجد متطلبات إضافية للأحرف الكبيرة أو الصغيرة أو الأرقام أو الرموز."],
+    "Simpan kata sandi baru": ["Save new password","حفظ كلمة المرور الجديدة"],
+    "Sudah punya akun? Masuk": ["Already have an account? Sign in","لديك حساب بالفعل؟ سجّل الدخول"],
+    "Kami akan meminta Supabase mengirim tautan pemulihan ke email.": ["We will ask Supabase to send a recovery link to your email.","سنطلب من Supabase إرسال رابط استعادة إلى بريدك الإلكتروني."],
+    "Lengkapi nama, email, dan kata sandi yang diperlukan.": ["Complete the required name, email, and password fields.","أكمل الاسم والبريد الإلكتروني وكلمة المرور المطلوبة."],
+    "Kata sandi baru minimal 8 karakter.": ["The new password must be at least 8 characters long.","يجب ألا تقل كلمة المرور الجديدة عن 8 أحرف."],
+    "Konfirmasi kata sandi belum cocok.": ["The password confirmation does not match.","تأكيد كلمة المرور غير مطابق."],
+    "Akun baru berhasil dibuat dan sesi tersedia.": ["Your new account was created and a session is available.","تم إنشاء الحساب الجديد وأصبحت الجلسة متاحة."],
+    "Pendaftaran pertama diterima. Verifikasi email satu kali diperlukan sebelum login. Jika email tidak masuk, periksa folder spam atau pengaturan SMTP.": ["Your initial registration was received. One-time email verification is required before signing in. If the email does not arrive, check your spam folder or SMTP settings.","تم استلام طلب التسجيل الأول. يلزم تأكيد البريد الإلكتروني مرة واحدة قبل تسجيل الدخول. إذا لم تصلك الرسالة، فتحقق من مجلد البريد العشوائي أو إعدادات SMTP."],
+    "Jika alamat tersebut terdaftar, instruksi pemulihan akan dikirim melalui email.": ["If the address is registered, recovery instructions will be sent by email.","إذا كان عنوان البريد الإلكتروني مسجلاً، فسيتم إرسال تعليمات الاستعادة عبر البريد الإلكتروني."],
+    "Email atau kata sandi tidak cocok. Jika email sudah terdaftar, tetap gunakan menu Masuk, bukan Buat akun.": ["The email or password does not match. If the email is already registered, use Sign in instead of Create account.","البريد الإلكتروني أو كلمة المرور غير صحيحين. إذا كان البريد مسجلاً بالفعل، فاستخدم خيار تسجيل الدخول بدلاً من إنشاء حساب."],
+    "Tautan pemulihan diterima. Atur kata sandi baru untuk melanjutkan.": ["The recovery link was received. Set a new password to continue.","تم استلام رابط الاستعادة. أنشئ كلمة مرور جديدة للمتابعة."],
+    "Kamu sudah keluar dari akun.": ["You have signed out of your account.","تم تسجيل خروجك من الحساب."],
+    "Periksa status persetujuan": ["Check approval status","تحقق من حالة الموافقة"],
+    "Menunggu verifikasi email": ["Awaiting email verification","بانتظار تأكيد البريد الإلكتروني"],
+    "Menunggu persetujuan pengembang": ["Awaiting developer approval","بانتظار موافقة المطوّر"],
+    "Status belum dapat diverifikasi": ["Status cannot be verified yet","تعذّر التحقق من الحالة حتى الآن"],
+    "Akses perangkat ini telah dicabut. Masuk kembali menggunakan email dan kata sandi untuk mendaftarkan sesi baru.": ["Access from this device has been revoked. Sign in again with your email and password to register a new session.","تم إلغاء صلاحية الوصول من هذا الجهاز. سجّل الدخول مجدداً بالبريد الإلكتروني وكلمة المرور لتسجيل جلسة جديدة."],
+    "Login berhasil, tetapi sesi perangkat belum dapat diverifikasi. Aplikasi tetap terkunci.": ["Sign-in succeeded, but this device session could not be verified. The app remains locked.","تم تسجيل الدخول، ولكن تعذّر التحقق من جلسة هذا الجهاز. سيظل التطبيق مقفلاً."],
+    "Login berhasil. Seluruh data terbaru telah dimuat dari cloud dan sinkronisasi antarperangkat aktif.": ["Sign-in successful. The latest data has been loaded from the cloud and cross-device sync is active.","تم تسجيل الدخول بنجاح. تم تحميل أحدث البيانات من السحابة وتفعيل المزامنة بين الأجهزة."],
+    "Pemulihan belum selesai. Periksa koneksi lalu tekan Masuk untuk mencoba kembali.": ["Recovery is not complete. Check your connection, then press Sign in to try again.","لم تكتمل الاستعادة بعد. تحقق من الاتصال ثم اضغط على تسجيل الدخول للمحاولة مجدداً."],
+    "Perangkat yang login": ["Signed-in devices","الأجهزة المسجّل دخولها"],
+    "Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.": ["List of browsers and devices previously used to sign in to this verified account.","قائمة المتصفحات والأجهزة التي استُخدمت سابقاً لتسجيل الدخول إلى هذا الحساب المُتحقق منه."],
+    "Belum ada riwayat perangkat. Perangkat ini akan tercatat setelah login terverifikasi.": ["There is no device history yet. This device will be recorded after verified sign-in.","لا يوجد سجل للأجهزة بعد. سيتم تسجيل هذا الجهاز بعد إتمام تسجيل الدخول والتحقق منه."],
+    "Notifikasi Agenda": ["Agenda notifications","إشعارات المواعيد"],
+    "Aktifkan notifikasi pada perangkat ini agar pengingat agenda tetap diterima ketika YUFA Finance ditutup.": ["Enable notifications on this device to keep receiving agenda reminders while YUFA Finance is closed.","فعّل الإشعارات على هذا الجهاز لمواصلة تلقي تذكيرات المواعيد عند إغلاق YUFA Finance."],
     'Kata sandi sekarang': ['Current password','كلمة المرور الحالية'],
     'Kata sandi baru': ['New password','كلمة المرور الجديدة'],
     'Konfirmasi kata sandi baru': ['Confirm new password','تأكيد كلمة المرور الجديدة'],
@@ -540,6 +571,18 @@
     "Pembayaran tagihan berhasil dicatat.": ["Bill payment recorded.", "تم تسجيل دفع الفاتورة."],
     "Tagihan dihapus. Transaksi historis tetap dipertahankan.": ["Bill deleted. Historical transactions are preserved.", "تم حذف الفاتورة. تم الاحتفاظ بالمعاملات السابقة."],
   });
+  const STATIC_TEXT_PREFIX = Object.freeze({
+    "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
+    "Login gagal: ": ["Sign-in failed: ","تعذّر تسجيل الدخول: "],
+    "Permintaan reset belum berhasil: ": ["Password reset request failed: ","فشل طلب إعادة تعيين كلمة المرور: "],
+    "Pendaftaran sesi perangkat gagal [": ["Device session registration failed [","فشل تسجيل جلسة الجهاز ["],
+    "Pemeriksaan gagal: ": ["Check failed: ","فشل التحقق: "],
+    "Pemulihan cloud gagal pada tahap ": ["Cloud recovery failed at stage ","فشل استرداد بيانات السحابة في المرحلة "],
+    "Pemulihan gagal pada tahap ": ["Recovery failed at stage ","فشل الاسترداد في المرحلة "],
+    "Tindakan admin berhasil: ": ["Admin action succeeded: ","نجح إجراء المسؤول: "],
+    "Tindakan admin gagal: ": ["Admin action failed: ","فشل إجراء المسؤول: "],
+  });
+
   const staticTextOriginals = new WeakMap();
   const staticAttributeOriginals = new WeakMap();
   const STATIC_TRANSLATABLE_ATTRIBUTES = Object.freeze(['placeholder','title','aria-label']);
@@ -822,15 +865,28 @@
 
   function translateStaticValue(original) {
     const language = getLanguage();
-    if (language === 'id') return original;
-    const entry = STATIC_TEXT[String(original || '').trim()];
-    const translated = entry && entry[language === 'ar' ? 1 : 0];
-    if (!translated) return original;
+    if (language === 'id' || original === null || original === undefined) return original;
     const raw = String(original);
-    const trimmed = raw.trim();
-    const leading = raw.slice(0,raw.indexOf(trimmed));
-    const trailing = raw.slice(raw.indexOf(trimmed)+trimmed.length);
-    return leading + translated + trailing;
+    const leading = (raw.match(/^\\s*/) || [''])[0];
+    const content = raw.slice(leading.length);
+    const trailing = (content.match(/\\s*$/) || [''])[0];
+    const body = content.slice(0, content.length - trailing.length);
+    if (!body) return original;
+
+    const targetIndex = language === 'ar' ? 1 : 0;
+    const exactEntry = STATIC_TEXT[body];
+    const exactTranslation = exactEntry && exactEntry[targetIndex];
+    if (exactTranslation) return leading + exactTranslation + trailing;
+
+    // Translate known fixed message prefixes while preserving provider details,
+    // error codes, user identifiers, and other dynamic suffixes verbatim.
+    const matchingPrefix = Object.keys(STATIC_TEXT_PREFIX)
+      .sort((a, b) => b.length - a.length)
+      .find(prefix => body.startsWith(prefix));
+    if (!matchingPrefix) return original;
+    const prefixTranslation = STATIC_TEXT_PREFIX[matchingPrefix][targetIndex];
+    if (!prefixTranslation) return original;
+    return leading + prefixTranslation + body.slice(matchingPrefix.length) + trailing;
   }
 
   function applyStaticDomTranslations(scope) {
