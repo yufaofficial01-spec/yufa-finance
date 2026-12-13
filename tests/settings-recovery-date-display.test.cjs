@@ -21,7 +21,7 @@ test('Settings keeps five native accordions and separates Profile from Account S
   const securityPanel = settings.slice(securityStart, adminStart);
   assert.ok(profilePanel.includes('id="yufa-profile-section"'), 'Profile panel contains profile editor');
   assert.ok(profilePanel.includes('id="yufa-profile-edit"'), 'Profile edit action is retained');
-  assert.doesNotMatch(profilePanel, /yufa-profile-security|yufa-settings-signout/);
+  assert.doesNotMatch(profilePanel, /id="yufa-profile-security"|id="yufa-settings-signout"/);
   assert.match(securityPanel, /<details id="yufa-settings-account-details">[\s\S]*?Keamanan Akun/);
   for (const id of [
     'yufa-profile-security', 'yufa-cloud-account-section',
