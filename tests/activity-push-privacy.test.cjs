@@ -9,6 +9,11 @@ const migration = fs.readFileSync(
   'utf8'
 );
 
+const financialMigration = fs.readFileSync(
+  path.join(__dirname, '..', 'supabase/migrations/20261212083000_yufa_international_push_preferences.sql'),
+  'utf8'
+);
+
 test('cross-device activity push uses fixed privacy-safe labels only', () => {
   assert.match(migration, /create or replace function private\.yufa_enqueue_activity_push_event/);
   assert.match(migration, /security definer[\s\S]*set search_path = ''/);
@@ -30,4 +35,15 @@ test('cross-device activity push uses fixed privacy-safe labels only', () => {
   // Only exact generic daily-budget labels may survive from the budget helper.
   assert.match(migration, /v_budget_alert_label in \([\s\S]*'Anggaran harian terlampaui'[\s\S]*'Pengeluaran hari ini mendekati batas anggaran harian'[\s\S]*\)/);
   assert.match(migration, /revoke all on function private\.yufa_enqueue_activity_push_event\(\)[\s\S]*from public, anon, authenticated/);
+});
+
+test('financial push reminders use generic copy and never read user-entered names', () => {
+  assert.match(financialMigration, /create or replace function public\\.yufa_get_financial_reminder_candidates/);
+  assert.match(financialMigration, /'Pengingat tagihan'::text as title/);
+  assert.match(financialMigration, /'Pengingat kewajiban'::text as title/);
+  assert.doesNotMatch(financialMigration, /counterparty|b\\.value ->> 'title'/i);
+  assert.doesNotMatch(financialMigration, /title \\|\\|/i);
+  assert.match(financialMigration, /Ada tagihan atau kewajiban yang jatuh tempo besok/);
+  assert.match(financialMigration, /Ada tagihan atau kewajiban yang jatuh tempo hari ini/);
+  assert.match(financialMigration, /Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo/);
 });
