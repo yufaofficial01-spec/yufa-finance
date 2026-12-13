@@ -700,10 +700,10 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
   const finalConversionComplete = monthly.conversionIncompleteCount===0;
   const q = String(question || "").toLowerCase();
   const wantsHistory = /transaksi|riwayat|histori|catatan|pengeluaran terakhir|pemasukan terakhir|kebiasaan|pola keuangan|perilaku keuangan/.test(q);
-  const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan/.test(q);
+  const wantsHabits = /kebiasaan|pola keuangan|perilaku keuangan|spending pattern|spending habits|نمط الإنفاق|عادات الإنفاق/.test(q);
   const wantsBudget = /anggaran|budget|batas pengeluaran|limit/.test(q);
   const wantsInvestment = /investasi|emas|perak|gram|portfolio|portofolio|aset investasi/.test(q);
-  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment);
+  const wantsBalances = /saldo|dompet|kekayaan|net worth|total aset|nilai aset/.test(q) || (/keuangan|kondisi|financial|finance|مالي|مالية|الوضع المالي/.test(q) && !wantsHabits && !wantsInvestment);
   const wantsCashflow = /pemasukan|pengeluaran|cashflow|arus kas|ringkasan|bulan/.test(q) || (/keuangan|kondisi/.test(q) && !wantsHabits && !wantsInvestment) || wantsHabits;
   const context = {
     asOf:today,timeZone,language,locale,accountBaseCurrency,reportingCurrency,wealthDisplayCurrency,
@@ -807,7 +807,7 @@ function localAiAssistantAnswer(question, context) {
   const money = (value,currency) => aiFormatMoney(value,currency || context.reportingCurrency,context.locale);
   const asOf = aiDisplayDate(context.asOf,context.locale);
   const month = aiDisplayMonth(context.currentMonth?.month || context.month,context.locale);
-  if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak|kebiasaan|pola|perilaku/.test(q)) {
+  if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak|kebiasaan|pola|perilaku|investment|gold|silver|استثمار|ذهب|فضة/.test(q)) {
     const current = context.currentMonth || {};
     return t("localFinanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\n" +
       t("aiTotalAssets") + ": " + (context.mixedCurrency
@@ -817,7 +817,7 @@ function localAiAssistantAnswer(question, context) {
       "\n" + t("aiExpenseThisMonth") + ": " + money(current.expense,current.currency) +
       (context.netWorthComplete === false ? "\n" + t("aiIncompleteCurrency") : "");
   }
-  if (/saldo|dompet|net worth|kekayaan|total aset|nilai aset/.test(q) && !/investasi|emas|perak/.test(q)) {
+  if (/saldo|dompet|net worth|kekayaan|total aset|nilai aset|balance|wallet|wealth|الرصيد|رصيد|محفظة|المحافظ|الثروة|إجمالي الأصول/.test(q) && !/investasi|emas|perak|investment|gold|silver|استثمار|ذهب|فضة/.test(q)) {
     return t("localBalanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\n" +
       (context.wallets||[]).map(wallet => "- " + wallet.name + ": " +
         (wallet.balance === null ? t("aiUnknownValue") : money(wallet.balance,wallet.currency))).join("\n") +
@@ -826,7 +826,7 @@ function localAiAssistantAnswer(question, context) {
         : money(context.netWorth,context.netWorthCurrency)) +
       (context.netWorthComplete ? "" : "\n" + t("aiIncompleteNetWorth"));
   }
-  if (/investasi|emas|perak|gram|portofolio|portfolio/.test(q)) {
+  if (/investasi|emas|perak|gram|portofolio|portfolio|investment|gold|silver|استثمار|استثمارات|ذهب|فضة|محفظة استثمارية/.test(q)) {
     if (!context.investments?.length) return t("aiNoInvestments");
     return t("aiInvestmentSummaryTitle") + "\n" + context.investments.map(item =>
       "- " + item.name + ": " + item.grams.toLocaleString(context.locale || "id-ID",{numberingSystem:"latn"}) + " " + t("aiGram") + " " +
@@ -836,13 +836,13 @@ function localAiAssistantAnswer(question, context) {
       "; realized P/L " + (item.realizedProfitLoss === null ? t("aiNotCalculated") : money(item.realizedProfitLoss,item.currency))
     ).join("\n");
   }
-  if (/anggaran|budget|limit/.test(q)) {
+  if (/anggaran|budget|limit|ميزانية|الميزانية|الميزانيات/.test(q)) {
     if (!context.budgets?.length) return t("aiNoBudgets");
     return t("aiBudgetSummaryTitle") + "\n" + context.budgets.map(item =>
       "- " + item.name + ": " + t("aiBudgetSpent",{spent:money(item.spent,item.currency),limit:money(item.limit,item.currency)})
     ).join("\n");
   }
-  if (/pemasukan|pengeluaran|cashflow|arus kas/.test(q)) {
+  if (/pemasukan|pengeluaran|cashflow|arus kas|income|expense|cash flow|التدفق النقدي|الدخل|المصروفات|الإنفاق/.test(q)) {
     const m = context.currentMonth || {};
     return t("aiCashflowTitle",{month:month,timeZone:context.timeZone}) +
       "\n" + t("aiIncome") + ": " + money(m.income,m.currency) +
@@ -857,7 +857,7 @@ function localAiAssistantAnswer(question, context) {
       "\n" + t("aiDescriptiveNotice") :
       t("aiCategoryUnavailable");
   }
-  if (/transaksi|riwayat|histori|catatan/.test(q)) {
+  if (/transaksi|riwayat|histori|catatan|transaction|history|records|المعاملات|سجل المعاملات/.test(q)) {
     const rows = context.recentTransactions || [];
     const typeLabel = type => type === "income" ? t("aiTransactionIncome")
       : type === "expense" ? t("aiTransactionExpense")
