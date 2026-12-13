@@ -27,22 +27,27 @@ Deno.test("agenda reminders preserve user content and localize reminder copy", (
   if (indonesian.title !== "Agenda dimulai sekarang") throw new Error("Indonesian fallback title mismatch");
 });
 
-Deno.test("financial reminders localize fixed templates while preserving bill and counterparty names", () => {
-  const bill = { reminder_kind:"DUE_TODAY" as const, title:"Sewa rumah", body:"Sewa rumah jatuh tempo hari ini." };
+Deno.test("financial reminders never expose bill titles or counterparties on lock screens", () => {
+  const bill = { reminder_kind:"DUE_TODAY" as const, title:"Sewa rumah - Rahasia", body:"Sewa rumah Rahasia jatuh tempo hari ini." };
   const englishBill = localizeFinancialReminder(bill, "en");
-  if (englishBill.title !== "Financial reminder" || englishBill.body !== "Sewa rumah is due today.") {
-    throw new Error("English bill reminder mismatch");
+  if (englishBill.title !== "Financial reminder" || englishBill.body !== "A bill or payment is due today.") {
+    throw new Error("English financial reminder must use generic copy");
   }
 
   const debt = { reminder_kind:"ONE_DAY_BEFORE" as const, title:"Utang kepada Ahmad", body:"Utang kepada Ahmad jatuh tempo besok." };
   const arabicDebt = localizeFinancialReminder(debt, "ar");
-  if (arabicDebt.title !== "تذكير مالي" || !arabicDebt.body.includes("Ahmad") || !arabicDebt.body.includes("غداً")) {
-    throw new Error("Arabic debt reminder mismatch");
+  if (arabicDebt.title !== "تذكير مالي" || arabicDebt.body !== "هناك فاتورة أو دفعة مستحقة غدًا.") {
+    throw new Error("Arabic financial reminder must use generic copy");
   }
 
   const indonesian = localizeFinancialReminder(debt, "id");
-  if (indonesian.title !== debt.title || indonesian.body !== debt.body) {
-    throw new Error("Indonesian financial reminder must preserve original copy");
+  if (indonesian.title !== "Pengingat keuangan" || indonesian.body !== "Ada tagihan atau kewajiban yang jatuh tempo besok.") {
+    throw new Error("Indonesian financial reminder must use generic copy");
+  }
+  for (const notice of [englishBill, arabicDebt, indonesian]) {
+    if (JSON.stringify(notice).includes("Ahmad") || JSON.stringify(notice).includes("Sewa rumah")) {
+      throw new Error("Financial reminder leaked user-controlled content");
+    }
   }
 });
 
