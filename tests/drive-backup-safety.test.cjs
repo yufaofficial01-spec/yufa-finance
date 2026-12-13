@@ -127,7 +127,7 @@ test('Auth data restore keeps foreign-key and ownership triggers enabled', () =>
   assert.ok(preDataAt >= 0 && authDataAt > preDataAt && appDataAt > authDataAt);
   assert.ok(!restoreWorkflow.includes('--disable-triggers'));
   assert.ok(restoreWorkflow.includes('Auth tables are owned by the internal'));
-  assert.ok(restoreWorkflow.includes('Keeping FK/constraint triggers enabled validates the restored records.'));
+  assert.ok(restoreWorkflow.includes('FK/constraint triggers enabled'));
 });
 
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
