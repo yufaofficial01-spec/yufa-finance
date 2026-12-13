@@ -144,10 +144,10 @@ begin
 
   -- Validate reporting-currency snapshots and transfer-fee snapshots.
   -- A legacy unsigned snapshot is accepted only for the same transaction with unchanged inputs.
-  v_reporting_currency := upper(coalesce(
-    p_state -> 'settings' ->> 'reportingCurrency',
-    p_state -> 'settings' ->> 'accountBaseCurrency',
-    p_state -> 'settings' ->> 'currency',
+  v_reporting_currency := pg_catalog.upper(coalesce(
+    nullif(pg_catalog.btrim(p_state #>> '{settings,reportingCurrency}'), ''),
+    nullif(pg_catalog.btrim(p_state #>> '{settings,accountBaseCurrency}'), ''),
+    nullif(pg_catalog.btrim(p_state #>> '{settings,currency}'), ''),
     'IDR'
   ));
 
