@@ -76,7 +76,8 @@ test('legacy accounts without a saved IANA zone keep the historical Jakarta remi
 
 
 test('budget alerts exclude voided and explicitly cancelled transactions in every old/new comparison', () => {
-  assert.equal(sql.split("'voided'").length - 1, 4);
+  assert.equal(sql.split("not in ('void','voided'").length - 1, 4);
+  assert.equal(sql.split("tx.value ->> 'voided' is distinct from 'true'").length - 1, 4);
   for (const flag of ['isCancelled', 'cancelled']) {
     assert.equal(sql.split(`tx.value ->> '${flag}' is distinct from 'true'`).length - 1, 4);
   }
