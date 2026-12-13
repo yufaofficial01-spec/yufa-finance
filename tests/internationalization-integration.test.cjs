@@ -82,3 +82,34 @@ test('international preferences retain working controls without duplicating the 
   assert.ok(!intl.includes('id="yufa-intl-fx-convert"'));
   assert.ok(!intl.includes('mountExchangePanel('));
 });
+
+
+test('manual timezone searches do not inject stale selections or silently fall back to the device zone', () => {
+  const intl = read('internationalization.js');
+  assert.ok(intl.includes('if (!zones.length)'));
+  assert.ok(intl.includes("makeOption('', translate('timezoneNotFound'))"));
+  assert.ok(intl.includes("zones.some(function (item) { return item.id === selected; }) ? selected : ''"));
+  assert.ok(intl.includes("modeSelect.value === 'manual' && !root.YufaTimezone.isValidTimeZone(zoneSelect.value)"));
+  assert.ok(intl.includes("timezone: modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()"));
+  assert.doesNotMatch(intl, /zones\.unshift\(/);
+});
+
+test('country recommendations are opt-in and cannot bypass the existing base currency lock', () => {
+  const intl = read('internationalization.js');
+  assert.ok(intl.includes("timeZone: 'Africa/Cairo', currency: 'EGP'"));
+  assert.ok(intl.includes("timeZone: 'Africa/Casablanca', currency: 'MAD'"));
+  assert.ok(intl.includes("timeZone: 'Asia/Beirut', currency: 'LBP'"));
+  assert.ok(intl.includes("countryRecommendationUse?.addEventListener('click'"));
+  assert.ok(intl.includes("if (!baseCurrencySelect.disabled) baseCurrencySelect.value = activeCountryRecommendation.currency"));
+  assert.ok(intl.includes('baseCurrencyLocked'));
+  assert.ok(intl.includes('baseCurrencySelect.disabled = current.baseCurrencyLocked'));
+});
+
+test('account base currency remains guarded and the migration plan explicitly prohibits historical rewriting', () => {
+  const intl = read('internationalization.js');
+  const migration = read('docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md');
+  assert.ok(intl.includes('const baseCurrencyLocked ='));
+  assert.ok(intl.includes('if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency)'));
+  assert.ok(migration.includes('Never rewrite any transaction amount'));
+  assert.ok(migration.includes('No database migration or production account update was run.'));
+});
