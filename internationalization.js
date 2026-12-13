@@ -781,6 +781,9 @@
       agendaUpdated: 'Agenda diperbarui',
       agendaDeleted: 'Agenda dihapus',
       atTime: 'pukul',
+      relativeToday: 'Hari ini',
+      relativeYesterday: 'Kemarin',
+      relativeTomorrow: 'Besok',
       defaultAgenda: 'Agenda'
     },
     en: {
@@ -864,6 +867,9 @@
       agendaUpdated: 'Agenda updated',
       agendaDeleted: 'Agenda deleted',
       atTime: 'at',
+      relativeToday: 'Hari ini',
+      relativeYesterday: 'Kemarin',
+      relativeTomorrow: 'Besok',
       defaultAgenda: 'Agenda'
     },
     ar: {
@@ -947,6 +953,9 @@
       agendaUpdated: 'تم تحديث الموعد',
       agendaDeleted: 'تم حذف الموعد',
       atTime: 'في الساعة',
+      relativeToday: 'اليوم',
+      relativeYesterday: 'أمس',
+      relativeTomorrow: 'غداً',
       defaultAgenda: 'موعد'
     }
   });
@@ -1018,9 +1027,10 @@
   function translate(key, values) {
     const language = getLanguage();
     const table = MESSAGES[language] || MESSAGES.id;
-    let value = table[key] || MESSAGES.id[key] || String(key);
+    // Missing translations must never silently display the Indonesian source text.
+    let value = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : String(key);
     Object.keys(values || {}).forEach(function (name) {
-      value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(values[name]));
+      value = value.replace(new RegExp('\\\\{' + name + '\\\\}', 'g'), String(values[name]));
     });
     return value;
   }
@@ -1158,7 +1168,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         dateStyle: 'medium', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString().slice(0, 10);
     }
@@ -1170,7 +1180,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         dateStyle: 'medium', timeStyle: 'short', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString();
     }
@@ -1182,7 +1192,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         hour: '2-digit', minute: '2-digit', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString().slice(11, 16);
     }
