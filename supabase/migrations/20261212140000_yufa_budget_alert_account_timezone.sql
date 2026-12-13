@@ -64,7 +64,7 @@ begin
       nullif(pg_catalog.upper(pg_catalog.btrim(v_budget ->> 'currency')), ''),
       v_new_default_currency
     );
-    if v_category = '' or v_month !~ '^[0-9]{4}-[0-9]{2}$' then continue; end if;
+    if v_category = '' or v_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' then continue; end if;
     if coalesce(v_budget ->> 'limit', v_budget ->> 'amount', '') !~ '^[0-9]+([.][0-9]+)?$' then continue; end if;
     v_limit := coalesce(v_budget ->> 'limit', v_budget ->> 'amount')::numeric;
     if v_limit <= 0 then continue; end if;
@@ -79,7 +79,7 @@ begin
       from pg_catalog.jsonb_array_elements(case
         when pg_catalog.jsonb_typeof(p_new -> 'transactions') = 'array'
         then p_new -> 'transactions' else '[]'::jsonb end) tx(value)
-      left join lateral (
+      join lateral (
         select nullif(pg_catalog.upper(pg_catalog.btrim(w.value ->> 'currency')), '') as currency_code
         from pg_catalog.jsonb_array_elements(case
           when pg_catalog.jsonb_typeof(p_new -> 'wallets') = 'array'
@@ -100,7 +100,8 @@ begin
       and tx.value ->> 'deleted' is distinct from 'true'
       and tx.value ->> 'voided' is distinct from 'true'
       and tx.value ->> 'isDeleted' is distinct from 'true'
-      and pg_catalog.left(coalesce(tx.value ->> 'date', ''), 7) = v_month;
+      and private.yufa_try_date(tx.value ->> 'date') is not null
+      and pg_catalog.to_char(private.yufa_try_date(tx.value ->> 'date'), 'YYYY-MM') = v_month;
 
     with tx_rows as (
       select tx.value,
@@ -112,7 +113,7 @@ begin
       from pg_catalog.jsonb_array_elements(case
         when pg_catalog.jsonb_typeof(p_old -> 'transactions') = 'array'
         then p_old -> 'transactions' else '[]'::jsonb end) tx(value)
-      left join lateral (
+      join lateral (
         select nullif(pg_catalog.upper(pg_catalog.btrim(w.value ->> 'currency')), '') as currency_code
         from pg_catalog.jsonb_array_elements(case
           when pg_catalog.jsonb_typeof(p_old -> 'wallets') = 'array'
@@ -133,7 +134,8 @@ begin
       and tx.value ->> 'deleted' is distinct from 'true'
       and tx.value ->> 'voided' is distinct from 'true'
       and tx.value ->> 'isDeleted' is distinct from 'true'
-      and pg_catalog.left(coalesce(tx.value ->> 'date', ''), 7) = v_month;
+      and private.yufa_try_date(tx.value ->> 'date') is not null
+      and pg_catalog.to_char(private.yufa_try_date(tx.value ->> 'date'), 'YYYY-MM') = v_month;
 
     if v_new_spent >= v_limit and v_old_spent < v_limit then
       return 'Anggaran ' || pg_catalog.left(pg_catalog.regexp_replace(v_category, '[[:cntrl:]]', '', 'g'), 40) || ' terlampaui';
@@ -189,7 +191,7 @@ begin
         from pg_catalog.jsonb_array_elements(case
           when pg_catalog.jsonb_typeof(p_new -> 'transactions') = 'array'
           then p_new -> 'transactions' else '[]'::jsonb end) tx(value)
-        left join lateral (
+        join lateral (
           select nullif(pg_catalog.upper(pg_catalog.btrim(w.value ->> 'currency')), '') as currency_code
           from pg_catalog.jsonb_array_elements(case
             when pg_catalog.jsonb_typeof(p_new -> 'wallets') = 'array'
@@ -213,6 +215,16 @@ begin
         and tx.value ->> 'deleted' is distinct from 'true'
         and tx.value ->> 'voided' is distinct from 'true'
         and tx.value ->> 'isDeleted' is distinct from 'true'
+        and (
+          tx.value ->> 'type' <> 'transfer'
+          or exists (
+            select 1
+            from pg_catalog.jsonb_array_elements(case
+              when pg_catalog.jsonb_typeof(p_new -> 'wallets') = 'array'
+              then p_new -> 'wallets' else '[]'::jsonb end) to_wallet(value)
+            where to_wallet.value ->> 'id' = tx.value ->> 'toWalletId'
+          )
+        )
         and (tx.value ->> 'type' = 'expense' or
           (tx.value ->> 'type' = 'transfer'
             and nullif(tx.value ->> 'toWalletId', '') is not null
@@ -228,7 +240,7 @@ begin
         from pg_catalog.jsonb_array_elements(case
           when pg_catalog.jsonb_typeof(p_old -> 'transactions') = 'array'
           then p_old -> 'transactions' else '[]'::jsonb end) tx(value)
-        left join lateral (
+        join lateral (
           select nullif(pg_catalog.upper(pg_catalog.btrim(w.value ->> 'currency')), '') as currency_code
           from pg_catalog.jsonb_array_elements(case
             when pg_catalog.jsonb_typeof(p_old -> 'wallets') = 'array'
@@ -252,6 +264,16 @@ begin
         and tx.value ->> 'deleted' is distinct from 'true'
         and tx.value ->> 'voided' is distinct from 'true'
         and tx.value ->> 'isDeleted' is distinct from 'true'
+        and (
+          tx.value ->> 'type' <> 'transfer'
+          or exists (
+            select 1
+            from pg_catalog.jsonb_array_elements(case
+              when pg_catalog.jsonb_typeof(p_old -> 'wallets') = 'array'
+              then p_old -> 'wallets' else '[]'::jsonb end) to_wallet(value)
+            where to_wallet.value ->> 'id' = tx.value ->> 'toWalletId'
+          )
+        )
         and (tx.value ->> 'type' = 'expense' or
           (tx.value ->> 'type' = 'transfer'
             and nullif(tx.value ->> 'toWalletId', '') is not null
