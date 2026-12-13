@@ -704,6 +704,13 @@
     "Browser ini belum dapat membaca HEIC/HEIF. Ekspor foto sebagai JPEG, PNG, atau WebP lalu coba lagi.": ["This browser cannot read HEIC/HEIF. Export the photo as JPEG, PNG, or WebP and try again.","لا يستطيع هذا المتصفح قراءة HEIC/HEIF. صدّر الصورة بصيغة JPEG أو PNG أو WebP ثم حاول مرة أخرى."],
     "Foto tidak dapat dibuka. Pilih JPEG, PNG, atau WebP yang valid.": ["The photo could not be opened. Choose a valid JPEG, PNG, or WebP file.","تعذر فتح الصورة. اختر ملف JPEG أو PNG أو WebP صالحاً."],
     "Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.": ["The Gemini model is at its request limit. You can still remove or replace the photo; try scanning again later.","وصل نموذج Gemini إلى حد الطلبات. لا يزال بإمكانك حذف الصورة أو استبدالها؛ حاول المسح مرة أخرى لاحقاً."],
+    "“Cek kondisi keuanganku.”": ["“Review my financial health.”","«راجع وضعي المالي.»"],
+    "“Catat makan siang Rp35.000 hari ini.”": ["“Record lunch for IDR 35,000 today.”","«سجّل وجبة الغداء اليوم بمبلغ ٣٥٬٠٠٠ روبية.»"],
+    "“Tambah anggaran makan Rp800.000 bulan ini.”": ["“Add an IDR 800,000 food budget this month.”","«أضف ميزانية طعام بقيمة ٨٠٠٬٠٠٠ روبية لهذا الشهر.»"],
+    "“Tambah tagihan internet Rp250.000 setiap tanggal 10.”": ["“Add a recurring internet bill of IDR 250,000 on the 10th.”","«أضف فاتورة إنترنت متكررة بقيمة ٢٥٠٬٠٠٠ روبية في اليوم العاشر.»"],
+    "“Buat impian laptop target Rp8.000.000.”": ["“Create a laptop savings goal with a target of IDR 8,000,000.”","«أنشئ هدف ادخار لشراء حاسوب محمول بقيمة ٨٬٠٠٠٬٠٠٠ روبية.»"],
+    "Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.": ["Write your question as if you were chatting. For account-data actions, review and approve the confirmation card before saving changes.","اكتب سؤالك كما لو كنت تتحدث. بالنسبة للإجراءات المتعلقة ببيانات الحساب، راجع بطاقة التأكيد ووافق عليها قبل حفظ التغييرات."],
+    "Pengeluaran valid bulan berjalan mencakup transaksi 10 ribu pada 1 November dan 1,2 juta hari ini; pending/cancelled dikecualikan.": ["Valid expenses for the current month include a 10,000 transaction on November 1 and 1.2 million today; pending/cancelled items are excluded.","تشمل المصروفات الصحيحة للشهر الحالي معاملة بقيمة ١٠٬٠٠٠ في الأول من نوفمبر و١٫٢ مليون اليوم؛ وتُستثنى العناصر المعلقة أو الملغاة."],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
