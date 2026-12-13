@@ -78,3 +78,15 @@ Merged feature commit: `f8e60d690c0ba8d36d3ffabf4d86b5e5ab2f9cd5`
 The completed CI browser smoke is Chromium-based and does not prove physical Safari iOS, iPad, or Android browser behavior. The automated adapter tests do not constitute a real hosted Supabase password-change/login round-trip. The Gemini isolation test uses mocked upstream requests and does not replace a real conversation from two authenticated accounts. Actual cross-device cloud synchronization also remains to be tested with a controlled account.
 
 Classify these items as `NEEDS RUNTIME VERIFICATION`, not `USER-TESTED`. Do not request production passwords in chat and do not claim full acceptance until those controlled tests are completed.
+
+
+---
+
+## Addendum — Account Settings and SFA Internationalization (2026-12-13)
+
+- Profile fields remain in the existing profile object and use the active Supabase Auth session for read-only account email identity.
+- The Settings UI separates the Profile card from the Account Security disclosure. Existing form IDs, profile persistence/readback, password reauthentication, account-device/session mounting, and sign-out integration are preserved.
+- Sign-out now requires explicit browser confirmation before the existing account adapter is called. No local or cloud financial data deletion is added.
+- The SFA welcome greeting uses the centralized Indonesian, English, and Arabic translation catalogue and refreshes in place after the application language-change event.
+- The Worker takes its language from the authenticated account's internationalization preference, validates it against `id`, `en`, and `ar`, and uses that value for chat/receipt instructions and localized user-facing failure messages. Frontend-supplied profile demographics remain excluded from the Worker context.
+- This addendum records implementation intent; CI and hosted runtime evidence belong to the corresponding pull request, not this historical profile audit.
