@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')
 test('all routed application pages survive state normalization', () => {
   const match = source.match(/const SUPPORTED_PAGES = Object\.freeze\(\[([\s\S]*?)\]\);/);
   assert.ok(match, 'SUPPORTED_PAGES must be declared');
-  const supported = [...match[1].matchAll(/'([a-z]+)'/g)].map((item) => item[1]);
+  const supported = [...match[1].matchAll(/'([a-z-]+)'/g)].map((item) => item[1]);
   for (const page of ['dashboard', 'transactions', 'menu', 'dreams', 'budget', 'wallets', 'investments', 'debts', 'bills', 'reports', 'categories', 'analysis', 'settings', 'currency-rates']) {
     assert.ok(supported.includes(page), page + ' must be accepted by state normalization');
   }
