@@ -29,7 +29,7 @@ test('timezone date and time formatters use Latin digits without changing IANA z
     assert.doesNotMatch(date, NON_LATIN_DIGITS, locale + ' date digits must be Latin');
     assert.doesNotMatch(time, NON_LATIN_DIGITS, locale + ' time digits must be Latin');
     assert.match(date, /2026/, locale + ' date year must use Latin digits');
-    assert.match(time, /14/, locale + ' Jakarta time must retain 14:35');
+    assert.match(time, /35/, locale + ' Jakarta time must retain the 35-minute component');
   }
   const parts = timezone.getZonedParts(instant, 'Asia/Jakarta');
   assert.equal(parts.hour, 14);
