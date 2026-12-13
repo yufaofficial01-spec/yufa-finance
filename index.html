@@ -2533,7 +2533,7 @@
 
     function formatMonthID(monthStr) {
       if (typeof monthStr !== 'string') return '-';
-      const match = monthStr.trim().match(/^(\\d{4})-(\\d{2})$/);
+      const match = monthStr.trim().match(/^(\d{4})-(\d{2})$/);
       if (!match) return '-';
       const year = Number(match[1]);
       const monthIdx = Number(match[2]) - 1;
