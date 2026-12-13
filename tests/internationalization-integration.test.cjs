@@ -27,7 +27,7 @@ test('the approved application languages and Arabic right-to-left mode are defin
   assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' })"));
   assert.ok(intl.includes("html.dir = direction;"));
   assert.ok(intl.includes("language === 'ar' ? 'rtl' : 'ltr'"));
-  assert.ok(intl.includes("html.lang = locale;"));
+  assert.ok(intl.includes("html.lang = language;"));
   assert.ok(intl.includes("verifyCloudPreferences"));
   assert.ok(intl.includes("reason: 'international-preferences-updated'"));
 });
