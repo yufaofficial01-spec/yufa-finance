@@ -19,13 +19,14 @@ test('scheduled Drive backup runs only on protected main and has read-only repos
   assert.match(workflow, /persist-credentials:\s*false/);
 });
 
-test('backup script fails closed unless the connection targets the verified live project', () => {
-  assert.match(script, /EXPECTED_PROJECT_REF="hepnfyfyxjytwvwmwbqo"/);
-  assert.match(script, /directHost = 'db\.' \+ expectedRef \+ '\.supabase\.co'/);
-  assert.match(script, /poolerMatch = url\.hostname\.endsWith\('\.pooler\.supabase\.com'\) && username\.includes\(expectedRef\)/);
-  assert.match(script, /SSL|TLS|sslmode/);
+test('backup script delegates URI validation to a dedicated secret-safe validator', () => {
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.ok(script.includes('node scripts/validate-supabase-db-url.cjs "$EXPECTED_PROJECT_REF"'));
+  assert.ok(validator.includes('url.hostname === directHost'));
+  assert.ok(validator.includes("username !== 'postgres.' + expectedRef"));
+  assert.ok(validator.includes('Database connection URI must not disable or downgrade TLS'));
+  assert.doesNotMatch(validator, /console\.(?:log|error)\(.*(?:raw|password|username)/i);
 });
-
 test('application and durable Auth identity records are exported while session credentials are excluded', () => {
   assert.match(script, /--schema=public --schema=private/);
   assert.match(script, /--table=auth\.users/);
@@ -88,11 +89,12 @@ test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release 
 });
 
 test('database URI validation reads the secret from the environment, not process arguments', () => {
-  assert.match(script, /node - "\$EXPECTED_PROJECT_REF" <<'NODE'/);
-  assert.match(script, /process\.env\.SUPABASE_DB_URL/);
-  assert.doesNotMatch(script, /node - "\$SUPABASE_DB_URL"/);
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.ok(script.includes('node scripts/validate-supabase-db-url.cjs "$EXPECTED_PROJECT_REF"'));
+  assert.ok(validator.includes('process.env.SUPABASE_DB_URL'));
+  assert.ok(!script.includes('node - "$SUPABASE_DB_URL"'));
+  assert.ok(!validator.includes('process.argv[3]'));
 });
-
 test('backup preflights the AGE recipient and Drive OAuth before database export', () => {
   const recipientCheck = script.indexOf('age --encrypt --recipient');
   const driveCheck = script.indexOf('rclone about drive: --json');
@@ -102,10 +104,10 @@ test('backup preflights the AGE recipient and Drive OAuth before database export
 });
 
 test('PostgreSQL connection must use port 5432 for Direct or Session Pooler', () => {
-  assert.match(script, /url\.port !== '5432'/);
-  assert.match(script, /port 5432 \(Direct or Session Pooler\)/);
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.ok(validator.includes("if (url.port !== '5432')"));
+  assert.ok(validator.includes('Database connection must use port 5432 (Direct or Session Pooler).'));
 });
-
 test('rclone config normalizer accepts complete plaintext INI and preserves the named drive remote', () => {
   const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
   const eol = String.fromCharCode(10);
