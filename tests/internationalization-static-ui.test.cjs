@@ -386,3 +386,21 @@ test('visible date and numeric formatters do not hardcode Indonesian locale in o
   assert.match(app,/formatNumberLocalized/);
   assert.match(auth,/YufaInternationalization\?\.formatDateTime/);
 });
+
+test('dashboard financial recommendations are localized in all supported languages',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const keys=['adviceTrackingHabit','adviceLoggedCount','advicePositiveCashflow','adviceExpenseOnly',
+    'adviceCompleteRecords','adviceNoIndicators','adviceSavingsNegative','adviceSavingsLow',
+    'adviceSavingsPositive','adviceBudgetExceeded','adviceBudgetNearLimit','adviceBudgetOnTrack',
+    'adviceNoActiveBudget','adviceOverdueBills','adviceNoOverdueBills','adviceTopExpense',
+    'adviceIncompleteHistory','adviceTransfers','adviceGoals','adviceWallets',
+    'adviceIncomeTransactions','adviceEmergencyFund','adviceAnalysisScope'];
+  for(const key of keys){
+    assert.notEqual(en.t(key),key,'English recommendation missing: '+key);
+    assert.notEqual(ar.t(key),key,'Arabic recommendation missing: '+key);
+  }
+  assert.match(en.t('adviceLoggedCount',{count:'12'}),/12/);
+  assert.match(ar.t('adviceLoggedCount',{count:'١٢'}),/١٢/);
+});
