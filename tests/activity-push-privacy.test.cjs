@@ -38,12 +38,12 @@ test('cross-device activity push uses fixed privacy-safe labels only', () => {
 });
 
 test('financial push reminders use generic copy and never read user-entered names', () => {
-  assert.match(financialMigration, /create or replace function public\\.yufa_get_financial_reminder_candidates/);
-  assert.match(financialMigration, /'Pengingat tagihan'::text as title/);
-  assert.match(financialMigration, /'Pengingat kewajiban'::text as title/);
-  assert.doesNotMatch(financialMigration, /counterparty|b\\.value ->> 'title'/i);
-  assert.doesNotMatch(financialMigration, /title \\|\\|/i);
-  assert.match(financialMigration, /Ada tagihan atau kewajiban yang jatuh tempo besok/);
-  assert.match(financialMigration, /Ada tagihan atau kewajiban yang jatuh tempo hari ini/);
-  assert.match(financialMigration, /Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo/);
+  assert.ok(financialMigration.includes('create or replace function public.yufa_get_financial_reminder_candidates'));
+  assert.ok(financialMigration.includes("'Pengingat tagihan'::text as title"));
+  assert.ok(financialMigration.includes("'Pengingat kewajiban'::text as title"));
+  assert.doesNotMatch(financialMigration, /counterparty|b\.value ->> 'title'/i);
+  assert.doesNotMatch(financialMigration, /title \|\|/i);
+  assert.ok(financialMigration.includes('Ada tagihan atau kewajiban yang jatuh tempo besok'));
+  assert.ok(financialMigration.includes('Ada tagihan atau kewajiban yang jatuh tempo hari ini'));
+  assert.ok(financialMigration.includes('Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo'));
 });
