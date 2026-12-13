@@ -46,28 +46,37 @@ test('backup stops if Storage objects or unreviewed application schemas appear',
   assert.match(script, /Unexpected application schema found/);
 });
 
-test('backup is encrypted before upload and verified before any retention deletion', () => {
+test('backup is encrypted before upload, byte-verified after download, and verified before retention deletion', () => {
   const encryptAt = script.indexOf('age --encrypt');
   const uploadAt = script.indexOf('rclone copyto');
-  const verifyAt = script.indexOf('rclone check');
+  const downloadVerifyAt = script.indexOf('rclone copyto "$REMOTE_DIR/$archive_name"');
+  const byteCompareAt = script.indexOf('cmp --silent "$ENCRYPTED_ARCHIVE" "$VERIFY_ARCHIVE"');
   const pruneAt = script.indexOf('rclone deletefile');
   assert.ok(encryptAt >= 0 && uploadAt > encryptAt);
-  assert.ok(verifyAt > uploadAt);
-  assert.ok(pruneAt > verifyAt);
-  assert.match(script, /rclone check .*--download --one-way/);
+  assert.ok(downloadVerifyAt > uploadAt);
+  assert.ok(byteCompareAt > downloadVerifyAt);
+  assert.ok(pruneAt > byteCompareAt);
+  assert.match(script, /rclone copyto "\$REMOTE_DIR\/\$archive_name" "\/work\/\$\(basename "\$VERIFY_ARCHIVE"\)" --retries 3/);
+  assert.match(script, /rclone copyto "\$REMOTE_DIR\/\$archive_name\.sha256" "\/work\/\$\(basename "\$VERIFY_SIDECAR"\)" --retries 3/);
+  assert.match(script, /cmp --silent "\$ENCRYPTED_ARCHIVE" "\$VERIFY_ARCHIVE"/);
+  assert.match(script, /cmp --silent "\$ENCRYPTED_ARCHIVE\.sha256" "\$VERIFY_SIDECAR"/);
   assert.match(script, /readonly RETAIN_BACKUPS=14/);
   assert.match(script, /backup_listing=\"\$\(rclone lsf .*\\| sort -r\)\"/);
   assert.doesNotMatch(script, /<\(rclone lsf/);
+  assert.doesNotMatch(script, /rclone check .*--download --one-way/);
 });
 
-test('rclone container reads encrypted backup and checksum from its mounted /work directory', () => {
+test('rclone container uploads and downloads individual Drive objects through mounted /work paths', () => {
   assert.ok(script.includes('--volume "$BACKUP_DIR:/work"'));
   assert.ok(script.includes('rclone copyto "/work/$archive_name"'));
   assert.ok(script.includes('rclone copyto "/work/$archive_name.sha256"'));
-  assert.ok(script.includes('rclone check "/work/$archive_name"'));
-  assert.ok(script.includes('rclone check "/work/$archive_name.sha256"'));
+  assert.ok(script.includes('rclone copyto "$REMOTE_DIR/$archive_name" "/work/$(basename "$VERIFY_ARCHIVE")"'));
+  assert.ok(script.includes('rclone copyto "$REMOTE_DIR/$archive_name.sha256" "/work/$(basename "$VERIFY_SIDECAR")"'));
+  assert.ok(script.includes('cmp --silent "$ENCRYPTED_ARCHIVE" "$VERIFY_ARCHIVE"'));
+  assert.ok(script.includes('cmp --silent "$ENCRYPTED_ARCHIVE.sha256" "$VERIFY_SIDECAR"'));
+  assert.ok(!script.includes('rclone check "/work/$archive_name"'));
+  assert.ok(!script.includes('rclone check "/work/$archive_name.sha256"'));
   assert.ok(!script.includes('rclone copyto "$ENCRYPTED_ARCHIVE"'));
-  assert.ok(!script.includes('rclone check "$ENCRYPTED_ARCHIVE"'));
 });
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
   assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
