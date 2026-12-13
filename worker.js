@@ -1181,10 +1181,10 @@ async function handleYufaAiRequest(request, env) {
   const localReply = localAiAssistantAnswer(contextIntent,context);
   if (!selectYufaAiProvider(env) && mode !== "assistant") return secureJson({ok:true,provider:"local",answer:localReply,notice:aiLocalizedMessage(context.language,"localAnalysisNotice")},{headers:{"Cache-Control":"no-store"}});
   const languageInstruction = context.language === "en"
-    ? "Answer in English unless the user explicitly requests another language."
+    ? "Answer in English unless the user explicitly requests another language. Use 0-9 digits for numbers and dates."
     : context.language === "ar"
-      ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً."
-      : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain.";
+      ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً، واستخدم الأرقام العربية الهندية (٠١٢٣٤٥٦٧٨٩) في جميع الأعداد والتواريخ، مع إبقاء رموز العملات وأكواد المناطق الزمنية كما هي."
+      : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain. Gunakan angka 0-9 untuk semua angka dan tanggal.";
   const system = "You are Smart Finance Assistant, the personal finance assistant inside YUFA Finance. " + languageInstruction +
     " Use account time zone " + context.timeZone + ", account base currency " + context.accountBaseCurrency + ", reporting currency " + context.reportingCurrency + ", and wealth display currency " + context.wealthDisplayCurrency + ". " +
     "Never add amounts from different currencies directly. Use only verified currencyBreakdown values or immutable reporting conversion snapshots. " +
