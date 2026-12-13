@@ -78,6 +78,18 @@ test('rclone container uploads and downloads individual Drive objects through mo
   assert.ok(!script.includes('rclone check "/work/$archive_name.sha256"'));
   assert.ok(!script.includes('rclone copyto "$ENCRYPTED_ARCHIVE"'));
 });
+test('restore rehearsal cleans only dumped application objects in the isolated local target before schema recreation', () => {
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  assert.match(restoreWorkflow, /supabase start --exclude/);
+  assert.ok(restoreWorkflow.includes('pg_restore --dbname="$db" --no-owner --exit-on-error --clean --if-exists \\\n                --schema=public --schema=private --section=pre-data /restore/application.dump'));
+  assert.match(restoreWorkflow, /Restore application schema, auth records and application data/);
+  assert.match(restoreWorkflow, /Verify restored row counts and schema integrity/);
+  assert.match(restoreWorkflow, /Restore row-count verification failed/);
+  assert.match(restoreWorkflow, /All restored foreign-key\/check constraints are validated/);
+  assert.match(restoreWorkflow, /if: always\(\)/);
+  assert.doesNotMatch(restoreWorkflow, /secrets\.YUFA_SUPABASE_DB_URL/);
+});
+
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
   assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
   assert.match(workflow, /secrets\.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG/);
