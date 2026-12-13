@@ -843,12 +843,12 @@ function localAiAssistantAnswer(question, context) {
   const say = key => L[key];
   const money = (value,currency) => aiFormatMoney(value,currency || context.reportingCurrency,locale,lang);
   const dateText = value => {
-    const match=String(value || "").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const match=String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if(!match)return String(value || "");
     try{return new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC",numberingSystem:"latn"}).format(new Date(Date.UTC(+match[1],+match[2]-1,+match[3],12)));}catch(_){return String(value);}
   };
   const monthText = value => {
-    const match=String(value || "").match(/^(\\d{4})-(\\d{2})$/);
+    const match=String(value || "").match(/^(\d{4})-(\d{2})$/);
     if(!match)return String(value || "");
     try{return new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC",numberingSystem:"latn"}).format(new Date(Date.UTC(+match[1],+match[2]-1,15,12)));}catch(_){return String(value);}
   };
