@@ -58,9 +58,11 @@ test('Beranda menampilkan skor numerik, rincian indikator, saran, dan tips finan
 
 test('Saran dan tips kesehatan keuangan bersifat kontekstual dan menangani data kosong', () => {
   const guidance = blockBetween('function getFinancialHealthGuidance(', '/** Pengujian unit murni Financial Engine');
-  for (const phrase of ['Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan', 'anggaran', 'tagihan aktif yang terlambat', 'Belum ada indikator', 'impian aktif', 'tips.push(praise)', 'getTransactionOverview(source)', 'pengeluaran terbesar sepanjang riwayat']) {
+  for (const phrase of ['healthSavingsNegative', 'healthBudgetMissing', 'healthBillsOverdue', 'healthInitialMessage', 'healthDreamsCount', 'tips.push(praise)', 'getTransactionOverview(source)', 'healthTopCategory']) {
     assert.ok(guidance.includes(phrase), phrase);
   }
+  assert.match(guidance, /numberingSystem:\s*'latn'/);
+  assert.doesNotMatch(guidance, /Bagus|Pengeluaran|Belum ada indikator|tagihan aktif yang terlambat/);
 });
 
 
