@@ -130,6 +130,17 @@ test('Auth data restore keeps foreign-key and ownership triggers enabled', () =>
   assert.ok(restoreWorkflow.includes('FK/constraint triggers enabled'));
 });
 
+test('restore rehearsal filters only Supabase-managed default ACL entries and preserves YUFA object ACLs', () => {
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  assert.ok(restoreWorkflow.includes('DEFAULT ACL'));
+  assert.ok(restoreWorkflow.includes('supabase_admin'));
+  assert.ok(restoreWorkflow.includes('application.restore.toc'));
+  assert.equal((restoreWorkflow.match(/--use-list=\/restore\/application\.restore\.toc/g) || []).length, 3);
+  assert.match(restoreWorkflow, /Only omit DEFAULT ACL TOC records owned by Supabase's internal/);
+  assert.match(restoreWorkflow, /retained all YUFA object ACLs/);
+  assert.doesNotMatch(restoreWorkflow, /--no-acl/);
+});
+
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
   assert.ok(workflow.includes('AGE_VERSION: "1.4.0"'));
   assert.ok(workflow.includes('AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"'));
