@@ -1103,6 +1103,15 @@ async function main() {
     if (rtlHeading?.trim() !== 'التفضيلات الدولية') {
       throw new Error('Arabic language preview did not translate the international settings heading: ' + rtlHeading);
     }
+    const arabicFormatting = await page.evaluate(() => {
+      const intl = window.YufaInternationalization;
+      const instant = '2026-12-13T07:35:00.000Z';
+      const values = [intl?.formatNumber?.(1250000),intl?.formatDateTime?.(instant,{timeZone:'Asia/Jakarta'}),intl?.formatTime?.(instant,{timeZone:'Asia/Jakarta'})];
+      return {lang:document.documentElement.lang,dir:document.documentElement.dir,values,usesNonLatinDigits:/[\\u0660-\\u0669\\u06F0-\\u06F9]/.test(values.join('')),localTime:values[2]};
+    });
+    if (arabicFormatting.lang !== 'ar' || arabicFormatting.dir !== 'rtl' || arabicFormatting.usesNonLatinDigits || !String(arabicFormatting.values[0]).match(/1.*250.*000/) || !String(arabicFormatting.localTime).includes('14:35')) {
+      throw new Error('Arabic numeral/date/time formatting failed its Latin-digit contract: ' + JSON.stringify(arabicFormatting));
+    }
     await page.locator('#yufa-intl-timezone-mode').selectOption('manual');
     await page.locator('#yufa-intl-timezone-search').fill('Casablanca');
     await page.waitForFunction(() =>

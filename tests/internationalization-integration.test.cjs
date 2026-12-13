@@ -16,9 +16,9 @@ test('internationalization modules are loaded by the canonical entry point, app 
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.ok(sw.includes("yufa-finance-shell-v67"));
+  assert.ok(sw.includes("yufa-finance-shell-v68"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
-  assert.ok(html.includes("const APP_VERSION = '1.4.23';"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.25';"));
   assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 
@@ -30,6 +30,9 @@ test('the approved application languages and Arabic right-to-left mode are defin
   assert.ok(intl.includes("html.lang = language;"));
   assert.ok(intl.includes("verifyCloudPreferences"));
   assert.ok(intl.includes("reason: 'international-preferences-updated'"));
+  assert.ok(intl.includes('formatNumber: formatNumber'));
+  assert.ok(intl.includes("numberingSystem: 'latn'"));
+  assert.ok(!intl.includes('ar-u-nu-arab'));
 });
 
 test('FX endpoint uses a fixed upstream, validates base currency and exposes provider timestamps', () => {
