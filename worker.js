@@ -850,7 +850,7 @@ function localAiAssistantAnswer(question, context) {
       "\n" + t("aiNetCashflow") + ": " + money(m.netCashflow,m.currency) +
       "\n" + t("aiTransferNotice");
   }
-  if (/kebiasaan|pola keuangan|perilaku keuangan/.test(q)) {
+  if (/kebiasaan|pola keuangan|perilaku keuangan|spending pattern|spending habits|نمط الإنفاق|عادات الإنفاق/.test(q)) {
     const categories = Object.entries(context.expenseByCategory||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
     return categories.length ? t("aiSpendingPatternTitle") + "\n" +
       categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\n") +
