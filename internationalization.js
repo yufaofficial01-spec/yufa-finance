@@ -1,9 +1,16 @@
 (function (root) {
   'use strict';
 
-  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' });
+  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' });
   const LANGUAGE_NAMES = Object.freeze({ id: 'Bahasa Indonesia', en: 'English', ar: 'العربية' });
-  const COMMON_CURRENCIES = Object.freeze(['USD','IDR','MAD','EGP','LBP','EUR','GBP','SAR','AED','JPY','MYR','AUD']);
+  const COUNTRY_RECOMMENDATIONS = Object.freeze([
+    Object.freeze({ label: 'Indonesia', aliases: ['indonesia', 'indonesian', 'republik indonesia', 'إندونيسيا'], city: 'Jakarta', timeZone: 'Asia/Jakarta', currency: 'IDR' }),
+    Object.freeze({ label: 'Egypt', aliases: ['egypt', 'mesir', 'kairo', 'cairo', 'مصر', 'القاهرة'], city: 'Cairo', timeZone: 'Africa/Cairo', currency: 'EGP' }),
+    Object.freeze({ label: 'Morocco', aliases: ['morocco', 'maroko', 'المغرب', 'الدار البيضاء'], city: 'Casablanca', timeZone: 'Africa/Casablanca', currency: 'MAD' }),
+    Object.freeze({ label: 'Lebanon', aliases: ['lebanon', 'libanon', 'لبنان', 'بيروت'], city: 'Beirut', timeZone: 'Asia/Beirut', currency: 'LBP' }),
+    Object.freeze({ label: 'United Kingdom', aliases: ['united kingdom', 'uk', 'britain', 'inggris', 'المملكة المتحدة'], city: 'London', timeZone: 'Europe/London', currency: 'GBP' }),
+    Object.freeze({ label: 'United States', aliases: ['united states', 'usa', 'us', 'amerika serikat', 'الولايات المتحدة'], city: 'New York', timeZone: 'America/New_York', currency: 'USD' })
+  ]);
   const STATIC_TEXT = Object.freeze({
     'Beranda': ['Home','الرئيسية'],
     'Transaksi': ['Transactions','المعاملات'],
@@ -17,6 +24,8 @@
     'Tagihan': ['Bills','الفواتير'],
     'Laporan': ['Reports','التقارير'],
     'Kategori': ['Categories','الفئات'],
+    'Kurs Mata Uang': ['Currency Exchange','صرف العملات'],
+    'Konversi dan pantau nilai tukar antar mata uang.': ['Convert and monitor exchange rates between currencies.','حوّل وتابع أسعار الصرف بين العملات.'],
     'Kalender': ['Calendar','التقويم'],
     'Investasi': ['Investments','الاستثمارات'],
     'Utang & Piutang': ['Debts & Receivables','الديون والمستحقات'],
@@ -661,6 +670,49 @@
     "Tagihan tidak aktif.": ["This bill is inactive.", "هذه الفاتورة غير نشطة."],
     "Pembayaran tagihan berhasil dicatat.": ["Bill payment recorded.", "تم تسجيل دفع الفاتورة."],
     "Tagihan dihapus. Transaksi historis tetap dipertahankan.": ["Bill deleted. Historical transactions are preserved.", "تم حذف الفاتورة. تم الاحتفاظ بالمعاملات السابقة."],
+    "Semua jenis": ["All types","جميع الأنواع"],
+    "Transaksi hari ini": ["Today's transactions","معاملات اليوم"],
+    "Jumlah transaksi": ["Number of transactions","عدد المعاملات"],
+    "Tanggal transaksi": ["Transaction date","تاريخ المعاملة"],
+    "Semua kategori": ["All categories","جميع الفئات"],
+    "Semua mata uang": ["All currencies","جميع العملات"],
+    "Simpan Transaksi": ["Save Transaction","حفظ المعاملة"],
+    "Mata uang laporan": ["Reporting currency","عملة التقارير"],
+    "Mata uang tampilan kekayaan": ["Wealth display currency","عملة عرض الثروة"],
+    "Pilih secara manual": ["Choose manually","اختيار يدوي"],
+    "Cari kota, negara, atau zona waktu": ["Search city, country, or time zone","ابحث عن مدينة أو دولة أو منطقة زمنية"],
+    "Zona waktu aktif": ["Active time zone","المنطقة الزمنية النشطة"],
+    "Waktu lokal saat ini": ["Current local time","الوقت المحلي الحالي"],
+    "Kota:": ["City:","المدينة:"],
+    "Zona waktu:": ["Time zone:","المنطقة الزمنية:"],
+    "Mata uang:": ["Currency:","العملة:"],
+    "Contoh: 250.000": ["Example: 250,000","مثال: ٢٥٠٬٠٠٠"],
+    "Contoh: 7500000 atau 7,5jt": ["Example: 7,500,000 or 7.5 million","مثال: ٧٬٥٠٠٬٠٠٠"],
+    "Semua jenis transaksi": ["All transaction types","جميع أنواع المعاملات"],
+    "Saldo per mata uang · tidak dijumlahkan langsung": ["Balance by currency · not added together","الرصيد حسب العملة · لا يتم جمعه مباشرة"],
+    "Kesehatan keuangan": ["Financial health","الصحة المالية"],
+    "Cari catatan, kategori, dompet...": ["Search notes, categories, wallets...","ابحث في الملاحظات والفئات والمحافظ..."],
+    "Cari nama, kategori, dompet...": ["Search names, categories, wallets...","ابحث عن الأسماء والفئات والمحافظ..."],
+    "Membaca struk…": ["Reading receipt…","جارٍ قراءة الإيصال…"],
+    "Memeriksa sesi akun…": ["Checking account session…","جارٍ التحقق من جلسة الحساب…"],
+    "Mengirim dan menganalisis struk…": ["Sending and analyzing receipt…","جارٍ إرسال الإيصال وتحليله…"],
+    "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.": ["Great start building a habit of tracking and monitoring your finances.","بداية رائعة لبناء عادة تسجيل أموالك ومتابعتها."],
+    "Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.": ["Consider allocating your surplus to savings, an emergency fund, or priority goals.","فكّر في تخصيص الفائض للمدخرات أو صندوق الطوارئ أو الأهداف ذات الأولوية."],
+    "Fondasi keuangan cukup baik; terus rapikan kebiasaan.": ["Your financial foundation is solid; keep building consistent habits.","أساسك المالي جيد؛ واصل بناء عادات منتظمة."],
+    "Laporan ini bersifat informatif, bukan nasihat keuangan profesional.": ["This report is informational and is not professional financial advice.","هذا التقرير للمعلومات فقط وليس نصيحة مالية مهنية."],
+    "Pilih foto JPEG, PNG, WebP, atau HEIC/HEIF yang didukung browser.": ["Choose a JPEG, PNG, WebP, or HEIC/HEIF photo supported by your browser.","اختر صورة JPEG أو PNG أو WebP أو HEIC/HEIF يدعمها المتصفح."],
+    "Browser ini belum dapat membaca HEIC/HEIF. Ekspor foto sebagai JPEG, PNG, atau WebP lalu coba lagi.": ["This browser cannot read HEIC/HEIF. Export the photo as JPEG, PNG, or WebP and try again.","لا يستطيع هذا المتصفح قراءة HEIC/HEIF. صدّر الصورة بصيغة JPEG أو PNG أو WebP ثم حاول مرة أخرى."],
+    "Foto tidak dapat dibuka. Pilih JPEG, PNG, atau WebP yang valid.": ["The photo could not be opened. Choose a valid JPEG, PNG, or WebP file.","تعذر فتح الصورة. اختر ملف JPEG أو PNG أو WebP صالحاً."],
+    "Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.": ["The Gemini model is at its request limit. You can still remove or replace the photo; try scanning again later.","وصل نموذج Gemini إلى حد الطلبات. لا يزال بإمكانك حذف الصورة أو استبدالها؛ حاول المسح مرة أخرى لاحقاً."],
+    "“Cek kondisi keuanganku.”": ["“Review my financial health.”","«راجع وضعي المالي.»"],
+    "“Catat makan siang Rp35.000 hari ini.”": ["“Record lunch for IDR 35,000 today.”","«سجّل وجبة الغداء اليوم بمبلغ ٣٥٬٠٠٠ روبية.»"],
+    "“Tambah anggaran makan Rp800.000 bulan ini.”": ["“Add an IDR 800,000 food budget this month.”","«أضف ميزانية طعام بقيمة ٨٠٠٬٠٠٠ روبية لهذا الشهر.»"],
+    "“Tambah tagihan internet Rp250.000 setiap tanggal 10.”": ["“Add a recurring internet bill of IDR 250,000 on the 10th.”","«أضف فاتورة إنترنت متكررة بقيمة ٢٥٠٬٠٠٠ روبية في اليوم العاشر.»"],
+    "“Buat impian laptop target Rp8.000.000.”": ["“Create a laptop savings goal with a target of IDR 8,000,000.”","«أنشئ هدف ادخار لشراء حاسوب محمول بقيمة ٨٬٠٠٠٬٠٠٠ روبية.»"],
+    "Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.": ["Write your question as if you were chatting. For account-data actions, review and approve the confirmation card before saving changes.","اكتب سؤالك كما لو كنت تتحدث. بالنسبة للإجراءات المتعلقة ببيانات الحساب، راجع بطاقة التأكيد ووافق عليها قبل حفظ التغييرات."],
+    "Pengeluaran valid bulan berjalan mencakup transaksi 10 ribu pada 1 November dan 1,2 juta hari ini; pending/cancelled dikecualikan.": ["Valid expenses for the current month include a 10,000 transaction on November 1 and 1.2 million today; pending/cancelled items are excluded.","تشمل المصروفات الصحيحة للشهر الحالي معاملة بقيمة ١٠٬٠٠٠ في الأول من نوفمبر و١٫٢ مليون اليوم؛ وتُستثنى العناصر المعلقة أو الملغاة."],
+    "Progress": ["Progress","التقدم"],
+    "Penggunaan": ["Usage","الاستخدام"],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
@@ -684,6 +736,16 @@
     "Pemulihan gagal pada tahap": ["Recovery failed at stage","فشلت الاستعادة في المرحلة"],
     "Login gagal:": ["Sign-in failed:","تعذّر تسجيل الدخول:"],
     "Pemeriksaan gagal:": ["Check failed:","فشل التحقق:"],
+    "Riwayat transaksi (": ["Transaction history (","سجل المعاملات ("],
+    "Pemasukan (": ["Income (","الدخل ("],
+    "Pengeluaran (": ["Expenses (","المصروفات ("],
+    "Total Pemasukan (": ["Total income (","إجمالي الدخل ("],
+    "Total Pengeluaran (": ["Total expenses (","إجمالي المصروفات ("],
+    "Pilih dompet ": ["Select wallet ","اختر محفظة "],
+    "Pilih draft ": ["Select draft ","اختر مسودة "],
+    "Saldo awal ": ["Opening balance ","الرصيد الافتتاحي "],
+    "Tersedia ": ["Available ","المتاح "],
+    "Dibuat: ": ["Created: ","تاريخ الإنشاء: "],
   });
 
   const staticTextOriginals = new WeakMap();
@@ -706,7 +768,16 @@
       timezoneMode: 'Zona waktu',
       auto: 'Otomatis mengikuti perangkat',
       manual: 'Pilih secara manual',
-      timezoneSearch: 'Cari kota atau zona waktu',
+      timezoneSearch: 'Cari kota, negara, atau zona waktu',
+      timezoneNotFound: 'Tidak ada hasil zona waktu. Preferensi tersimpan belum diubah.',
+      manualTimeZoneRequired: 'Pilih zona waktu dari hasil pencarian sebelum menyimpan.',
+      countrySuggestion: 'Rekomendasi wilayah',
+      useCountryRecommendation: 'Gunakan rekomendasi ini',
+      countryRecommendationDetail: 'Kota: {city} · Zona waktu: {timeZone} · Mata uang: {currency}',
+      countryRecommendationApplied: 'Rekomendasi dimuat. Periksa pilihan lalu simpan preferensi.',
+      sfaGreetingNamed: 'Halo, {name}! Ada yang bisa saya bantu hari ini?',
+      sfaGreetingFallback: 'Halo! Ada yang ingin kamu bahas hari ini?',
+      confirmSignOut: 'Apakah Anda yakin ingin keluar dari akun ini? Data keuangan tidak akan dihapus.',
       timezone: 'Zona waktu aktif',
       preview: 'Waktu lokal saat ini',
       save: 'Simpan preferensi',
@@ -763,7 +834,36 @@
       agendaUpdated: 'Agenda diperbarui',
       agendaDeleted: 'Agenda dihapus',
       atTime: 'pukul',
-      defaultAgenda: 'Agenda'
+      defaultAgenda: 'Agenda',
+      adviceTrackingHabit: "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.",
+      adviceLoggedCount: "Bagus! Anda sudah mencatat {count} aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.",
+      advicePositiveCashflow: "Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.",
+      adviceExpenseOnly: "Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.",
+      adviceCompleteRecords: "Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.",
+      adviceNoIndicators: "Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.",
+      adviceRecordTransactions: "Catat pemasukan dan pengeluaran yang benar-benar terjadi.",
+      adviceAddBudgetBills: "Tambahkan anggaran dan tagihan bila relevan.",
+      adviceSavingsNegative: "Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.",
+      adviceSavingsLow: "Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.",
+      adviceSavingsPositive: "Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.",
+      adviceBudgetExceeded: "Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.",
+      adviceBudgetNearLimit: "Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.",
+      adviceBudgetOnTrack: "Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.",
+      adviceNoActiveBudget: "Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.",
+      adviceOverdueBills: "Ada {count} tagihan aktif yang terlambat. Atur prioritas pembayarannya.",
+      adviceNoOverdueBills: "Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.",
+      adviceTopExpense: "Kategori {category} menjadi pengeluaran terbesar sepanjang riwayat ({amount}). Tinjau pola kategori ini dan tetapkan batas realistis.",
+      adviceIncompleteHistory: "Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.",
+      adviceTransfers: "Anda mencatat {count} transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.",
+      adviceGoals: "Anda memiliki {count} impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.",
+      adviceWallets: "Saldo tersebar di {count} dompet. Periksa saldo aktual setiap dompet secara berkala.",
+      adviceIncomeTransactions: "Dari {count} transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.",
+      adviceEmergencyFund: "Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.",
+      adviceHeadlineGood: "Pertahankan kebiasaan finansial yang baik.",
+      adviceHeadlineFoundation: "Fondasi keuangan cukup baik; terus rapikan kebiasaan.",
+      adviceHeadlineSteps: "Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.",
+      adviceAnalysisScope: "Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.",
+
     },
     en: {
       heading: 'International Preferences',
@@ -780,7 +880,16 @@
       timezoneMode: 'Time zone',
       auto: 'Automatically follow device',
       manual: 'Choose manually',
-      timezoneSearch: 'Search city or time zone',
+      timezoneSearch: 'Search city, country, or time zone',
+      timezoneNotFound: 'No time zone matches this search. Your saved preference has not changed.',
+      manualTimeZoneRequired: 'Choose a time zone from the results before saving.',
+      countrySuggestion: 'Regional recommendation',
+      useCountryRecommendation: 'Use this recommendation',
+      countryRecommendationDetail: 'City: {city} · Time zone: {timeZone} · Currency: {currency}',
+      countryRecommendationApplied: 'Recommendations loaded. Review your choices and save your preferences.',
+      sfaGreetingNamed: 'Hello, {name}! How can I help you today?',
+      sfaGreetingFallback: 'Hello! What would you like to discuss today?',
+      confirmSignOut: 'Are you sure you want to sign out? Your financial data will not be deleted.',
       timezone: 'Active time zone',
       preview: 'Current local time',
       save: 'Save preferences',
@@ -837,7 +946,36 @@
       agendaUpdated: 'Agenda updated',
       agendaDeleted: 'Agenda deleted',
       atTime: 'at',
-      defaultAgenda: 'Agenda'
+      defaultAgenda: 'Agenda',
+      adviceTrackingHabit: "Great start building a habit of tracking and monitoring your finances.",
+      adviceLoggedCount: "Great! You have recorded {count} financial activities since your first entry; this history provides a basis for analysis.",
+      advicePositiveCashflow: "Excellent! Your recorded cash flow over time is positive. Keep recording consistently.",
+      adviceExpenseOnly: "Thank you for tracking expenses carefully; this is the first step toward managing cash flow.",
+      adviceCompleteRecords: "Complete your income, expense, budget, and bill records to improve the accuracy of your financial health analysis.",
+      adviceNoIndicators: "There are not enough indicators to assess yet. This is an initial score, not a conclusion about your financial condition. Add transactions, budgets, or bills for a measurable assessment.",
+      adviceRecordTransactions: "Record income and expenses that actually occurred.",
+      adviceAddBudgetBills: "Add budgets and bills where relevant.",
+      adviceSavingsNegative: "Recorded expenses over time exceed income. Review transaction patterns and needs that could be adjusted.",
+      adviceSavingsLow: "Your historical surplus ratio is still limited. Consider setting aside a small, realistic amount whenever you receive income.",
+      adviceSavingsPositive: "Maintain positive cash flow and allocate savings consistently.",
+      adviceBudgetExceeded: "Actual expenses have exceeded the budget. Review the categories with the highest usage.",
+      adviceBudgetNearLimit: "Most of the budget has been used. Monitor the remaining limit before non-essential spending.",
+      adviceBudgetOnTrack: "Spending remains within the budget; keep tracking.",
+      adviceNoActiveBudget: "There is no active budget this month. Set limits for essential categories.",
+      adviceOverdueBills: "You have {count} overdue active bills. Prioritize their payments.",
+      adviceNoOverdueBills: "Great! No active overdue bills are shown in the recorded data.",
+      adviceTopExpense: "{category} is the largest expense category in your recorded history ({amount}). Review this category's pattern and set a realistic limit.",
+      adviceIncompleteHistory: "Expense categories are not compared because some transactions do not have valid historical exchange-rate snapshots.",
+      adviceTransfers: "You have recorded {count} wallet transfers over time. Internal transfers are not new income or expenses, except for administrative fees.",
+      adviceGoals: "You have {count} active goals. Allocate funds gradually within your means without affecting routine needs.",
+      adviceWallets: "Your balance is spread across {count} wallets. Review each wallet's actual balance regularly.",
+      adviceIncomeTransactions: "Across {count} income transactions, review how funds are allocated to needs, savings, and financial goals.",
+      adviceEmergencyFund: "Build an emergency fund gradually in line with your expenses and available means.",
+      adviceHeadlineGood: "Keep up your good financial habits.",
+      adviceHeadlineFoundation: "Your financial foundation is solid; keep building consistent habits.",
+      adviceHeadlineSteps: "Small, consistent steps can strengthen your financial position.",
+      adviceAnalysisScope: "This analysis uses all available transaction history since the first entry, together with current assets, this month's budgets, and active bills.",
+
     },
     ar: {
       heading: 'التفضيلات الدولية',
@@ -854,7 +992,16 @@
       timezoneMode: 'المنطقة الزمنية',
       auto: 'اتباع إعدادات الجهاز تلقائياً',
       manual: 'اختيار يدوي',
-      timezoneSearch: 'ابحث عن مدينة أو منطقة زمنية',
+      timezoneSearch: 'ابحث عن مدينة أو بلد أو منطقة زمنية',
+      timezoneNotFound: 'لا توجد منطقة زمنية مطابقة. لم يتم تغيير التفضيل المحفوظ.',
+      manualTimeZoneRequired: 'اختر منطقة زمنية من النتائج قبل الحفظ.',
+      countrySuggestion: 'توصية إقليمية',
+      useCountryRecommendation: 'استخدم هذه التوصية',
+      countryRecommendationDetail: 'المدينة: {city} · المنطقة الزمنية: {timeZone} · العملة: {currency}',
+      countryRecommendationApplied: 'تم تحميل التوصيات. راجع اختياراتك ثم احفظ التفضيلات.',
+      sfaGreetingNamed: 'مرحباً، {name}! كيف يمكنني مساعدتك اليوم؟',
+      sfaGreetingFallback: 'مرحباً! ما الذي تود مناقشته اليوم؟',
+      confirmSignOut: 'هل أنت متأكد من تسجيل الخروج؟ لن يتم حذف بياناتك المالية.',
       timezone: 'المنطقة الزمنية النشطة',
       preview: 'الوقت المحلي الحالي',
       save: 'حفظ التفضيلات',
@@ -911,7 +1058,36 @@
       agendaUpdated: 'تم تحديث الموعد',
       agendaDeleted: 'تم حذف الموعد',
       atTime: 'في الساعة',
-      defaultAgenda: 'موعد'
+      defaultAgenda: 'موعد',
+      adviceTrackingHabit: "بداية جيدة لبناء عادة تسجيل أموالك ومتابعتها.",
+      adviceLoggedCount: "رائع! لقد سجلت {count} نشاطاً مالياً منذ أول إدخال؛ ويشكّل هذا السجل أساساً للتحليل.",
+      advicePositiveCashflow: "ممتاز! التدفق النقدي المسجل لديك موجب على مدار الفترة. واصل التسجيل بانتظام.",
+      adviceExpenseOnly: "شكراً لتسجيل نفقاتك بعناية؛ فهذه هي الخطوة الأولى للتحكم في التدفق النقدي.",
+      adviceCompleteRecords: "أكمل سجلات الدخل والمصروفات والميزانيات والفواتير لتحسين دقة تحليل صحتك المالية.",
+      adviceNoIndicators: "لا توجد مؤشرات كافية للتقييم بعد. هذه نتيجة أولية وليست حكماً على وضعك المالي. أضف المعاملات أو الميزانيات أو الفواتير للحصول على تقييم قابل للقياس.",
+      adviceRecordTransactions: "سجّل الدخل والمصروفات التي حدثت بالفعل.",
+      adviceAddBudgetBills: "أضف الميزانيات والفواتير عند الحاجة.",
+      adviceSavingsNegative: "تتجاوز المصروفات المسجلة الدخل على مدار الفترة. راجع أنماط المعاملات والاحتياجات التي يمكن تعديلها.",
+      adviceSavingsLow: "لا تزال نسبة الفائض التاريخية محدودة. فكّر في ادخار مبلغ صغير وواقعي عند استلام الدخل.",
+      adviceSavingsPositive: "حافظ على التدفق النقدي الإيجابي وخصص المدخرات بانتظام.",
+      adviceBudgetExceeded: "تجاوزت المصروفات الفعلية الميزانية. راجع الفئات الأعلى استهلاكاً.",
+      adviceBudgetNearLimit: "تم استخدام معظم الميزانية. راقب الحد المتبقي قبل الإنفاق غير الضروري.",
+      adviceBudgetOnTrack: "لا تزال المصروفات ضمن الميزانية؛ واصل التسجيل.",
+      adviceNoActiveBudget: "لا توجد ميزانية نشطة لهذا الشهر. ضع حدوداً للفئات الأساسية.",
+      adviceOverdueBills: "لديك {count} فواتير نشطة متأخرة. رتّب أولويات سدادها.",
+      adviceNoOverdueBills: "رائع! لا تظهر البيانات المسجلة أي فواتير نشطة متأخرة.",
+      adviceTopExpense: "تُعد فئة {category} أكبر فئة إنفاق في سجلك ({amount}). راجع نمط هذه الفئة وحدد حداً واقعياً.",
+      adviceIncompleteHistory: "لم تتم مقارنة فئات المصروفات لأن بعض المعاملات لا تحتوي على لقطات صحيحة لأسعار الصرف التاريخية.",
+      adviceTransfers: "لقد سجلت {count} تحويلات بين المحافظ. التحويلات الداخلية ليست دخلاً أو مصروفاً جديداً، باستثناء الرسوم الإدارية.",
+      adviceGoals: "لديك {count} أهداف نشطة. خصص الأموال تدريجياً وفقاً لقدرتك دون التأثير في الاحتياجات المعتادة.",
+      adviceWallets: "أرصدتك موزعة على {count} محافظ. راجع الرصيد الفعلي لكل محفظة بانتظام.",
+      adviceIncomeTransactions: "من خلال {count} معاملة دخل، راجع توزيع الأموال على الاحتياجات والمدخرات والأهداف المالية.",
+      adviceEmergencyFund: "أنشئ صندوق طوارئ تدريجياً بما يتناسب مع نفقاتك وقدرتك.",
+      adviceHeadlineGood: "حافظ على عاداتك المالية الجيدة.",
+      adviceHeadlineFoundation: "أساسك المالي جيد؛ واصل بناء عادات منتظمة.",
+      adviceHeadlineSteps: "يمكن للخطوات الصغيرة المنتظمة أن تعزز وضعك المالي.",
+      adviceAnalysisScope: "يستخدم هذا التحليل سجل المعاملات المتاح منذ أول إدخال، إلى جانب الأصول الحالية وميزانيات الشهر والفواتير النشطة.",
+
     }
   });
 
@@ -977,6 +1153,16 @@
   function getTimeZone() {
     const prefs = readPreferences();
     return root.YufaTimezone ? root.YufaTimezone.resolveTimeZone(prefs) : 'UTC';
+  }
+
+  function formatNumber(value, options) {
+    const number = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(number)) return String(value == null ? '—' : value);
+    try {
+      return new Intl.NumberFormat(getLocale(), options || {}).format(number);
+    } catch (_) {
+      return String(number);
+    }
   }
 
   function translate(key, values) {
@@ -1159,99 +1345,14 @@
     return option;
   }
 
-  function mountExchangePanel(scope, prefs) {
-    const currency = root.YufaCurrency;
-    if (!currency) return;
-    let locale = LANGUAGE_LOCALES[prefs.language];
-    let catalog = currency.getCurrencyCatalog(locale);
-    const common = COMMON_CURRENCIES.filter(function (code) { return currency.normalizeCode(code); });
-    const defaultFrom = currency.normalizeCode(prefs.baseCurrency) || 'IDR';
-    const defaultTo = currency.normalizeCode(prefs.wealthCurrency) || 'USD';
-    const amount = scope.querySelector('#yufa-intl-fx-amount');
-    const from = scope.querySelector('#yufa-intl-fx-from');
-    const to = scope.querySelector('#yufa-intl-fx-to');
-    const convertButton = scope.querySelector('#yufa-intl-fx-convert');
-    const result = scope.querySelector('#yufa-intl-fx-result');
-    const details = scope.querySelector('#yufa-intl-fx-details');
-    const status = scope.querySelector('#yufa-intl-fx-status');
-    if (!amount || !from || !to || !convertButton || !result || !status) return;
-    const fillSelect = function (select, selected) {
-      select.replaceChildren();
-      const list = catalog.slice().sort(function (a, b) {
-        const ai = common.indexOf(a.code), bi = common.indexOf(b.code);
-        if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
-        return a.name.localeCompare(b.name, locale);
+  function matchCountryRecommendation(value) {
+    const needle = String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
+    if (!needle) return null;
+    return COUNTRY_RECOMMENDATIONS.find(function (item) {
+      return item.aliases.some(function (alias) {
+        return alias.normalize('NFKC').toLocaleLowerCase() === needle;
       });
-      list.forEach(function (item) {
-        select.appendChild(makeOption(item.code, item.name + ' (' + item.code + ')'));
-      });
-      select.value = currency.normalizeCode(selected) || 'IDR';
-    };
-    fillSelect(from, defaultFrom);
-    fillSelect(to, defaultTo);
-    const setLocale = function (nextLocale) {
-      const selectedFrom = from.value;
-      const selectedTo = to.value;
-      locale = nextLocale || 'en-US';
-      catalog = currency.getCurrencyCatalog(locale);
-      fillSelect(from, selectedFrom);
-      fillSelect(to, selectedTo);
-    };
-    amount.value = amount.value || '1';
-    status.dataset.translationKey = 'noResult';
-    convertButton.addEventListener('click', async function () {
-      status.dataset.translationKey = 'converting';
-      if (convertButton.disabled) return;
-      convertButton.disabled = true;
-      status.textContent = translate('converting');
-      result.textContent = '—';
-      if (details) details.textContent = '';
-      try {
-        const base = from.value;
-        const parsed = currency.toMinorUnits(amount.value, base, locale);
-        if (!parsed.ok) {
-          status.dataset.translationKey = 'invalidAmount';
-          status.textContent = translate('invalidAmount');
-          return;
-        }
-        const rates = await currency.fetchLatestRates(base);
-        if (!rates.ok) {
-          status.dataset.translationKey = 'unavailable';
-          status.textContent = translate('unavailable');
-          return;
-        }
-        const converted = currency.convertMinorUnits(parsed.minorUnits, base, to.value, rates);
-        if (!converted.ok) {
-          status.dataset.translationKey = 'rateUnavailable';
-          status.textContent = translate('rateUnavailable');
-          return;
-        }
-        const formatted = currency.formatMoney(converted.targetAmount, to.value, locale);
-        const rateLabel = currency.formatMoney(1, to.value, locale) + ' = ' +
-          currency.formatMoney(Number(rates.rates[to.value]), to.value, locale) + ' / ' + base;
-        result.textContent = formatted;
-        const updateDate = formatDateTime(rates.updatedAt);
-        const statusText = rates.status === 'fresh' ? translate('fresh')
-          : rates.status === 'stale-cache' || rates.stale ? translate('stale') : translate('cached');
-        details.textContent = translate('rate') + ': 1 ' + base + ' = ' +
-          Number(rates.rates[to.value]).toLocaleString(locale, { maximumFractionDigits: 8 }) + ' ' + to.value;
-        status.textContent = statusText + ' ' + translate('updated') + ': ' + updateDate +
-          ' · ' + translate('source') + ': ' + rates.provider;
-        status.dataset.rateStatus = rates.status;
-        status.dataset.translationKey = rates.status === 'fresh' ? 'fresh' : rates.status === 'stale-cache' || rates.stale ? 'stale' : 'cached';
-        scope.dataset.lastRateBase = base;
-      } catch (error) {
-        status.dataset.translationKey = 'unavailable';
-        status.textContent = translate('unavailable') + ' (' + String(error && error.message || 'error') + ')';
-      } finally {
-        convertButton.disabled = false;
-      }
-    });
-    amount.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') convertButton.click();
-    });
-    convertButton.click();
-    return { setLocale: setLocale };
+    }) || null;
   }
 
   function verifyCloudPreferences(expected) {
@@ -1301,7 +1402,16 @@
                   '<option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ar">العربية</option>' +
                 '</select></label>' +
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('country') +
-                '<input id="yufa-intl-country" type="text" maxlength="80" class="yufa-field mt-1 w-full px-3" placeholder="' + message('countryHint') + '">' +
+                '<input id="yufa-intl-country" type="text" maxlength="80" list="yufa-intl-country-options" class="yufa-field mt-1 w-full px-3" placeholder="' + message('countryHint') + '">' +
+                '<datalist id="yufa-intl-country-options">' +
+                  '<option value="Indonesia"></option><option value="Egypt"></option><option value="Mesir"></option><option value="مصر"></option>' +
+                  '<option value="Morocco"></option><option value="Maroko"></option><option value="المغرب"></option><option value="Lebanon"></option>' +
+                  '<option value="Libanon"></option><option value="لبنان"></option><option value="United Kingdom"></option><option value="United States"></option>' +
+                '</datalist>' +
+                '<div id="yufa-intl-country-recommendation" class="mt-2 rounded-lg border border-yufa-border p-2" hidden>' +
+                  '<p id="yufa-intl-country-recommendation-text" class="text-[10px] text-yufa-secondary"></p>' +
+                  '<button id="yufa-intl-country-recommendation-use" type="button" class="yufa-dashboard-action mt-2 min-h-[38px] w-full"></button>' +
+                '</div>' +
               '</label>' +
               '<label class="block text-xs font-semibold text-yufa-secondary">' + message('baseCurrency') +
                 '<select id="yufa-intl-base-currency" class="yufa-field mt-1 w-full px-3"></select>' +
@@ -1329,27 +1439,6 @@
             '</div>' +
             '<p id="yufa-intl-settings-status" class="text-xs text-yufa-secondary" role="status" aria-live="polite"></p>' +
             '<button id="yufa-intl-settings-save" type="button" class="yufa-btn-primary min-h-[44px] w-full rounded-xl font-bold">' + message('save') + '</button>' +
-            '<section class="rounded-xl border border-yufa-border p-3 space-y-3">' +
-              '<div><h3 class="text-sm font-bold text-yufa-primary">' + message('converter') + '</h3>' +
-              '<p class="mt-1 text-[10px] leading-5 text-yufa-secondary">' + message('converterDescription') + '</p>' +
-              '<p class="mt-1 text-[10px] text-yufa-secondary">' + message('source') + ': <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener noreferrer" class="underline">Rates By Exchange Rate API</a></p></div>' +
-              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                '<label class="block text-xs text-yufa-secondary">' + message('amount') +
-                  '<input id="yufa-intl-fx-amount" inputmode="decimal" class="yufa-field mt-1 w-full px-3" value="1"></label>' +
-                '<label class="block text-xs text-yufa-secondary">' + message('from') +
-                  '<select id="yufa-intl-fx-from" class="yufa-field mt-1 w-full px-3"></select></label>' +
-                '<label class="block text-xs text-yufa-secondary">' + message('to') +
-                  '<select id="yufa-intl-fx-to" class="yufa-field mt-1 w-full px-3"></select></label>' +
-                '<div class="flex items-end"><button id="yufa-intl-fx-convert" type="button" class="yufa-dashboard-action min-h-[44px] w-full">' + message('convert') + '</button></div>' +
-              '</div>' +
-              '<div class="rounded-lg bg-yufa-elevated p-3">' +
-                '<p class="text-[10px] text-yufa-secondary">' + message('result') + '</p>' +
-                '<p id="yufa-intl-fx-result" class="mt-1 text-xl font-extrabold text-yufa-primary" dir="auto">—</p>' +
-                '<p id="yufa-intl-fx-details" class="mt-1 text-[10px] text-yufa-secondary"></p>' +
-                '<p id="yufa-intl-fx-status" class="mt-2 text-[10px] text-yufa-secondary" role="status" aria-live="polite">' + message('noResult') + '</p>' +
-              '</div>' +
-            '</section>' +
-            '<button id="yufa-intl-open-currency-rates" type="button" class="yufa-dashboard-action min-h-[44px] w-full">' + message('openCurrencyRates') + '</button>' +
           '</div>' +
         '</details>';
       main.appendChild(section);
@@ -1366,15 +1455,39 @@
       const zoneSelect = section.querySelector('#yufa-intl-timezone');
       const saveButton = section.querySelector('#yufa-intl-settings-save');
       const status = section.querySelector('#yufa-intl-settings-status');
-      const currencyRatesButton = section.querySelector('#yufa-intl-open-currency-rates');
-      currencyRatesButton?.addEventListener('click', function () {
-        if (typeof root.YufaNavigateToPage === 'function') root.YufaNavigateToPage('currency-rates');
-        else if (status) status.textContent = translate('navigationUnavailable');
+      const countryRecommendationPanel = section.querySelector('#yufa-intl-country-recommendation');
+      const countryRecommendationText = section.querySelector('#yufa-intl-country-recommendation-text');
+      const countryRecommendationUse = section.querySelector('#yufa-intl-country-recommendation-use');
+      let activeCountryRecommendation = null;
+      const refreshCountryRecommendation = function () {
+        activeCountryRecommendation = matchCountryRecommendation(countryInput.value);
+        if (!countryRecommendationPanel || !countryRecommendationText || !countryRecommendationUse) return;
+        countryRecommendationPanel.hidden = !activeCountryRecommendation;
+        if (!activeCountryRecommendation) return;
+        countryRecommendationText.textContent = translate('countryRecommendationDetail', {
+          city: activeCountryRecommendation.city,
+          timeZone: activeCountryRecommendation.timeZone,
+          currency: activeCountryRecommendation.currency
+        });
+        countryRecommendationUse.textContent = translate('useCountryRecommendation');
+      };
+      countryInput.addEventListener('input', refreshCountryRecommendation);
+      countryRecommendationUse?.addEventListener('click', function () {
+        if (!activeCountryRecommendation) return;
+        modeSelect.value = 'manual';
+        setModeEnabled();
+        zoneSearch.value = activeCountryRecommendation.timeZone;
+        fillZones(zoneSearch.value);
+        zoneSelect.value = activeCountryRecommendation.timeZone;
+        if (!baseCurrencySelect.disabled) baseCurrencySelect.value = activeCountryRecommendation.currency;
+        updatePreview();
+        status.dataset.translationKey = 'countryRecommendationApplied';
+        status.textContent = translate('countryRecommendationApplied');
       });
-      let exchangeControls = null;
 
       languageSelect.value = current.language;
       countryInput.value = current.country;
+      refreshCountryRecommendation();
       modeSelect.value = current.timezoneMode;
       zoneSearch.value = '';
       const fillCurrencySelect = function (select, selected) {
@@ -1415,12 +1528,9 @@
         setLabel('#yufa-intl-timezone-mode', 'timezoneMode');
         setLabel('#yufa-intl-timezone-search', 'timezoneSearch');
         setLabel('#yufa-intl-timezone', 'timezone');
-        setLabel('#yufa-intl-fx-amount', 'amount');
-        setLabel('#yufa-intl-fx-from', 'from');
-        setLabel('#yufa-intl-fx-to', 'to');
-
         const country = section.querySelector('#yufa-intl-country');
         if (country) country.placeholder = translate('countryHint');
+        refreshCountryRecommendation();
         if (zoneSearch) zoneSearch.placeholder = translate('timezoneSearch');
         const mode = section.querySelector('#yufa-intl-timezone-mode');
         if (mode) {
@@ -1438,43 +1548,28 @@
         fillCurrencySelect(wealthCurrencySelect,wealthCurrencySelect.value || current.wealthCurrency);
         baseCurrencySelect.disabled = current.baseCurrencyLocked;
 
-        const converter = section.querySelector('#yufa-intl-fx-amount')?.closest('section');
-        if (converter) {
-          const heading = converter.querySelector('h3');
-          const description = converter.querySelector('h3 + p');
-          if (heading) heading.textContent = translate('converter');
-          if (description) description.textContent = translate('converterDescription');
-        }
-        const convert = section.querySelector('#yufa-intl-fx-convert');
-        if (convert) convert.textContent = translate('convert');
-        const resultLabel = section.querySelector('#yufa-intl-fx-result')?.previousElementSibling;
-        if (resultLabel) resultLabel.textContent = translate('result');
-
-        const fxStatus = section.querySelector('#yufa-intl-fx-status');
-        if (fxStatus?.dataset.translationKey) fxStatus.textContent = translate(fxStatus.dataset.translationKey);
         if (status?.dataset.translationKey) status.textContent = translate(status.dataset.translationKey);
-        exchangeControls?.setLocale(LANGUAGE_LOCALES[getLanguage()]);
       };
 
       const fillZones = function (query) {
+        const term = String(query || '').trim();
         const selected = zoneSelect.value || current.timezone || root.YufaTimezone.getDeviceTimeZone();
-        const zones = root.YufaTimezone.searchTimeZones(query, LANGUAGE_LOCALES[getLanguage()] || 'en', 500);
+        const zones = root.YufaTimezone.searchTimeZones(term, LANGUAGE_LOCALES[getLanguage()] || 'en', 500);
         zoneSelect.replaceChildren();
-        if (selected && !zones.some(function (item) { return item.id === selected; })) {
-          const offset = root.YufaTimezone.getOffsetMinutes(Date.now(), selected);
-          zones.unshift({
-            id: selected,
-            city: selected.split('/').slice(-1)[0].replace(/_/g, ' '),
-            offsetMinutes: offset,
-            offsetLabel: root.YufaTimezone.formatOffset(offset),
-            label: selected
-          });
+        if (!zones.length) {
+          const empty = makeOption('', translate('timezoneNotFound'));
+          empty.disabled = true;
+          empty.selected = true;
+          zoneSelect.appendChild(empty);
+          zoneSelect.value = '';
+          return;
         }
         zones.forEach(function (item) {
           zoneSelect.appendChild(makeOption(item.id, item.city + ' · ' + item.offsetLabel + ' · ' + item.id));
         });
-        zoneSelect.value = selected;
-        if (!zoneSelect.value && zones.length) zoneSelect.value = zones[0].id;
+        // Keep the saved zone selected only when it belongs to the current result set.
+        // A temporary non-matching query must not mutate the persisted preference.
+        zoneSelect.value = zones.some(function (item) { return item.id === selected; }) ? selected : '';
       };
 
       fillZones('');
@@ -1492,11 +1587,17 @@
       zoneSelect.addEventListener('change', function () { updatePreview(); });
 
       const updatePreview = function () {
-        const chosenZone = modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone();
-        const activeZone = root.YufaTimezone.isValidTimeZone(chosenZone) ? chosenZone : root.YufaTimezone.getDeviceTimeZone();
-        const now = new Date();
+        const manual = modeSelect.value === 'manual';
+        const chosenZone = manual ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone();
         const clock = section.querySelector('#yufa-intl-timezone-clock');
         const offset = section.querySelector('#yufa-intl-timezone-offset');
+        if (manual && !root.YufaTimezone.isValidTimeZone(chosenZone)) {
+          if (clock) clock.textContent = translate('manualTimeZoneRequired');
+          if (offset) offset.textContent = '—';
+          return;
+        }
+        const activeZone = root.YufaTimezone.isValidTimeZone(chosenZone) ? chosenZone : root.YufaTimezone.getDeviceTimeZone();
+        const now = new Date();
         if (clock) clock.textContent = root.YufaTimezone.formatDateTime(
           now, activeZone, LANGUAGE_LOCALES[getLanguage()], { dateStyle: 'full', timeStyle: 'medium' }
         );
@@ -1509,10 +1610,6 @@
         updatePreview();
       }, 15000);
 
-      exchangeControls = mountExchangePanel(section, Object.assign({}, current, {
-        baseCurrency: current.baseCurrency,
-        wealthCurrency: current.wealthCurrency
-      }));
       refreshLabels();
 
       languageSelect.addEventListener('change', function () {
@@ -1537,12 +1634,16 @@
           status.textContent = translate('saveFailed');
           return;
         }
+        if (modeSelect.value === 'manual' && !root.YufaTimezone.isValidTimeZone(zoneSelect.value)) {
+          status.dataset.translationKey = 'manualTimeZoneRequired';
+          status.textContent = translate('manualTimeZoneRequired');
+          return;
+        }
         const next = {
           language: safeLanguage(languageSelect.value),
           country: String(countryInput.value || '').trim().slice(0, 80),
           timezoneMode: modeSelect.value === 'manual' ? 'manual' : 'auto',
-          timezone: modeSelect.value === 'manual' && root.YufaTimezone.isValidTimeZone(zoneSelect.value)
-            ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone(),
+          timezone: modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone(),
           baseCurrency: root.YufaCurrency.normalizeCode(baseCurrencySelect.value) || current.baseCurrency,
           reportingCurrency: root.YufaCurrency.normalizeCode(reportingCurrencySelect.value) || current.reportingCurrency,
           wealthCurrency: root.YufaCurrency.normalizeCode(wealthCurrencySelect.value) || current.wealthCurrency
@@ -1673,6 +1774,7 @@
     applyStaticDomTranslations: applyStaticDomTranslations,
     formatDate: formatDate,
     formatDateTime: formatDateTime,
+    formatNumber: formatNumber,
     formatTime: formatTime,
     apply: applyDirection,
     mount: mount,

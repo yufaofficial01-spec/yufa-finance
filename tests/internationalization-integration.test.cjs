@@ -16,15 +16,15 @@ test('internationalization modules are loaded by the canonical entry point, app 
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.ok(sw.includes("yufa-finance-shell-v66"));
+  assert.ok(sw.includes("yufa-finance-shell-v68"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
-  assert.ok(html.includes("const APP_VERSION = '1.4.22';"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.24';"));
   assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 
 test('the approved application languages and Arabic right-to-left mode are defined centrally', () => {
   const intl = read('internationalization.js');
-  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' })"));
+  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' })"));
   assert.ok(intl.includes("html.dir = direction;"));
   assert.ok(intl.includes("language === 'ar' ? 'rtl' : 'ltr'"));
   assert.ok(intl.includes("html.lang = language;"));
@@ -68,13 +68,48 @@ test('international preferences use existing account state and cloud revision sy
   assert.ok(!intl.includes("localStorage.setItem('user-profile'"));
 });
 
-test('settings and currency converter controls have functional event handlers', () => {
+test('international preferences retain working controls without duplicating the dedicated FX converter', () => {
   const intl = read('internationalization.js');
   for (const id of [
-    'yufa-intl-language','yufa-intl-timezone-mode','yufa-intl-timezone-search',
-    'yufa-intl-timezone','yufa-intl-settings-save','yufa-intl-fx-convert'
+    'yufa-intl-language','yufa-intl-country','yufa-intl-timezone-mode',
+    'yufa-intl-timezone-search','yufa-intl-timezone','yufa-intl-settings-save'
   ]) assert.ok(intl.includes('id="' + id + '"'), id);
-  assert.ok(intl.includes("convertButton.addEventListener('click'"));
   assert.ok(intl.includes("languageSelect.addEventListener('change'"));
   assert.ok(intl.includes("saveButton.addEventListener('click'"));
+  assert.ok(intl.includes('timezoneNotFound'));
+  assert.ok(intl.includes('manualTimeZoneRequired'));
+  assert.ok(intl.includes('matchCountryRecommendation'));
+  assert.ok(!intl.includes('id="yufa-intl-fx-convert"'));
+  assert.ok(!intl.includes('mountExchangePanel('));
+});
+
+
+test('manual timezone searches do not inject stale selections or silently fall back to the device zone', () => {
+  const intl = read('internationalization.js');
+  assert.ok(intl.includes('if (!zones.length)'));
+  assert.ok(intl.includes("makeOption('', translate('timezoneNotFound'))"));
+  assert.ok(intl.includes("zones.some(function (item) { return item.id === selected; }) ? selected : ''"));
+  assert.ok(intl.includes("modeSelect.value === 'manual' && !root.YufaTimezone.isValidTimeZone(zoneSelect.value)"));
+  assert.ok(intl.includes("timezone: modeSelect.value === 'manual' ? zoneSelect.value : root.YufaTimezone.getDeviceTimeZone()"));
+  assert.doesNotMatch(intl, /zones\.unshift\(/);
+});
+
+test('country recommendations are opt-in and cannot bypass the existing base currency lock', () => {
+  const intl = read('internationalization.js');
+  assert.ok(intl.includes("timeZone: 'Africa/Cairo', currency: 'EGP'"));
+  assert.ok(intl.includes("timeZone: 'Africa/Casablanca', currency: 'MAD'"));
+  assert.ok(intl.includes("timeZone: 'Asia/Beirut', currency: 'LBP'"));
+  assert.ok(intl.includes("countryRecommendationUse?.addEventListener('click'"));
+  assert.ok(intl.includes("if (!baseCurrencySelect.disabled) baseCurrencySelect.value = activeCountryRecommendation.currency"));
+  assert.ok(intl.includes('baseCurrencyLocked'));
+  assert.ok(intl.includes('baseCurrencySelect.disabled = current.baseCurrencyLocked'));
+});
+
+test('account base currency remains guarded and the migration plan explicitly prohibits historical rewriting', () => {
+  const intl = read('internationalization.js');
+  const migration = read('docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md');
+  assert.ok(intl.includes('baseCurrencyLocked: hasFinancialData'));
+  assert.ok(intl.includes('if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency)'));
+  assert.ok(migration.includes('Do not rewrite any transaction amount'));
+  assert.ok(migration.includes('No database migration or production account update was run.'));
 });

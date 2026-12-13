@@ -627,7 +627,7 @@ async function main() {
       ['menu', 'Semua Menu'],
       ['calendar', 'Kalender'],
       ['reports', 'Laporan Keuangan'],
-      ['settings', 'Profil dan Keamanan Akun']
+      ['settings', 'Profil']
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
@@ -639,6 +639,12 @@ async function main() {
         }
         const main = document.getElementById('app-main');
         const text = main?.innerText || '';
+        const accountSettings = route === 'settings' ? {
+          profilePanel: !!main?.querySelector('#yufa-profile-security-account #yufa-profile-section'),
+          securityPanel: !!main?.querySelector('#yufa-account-security-panel #yufa-settings-account-details'),
+          profileTitle: text.includes('Profil'),
+          securityTitle: text.includes('Keamanan Akun')
+        } : null;
         const assistantHost = document.getElementById('stage12-smart-paste');
         const assistant = route === 'transactions' ? (() => {
           const initial = {
@@ -701,11 +707,18 @@ async function main() {
             placeholder
           };
         })() : null;
-        return { text, found: text.includes(expected), length: text.length, assistant };
+        return { text, found: text.includes(expected), length: text.length, assistant, accountSettings };
       }, { route, expected });
       if (!result.found || result.length < 20) {
         throw new Error('Browser smoke failed on ' + route + ': expected "' + expected + '", rendered ' + result.length + ' characters.');
       }
+      if (route === 'settings' && (!result.accountSettings?.profilePanel ||
+          !result.accountSettings?.securityPanel || !result.accountSettings?.profileTitle ||
+          !result.accountSettings?.securityTitle)) {
+        throw new Error('Browser smoke failed: Profile and Account Security are not rendered as separate panels: ' +
+          JSON.stringify(result.accountSettings));
+      }
+      if (route === 'settings') console.log('PASS browser settings: Profile and Account Security render as separate panels');
       if (route === 'transactions' && (!result.assistant?.card || !result.assistant?.unifiedInput ||
           !result.assistant?.sendButton || !result.assistant?.cameraInput || !result.assistant?.galleryInput ||
           !result.assistant?.infoButton || !result.assistant?.collapseButton || !result.assistant?.plusButton ||
@@ -960,14 +973,14 @@ async function main() {
       const details = document.getElementById('yufa-settings-account-details');
       const summary = details?.querySelector(':scope > summary');
       const chevron = summary?.querySelector('.yufa-chevron');
-      const container = document.getElementById('yufa-profile-security-account');
+      const container = document.getElementById('yufa-account-security-panel');
       const containerRect = container?.getBoundingClientRect();
       const summaryRect = summary?.getBoundingClientRect();
       const chevronRect = chevron?.getBoundingClientRect();
       return {
         detailsCount: document.querySelectorAll('#app-main details').length,
         internationalSettings: !!document.querySelector('#yufa-intl-settings-details'),
-        currencyConverter: !!document.querySelector('#yufa-intl-fx-convert'),
+        currencyConverterRemoved: !document.querySelector('#yufa-intl-fx-convert'),
         languageControl: !!document.querySelector('#yufa-intl-language'),
         timezoneSearch: !!document.querySelector('#yufa-intl-timezone-search'),
         open: details?.open ?? null,
@@ -983,13 +996,13 @@ async function main() {
       };
     });
     if (initialAccountAccordion.detailsCount !== 6 || !initialAccountAccordion.internationalSettings ||
-        !initialAccountAccordion.currencyConverter || !initialAccountAccordion.languageControl ||
+        !initialAccountAccordion.currencyConverterRemoved || !initialAccountAccordion.languageControl ||
         !initialAccountAccordion.timezoneSearch || initialAccountAccordion.open !== false ||
-        !initialAccountAccordion.title.includes('Profil dan Keamanan Akun') ||
+        !initialAccountAccordion.title.includes('Keamanan Akun') ||
         initialAccountAccordion.chevronTransform !== 'none' ||
         !initialAccountAccordion.chevronTransitionDuration?.includes('0.18s') ||
         !initialAccountAccordion.chevronInside || !initialAccountAccordion.summaryInside) {
-      throw new Error('Combined account accordion initial UI does not match native Settings pattern: ' +
+      throw new Error('Account Security disclosure initial UI does not match native Settings pattern: ' +
         JSON.stringify(initialAccountAccordion));
     }
     await accountAccordion.locator(':scope > summary').click();
@@ -1003,28 +1016,29 @@ async function main() {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
       const visibleIds = [
-        'yufa-profile-readonly', 'yufa-profile-edit',
         'yufa-profile-password-open', 'yufa-settings-account-status',
         'yufa-settings-signout', 'yufa-settings-cloud-tools'
       ];
+      const profile = document.getElementById('yufa-profile-readonly');
       return {
         open: details?.open ?? false,
         chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
-        visible: visibleIds.every(id => {
+        securityControlsVisible: visibleIds.every(id => {
           const element = document.getElementById(id);
           return !!element && element.getClientRects().length > 0;
         }),
-        profileHeading: details?.querySelector('#yufa-profile-section h3')?.textContent || '',
+        profileHeading: document.querySelector('#yufa-profile-section h3')?.textContent || '',
+        profileVisible: !!profile && profile.getClientRects().length > 0,
         passwordHeading: details?.querySelector('#yufa-profile-security h3')?.textContent || '',
         accountHeading: details?.querySelector('#yufa-cloud-account-section h3')?.textContent || ''
       };
     });
     if (!expandedAccountAccordion.open || expandedAccountAccordion.chevronTransform === 'none' ||
-        !expandedAccountAccordion.visible ||
+        !expandedAccountAccordion.securityControlsVisible || !expandedAccountAccordion.profileVisible ||
         expandedAccountAccordion.profileHeading !== 'Profil' ||
-        expandedAccountAccordion.passwordHeading !== 'Keamanan Akun' ||
+        expandedAccountAccordion.passwordHeading !== 'Ganti Kata Sandi' ||
         expandedAccountAccordion.accountHeading !== 'Akun dan Keamanan') {
-      throw new Error('Opening the consolidated account accordion did not reveal all original groups: ' +
+      throw new Error('Opening Account Security did not reveal security controls while preserving the separate Profile panel: ' +
         JSON.stringify(expandedAccountAccordion));
     }
     await accountAccordion.locator(':scope > summary').click();
@@ -1036,18 +1050,21 @@ async function main() {
     const collapsedAccountAccordion = await page.evaluate(() => {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
+      const securityField = document.getElementById('yufa-profile-password-open');
       const profile = document.getElementById('yufa-profile-readonly');
       return {
         open: details?.open ?? true,
         chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
-        profileContentHidden: !!profile &&
-          (typeof profile.checkVisibility === 'function' ? !profile.checkVisibility() : profile.getClientRects().length === 0)
+        securityContentHidden: !!securityField &&
+          (typeof securityField.checkVisibility === 'function' ? !securityField.checkVisibility() : securityField.getClientRects().length === 0),
+        profileRemainsVisible: !!profile && profile.getClientRects().length > 0
       };
     });
     if (collapsedAccountAccordion.open !== false ||
         collapsedAccountAccordion.chevronTransform !== 'none' ||
-        !collapsedAccountAccordion.profileContentHidden) {
-      throw new Error('Closing the consolidated account accordion did not hide its content and reset the chevron: ' +
+        !collapsedAccountAccordion.securityContentHidden ||
+        !collapsedAccountAccordion.profileRemainsVisible) {
+      throw new Error('Closing Account Security should hide its controls while leaving the separate Profile panel visible: ' +
         JSON.stringify(collapsedAccountAccordion));
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -1057,7 +1074,7 @@ async function main() {
         JSON.stringify(desktopAccountAccordion));
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
+    console.log('PASS Settings: separate Profile panel remains visible; Account Security disclosure expands/collapses security controls with the native chevron, 180ms transition and responsive layout');
 
     // The i18n settings are mounted dynamically at the end of #app-main.
     // Expand the actual details element and any details ancestors if the Settings
@@ -1163,6 +1180,11 @@ async function main() {
     // Exercise the dedicated FX page with deterministic provider data. The
     // test never treats this fixture as live market data.
     let fxRequestCount = 0;
+    const openCurrencyRatesFromMenu = async function () {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="currency-rates"]').click();
+      await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    };
     await page.route('**/market-data/fx**', async route => {
       fxRequestCount += 1;
       const updatedAt = new Date().toISOString();
@@ -1198,8 +1220,7 @@ async function main() {
         })
       });
     });
-    await page.locator('#yufa-intl-open-currency-rates').click();
-    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await openCurrencyRatesFromMenu();
     await page.waitForFunction(() =>
       document.getElementById('yufa-fx-provider')?.textContent === 'YUFA FX browser fixture',
       null, { timeout:10000 }
@@ -1237,8 +1258,9 @@ async function main() {
       throw new Error('Currency swap did not exchange source and destination: ' + JSON.stringify(swappedCurrencies));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    // Returning from Currency Rates re-renders Settings. Wait for the international
-    // panel to be mounted again, then explicitly expand its fresh <details> element.
+    // Currency Rates now belongs to Menu; return to Settings explicitly.
+    await page.waitForSelector('#app-main [data-yufa-menu="currency-rates"]', { timeout:5000 });
+    await page.locator('#app-bottom-nav [data-nav-page="settings"]').click();
     await page.waitForFunction(() => {
       const details = document.getElementById('yufa-intl-settings-details');
       return !!details && details.isConnected;
@@ -1258,8 +1280,7 @@ async function main() {
       document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
       null, { timeout:5000 }
     );
-    await page.locator('#yufa-intl-open-currency-rates').click();
-    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await openCurrencyRatesFromMenu();
     await page.waitForFunction(() =>
       document.querySelector('#app-main h2')?.textContent?.trim() === 'صرف العملات',
       null, { timeout:5000 }
@@ -1283,7 +1304,9 @@ async function main() {
       throw new Error('Arabic currency rates RTL layout failed: ' + JSON.stringify(arabicFxLayout));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    // The Arabic FX return also remounts Settings with the preference accordion closed.
+    // Arabic Currency Rates also returns to Menu; re-enter Settings before switching language.
+    await page.waitForSelector('#app-main [data-yufa-menu="currency-rates"]', { timeout:5000 });
+    await page.locator('#app-bottom-nav [data-nav-page="settings"]').click();
     await page.waitForFunction(() => {
       const details = document.getElementById('yufa-intl-settings-details');
       return !!details && details.isConnected;

@@ -81,11 +81,14 @@ test('password management verifies current credentials before calling the Supaba
   assert.match(integration, /root\.YufaCloudAccount = Object\.freeze\(\{ mount, destroy, signOut, refresh, syncNow/);
 });
 
-test('Smart Finance Assistant welcome greeting uses the current profile name and escapes profile text', () => {
+test('Smart Finance Assistant welcome greeting uses the active locale, retains the profile name, and updates live', () => {
   assert.match(html, /const greetingName = String\(getState\(\)\.profile\?\.name \|\| ''\)/);
-  assert.match(html, /const assistantGreeting = greetingName/);
-  assert.match(html, /escapeHTML\(greetingName\)/);
-  assert.match(html, /Halo! Apa yang ingin kamu bahas tentang keuanganmu\?/);
+  assert.match(html, /intl\?\.t/);
+  assert.match(html, /intl\.t\('sfaGreetingNamed', \{ name: escapeHTML\(greetingName\) \}\)/);
+  assert.match(html, /id="sfa-chat-empty-greeting"/);
+  assert.match(html, /document\.addEventListener\('yufa:internationalization-changed'/);
+  assert.match(html, /activeI18n\.t\('sfaGreetingNamed'/);
+  assert.doesNotMatch(html, /Halo! Apa yang ingin kamu bahas tentang keuanganmu\?/);
 });
 
 test('AI prompt personalizes from the authenticated profile only and never sends age or gender', () => {
@@ -94,4 +97,20 @@ test('AI prompt personalizes from the authenticated profile only and never sends
   assert.match(worker, /normalizeAiDisplayName\(input\.displayName\)/);
   assert.doesNotMatch(worker, /authenticatedProfile:\{[^}]*age/);
   assert.doesNotMatch(worker, /authenticatedProfile:\{[^}]*gender/);
+});
+
+
+test('Profile and account security are separate top-level settings panels', () => {
+  const profilePanel = html.indexOf('id="yufa-profile-security-account"');
+  const profileFields = html.indexOf('id="yufa-profile-section"');
+  const securityPanel = html.indexOf('id="yufa-account-security-panel"');
+  const passwordFields = html.indexOf('id="yufa-profile-security"');
+  assert.ok(profilePanel >= 0 && profileFields > profilePanel);
+  assert.ok(securityPanel > profileFields);
+  assert.ok(passwordFields > securityPanel);
+  assert.match(html, /<strong class="text-sm text-yufa-primary">Keamanan Akun<\/strong>/);
+  assert.match(html, /id="yufa-settings-cloud-tools"/);
+  assert.match(html, /id="yufa-settings-signout"/);
+  assert.match(html, /window\.confirm\(prompt\)/);
+  assert.match(html, /intl\?\.t\?\.\('confirmSignOut'\)/);
 });

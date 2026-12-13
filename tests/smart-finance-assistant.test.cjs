@@ -114,7 +114,7 @@ test('Chat batch parser splits numbered transactions independently and leaves wa
 });
 
 test('Gemini receipt extraction asks for one draft per independent receipt and one transaction per single-payment receipt', () => {
-  const start = worker.indexOf('const receiptPrompt = ');
+  const start = worker.indexOf('const receiptBasePrompt = ');
   const end = worker.indexOf('const payload = ', start);
   assert.ok(start >= 0 && end > start);
   const prompt = worker.slice(start, end);

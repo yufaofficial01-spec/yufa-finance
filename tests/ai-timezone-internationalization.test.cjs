@@ -61,3 +61,22 @@ test('Worker passes the device timezone to AI context and derives action local d
   assert.doesNotMatch(worker, /function jakartaDateString\(/);
   assert.ok(worker.includes('const parsed = new Date(date + "T12:00:00Z");'));
 });
+
+
+test('Smart Finance Assistant derives chat and receipt language from authenticated account preferences', () => {
+  assert.match(worker, /function aiApplicationLanguage\(state\)/);
+  assert.match(worker, /state\?\.settings\?\.internationalization\?\.language/);
+  assert.match(worker, /const applicationLanguage = aiApplicationLanguage\(authenticated\.state\)/);
+  assert.match(worker, /const languageInstruction = context\.language === "en"/);
+  assert.match(worker, /context\.language === "ar"/);
+  assert.match(worker, /const receiptLanguageInstruction = context\.language === "en"/);
+  assert.match(worker, /aiLocalizedMessage\(context\.language,"receiptScanFailed"\)/);
+  assert.match(worker, /fallback,language = "id"/);
+  assert.match(worker, /aiLocalizedMessage\(language,"aiProviderFailed"\)/);
+});
+
+test('Smart Finance Assistant explicitly follows the selected language and Arabic-Indic number convention',()=>{
+  assert.match(worker,/الأرقام العربية الهندية \(٠١٢٣٤٥٦٧٨٩\)/);
+  assert.match(worker,/Use 0-9 digits for numbers and dates/);
+  assert.match(worker,/Gunakan angka 0-9 untuk semua angka dan tanggal/);
+});
