@@ -775,77 +775,132 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
   return context;
 }
 
-function aiFormatMoney(value, currency, locale) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "nilai belum dapat dikonsolidasikan";
+function aiFormatMoney(value, currency, locale, language) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return aiLocalizedMessage(language || "id","financialValueUnavailable");
+  }
   const code = aiCurrencyCode(currency);
   try {
-    return new Intl.NumberFormat(locale || "id-ID",{style:"currency",currency:code}).format(Number(value));
+    return new Intl.NumberFormat(locale || "id-ID",{
+      style:"currency",currency:code,numberingSystem:"latn"
+    }).format(Number(value));
   } catch (_) {
-    return Number(value).toLocaleString(locale || "id-ID") + " " + code;
+    return Number(value).toLocaleString(locale || "id-ID",{numberingSystem:"latn"}) + " " + code;
   }
 }
 
 function localAiAssistantAnswer(question, context) {
   const q = String(question || "").toLowerCase();
-  const money = (value,currency) => aiFormatMoney(value,currency || context.reportingCurrency,context.locale);
-  if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak|kebiasaan|pola|perilaku/.test(q)) {
-    const current = context.currentMonth || {};
-    return "Ringkasan kondisi keuangan per " + context.asOf + " (" + context.timeZone + "):\n" +
-      "Total aset: " + (context.mixedCurrency
-        ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
-        : money(context.netWorth,context.netWorthCurrency)) +
-      "\nPemasukan bulan ini: " + money(current.income,current.currency) +
-      "\nPengeluaran bulan ini: " + money(current.expense,current.currency) +
-      (context.netWorthComplete === false ? "\nSebagian nilai aset atau kurs konversi belum lengkap; jumlah mata uang berbeda tidak dijumlahkan." : "");
+  const lang = ["id","en","ar"].includes(context.language) ? context.language : "id";
+  const locale = context.locale || (lang === "ar" ? "ar" : lang === "en" ? "en-US" : "id-ID");
+  const L = {
+    id: {
+      overview:"Ringkasan kondisi keuangan per", balance:"Ringkasan saldo per", total:"Total aset:",
+      income:"Pemasukan bulan ini:", expense:"Pengeluaran bulan ini:", incomplete:"Sebagian nilai aset atau kurs konversi belum lengkap; jumlah mata uang berbeda tidak dijumlahkan.",
+      unknown:"nilai belum diketahui", note:"Catatan: sebagian nilai belum diketahui atau denominasi berbeda sehingga total gabungan tidak ditampilkan.",
+      investment:"Ringkasan aset investasi:", noInvestment:"Belum ada aset investasi emas atau perak yang tercatat pada data akun ini.",
+      value:"nilai", unavailable:"belum dapat dinilai", pl:"belum dapat dihitung",
+      budget:"Ringkasan anggaran:", noBudget:"Belum ada anggaran yang dapat saya ringkas dari data akun ini.", spent:"terpakai", limit:"dari batas",
+      cash:"Ringkasan", netCash:"Arus kas bersih:", transfer:"Transfer internal tidak dihitung sebagai pemasukan/pengeluaran, kecuali biaya admin.",
+      habits:"Pola pengeluaran bulan ini berdasarkan kategori:", disclaimer:"Ini ringkasan deskriptif, bukan penilaian atau rekomendasi investasi.",
+      noHabits:"Data kategori pengeluaran bulan ini belum cukup atau belum dapat dikonsolidasikan.",
+      transactions:"Transaksi terbaru (maksimal 12):", noTransactions:"Belum ada transaksi yang dapat ditampilkan.",
+      incType:"Pemasukan", expType:"Pengeluaran", transferType:"Transfer", noNote:"Tanpa catatan",
+      fallback:"Analisis lokal YUFA tersedia untuk ringkasan saldo, arus kas bulan berjalan, investasi, anggaran, dan riwayat transaksi. Pertanyaan mengikuti mata uang, tanggal, serta zona waktu akun yang tersimpan.",
+      gramm:"gram", currency:"mata uang"
+    },
+    en: {
+      overview:"Financial overview as of", balance:"Balance summary as of", total:"Total assets:",
+      income:"Income this month:", expense:"Expenses this month:", incomplete:"Some asset valuations or exchange rates are incomplete; different currencies are not added together.",
+      unknown:"value unavailable", note:"Note: some values are unavailable or use different denominations, so no combined total is shown.",
+      investment:"Investment asset summary:", noInvestment:"No gold or silver investment assets are recorded in this account.",
+      value:"value", unavailable:"not valued", pl:"unavailable",
+      budget:"Budget summary:", noBudget:"There are no budgets available to summarize from this account.", spent:"spent", limit:"of a limit of",
+      cash:"Summary", netCash:"Net cash flow:", transfer:"Internal transfers are not counted as income or expenses, except for fees.",
+      habits:"This month's spending pattern by category:", disclaimer:"This is a descriptive summary, not an assessment or investment recommendation.",
+      noHabits:"There is not enough spending-category data for this month, or it cannot be consolidated.",
+      transactions:"Recent transactions (up to 12):", noTransactions:"There are no transactions to display.",
+      incType:"Income", expType:"Expense", transferType:"Transfer", noNote:"No note",
+      fallback:"YUFA local analysis can summarize balances, current-month cash flow, investments, budgets, and transaction history. Answers follow the account's saved currencies, date, and time zone.",
+      gramm:"grams", currency:"currency"
+    },
+    ar: {
+      overview:"ملخص الوضع المالي بتاريخ", balance:"ملخص الأرصدة بتاريخ", total:"إجمالي الأصول:",
+      income:"الدخل هذا الشهر:", expense:"المصروفات هذا الشهر:", incomplete:"بعض تقييمات الأصول أو أسعار الصرف غير مكتملة؛ لا تُجمع العملات المختلفة معاً.",
+      unknown:"القيمة غير متاحة", note:"ملاحظة: بعض القيم غير متاحة أو بعملات مختلفة، لذلك لا يُعرض إجمالي موحد.",
+      investment:"ملخص الأصول الاستثمارية:", noInvestment:"لا توجد أصول استثمارية من الذهب أو الفضة مسجلة في هذا الحساب.",
+      value:"القيمة", unavailable:"غير مُقيّمة", pl:"غير متاح",
+      budget:"ملخص الميزانية:", noBudget:"لا توجد ميزانيات متاحة لتلخيصها من هذا الحساب.", spent:"المستخدم", limit:"من حد",
+      cash:"ملخص", netCash:"صافي التدفق النقدي:", transfer:"لا تُحتسب التحويلات الداخلية كدخل أو مصروفات، باستثناء الرسوم.",
+      habits:"نمط الإنفاق لهذا الشهر حسب الفئة:", disclaimer:"هذا ملخص وصفي، وليس تقييماً أو توصية استثمارية.",
+      noHabits:"بيانات فئات الإنفاق لهذا الشهر غير كافية أو يتعذر تجميعها.",
+      transactions:"أحدث المعاملات (بحد أقصى 12):", noTransactions:"لا توجد معاملات لعرضها.",
+      incType:"دخل", expType:"مصروف", transferType:"تحويل", noNote:"بلا ملاحظات",
+      fallback:"يتوفر التحليل المحلي في YUFA لتلخيص الأرصدة والتدفق النقدي للشهر الحالي والاستثمارات والميزانيات وسجل المعاملات. تتبع الإجابات العملات والتاريخ والمنطقة الزمنية المحفوظة للحساب.",
+      gramm:"غرام", currency:"العملة"
+    }
+  }[lang];
+  const say = key => L[key];
+  const money = (value,currency) => aiFormatMoney(value,currency || context.reportingCurrency,locale,lang);
+  const dateText = value => {
+    const match=String(value || "").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    if(!match)return String(value || "");
+    try{return new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC",numberingSystem:"latn"}).format(new Date(Date.UTC(+match[1],+match[2]-1,+match[3],12)));}catch(_){return String(value);}
+  };
+  const monthText = value => {
+    const match=String(value || "").match(/^(\\d{4})-(\\d{2})$/);
+    if(!match)return String(value || "");
+    try{return new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC",numberingSystem:"latn"}).format(new Date(Date.UTC(+match[1],+match[2]-1,15,12)));}catch(_){return String(value);}
+  };
+  const number = value => new Intl.NumberFormat(locale,{numberingSystem:"latn",maximumFractionDigits:3}).format(Number(value)||0);
+  const financeIntent=/keuangan|kondisi|finance|financial|money|مالية|المالية|الوضع المالي/.test(q);
+  const balanceIntent=/saldo|dompet|net worth|kekayaan|total aset|nilai aset|balance|wallet|wealth|assets|الرصيد|المحفظة|الثروة|الأصول/.test(q);
+  const investmentIntent=/investasi|investment|emas|perak|gold|silver|gram|portofolio|portfolio|استثمار|استثمارات|ذهب|فضة|محفظة استثمار/.test(q);
+  const budgetIntent=/anggaran|budget|limit|ميزانية|الميزانيات|الإنفاق/.test(q);
+  const cashflowIntent=/pemasukan|pengeluaran|cashflow|arus kas|income|expense|cash flow|الدخل|المصروفات|التدفق النقدي/.test(q);
+  const habitIntent=/kebiasaan|pola keuangan|perilaku keuangan|spending pattern|financial habits|spending habits|عادات الإنفاق|أنماط الإنفاق/.test(q);
+  const transactionIntent=/transaksi|riwayat|histori|catatan|transaction|history|transactions|المعاملات|سجل المعاملات/.test(q);
+  const current=context.currentMonth || {};
+  if(financeIntent && !investmentIntent && !habitIntent) {
+    return say("overview")+" "+dateText(context.asOf)+" ("+context.timeZone+"):\\n"+
+      say("total")+" "+(context.mixedCurrency?(context.currencyBreakdown||[]).map(x=>money(x.amount,x.currency)).join(" · "):money(context.netWorth,context.netWorthCurrency))+
+      "\\n"+say("income")+" "+money(current.income,current.currency)+
+      "\\n"+say("expense")+" "+money(current.expense,current.currency)+
+      (context.netWorthComplete===false?"\\n"+say("incomplete"):"");
   }
-  if (/saldo|dompet|net worth|kekayaan|total aset|nilai aset/.test(q) && !/investasi|emas|perak/.test(q)) {
-    return "Ringkasan saldo per " + context.asOf + " (" + context.timeZone + "):\n" +
-      (context.wallets||[]).map(wallet => "- " + wallet.name + ": " +
-        (wallet.balance === null ? "nilai belum diketahui" : money(wallet.balance,wallet.currency))).join("\n") +
-      "\nTotal aset: " + (context.mixedCurrency
-        ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
-        : money(context.netWorth,context.netWorthCurrency)) +
-      (context.netWorthComplete ? "" : "\nCatatan: sebagian nilai belum diketahui atau denominasi berbeda sehingga total gabungan tidak ditampilkan.");
+  if(balanceIntent && !investmentIntent) {
+    return say("balance")+" "+dateText(context.asOf)+" ("+context.timeZone+"):\\n"+
+      (context.wallets||[]).map(x=>"- "+x.name+": "+(x.balance===null?say("unknown"):money(x.balance,x.currency))).join("\\n")+
+      "\\n"+say("total")+" "+(context.mixedCurrency?(context.currencyBreakdown||[]).map(x=>money(x.amount,x.currency)).join(" · "):money(context.netWorth,context.netWorthCurrency))+
+      (context.netWorthComplete?"":"\\n"+say("note"));
   }
-  if (/investasi|emas|perak|gram|portofolio|portfolio/.test(q)) {
-    if (!context.investments?.length) return "Belum ada aset investasi emas atau perak yang tercatat pada data akun ini.";
-    return "Ringkasan aset investasi:\n" + context.investments.map(item =>
-      "- " + item.name + ": " + item.grams.toLocaleString(context.locale || "id-ID") + " gram " + item.metal +
-      "; mata uang " + item.currency +
-      "; nilai " + (item.currentValue === null ? "belum dapat dinilai" : money(item.currentValue,item.currency)) +
-      "; realized P/L " + (item.realizedProfitLoss === null ? "belum dapat dihitung" : money(item.realizedProfitLoss,item.currency))
-    ).join("\n");
+  if(investmentIntent) {
+    if(!context.investments?.length)return say("noInvestment");
+    return say("investment")+"\\n"+context.investments.map(x=>"- "+x.name+": "+number(x.grams)+" "+say("gramm")+" "+x.metal+
+      "; "+say("currency")+" "+x.currency+"; "+say("value")+" "+(x.currentValue===null?say("unavailable"):money(x.currentValue,x.currency))+
+      "; realized P/L "+(x.realizedProfitLoss===null?say("pl"):money(x.realizedProfitLoss,x.currency))).join("\\n");
   }
-  if (/anggaran|budget|limit/.test(q)) {
-    if (!context.budgets?.length) return "Belum ada anggaran yang dapat saya ringkas dari data akun ini.";
-    return "Ringkasan anggaran:\n" + context.budgets.map(item =>
-      "- " + item.name + ": terpakai " + money(item.spent,item.currency) + " dari batas " + money(item.limit,item.currency)
-    ).join("\n");
+  if(budgetIntent) {
+    if(!context.budgets?.length)return say("noBudget");
+    return say("budget")+"\\n"+context.budgets.map(x=>"- "+x.name+": "+say("spent")+" "+money(x.spent,x.currency)+" "+say("limit")+" "+money(x.limit,x.currency)).join("\\n");
   }
-  if (/pemasukan|pengeluaran|cashflow|arus kas/.test(q)) {
-    const m = context.currentMonth || {};
-    return "Ringkasan " + m.month + " (" + context.timeZone + "):\nPemasukan: " + money(m.income,m.currency) +
-      "\nPengeluaran: " + money(m.expense,m.currency) +
-      "\nArus kas bersih: " + money(m.netCashflow,m.currency) +
-      "\nTransfer internal tidak dihitung sebagai pemasukan/pengeluaran, kecuali biaya admin.";
+  if(cashflowIntent) {
+    return say("cash")+" "+monthText(current.month)+" ("+context.timeZone+"):\\n"+
+      (lang==="ar"?"الدخل: ":lang==="en"?"Income: ":"Pemasukan: ")+money(current.income,current.currency)+
+      "\\n"+(lang==="ar"?"المصروفات: ":lang==="en"?"Expenses: ":"Pengeluaran: ")+money(current.expense,current.currency)+
+      "\\n"+say("netCash")+" "+money(current.netCashflow,current.currency)+"\\n"+say("transfer");
   }
-  if (/kebiasaan|pola keuangan|perilaku keuangan/.test(q)) {
-    const categories = Object.entries(context.expenseByCategory||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    return categories.length ? "Pola pengeluaran bulan ini berdasarkan kategori:\n" +
-      categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\n") +
-      "\nIni ringkasan deskriptif, bukan penilaian atau rekomendasi investasi." :
-      "Data kategori pengeluaran bulan ini belum cukup atau belum dapat dikonsolidasikan.";
+  if(habitIntent) {
+    const categories=Object.entries(context.expenseByCategory||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    return categories.length?say("habits")+"\\n"+categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\\n")+"\\n"+say("disclaimer"):say("noHabits");
   }
-  if (/transaksi|riwayat|histori|catatan/.test(q)) {
-    const rows = context.recentTransactions || [];
-    return rows.length ? "Transaksi terbaru (maksimal 12):\n" + rows.slice(0,12).map(item =>
-      "- " + item.date + " · " + item.type + " · " + money(item.amount,item.currency) +
-      (item.destinationCurrency && item.destinationCurrency!==item.currency
-        ? " → " + money(item.destinationAmount,item.destinationCurrency) : "") +
-      " · " + (item.note || item.category || "Tanpa catatan")
-    ).join("\n") : "Belum ada transaksi yang dapat ditampilkan.";
+  if(transactionIntent) {
+    const rows=context.recentTransactions||[];
+    const type=t=>t==="income"?say("incType"):t==="expense"?say("expType"):say("transferType");
+    return rows.length?say("transactions")+"\\n"+rows.slice(0,12).map(x=>"- "+dateText(x.date)+" · "+type(x.type)+" · "+money(x.amount,x.currency)+
+      (x.destinationCurrency&&x.destinationCurrency!==x.currency?" → "+money(x.destinationAmount,x.destinationCurrency):"")+" · "+(x.note||x.category||say("noNote"))).join("\\n"):say("noTransactions");
   }
-  return "Analisis lokal YUFA tersedia untuk ringkasan saldo, arus kas bulan berjalan, investasi, anggaran, dan riwayat transaksi. Pertanyaan mengikuti mata uang, tanggal, serta zona waktu akun yang tersimpan.";
+  return say("fallback");
 }
 function parseLocalTransaction(text, today, wallets) {
   const original = String(text || "").trim();
@@ -1194,7 +1249,8 @@ async function handleYufaAiRequest(request, env) {
     : context.language === "ar"
       ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً."
       : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain.";
-  const system = "You are Smart Finance Assistant, the personal finance assistant inside YUFA Finance. " + languageInstruction +
+  const latinDigitInstruction = "Use Latin digits only for system-generated amounts, percentages, dates, times, counts, and quantities: 0123456789. Never use Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩ or Eastern Arabic/Persian digits ۰۱۲۳۴۵۶۷۸۹. Preserve user-entered and source-provided content exactly.";
+  const system = "You are Smart Finance Assistant, the personal finance assistant inside YUFA Finance. " + languageInstruction + " " + latinDigitInstruction +
     " Use account time zone " + context.timeZone + ", account base currency " + context.accountBaseCurrency + ", reporting currency " + context.reportingCurrency + ", and wealth display currency " + context.wealthDisplayCurrency + ". " +
     "Never add amounts from different currencies directly. Use only verified currencyBreakdown values or immutable reporting conversion snapshots. " +
     "If netWorth or monthly totals are null or incomplete, explain that the aggregate is not available and list the original amounts by currency. " +
