@@ -64,5 +64,7 @@ test('Smart Finance Assistant unified interface and review-before-save contract 
   assert.match(html, /id="sfa-unified-input"/);
   assert.match(html, /id="sfa-unified-send"/);
   assert.match(html, /function saveSmartPasteTransactions\(/);
-  assert.ok(html.includes("createTransaction({type:d.type,amount:d.amount"));
+  assert.ok(html.includes("createTransaction(payload)"));
+  assert.ok(html.includes("currencyCode:sourceCurrency"));
+  assert.ok(html.includes("createCurrencySnapshot(d.amount,sourceCurrency,destinationCurrency)"));
 });

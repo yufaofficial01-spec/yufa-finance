@@ -12,16 +12,18 @@ test('device notifications carry the actual successful activity message', () => 
 });
 
 test('transaction notifications identify amount, category, description, date, and wallet source', () => {
-  assert.match(html, /formatRupiah\(Number\(payload\.amount\) \|\| 0\)/);
+  assert.match(html, /formatMoneyLocalized\(amountValue,sourceCurrency\)/);
   assert.match(html, /payload\.category \|\| null/);
-  assert.match(html, /'Keterangan: ' \+ payload\.note/);
-  assert.match(html, /'Sumber: ' \+ sourceWallet\.name/);
-  assert.match(html, /'Tanggal: ' \+ formatDateID\(payload\.date\)/);
+  assert.match(html, /payload\.note \? t\('noteLabel'\) \+ ': ' \+ payload\.note/);
+  assert.match(html, /t\('sourceLabel'\) \+ ': ' \+ sourceWallet\.name/);
+  assert.match(html, /payload\.date \? t\('dateLabel'\) \+ ': ' \+ displayDate\(payload\.date\)/);
 });
 
-test('deletion and batch-import notifications summarize the affected financial activity', () => {
-  assert.match(html, /Transaksi ' \+ deletedType \+ ' dihapus/);
-  assert.match(html, /formatRupiah\(Number\(tx\.amount\) \|\| 0\)/);
-  assert.match(html, /pemasukan \$\{formatRupiah\(summary\.income\)\}/);
-  assert.match(html, /pengeluaran \$\{formatRupiah\(summary\.expense\)\}/);
+test('deletion notifications and batch-import summaries retain currency and activity details', () => {
+  assert.match(html, /t\('transactionDeleted'\) \+ ' · ' \+ deletedDetails \+ ' · ' \+ t\('balanceUpdated'\)/);
+  assert.match(html, /formatMoneyLocalized\(Number\(tx\.amount\) \|\| 0,tx\.currencyCode \|\| getWalletCurrency\(deletedWallet \|\| \{\}\)\)/);
+  assert.match(html, /Pemasukan: ' \+ incomeLabel/);
+  assert.match(html, /Pengeluaran: ' \+ expenseLabel/);
+  assert.match(html, /formatMoneyLocalized\(d\.amount,getWalletCurrency\(wallet\|\|\{\}\)\)/);
+  assert.match(html, /createCurrencySnapshot\(d\.amount,sourceCurrency,destinationCurrency\)/);
 });

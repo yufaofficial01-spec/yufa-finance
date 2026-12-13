@@ -15,5 +15,7 @@ assert.ok(html.includes('getWalletTypeMeta(w.type)'), 'draft wallet choice uses 
 assert.ok(html.includes('renderIcon(meta.icon'), 'draft wallet choice displays the wallet icon');
 assert.ok(html.includes('background:${escapeHTML(color)}22;color:${escapeHTML(color)}'), 'draft wallet choice displays its identity color');
 assert.ok(html.includes("selectedWallet?.value||''"), 'draft save reads selected wallet ID, not its display label');
-assert.ok(html.includes('Saldo awal ${formatRupiah(w.balance || 0)}'), 'wallet card clearly labels the displayed balance as opening balance');
+assert.ok(html.includes('Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)}'), 'wallet card formats opening balance in the wallet currency');
+assert.ok(html.includes('wallet.currency'), 'wallet overview includes the currency for each wallet');
+assert.ok(html.includes('walletCurrencyLocked'), 'wallet currency cannot be silently changed after history or balance exists');
 console.log('wallet-ui-polish: 20/20 assertions passed');

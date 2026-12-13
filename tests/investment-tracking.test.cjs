@@ -46,6 +46,7 @@ test('investment valuation never falls back to external quotes and uses purchase
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
@@ -73,6 +74,7 @@ test('per-wallet manual current price overrides live quote and calculates gain p
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
@@ -104,7 +106,8 @@ test('market quote proxy uses fixed sources, validates values, and converts troy
   assert.match(worker, /31\.1034768/);
   assert.match(worker, /url\.pathname === "\/market-data\/spot"/);
   assert.match(worker, /priceIdrPerGram: usdOz \* usdIdr \/ METAL_TROY_OUNCE_GRAMS/);
-  assert.ok(!worker.includes('url.searchParams'), 'the proxy does not accept caller-supplied upstream URLs');
+  assert.ok(worker.includes('url.searchParams.get("base")'));
+  assert.ok(!worker.includes('url.searchParams.get("url"') && !worker.includes('url.searchParams.get("upstream"'), 'the proxy does not accept caller-supplied upstream URLs');
   for (const provider of ['indogold.id','logammulia.com','shariacoin.co.id','pegadaian.co.id/harga-emas','portal.ibank.co.id','treasury.id','harga-emas.org']) assert.ok(worker.includes(provider), provider + ' adapter is registered');
   assert.match(worker, /Never assume an arbitrary currency value is a gram quote/);
 });
@@ -132,6 +135,7 @@ test('manual current price calculates valuation and profit or loss with purity a
   const context = {
     _isPlainObject: value => value !== null && typeof value === 'object' && !Array.isArray(value),
     _engineAmount: (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions: input => ({ state: input.state || input, asOf: input.asOf || null }),
     _engineState: state => state,
     _engineDateString: value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null,
@@ -198,6 +202,7 @@ test('net worth uses ledger grams while cash settlement remains in the cash wall
     window:{YufaInvestmentLedger:ledger},
     _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
     _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
     _engineState:state=>state,
     _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
@@ -256,6 +261,7 @@ test('legacy metal holdings without purchase basis stay unvalued and outside num
     window:{YufaInvestmentLedger:require('../investment-transaction-ledger.js')},
     _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
     _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    getWalletCurrency: wallet => String(wallet && wallet.currency || 'IDR').toUpperCase(),
     _engineOptions:input=>({state:input.state||input,asOf:input.asOf||null}),
     _engineState:state=>state,
     _engineDateString:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null,
@@ -312,4 +318,135 @@ test('saving an investment trade refreshes the inventory only when the inventory
   const editor = html.slice(start, end);
   assert.match(editor, /if \(getState\(\)\?\.ui\?\.activePage === 'investments'\) renderInvestmentsPage\(\);/);
   assert.doesNotMatch(editor, /\n\s*renderInvestmentsPage\(\);/);
+});
+
+test('investment assets retain their own currency and never aggregate mixed currencies directly',()=>{
+  assert.match(html,/wallet-editor-currency/);
+  assert.match(html,/data-investment-purchase-currency-label/);
+  assert.match(html,/data-investment-valuation-currency-label/);
+  assert.match(html,/wallet-investment-valuation-currency/);
+  assert.doesNotMatch(html,/if \(currencyInput && active\) currencyInput\.value = 'IDR'/);
+  assert.match(html,/const investmentCurrency = getWalletCurrency\(assetWallet\)/);
+  assert.match(html,/getWalletCurrency\(wallet\) === investmentCurrency/);
+  assert.match(html,/const investmentTotalsByCurrency = new Map\(\)/);
+  assert.match(html,/investmentTotalsByCurrency\.entries\(\)/);
+  assert.match(html,/_investmentMoney\(currentValue,walletCurrency\)/);
+  assert.match(html,/_investmentMoney\(buyPrice,walletCurrency\)/);
+});
+
+test('investment price timestamps follow the selected application timezone and locale',()=>{
+  assert.match(html,/window\.YufaInternationalization\?\.getTimeZone\?\.\(\)/);
+  assert.match(html,/window\.YufaInternationalization\?\.getLocale\?\.\(\)/);
+  assert.doesNotMatch(html,/timeZone:'Asia\/Jakarta'/);
+});
+
+
+test('investment trade inputs, preview, settlement and history snapshot use the investment wallet currency precision', () => {
+  const start = html.indexOf('    function openInvestmentTransactionEditor(');
+  const end = html.indexOf('    function renderInvestmentsPage(', start);
+  assert.ok(start >= 0 && end > start);
+  const editor = html.slice(start, end);
+  assert.match(editor, /investmentCurrencyMeta = window\.YufaCurrency\?\.getCurrency/);
+  assert.match(editor, /investmentFractionDigits/);
+  assert.match(editor, /Harga per gram <span class="yufa-ltr" dir="ltr">/);
+  assert.match(editor, /Subtotal nilai logam <span class="yufa-ltr" dir="ltr">/);
+  assert.match(editor, /Biaya pembelian \/ penjualan <span class="yufa-ltr" dir="ltr">/);
+  assert.match(editor, /_investmentMoney\(cashOut, investmentCurrency\)/);
+  assert.match(editor, /_investmentMoney\(preview\.realizedProfitLoss, investmentCurrency\)/);
+  assert.match(editor, /Math\.pow\(10, investmentFractionDigits\)/);
+  assert.match(editor, /currencyCode:investmentCurrency/);
+  assert.doesNotMatch(editor, /\(Rp\)/);
+  assert.doesNotMatch(editor, /formatRupiah\(cashOut\)/);
+});
+
+
+test('investment acquisition and ledger currency are selected per asset instead of hard-coded to IDR', () => {
+  const walletStart = html.indexOf('    function _validateWalletInput(');
+  const walletEnd = html.indexOf('    function _walletDeleteBlockers(', walletStart);
+  assert.ok(walletStart >= 0 && walletEnd > walletStart);
+  const validator = html.slice(walletStart, walletEnd);
+  assert.doesNotMatch(validator, /currency !== 'IDR'/);
+  assert.match(validator, /const currency = typeof window !== 'undefined' && window\.YufaCurrency\?\.normalizeCode/);
+  assert.match(html, /const investmentCurrency = getWalletCurrency\(investmentWallet\)/);
+  assert.match(html, /sourceCurrency !== investmentCurrency/);
+  assert.match(html, /currencyCode:investmentCurrency/);
+});
+
+test('investment valuation currency is independent and converted into the asset wallet currency with an immutable FX snapshot', () => {
+  assert.match(html, /id="wallet-investment-valuation-currency"/);
+  assert.match(html, /investmentManualPriceOriginalPerGram/);
+  assert.match(html, /investmentManualPriceCurrency/);
+  assert.match(html, /investmentManualPriceConversionSnapshot/);
+  assert.match(html, /currencyApi\.createConversionSnapshot\(parsedPrice\.amount, valuationCurrency, assetCurrency, rates, locale\)/);
+  assert.match(html, /snapshot\.originalCurrency !== manualPriceCurrency/);
+  assert.match(html, /snapshot\.conversionCurrency !== currency/);
+  assert.match(html, /snapshot\.rateSource/);
+  assert.match(html, /snapshot\.rateTimestamp/);
+  assert.ok(html.includes('!_hasFxRateProofShape(snapshot, manualPriceCurrency, currency)'));
+});
+
+test('investment quote is consolidated only after valuation is normalized to the asset wallet currency', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateNetWorth(', start);
+  assert.ok(start >= 0 && end > start);
+  const quote = html.slice(start, end);
+  assert.match(quote, /const assetCurrency = getWalletCurrency\(wallet\)/);
+  assert.match(quote, /const quoteCurrency = String\(wallet\?\.investmentManualPriceCurrency \|\| assetCurrency\)/);
+  assert.match(quote, /originalPricePerGram/);
+  assert.match(quote, /conversionSnapshot/);
+  assert.match(quote, /value:grams \* manualPrice \* purity \/ 999\.9/);
+});
+
+
+test('investment valuation snapshot preserves the original quote while net-worth value stays in the acquisition currency', () => {
+  const start = html.indexOf('    function _getInvestmentQuoteForWallet(');
+  const end = html.indexOf('    function calculateNetWorth(', start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  const timestampStart = html.indexOf('    function _isValidIsoTimestamp(');
+  const timestampEnd = html.indexOf('\n    function ', timestampStart + 10);
+  const proofStart = html.indexOf('    function _hasFxRateProofShape(');
+  const proofEnd = html.indexOf('\n    function ', proofStart + 10);
+  assert.ok(timestampStart >= 0 && timestampEnd > timestampStart);
+  assert.ok(proofStart >= 0 && proofEnd > proofStart);
+  const validationSource = html.slice(timestampStart, timestampEnd) + '\n' + html.slice(proofStart, proofEnd);
+  const context = {
+    Date,
+    String,
+    Number,
+    Math,
+    _engineAmount:(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback,
+    _isPlainObject:value=>value!==null&&typeof value==='object'&&!Array.isArray(value),
+    getWalletCurrency:wallet=>String(wallet?.currency || 'IDR').toUpperCase()
+  };
+  vm.runInNewContext(validationSource + '\n' + source + '\nthis.quote = _getInvestmentQuoteForWallet;', context);
+  const rateTimestamp = '2026-12-11T20:00:00.000Z';
+  const rateSource = 'Rates By Exchange Rate API';
+  const snapshot = {
+    originalAmount:12.5, originalCurrency:'USD',
+    conversionAmount:125, conversionCurrency:'MAD',
+    exchangeRate:10, rateTimestamp,
+    rateSource, rateBaseCurrency:'USD', rateStatus:'fresh',
+    rateProof:{
+      version:1, baseCurrency:'USD',
+      sourceCurrency:'USD', sourceRate:'1', sourceSignature:'a'.repeat(64),
+      targetCurrency:'MAD', targetRate:'10', targetSignature:'b'.repeat(64),
+      updatedAt:rateTimestamp, provider:rateSource
+    }
+  };
+  const result = context.quote({
+    id:'gold-mad', type:'investment', currency:'MAD', investmentMetal:'gold',
+    investmentGrams:2, investmentPurity:999.9,
+    investmentManualPricePerGram:125,
+    investmentManualPriceOriginalPerGram:12.5,
+    investmentManualPriceCurrency:'USD',
+    investmentManualPriceConversionSnapshot:snapshot,
+    investmentManualPriceUpdatedAt:'2026-12-11T20:05:00.000Z'
+  }, {});
+  assert.equal(result.currencyCode,'MAD');
+  assert.equal(result.quoteCurrency,'USD');
+  assert.equal(result.originalPricePerGram,12.5);
+  assert.equal(result.pricePerGram,125);
+  assert.equal(result.value,250);
+  assert.equal(result.conversionSnapshot.exchangeRate,10);
 });

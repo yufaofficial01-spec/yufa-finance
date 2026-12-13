@@ -55,7 +55,10 @@ test('report export creates a valid multi-page PDF without changing report value
   const context = {
     Blob,
     Date,
+    window:{YufaCurrency:{formatMoney:(amount,code)=>String(code)+' '+Number(amount||0).toLocaleString('en-US')}},
+    _normalizeFinanceCurrency:(code,fallback='IDR')=>/^[A-Z]{3}$/.test(String(code||'').toUpperCase())?String(code).toUpperCase():fallback,
     formatRupiah: (amount) => 'Rp ' + Number(amount || 0).toLocaleString('en-US'),
+    formatMoneyLocalized: (amount,code) => String(code)+' '+Number(amount||0).toLocaleString('en-US'),
     formatDateID: (date) => String(date || '')
   };
   vm.runInNewContext(source + '\nglobalThis.buildPdf = _stage13BuildPdfBlob;', context);

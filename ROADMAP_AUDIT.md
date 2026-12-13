@@ -1,5 +1,7 @@
 # YUFA Finance — 11-stage roadmap audit (engineering build 1.4.6)
 
+> **HISTORICAL / SUPERSEDED:** This audit describes engineering build 1.4.6 and the earlier hosting/database state. Its `workers.dev` production target, deployment path and pending release statements must not be used for current work. The sole approved public application origin is `https://yufa-finance-access.pages.dev/` on the `main` branch; backend Workers, where required, are backend-only.
+
 Audit basis: application build 1.4.3, Stage 1F-C8 engineering package, current cloud outbox and personal-account implementation, and live `yufa-finance-dev` Supabase project. Status distinguishes implemented code, live database changes, and external release gates.
 
 ## Global account authentication policy (applies to all 11 stages)

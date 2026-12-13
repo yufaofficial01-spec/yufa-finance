@@ -19,7 +19,7 @@ test('Beranda lists every registered wallet and shows its calculated balance', (
   assert.ok(vm.includes('wallets,'));
   const dashboard = blockBetween('function buildDashboardHTML(', 'function renderDashboardPage(');
   assert.ok(dashboard.includes('vm.wallets.map(wallet =>'));
-  assert.ok(dashboard.includes('_dashboardMoney(wallet.currentBalance)'));
+  assert.ok(dashboard.includes('_dashboardMoney(wallet.currentBalance,wallet.currency || \'IDR\')'));
   assert.ok(dashboard.includes('Semua ${vm.wallets.length} dompet terdaftar'));
 });
 
