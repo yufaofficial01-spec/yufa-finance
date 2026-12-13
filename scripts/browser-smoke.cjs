@@ -1180,6 +1180,11 @@ async function main() {
     // Exercise the dedicated FX page with deterministic provider data. The
     // test never treats this fixture as live market data.
     let fxRequestCount = 0;
+    const openCurrencyRatesFromMenu = async function () {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="currency-rates"]').click();
+      await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    };
     await page.route('**/market-data/fx**', async route => {
       fxRequestCount += 1;
       const updatedAt = new Date().toISOString();
@@ -1215,8 +1220,7 @@ async function main() {
         })
       });
     });
-    await page.locator('#yufa-intl-open-currency-rates').click();
-    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await openCurrencyRatesFromMenu();
     await page.waitForFunction(() =>
       document.getElementById('yufa-fx-provider')?.textContent === 'YUFA FX browser fixture',
       null, { timeout:10000 }
@@ -1254,8 +1258,9 @@ async function main() {
       throw new Error('Currency swap did not exchange source and destination: ' + JSON.stringify(swappedCurrencies));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    // Returning from Currency Rates re-renders Settings. Wait for the international
-    // panel to be mounted again, then explicitly expand its fresh <details> element.
+    // Currency Rates now belongs to Menu; return to Settings explicitly.
+    await page.waitForSelector('#app-main [data-yufa-menu="currency-rates"]', { timeout:5000 });
+    await page.locator('#app-bottom-nav [data-nav-page="settings"]').click();
     await page.waitForFunction(() => {
       const details = document.getElementById('yufa-intl-settings-details');
       return !!details && details.isConnected;
@@ -1275,8 +1280,7 @@ async function main() {
       document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
       null, { timeout:5000 }
     );
-    await page.locator('#yufa-intl-open-currency-rates').click();
-    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await openCurrencyRatesFromMenu();
     await page.waitForFunction(() =>
       document.querySelector('#app-main h2')?.textContent?.trim() === 'صرف العملات',
       null, { timeout:5000 }
@@ -1300,7 +1304,9 @@ async function main() {
       throw new Error('Arabic currency rates RTL layout failed: ' + JSON.stringify(arabicFxLayout));
     }
     await page.locator('#app-main [data-yufa-menu-back]').click();
-    // The Arabic FX return also remounts Settings with the preference accordion closed.
+    // Arabic Currency Rates also returns to Menu; re-enter Settings before switching language.
+    await page.waitForSelector('#app-main [data-yufa-menu="currency-rates"]', { timeout:5000 });
+    await page.locator('#app-bottom-nav [data-nav-page="settings"]').click();
     await page.waitForFunction(() => {
       const details = document.getElementById('yufa-intl-settings-details');
       return !!details && details.isConnected;
