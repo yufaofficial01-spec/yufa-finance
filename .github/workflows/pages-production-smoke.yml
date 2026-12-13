@@ -88,8 +88,20 @@ jobs:
           set -euo pipefail
           test -n "${SUPABASE_DB_URL:-}"
           node scripts/validate-supabase-db-url.cjs "$SUPABASE_PROJECT_REF"
-          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 \
-            "$PAGES_BASE_URL/market-data/fx?base=USD" -o "$RUNNER_TEMP/fx-proof.json"
+          fx_ready="false"
+          for attempt in $(seq 1 36); do
+            if curl --fail --silent --show-error --location --max-time 15 \
+              "$PAGES_BASE_URL/market-data/fx?base=USD" -o "$RUNNER_TEMP/fx-proof.json" 2>/dev/null; then
+              fx_ready="$(node -e 'const x=require(process.argv[1]);process.stdout.write(x.proofVersion===1&&x.proofsAvailable===true&&Object.keys(x.rateProofs||{}).length>0?"true":"false")' "$RUNNER_TEMP/fx-proof.json" 2>/dev/null || echo false)"
+              if [ "$fx_ready" = "true" ]; then break; fi
+            fi
+            echo "Waiting for the production Worker FX proof endpoint ($attempt/36)."
+            sleep 10
+          done
+          if [ "$fx_ready" != "true" ]; then
+            echo "::error::Production Worker did not expose a complete FX proof set within 6 minutes."
+            exit 1
+          fi
           node - "$RUNNER_TEMP/fx-proof.json" "$RUNNER_TEMP/fx-proof-check.sql" <<'NODE'
           const fs = require('node:fs');
           const [jsonPath, sqlPath] = process.argv.slice(2);
