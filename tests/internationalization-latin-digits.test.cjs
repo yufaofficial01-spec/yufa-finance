@@ -135,6 +135,7 @@ test('Arabic remains a semantic Arabic locale with RTL direction', () => {
   assert.match(i18nSource, /html\.dir = direction;/);
   assert.match(i18nSource, /language === 'ar' \? 'rtl' : 'ltr'/);
   assert.doesNotMatch(i18nSource, /ar-u-nu-arab/);
+  assert.doesNotMatch(i18nSource, forbiddenDigits, 'static system copy must not contain Arabic-Indic or Persian digits');
 });
 
 test('all three message catalogs contain the same unique translation keys', () => {
