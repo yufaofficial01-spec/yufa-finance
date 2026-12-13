@@ -776,7 +776,7 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
 }
 
 function aiFormatMoney(value, currency, locale) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "nilai belum dapat dikonsolidasikan";
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
   const code = aiCurrencyCode(currency);
   try {
     return new Intl.NumberFormat(locale || "id-ID",{style:"currency",currency:code,numberingSystem:"latn"}).format(Number(value));
@@ -786,7 +786,7 @@ function aiFormatMoney(value, currency, locale) {
 }
 
 function aiDisplayDate(value, locale) {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(value || ""));
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
   if (!match) return String(value || "");
   const stable = new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),12));
   return new Intl.DateTimeFormat(locale || "id-ID",{
@@ -794,7 +794,7 @@ function aiDisplayDate(value, locale) {
   }).format(stable);
 }
 function aiDisplayMonth(value, locale) {
-  const match = /^(\\d{4})-(\\d{2})$/.exec(String(value || ""));
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
   if (!match) return String(value || "");
   const stable = new Date(Date.UTC(Number(match[1]),Number(match[2])-1,15,12));
   return new Intl.DateTimeFormat(locale || "id-ID",{
@@ -809,52 +809,52 @@ function localAiAssistantAnswer(question, context) {
   const month = aiDisplayMonth(context.currentMonth?.month || context.month,context.locale);
   if (/keuangan|kondisi/.test(q) && !/investasi|emas|perak|kebiasaan|pola|perilaku/.test(q)) {
     const current = context.currentMonth || {};
-    return t("localFinanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\\n" +
+    return t("localFinanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\n" +
       t("aiTotalAssets") + ": " + (context.mixedCurrency
         ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
         : money(context.netWorth,context.netWorthCurrency)) +
-      "\\n" + t("aiIncomeThisMonth") + ": " + money(current.income,current.currency) +
-      "\\n" + t("aiExpenseThisMonth") + ": " + money(current.expense,current.currency) +
-      (context.netWorthComplete === false ? "\\n" + t("aiIncompleteCurrency") : "");
+      "\n" + t("aiIncomeThisMonth") + ": " + money(current.income,current.currency) +
+      "\n" + t("aiExpenseThisMonth") + ": " + money(current.expense,current.currency) +
+      (context.netWorthComplete === false ? "\n" + t("aiIncompleteCurrency") : "");
   }
   if (/saldo|dompet|net worth|kekayaan|total aset|nilai aset/.test(q) && !/investasi|emas|perak/.test(q)) {
-    return t("localBalanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\\n" +
+    return t("localBalanceSummaryTitle",{date:asOf,timeZone:context.timeZone}) + "\n" +
       (context.wallets||[]).map(wallet => "- " + wallet.name + ": " +
-        (wallet.balance === null ? t("aiUnknownValue") : money(wallet.balance,wallet.currency))).join("\\n") +
-      "\\n" + t("aiTotalAssets") + ": " + (context.mixedCurrency
+        (wallet.balance === null ? t("aiUnknownValue") : money(wallet.balance,wallet.currency))).join("\n") +
+      "\n" + t("aiTotalAssets") + ": " + (context.mixedCurrency
         ? (context.currencyBreakdown||[]).map(item=>money(item.amount,item.currency)).join(" · ")
         : money(context.netWorth,context.netWorthCurrency)) +
-      (context.netWorthComplete ? "" : "\\n" + t("aiIncompleteNetWorth"));
+      (context.netWorthComplete ? "" : "\n" + t("aiIncompleteNetWorth"));
   }
   if (/investasi|emas|perak|gram|portofolio|portfolio/.test(q)) {
     if (!context.investments?.length) return t("aiNoInvestments");
-    return t("aiInvestmentSummaryTitle") + "\\n" + context.investments.map(item =>
+    return t("aiInvestmentSummaryTitle") + "\n" + context.investments.map(item =>
       "- " + item.name + ": " + item.grams.toLocaleString(context.locale || "id-ID",{numberingSystem:"latn"}) + " " + t("aiGram") + " " +
       (item.metal === "gold" ? t("aiGold") : item.metal === "silver" ? t("aiSilver") : String(item.metal)) +
       "; " + t("aiCurrency") + " " + item.currency +
       "; " + t("aiTotalAssets") + " " + (item.currentValue === null ? t("aiNotValuable") : money(item.currentValue,item.currency)) +
       "; realized P/L " + (item.realizedProfitLoss === null ? t("aiNotCalculated") : money(item.realizedProfitLoss,item.currency))
-    ).join("\\n");
+    ).join("\n");
   }
   if (/anggaran|budget|limit/.test(q)) {
     if (!context.budgets?.length) return t("aiNoBudgets");
-    return t("aiBudgetSummaryTitle") + "\\n" + context.budgets.map(item =>
+    return t("aiBudgetSummaryTitle") + "\n" + context.budgets.map(item =>
       "- " + item.name + ": " + t("aiBudgetSpent",{spent:money(item.spent,item.currency),limit:money(item.limit,item.currency)})
-    ).join("\\n");
+    ).join("\n");
   }
   if (/pemasukan|pengeluaran|cashflow|arus kas/.test(q)) {
     const m = context.currentMonth || {};
     return t("aiCashflowTitle",{month:month,timeZone:context.timeZone}) +
-      "\\n" + t("aiIncome") + ": " + money(m.income,m.currency) +
-      "\\n" + t("aiExpense") + ": " + money(m.expense,m.currency) +
-      "\\n" + t("aiNetCashflow") + ": " + money(m.netCashflow,m.currency) +
-      "\\n" + t("aiTransferNotice");
+      "\n" + t("aiIncome") + ": " + money(m.income,m.currency) +
+      "\n" + t("aiExpense") + ": " + money(m.expense,m.currency) +
+      "\n" + t("aiNetCashflow") + ": " + money(m.netCashflow,m.currency) +
+      "\n" + t("aiTransferNotice");
   }
   if (/kebiasaan|pola keuangan|perilaku keuangan/.test(q)) {
     const categories = Object.entries(context.expenseByCategory||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    return categories.length ? t("aiSpendingPatternTitle") + "\\n" +
-      categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\\n") +
-      "\\n" + t("aiDescriptiveNotice") :
+    return categories.length ? t("aiSpendingPatternTitle") + "\n" +
+      categories.map(([name,value])=>"- "+name+": "+money(value,context.reportingCurrency)).join("\n") +
+      "\n" + t("aiDescriptiveNotice") :
       t("aiCategoryUnavailable");
   }
   if (/transaksi|riwayat|histori|catatan/.test(q)) {
@@ -862,12 +862,12 @@ function localAiAssistantAnswer(question, context) {
     const typeLabel = type => type === "income" ? t("aiTransactionIncome")
       : type === "expense" ? t("aiTransactionExpense")
         : type === "transfer" ? t("aiTransactionTransfer") : String(type || "");
-    return rows.length ? t("aiRecentTransactionsTitle",{count:12}) + "\\n" + rows.slice(0,12).map(item =>
+    return rows.length ? t("aiRecentTransactionsTitle",{count:12}) + "\n" + rows.slice(0,12).map(item =>
       "- " + aiDisplayDate(item.date,context.locale) + " · " + typeLabel(item.type) + " · " + money(item.amount,item.currency) +
       (item.destinationCurrency && item.destinationCurrency!==item.currency
         ? " → " + money(item.destinationAmount,item.destinationCurrency) : "") +
       " · " + (item.note || item.category || t("aiNoNote"))
-    ).join("\\n") : t("aiNoTransactions");
+    ).join("\n") : t("aiNoTransactions");
   }
   return t("aiLocalCapabilities");
 }
@@ -1174,7 +1174,7 @@ function aiLocalizedMessage(language, key, values) {
   const selected = ["id","en","ar"].includes(language) ? language : "id";
   const template = YUFA_AI_LOCALIZED_MESSAGES[selected][key];
   if (typeof template !== "string") return "";
-  return template.replace(/\\{([A-Za-z0-9_]+)\\}/g, (_, name) =>
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (_, name) =>
     Object.prototype.hasOwnProperty.call(values || {}, name) ? String(values[name]) : ""
   );
 }
