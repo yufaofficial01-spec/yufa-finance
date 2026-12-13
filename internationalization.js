@@ -826,62 +826,6 @@
       agendaDeleted: 'Agenda dihapus',
       atTime: 'pukul',
       defaultAgenda: 'Agenda',
-      adviceTrackingHabit: "بداية جيدة لبناء عادة تسجيل أموالك ومتابعتها.",
-      adviceLoggedCount: "رائع! لقد سجلت {count} نشاطاً مالياً منذ أول إدخال؛ ويشكّل هذا السجل أساساً للتحليل.",
-      advicePositiveCashflow: "ممتاز! التدفق النقدي المسجل لديك موجب على مدار الفترة. واصل التسجيل بانتظام.",
-      adviceExpenseOnly: "شكراً لتسجيل نفقاتك بعناية؛ فهذه هي الخطوة الأولى للتحكم في التدفق النقدي.",
-      adviceCompleteRecords: "أكمل سجلات الدخل والمصروفات والميزانيات والفواتير لتحسين دقة تحليل صحتك المالية.",
-      adviceNoIndicators: "لا توجد مؤشرات كافية للتقييم بعد. هذه نتيجة أولية وليست حكماً على وضعك المالي. أضف المعاملات أو الميزانيات أو الفواتير للحصول على تقييم قابل للقياس.",
-      adviceRecordTransactions: "سجّل الدخل والمصروفات التي حدثت بالفعل.",
-      adviceAddBudgetBills: "أضف الميزانيات والفواتير عند الحاجة.",
-      adviceSavingsNegative: "تتجاوز المصروفات المسجلة الدخل على مدار الفترة. راجع أنماط المعاملات والاحتياجات التي يمكن تعديلها.",
-      adviceSavingsLow: "لا تزال نسبة الفائض التاريخية محدودة. فكّر في ادخار مبلغ صغير وواقعي عند استلام الدخل.",
-      adviceSavingsPositive: "حافظ على التدفق النقدي الإيجابي وخصص المدخرات بانتظام.",
-      adviceBudgetExceeded: "تجاوزت المصروفات الفعلية الميزانية. راجع الفئات الأعلى استهلاكاً.",
-      adviceBudgetNearLimit: "تم استخدام معظم الميزانية. راقب الحد المتبقي قبل الإنفاق غير الضروري.",
-      adviceBudgetOnTrack: "لا تزال المصروفات ضمن الميزانية؛ واصل التسجيل.",
-      adviceNoActiveBudget: "لا توجد ميزانية نشطة لهذا الشهر. ضع حدوداً للفئات الأساسية.",
-      adviceOverdueBills: "لديك {count} فواتير نشطة متأخرة. رتّب أولويات سدادها.",
-      adviceNoOverdueBills: "رائع! لا تظهر البيانات المسجلة أي فواتير نشطة متأخرة.",
-      adviceTopExpense: "تُعد فئة {category} أكبر فئة إنفاق في سجلك ({amount}). راجع نمط هذه الفئة وحدد حداً واقعياً.",
-      adviceIncompleteHistory: "لم تتم مقارنة فئات المصروفات لأن بعض المعاملات لا تحتوي على لقطات صحيحة لأسعار الصرف التاريخية.",
-      adviceTransfers: "لقد سجلت {count} تحويلات بين المحافظ. التحويلات الداخلية ليست دخلاً أو مصروفاً جديداً، باستثناء الرسوم الإدارية.",
-      adviceGoals: "لديك {count} أهداف نشطة. خصص الأموال تدريجياً وفقاً لقدرتك دون التأثير في الاحتياجات المعتادة.",
-      adviceWallets: "أرصدتك موزعة على {count} محافظ. راجع الرصيد الفعلي لكل محفظة بانتظام.",
-      adviceIncomeTransactions: "من خلال {count} معاملة دخل، راجع توزيع الأموال على الاحتياجات والمدخرات والأهداف المالية.",
-      adviceEmergencyFund: "أنشئ صندوق طوارئ تدريجياً بما يتناسب مع نفقاتك وقدرتك.",
-      adviceHeadlineGood: "حافظ على عاداتك المالية الجيدة.",
-      adviceHeadlineSteps: "يمكن للخطوات الصغيرة المنتظمة أن تعزز وضعك المالي.",
-      adviceAnalysisScope: "يستخدم هذا التحليل سجل المعاملات المتاح منذ أول إدخال، إلى جانب الأصول الحالية وميزانيات الشهر والفواتير النشطة.",
-,
-      adviceTrackingHabit: "Great start building a habit of tracking and monitoring your finances.",
-      adviceLoggedCount: "Great! You have recorded {count} financial activities since your first entry; this history provides a basis for analysis.",
-      advicePositiveCashflow: "Excellent! Your recorded cash flow over time is positive. Keep recording consistently.",
-      adviceExpenseOnly: "Thank you for tracking expenses carefully; this is the first step toward managing cash flow.",
-      adviceCompleteRecords: "Complete your income, expense, budget, and bill records to improve the accuracy of your financial health analysis.",
-      adviceNoIndicators: "There are not enough indicators to assess yet. This is an initial score, not a conclusion about your financial condition. Add transactions, budgets, or bills for a measurable assessment.",
-      adviceRecordTransactions: "Record income and expenses that actually occurred.",
-      adviceAddBudgetBills: "Add budgets and bills where relevant.",
-      adviceSavingsNegative: "Recorded expenses over time exceed income. Review transaction patterns and needs that could be adjusted.",
-      adviceSavingsLow: "Your historical surplus ratio is still limited. Consider setting aside a small, realistic amount whenever you receive income.",
-      adviceSavingsPositive: "Maintain positive cash flow and allocate savings consistently.",
-      adviceBudgetExceeded: "Actual expenses have exceeded the budget. Review the categories with the highest usage.",
-      adviceBudgetNearLimit: "Most of the budget has been used. Monitor the remaining limit before non-essential spending.",
-      adviceBudgetOnTrack: "Spending remains within the budget; keep tracking.",
-      adviceNoActiveBudget: "There is no active budget this month. Set limits for essential categories.",
-      adviceOverdueBills: "You have {count} overdue active bills. Prioritize their payments.",
-      adviceNoOverdueBills: "Great! No active overdue bills are shown in the recorded data.",
-      adviceTopExpense: "{category} is the largest expense category in your recorded history ({amount}). Review this category's pattern and set a realistic limit.",
-      adviceIncompleteHistory: "Expense categories are not compared because some transactions do not have valid historical exchange-rate snapshots.",
-      adviceTransfers: "You have recorded {count} wallet transfers over time. Internal transfers are not new income or expenses, except for administrative fees.",
-      adviceGoals: "You have {count} active goals. Allocate funds gradually within your means without affecting routine needs.",
-      adviceWallets: "Your balance is spread across {count} wallets. Review each wallet's actual balance regularly.",
-      adviceIncomeTransactions: "Across {count} income transactions, review how funds are allocated to needs, savings, and financial goals.",
-      adviceEmergencyFund: "Build an emergency fund gradually in line with your expenses and available means.",
-      adviceHeadlineGood: "Keep up your good financial habits.",
-      adviceHeadlineSteps: "Small, consistent steps can strengthen your financial position.",
-      adviceAnalysisScope: "This analysis uses all available transaction history since the first entry, together with current assets, this month's budgets, and active bills.",
-,
       adviceTrackingHabit: "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.",
       adviceLoggedCount: "Bagus! Anda sudah mencatat {count} aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.",
       advicePositiveCashflow: "Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.",
@@ -909,6 +853,89 @@
       adviceHeadlineGood: "Pertahankan kebiasaan finansial yang baik.",
       adviceHeadlineSteps: "Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.",
       adviceAnalysisScope: "Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.",
+,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     },
     en: {
@@ -992,7 +1019,35 @@
       agendaUpdated: 'Agenda updated',
       agendaDeleted: 'Agenda deleted',
       atTime: 'at',
-      defaultAgenda: 'Agenda'
+      defaultAgenda: 'Agenda',
+      adviceTrackingHabit: "Great start building a habit of tracking and monitoring your finances.",
+      adviceLoggedCount: "Great! You have recorded {count} financial activities since your first entry; this history provides a basis for analysis.",
+      advicePositiveCashflow: "Excellent! Your recorded cash flow over time is positive. Keep recording consistently.",
+      adviceExpenseOnly: "Thank you for tracking expenses carefully; this is the first step toward managing cash flow.",
+      adviceCompleteRecords: "Complete your income, expense, budget, and bill records to improve the accuracy of your financial health analysis.",
+      adviceNoIndicators: "There are not enough indicators to assess yet. This is an initial score, not a conclusion about your financial condition. Add transactions, budgets, or bills for a measurable assessment.",
+      adviceRecordTransactions: "Record income and expenses that actually occurred.",
+      adviceAddBudgetBills: "Add budgets and bills where relevant.",
+      adviceSavingsNegative: "Recorded expenses over time exceed income. Review transaction patterns and needs that could be adjusted.",
+      adviceSavingsLow: "Your historical surplus ratio is still limited. Consider setting aside a small, realistic amount whenever you receive income.",
+      adviceSavingsPositive: "Maintain positive cash flow and allocate savings consistently.",
+      adviceBudgetExceeded: "Actual expenses have exceeded the budget. Review the categories with the highest usage.",
+      adviceBudgetNearLimit: "Most of the budget has been used. Monitor the remaining limit before non-essential spending.",
+      adviceBudgetOnTrack: "Spending remains within the budget; keep tracking.",
+      adviceNoActiveBudget: "There is no active budget this month. Set limits for essential categories.",
+      adviceOverdueBills: "You have {count} overdue active bills. Prioritize their payments.",
+      adviceNoOverdueBills: "Great! No active overdue bills are shown in the recorded data.",
+      adviceTopExpense: "{category} is the largest expense category in your recorded history ({amount}). Review this category's pattern and set a realistic limit.",
+      adviceIncompleteHistory: "Expense categories are not compared because some transactions do not have valid historical exchange-rate snapshots.",
+      adviceTransfers: "You have recorded {count} wallet transfers over time. Internal transfers are not new income or expenses, except for administrative fees.",
+      adviceGoals: "You have {count} active goals. Allocate funds gradually within your means without affecting routine needs.",
+      adviceWallets: "Your balance is spread across {count} wallets. Review each wallet's actual balance regularly.",
+      adviceIncomeTransactions: "Across {count} income transactions, review how funds are allocated to needs, savings, and financial goals.",
+      adviceEmergencyFund: "Build an emergency fund gradually in line with your expenses and available means.",
+      adviceHeadlineGood: "Keep up your good financial habits.",
+      adviceHeadlineSteps: "Small, consistent steps can strengthen your financial position.",
+      adviceAnalysisScope: "This analysis uses all available transaction history since the first entry, together with current assets, this month's budgets, and active bills.",
+
     },
     ar: {
       heading: 'التفضيلات الدولية',
@@ -1075,7 +1130,35 @@
       agendaUpdated: 'تم تحديث الموعد',
       agendaDeleted: 'تم حذف الموعد',
       atTime: 'في الساعة',
-      defaultAgenda: 'موعد'
+      defaultAgenda: 'موعد',
+      adviceTrackingHabit: "بداية جيدة لبناء عادة تسجيل أموالك ومتابعتها.",
+      adviceLoggedCount: "رائع! لقد سجلت {count} نشاطاً مالياً منذ أول إدخال؛ ويشكّل هذا السجل أساساً للتحليل.",
+      advicePositiveCashflow: "ممتاز! التدفق النقدي المسجل لديك موجب على مدار الفترة. واصل التسجيل بانتظام.",
+      adviceExpenseOnly: "شكراً لتسجيل نفقاتك بعناية؛ فهذه هي الخطوة الأولى للتحكم في التدفق النقدي.",
+      adviceCompleteRecords: "أكمل سجلات الدخل والمصروفات والميزانيات والفواتير لتحسين دقة تحليل صحتك المالية.",
+      adviceNoIndicators: "لا توجد مؤشرات كافية للتقييم بعد. هذه نتيجة أولية وليست حكماً على وضعك المالي. أضف المعاملات أو الميزانيات أو الفواتير للحصول على تقييم قابل للقياس.",
+      adviceRecordTransactions: "سجّل الدخل والمصروفات التي حدثت بالفعل.",
+      adviceAddBudgetBills: "أضف الميزانيات والفواتير عند الحاجة.",
+      adviceSavingsNegative: "تتجاوز المصروفات المسجلة الدخل على مدار الفترة. راجع أنماط المعاملات والاحتياجات التي يمكن تعديلها.",
+      adviceSavingsLow: "لا تزال نسبة الفائض التاريخية محدودة. فكّر في ادخار مبلغ صغير وواقعي عند استلام الدخل.",
+      adviceSavingsPositive: "حافظ على التدفق النقدي الإيجابي وخصص المدخرات بانتظام.",
+      adviceBudgetExceeded: "تجاوزت المصروفات الفعلية الميزانية. راجع الفئات الأعلى استهلاكاً.",
+      adviceBudgetNearLimit: "تم استخدام معظم الميزانية. راقب الحد المتبقي قبل الإنفاق غير الضروري.",
+      adviceBudgetOnTrack: "لا تزال المصروفات ضمن الميزانية؛ واصل التسجيل.",
+      adviceNoActiveBudget: "لا توجد ميزانية نشطة لهذا الشهر. ضع حدوداً للفئات الأساسية.",
+      adviceOverdueBills: "لديك {count} فواتير نشطة متأخرة. رتّب أولويات سدادها.",
+      adviceNoOverdueBills: "رائع! لا تظهر البيانات المسجلة أي فواتير نشطة متأخرة.",
+      adviceTopExpense: "تُعد فئة {category} أكبر فئة إنفاق في سجلك ({amount}). راجع نمط هذه الفئة وحدد حداً واقعياً.",
+      adviceIncompleteHistory: "لم تتم مقارنة فئات المصروفات لأن بعض المعاملات لا تحتوي على لقطات صحيحة لأسعار الصرف التاريخية.",
+      adviceTransfers: "لقد سجلت {count} تحويلات بين المحافظ. التحويلات الداخلية ليست دخلاً أو مصروفاً جديداً، باستثناء الرسوم الإدارية.",
+      adviceGoals: "لديك {count} أهداف نشطة. خصص الأموال تدريجياً وفقاً لقدرتك دون التأثير في الاحتياجات المعتادة.",
+      adviceWallets: "أرصدتك موزعة على {count} محافظ. راجع الرصيد الفعلي لكل محفظة بانتظام.",
+      adviceIncomeTransactions: "من خلال {count} معاملة دخل، راجع توزيع الأموال على الاحتياجات والمدخرات والأهداف المالية.",
+      adviceEmergencyFund: "أنشئ صندوق طوارئ تدريجياً بما يتناسب مع نفقاتك وقدرتك.",
+      adviceHeadlineGood: "حافظ على عاداتك المالية الجيدة.",
+      adviceHeadlineSteps: "يمكن للخطوات الصغيرة المنتظمة أن تعزز وضعك المالي.",
+      adviceAnalysisScope: "يستخدم هذا التحليل سجل المعاملات المتاح منذ أول إدخال، إلى جانب الأصول الحالية وميزانيات الشهر والفواتير النشطة.",
+
     }
   });
 
