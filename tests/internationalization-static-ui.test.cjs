@@ -369,7 +369,7 @@ test('core finance UI labels visible in transaction, wallet and international se
     'Semua dompet','Simpan Transaksi','Mata uang dasar akun','Mata uang laporan',
     'Mata uang tampilan kekayaan','Pilih secara manual','Cari kota, negara, atau zona waktu',
     'Zona waktu aktif','Waktu lokal saat ini','Pilih Foto (Galeri)','Ambil Foto (Kamera)',
-    'Membaca struk…','Yang bisa dilakukan','Catat transaksi dari teks'
+    'Membaca struk…','Yang bisa dilakukan','Catat transaksi dari teks','“Cek kondisi keuanganku.”','“Catat makan siang Rp35.000 hari ini.”','“Tambah anggaran makan Rp800.000 bulan ini.”','“Tambah tagihan internet Rp250.000 setiap tanggal 10.”','“Buat impian laptop target Rp8.000.000.”'
   ];
   for(const label of labels){
     assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
