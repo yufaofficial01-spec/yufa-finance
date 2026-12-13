@@ -373,22 +373,19 @@ test('missing translation keys do not silently fall back to Indonesian in Englis
 });
 
 test('international preferences translation keys are complete and identical across id, en and ar',()=>{
-  const idBlock=source.match(/^\\s{4}id: \\{([\\s\\S]*?)^\\s{4}\\},\\s*en:/m)?.[1];
-  const enBlock=source.match(/^\\s{4}en: \\{([\\s\\S]*?)^\\s{4}\\},\\s*ar:/m)?.[1];
-  const arBlock=source.match(/^\\s{4}ar: \\{([\\s\\S]*?)^\\s{2}\\}\\);/m)?.[1];
-  assert.ok(idBlock && enBlock && arBlock,'all three language tables must exist');
-  const keys=block=>[...block.matchAll(/^\\s{6}([A-Za-z_$][\\w$]*):/gm)].map(match=>match[1]);
-  const idKeys=keys(idBlock),enKeys=keys(enBlock),arKeys=keys(arBlock);
+  const messagesStart=source.indexOf('const MESSAGES = Object.freeze({');
+  const idStart=source.indexOf('    id: {',messagesStart);
+  const enStart=source.indexOf('    en: {',idStart);
+  const arStart=source.indexOf('    ar: {',enStart);
+  const end=source.indexOf('  });',arStart);
+  assert.ok(messagesStart>=0&&idStart>=0&&enStart>=0&&arStart>=0&&end>arStart,'all language tables must exist');
+  const keys=block=>block.split('\n').map(line=>line.match(/^ {6}([A-Za-z_$][A-Za-z0-9_$]*):/)).filter(Boolean).map(match=>match[1]);
+  const idKeys=keys(source.slice(idStart,enStart));
+  const enKeys=keys(source.slice(enStart,arStart));
+  const arKeys=keys(source.slice(arStart,end));
   assert.equal(new Set(idKeys).size,idKeys.length,'duplicate Indonesian translation key');
   assert.equal(new Set(enKeys).size,enKeys.length,'duplicate English translation key');
   assert.equal(new Set(arKeys).size,arKeys.length,'duplicate Arabic translation key');
-  assert.deepEqual(enKeys.sort(),idKeys.slice().sort(),'English key catalog differs from Indonesian');
-  assert.deepEqual(arKeys.sort(),idKeys.slice().sort(),'Arabic key catalog differs from Indonesian');
-});
-
-test('missing internationalization keys never fall back to Indonesian in English or Arabic',()=>{
-  const en=loadForLanguage('en-US');
-  const ar=loadForLanguage('ar');
-  assert.equal(en.t('__missing_test_key__'),'A translation for this text is not available yet.');
-  assert.equal(ar.t('__missing_test_key__'),'ترجمة هذا النص غير متاحة حالياً.');
+  assert.deepEqual(enKeys.slice().sort(),idKeys.slice().sort(),'English key catalog differs from Indonesian');
+  assert.deepEqual(arKeys.slice().sort(),idKeys.slice().sort(),'Arabic key catalog differs from Indonesian');
 });
