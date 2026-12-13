@@ -1,3 +1,12 @@
+## 1.4.23 — International preferences, SFA language, and currency navigation (2026-12-13)
+- Extend IANA time-zone search with city, country, Indonesian, English, and Arabic aliases without changing canonical zone IDs.
+- Preserve saved manual time-zone preferences on empty searches; require a valid explicit result before saving.
+- Add opt-in country recommendations for city, time zone, and local currency; the user must apply each recommendation.
+- Move Currency Exchange to its own Menu tile and remove the duplicate converter from International Preferences. Keep the existing currency core, cache, and rate provenance.
+- Localize SFA greeting, receipt clarification instruction, and user-facing AI provider errors according to authenticated account language.
+- Separate Profile and Account Security settings, preserve Supabase flows and device/session tools, and confirm sign-out.
+- Keep account base currency locked when financial records exist. No production database or financial data migration is performed.
+
 ## 1.4.21.5 — Re-enable Auto Sync after authoritative backup (2026-12-03)
 - After a user-approved device-to-cloud backup is written and read-back verified, always re-enable Auto Sync on that device, even if Auto Sync was disabled before the backup because its local snapshot differed from cloud.
 - This lets the explicitly selected source device continue publishing subsequent edits after its initial cloud baseline is established.

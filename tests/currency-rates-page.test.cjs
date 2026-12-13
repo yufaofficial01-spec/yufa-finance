@@ -15,11 +15,12 @@ function pageSource() {
   return html.slice(start, end);
 }
 
-test('currency rates page is reachable from International Settings and preserves module back navigation', () => {
+test('currency rates page is reachable from Menu and preserves Menu back navigation', () => {
   assert.match(html, /window\.YufaNavigateToPage = navigateToPage/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
-  assert.match(i18n, /id="yufa-intl-open-currency-rates"/);
-  assert.match(i18n, /root\.YufaNavigateToPage\('currency-rates'\)/);
+  assert.match(html, /data-yufa-menu="currency-rates"/);
+  assert.doesNotMatch(i18n, /yufa-intl-open-currency-rates/);
+  assert.doesNotMatch(i18n, /yufa-intl-fx-convert/);
   assert.match(html, /const allowed = \[[^\]]*'currency-rates'/);
   assert.match(html, /else if \(page === 'currency-rates'\) return renderCurrencyRatesPage\(\)/);
   const investmentStart = html.indexOf('function renderInvestmentsPage(');
@@ -28,7 +29,8 @@ test('currency rates page is reachable from International Settings and preserves
   const investmentPage = html.slice(investmentStart, investmentEnd);
   assert.ok(investmentPage.includes('data-yufa-menu-back') && investmentPage.includes("navigateToPage('menu')"));
   const currencyPage = pageSource();
-  assert.ok(currencyPage.includes('data-yufa-menu-back') && currencyPage.includes("navigateToPage('settings')"));
+  assert.ok(currencyPage.includes('data-yufa-menu-back') && currencyPage.includes("navigateToPage('menu')"));
+  assert.doesNotMatch(currencyPage, /Kembali ke Pengaturan/);
 });
 
 test('currency converter uses validated ISO currency precision and the existing FX cache', () => {

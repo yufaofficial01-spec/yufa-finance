@@ -332,3 +332,16 @@ test('known authentication fallback fragments are localized without rewriting dy
   assert.equal(en.translateUiText(providerDetail),'Sign-in failed: AUTH_TIMEOUT Supabase upstream unavailable');
   assert.equal(ar.translateUiText(providerDetail),'تعذّر تسجيل الدخول: AUTH_TIMEOUT Supabase upstream unavailable');
 });
+
+
+test('Smart Finance Assistant greeting is translated in every supported app language', () => {
+  const id = loadForLanguage('id-ID');
+  const en = loadForLanguage('en-US');
+  const ar = loadForLanguage('ar');
+  assert.equal(id.t('sfaGreetingNamed', { name: 'YUFA' }), 'Halo, YUFA! Ada yang bisa saya bantu hari ini?');
+  assert.equal(en.t('sfaGreetingNamed', { name: 'YUFA' }), 'Hello, YUFA! How can I help you today?');
+  assert.equal(ar.t('sfaGreetingNamed', { name: 'YUFA' }), 'مرحباً، YUFA! كيف يمكنني مساعدتك اليوم؟');
+  assert.equal(id.t('sfaGreetingFallback'), 'Halo! Ada yang ingin kamu bahas hari ini?');
+  assert.equal(en.t('sfaGreetingFallback'), 'Hello! What would you like to discuss today?');
+  assert.equal(ar.t('sfaGreetingFallback'), 'مرحباً! ما الذي تود مناقشته اليوم؟');
+});

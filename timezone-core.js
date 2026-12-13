@@ -88,6 +88,19 @@
     'Pacific/Tarawa', 'Pacific/Tongatapu', 'Pacific/Truk', 'Pacific/Wake', 'Pacific/Wallis',
     'UTC'
   ]);
+  const TIME_ZONE_SEARCH_ALIASES = Object.freeze({
+    'Africa/Cairo': Object.freeze(['Cairo', 'Kairo', 'Egypt', 'Mesir', 'القاهرة', 'مصر']),
+    'Africa/Casablanca': Object.freeze(['Casablanca', 'Morocco', 'Maroko', 'المغرب', 'الدار البيضاء']),
+    'Asia/Jakarta': Object.freeze(['Jakarta', 'Indonesia', 'إندونيسيا', 'جاكرتا']),
+    'Asia/Beirut': Object.freeze(['Beirut', 'Lebanon', 'Libanon', 'لبنان', 'بيروت']),
+    'Europe/London': Object.freeze(['London', 'United Kingdom', 'UK', 'Britain', 'Inggris', 'المملكة المتحدة', 'لندن']),
+    'America/New_York': Object.freeze(['New York', 'United States', 'USA', 'US', 'Amerika Serikat', 'الولايات المتحدة'])
+  });
+
+  function normalizeSearchText(value, locale) {
+    return String(value || '').normalize('NFKC').trim().toLocaleLowerCase(locale || 'en').replace(/[_\s]+/g, ' ');
+  }
+
   let zoneCache = null;
   const formatterCache = new Map();
 
@@ -229,23 +242,26 @@
   }
 
   function searchTimeZones(query, locale, limit) {
-    const needle = String(query || '').trim().toLocaleLowerCase(locale || 'en');
+    const needle = normalizeSearchText(query, locale);
     const maximum = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 500) : 500;
     const now = Date.now();
     return getTimeZones().map(function (zone) {
       const offset = getOffsetMinutes(now, zone);
       const city = zone.split('/').slice(-1)[0].replace(/_/g, ' ');
+      const aliases = TIME_ZONE_SEARCH_ALIASES[zone] || [];
       const label = city + ' (' + formatOffset(offset) + ')';
-      return { id: zone, city: city, offsetMinutes: offset, offsetLabel: formatOffset(offset), label: label };
+      return { id: zone, city: city, aliases: aliases.slice(), offsetMinutes: offset, offsetLabel: formatOffset(offset), label: label };
     }).filter(function (item) {
-      return !needle || item.id.toLocaleLowerCase(locale || 'en').includes(needle) ||
-        item.city.toLocaleLowerCase(locale || 'en').includes(needle) ||
-        item.offsetLabel.toLocaleLowerCase(locale || 'en').includes(needle);
+      if (!needle) return true;
+      const terms = [item.id, item.city, item.offsetLabel].concat(item.aliases);
+      return terms.some(function (term) { return normalizeSearchText(term, locale).includes(needle); });
     }).sort(function (a, b) {
       if (!needle) return a.id.localeCompare(b.id);
-      const aExact = a.id.toLocaleLowerCase(locale || 'en') === needle ? 0 : 1;
-      const bExact = b.id.toLocaleLowerCase(locale || 'en') === needle ? 0 : 1;
-      return aExact - bExact || a.id.localeCompare(b.id);
+      const exactMatch = function (item) {
+        return [item.id, item.city].concat(item.aliases)
+          .some(function (term) { return normalizeSearchText(term, locale) === needle; }) ? 0 : 1;
+      };
+      return exactMatch(a) - exactMatch(b) || a.id.localeCompare(b.id);
     }).slice(0, maximum);
   }
 
