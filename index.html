@@ -2485,14 +2485,66 @@
      * @param {string} monthStr
      * @returns {string}
      */
+    function getApplicationLocale() {
+      return window.YufaInternationalization?.getLocale?.() || 'id-ID';
+    }
+
+    function formatSystemNumber(value, options = {}) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return String(value ?? '—');
+      try {
+        return new Intl.NumberFormat(getApplicationLocale(), Object.assign({}, options || {}, {
+          numberingSystem: 'latn'
+        })).format(numeric);
+      } catch (_) {
+        return String(numeric);
+      }
+    }
+
+    function formatSystemDateTime(value, options = {}) {
+      const date = value instanceof Date ? value : new Date(value);
+      if (!Number.isFinite(date.getTime())) return '—';
+      const intl = window.YufaInternationalization;
+      if (intl && typeof intl.formatDateTime === 'function') return intl.formatDateTime(date, options || {});
+      const timeZone = intl?.getTimeZone?.() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      try {
+        return new Intl.DateTimeFormat(getApplicationLocale(), Object.assign({
+          dateStyle: 'medium', timeStyle: 'short', timeZone
+        }, options || {}, { numberingSystem: 'latn' })).format(date);
+      } catch (_) {
+        return date.toISOString();
+      }
+    }
+
+    function formatSystemTime(value, options = {}) {
+      const date = value instanceof Date ? value : new Date(value);
+      if (!Number.isFinite(date.getTime())) return '—';
+      const intl = window.YufaInternationalization;
+      if (intl && typeof intl.formatTime === 'function') return intl.formatTime(date, options || {});
+      const timeZone = intl?.getTimeZone?.() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      try {
+        return new Intl.DateTimeFormat(getApplicationLocale(), Object.assign({
+          hour: '2-digit', minute: '2-digit', timeZone
+        }, options || {}, { numberingSystem: 'latn' })).format(date);
+      } catch (_) {
+        return date.toISOString().slice(11, 16);
+      }
+    }
+
     function formatMonthID(monthStr) {
       if (typeof monthStr !== 'string') return '-';
-      const match = monthStr.trim().match(/^(\d{4})-(\d{2})$/);
+      const match = monthStr.trim().match(/^(\\d{4})-(\\d{2})$/);
       if (!match) return '-';
       const year = Number(match[1]);
       const monthIdx = Number(match[2]) - 1;
       if (monthIdx < 0 || monthIdx > 11) return '-';
-      return `${INDONESIAN_MONTHS[monthIdx]} ${year}`;
+      try {
+        return new Intl.DateTimeFormat(getApplicationLocale(), {
+          month: 'long', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn'
+        }).format(new Date(Date.UTC(year, monthIdx, 15, 12)));
+      } catch (_) {
+        return `${INDONESIAN_MONTHS[monthIdx]} ${year}`;
+      }
     }
 
     /**
@@ -2502,55 +2554,51 @@
      * @returns {string}
      */
     function _stage13FormatDateParts(day, monthIndex, year, format) {
-      if(format==='YYYY-MM-DD')return `${year}-${String(monthIndex+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-      if(format==='DD/MM/YYYY')return `${String(day).padStart(2,'0')}/${String(monthIndex+1).padStart(2,'0')}/${year}`;
-      return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+      if (format === 'YYYY-MM-DD') return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (format === 'DD/MM/YYYY') return `${String(day).padStart(2, '0')}/${String(monthIndex + 1).padStart(2, '0')}/${year}`;
+      const date = new Date(Date.UTC(year, monthIndex, day, 12));
+      try {
+        return new Intl.DateTimeFormat(getApplicationLocale(), {
+          day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn'
+        }).format(date);
+      } catch (_) {
+        return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+      }
     }
 
     function formatDateID(dateInput, format = 'short') {
       const date = parseLocalDate(dateInput);
       if (!date) return '-';
-
       const day = date.getDate();
       const monthIndex = date.getMonth();
       const year = date.getFullYear();
-      const dayName = INDONESIAN_DAYS[date.getDay()];
-
+      const displayDate = new Date(Date.UTC(year, monthIndex, day, 12));
+      const formatLocale = (options) => {
+        try {
+          return new Intl.DateTimeFormat(getApplicationLocale(), Object.assign({
+            timeZone: 'UTC', numberingSystem: 'latn'
+          }, options || {})).format(displayDate);
+        } catch (_) {
+          return _stage13FormatDateParts(day, monthIndex, year, 'DD MMM YYYY');
+        }
+      };
       if (format === 'iso') {
         return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       }
-
       if (format === 'relative') {
         const today = parseLocalDate(getTodayDateString());
         const diffDays = Math.round((date.getTime() - today.getTime()) / 86400000);
-        if (diffDays === 0) return 'Hari ini';
-        if (diffDays === -1) return 'Kemarin';
-        if (diffDays === 1) return 'Besok';
-        return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+        if (diffDays === 0) return window.YufaInternationalization?.translateUiText?.('Hari ini') || 'Hari ini';
+        if (diffDays === -1) return window.YufaInternationalization?.translateUiText?.('Kemarin') || 'Kemarin';
+        if (diffDays === 1) return window.YufaInternationalization?.translateUiText?.('Besok') || 'Besok';
+        return _stage13FormatDateParts(day, monthIndex, year, 'DD MMM YYYY');
       }
-
-      if (format === 'dayMonth') {
-        return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]}`;
-      }
-
-      if (format === 'monthYear') {
-        return `${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      if (format === 'medium') {
-        return `${day} ${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      if (format === 'full') {
-        return `${dayName}, ${day} ${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      // Default 'short' format follows the saved user preference.
-      if(format==='short') {
-        const configuredFormat='DD MMM YYYY';
-        return _stage13FormatDateParts(day,monthIndex,year,configuredFormat);
-      }
-      return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+      if (format === 'dayMonth') return formatLocale({ day: 'numeric', month: 'short' });
+      if (format === 'monthYear') return formatLocale({ month: 'long', year: 'numeric' });
+      if (format === 'medium') return formatLocale({ dateStyle: 'medium' });
+      if (format === 'full') return formatLocale({ dateStyle: 'full' });
+      if (format === 'short') return _stage13FormatDateParts(day, monthIndex, year, 'DD MMM YYYY');
+      return formatLocale({ day: 'numeric', month: 'short', year: 'numeric' });
     }
 
     // --- 1.6 NOTIFICATION SYSTEM (TOAST + DUKUNGAN CALLBACK UNDO) ---
@@ -3647,7 +3695,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.23';
+    const APP_VERSION = '1.4.25';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
@@ -6677,7 +6725,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
                 <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatMoneyLocalized(wallet.currentBalance,wallet.currency) : 'Valuasi belum tersedia'}</p>
-                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${wallet.transactionCount} transaksi terkait</p>
+                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${formatSystemNumber(Number(wallet.investmentGrams || 0))} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${wallet.transactionCount} transaksi terkait</p>
                 <div class="mt-2 flex gap-2">
                   <button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-elevated border border-yufa-border text-yufa-primary">${renderIcon('edit','w-3.5 h-3.5 inline mr-1')}Edit</button>
                   <button type="button" data-wallet-delete="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-danger-soft text-yufa-danger">${renderIcon('trash','w-3.5 h-3.5 inline mr-1')}Hapus</button>
@@ -6859,7 +6907,7 @@
       const date = new Date(value);
       const timeZone = window.YufaInternationalization?.getTimeZone?.() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
-      return Number.isFinite(date.getTime()) ? date.toLocaleString(locale, { dateStyle:'medium', timeStyle:'short', timeZone }) : String(value);
+      return Number.isFinite(date.getTime()) ? formatSystemDateTime(date, { dateStyle:'medium', timeStyle:'short', timeZone }) : String(value);
     }
     function openInvestmentTransactionEditor(investmentWalletId, action = 'buy', transactionId = null) {
       const state = getState();
@@ -6964,13 +7012,13 @@
         }, grams, price, feeAmount);
         if (!preview.valid) {
           previewEl.textContent = preview.reason === 'insufficient-grams'
-            ? 'Kepemilikan tidak mencukupi. Tersedia ' + ledger.grams.toLocaleString('id-ID') + ' gram.'
+            ? 'Kepemilikan tidak mencukupi. Tersedia ' + formatSystemNumber(ledger.grams) + ' gram.'
             : 'Biaya penjualan harus lebih kecil dari nilai penjualan kotor.';
         } else if (preview.realizedProfitLoss === null) {
           previewEl.textContent = 'Estimasi P/L belum tersedia karena modal awal aset belum diketahui.';
         } else {
           previewEl.textContent = 'Estimasi realized P/L: ' + _investmentMoney(preview.realizedProfitLoss, investmentCurrency) +
-            ' (' + Number(preview.realizedProfitLossPercent || 0).toLocaleString('id-ID', { maximumFractionDigits:2 }) + '%).';
+            ' (' + formatSystemNumber(Number(preview.realizedProfitLossPercent || 0), { maximumFractionDigits:2 }) + '%).';
         }
       };
       const syncAmounts = source => {
@@ -7066,10 +7114,10 @@
         const realizedLabel = realized === null || realized === undefined ? 'Tidak diketahui' : _investmentMoney(realized,walletCurrency);
         const realizedClass = realized === null || realized === undefined ? 'text-yufa-secondary' : Number(realized) >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger';
         const gainClass = gain === null ? 'text-yufa-secondary' : gain >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger';
-        const gainLabel = gain === null ? 'Isi harga beli dan harga sekarang untuk melihat perubahan' : (gain >= 0 ? 'Naik ' : 'Turun ') + _investmentMoney(Math.abs(gain),walletCurrency) + ' (' + Math.abs(gainPercent).toLocaleString('id-ID',{maximumFractionDigits:2}) + '%)';
+        const gainLabel = gain === null ? 'Isi harga beli dan harga sekarang untuk melihat perubahan' : (gain >= 0 ? 'Naik ' : 'Turun ') + _investmentMoney(Math.abs(gain),walletCurrency) + ' (' + formatSystemNumber(Math.abs(gainPercent),{maximumFractionDigits:2}) + '%)';
         const updatedAt = _formatInvestmentTimestamp(wallet.investmentManualPriceUpdatedAt);
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
-          <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${grams.toLocaleString('id-ID')} gram · kadar ${purity.toLocaleString('id-ID')}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
+          <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${formatSystemNumber(grams)} gram · kadar ${formatSystemNumber(purity)}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
           <div class="mt-3 grid grid-cols-2 gap-2"><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga beli / gram · <span dir="ltr">${escapeHTML(walletCurrency)}</span></p><p class="mt-1 text-xs font-bold text-yufa-primary">${buyPrice > 0 ? _investmentMoney(buyPrice,walletCurrency) : 'Belum diisi'}</p></div><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga sekarang / gram · <span dir="ltr">${escapeHTML(valuationCurrency)}</span></p><p class="mt-1 text-xs font-bold text-yufa-primary">${currentPrice > 0 ? _investmentMoney(currentPriceOriginal,valuationCurrency) : 'Belum diisi'}</p>${currentPrice > 0 && valuationCurrency !== walletCurrency ? '<p class="mt-1 text-[9px] text-yufa-secondary">Valuasi tersimpan: ' + escapeHTML(_investmentMoney(currentPrice,walletCurrency)) + ' / gram</p>' : ''}</div></div>
           ${valuationSnapshot && valuationCurrency !== walletCurrency ? '<p class="mt-1 text-[10px] text-yufa-secondary">Konversi: 1 ' + escapeHTML(valuationCurrency) + ' = ' + escapeHTML(String(valuationSnapshot.exchangeRate)) + ' ' + escapeHTML(walletCurrency) + ' · ' + escapeHTML(String(valuationSnapshot.rateSource || '')) + '</p>' : ''}
           <div class="mt-2 rounded-lg border border-yufa-border p-2"><div class="flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Modal pembelian</span><strong class="text-yufa-primary">${buyPrice > 0 ? _investmentMoney(purchaseValue,walletCurrency) : '—'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Nilai saat ini</span><strong class="text-yufa-primary">${currentValueLabel}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">P/L terealisasi</span><strong class="${realizedClass}">${realizedLabel}</strong></div><p class="mt-2 text-xs font-bold ${gainClass}">${gainLabel}</p>${updatedAt ? `<p class="mt-1 text-[10px] text-yufa-secondary">Harga manual diperbarui: ${escapeHTML(updatedAt)}</p>` : ''}</div>
@@ -7284,7 +7332,7 @@
         });
         const inventory = ledgerApi.calculate(investmentWallet, inventoryRows);
         if (action === 'sell' && grams > inventory.grams + 1e-9) {
-          return { ok:false, error:`Kepemilikan tidak mencukupi. Tersedia ${inventory.grams.toLocaleString('id-ID')} gram.` };
+          return { ok:false, error:`Kepemilikan tidak mencukupi. Tersedia ${inventory.formatSystemNumber(grams)} gram.` };
         }
         investmentAsset = {
           metal, action, grams, pricePerGram, totalPrice, feeAmount:feeInput,
@@ -9235,11 +9283,9 @@
     }
 
     function _dashboardDateTime(tx) {
-      const date = tx?.date ? formatDateID(tx.date) : 'Tanggal tidak diketahui';
+      const date = tx?.date ? formatDateID(tx.date) : (window.YufaInternationalization?.translateUiText?.('Tanggal tidak diketahui') || 'Tanggal tidak diketahui');
       const created = tx?.createdAt ? new Date(tx.createdAt) : null;
-      const time = created && Number.isFinite(created.getTime())
-        ? created.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-        : '';
+      const time = created && Number.isFinite(created.getTime()) ? formatSystemTime(created) : '';
       return time ? `${date} · ${time}` : date;
     }
 
@@ -9280,7 +9326,7 @@
 
     function buildDashboardHTML(state = getState()) {
       const vm = getDashboardViewModel(state);
-      const monthLabel = INDONESIAN_MONTHS[Number(vm.monthly.month.slice(5, 7)) - 1] || vm.monthly.month;
+      const monthLabel = formatMonthID(vm.monthly.month) || vm.monthly.month;
       const dailyMeta = _dashboardStatusMeta(vm.daily.status);
       const healthMeta = _dashboardHealthMeta(vm.health.score, vm.health.isProvisional);
       const spendingRatio = vm.daily.utilization === null ? 0 : Math.min(100, Math.max(0, vm.daily.utilization));
@@ -9316,7 +9362,7 @@
           <section class="yufa-dashboard-hero rounded-2xl border border-yufa-border p-4 sm:p-5">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <p class="text-xs font-semibold text-yufa-secondary">${escapeHTML(INDONESIAN_DAYS[new Date().getDay()])}, ${escapeHTML(formatDateID(vm.netWorth.asOf || getTodayDateString()))}</p>
+                <p class="text-xs font-semibold text-yufa-secondary">${escapeHTML(formatDateID(vm.netWorth.asOf || getTodayDateString(), 'full'))}</p>
                 <h2 class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-yufa-primary">Ringkasan Keuangan</h2>
                 <p class="mt-1 text-xs sm:text-sm text-yufa-secondary">Kondisi finansial Anda berdasarkan data aktual YUFA Finance.</p>
               </div>
@@ -9984,7 +10030,7 @@
       if (/investasi|emas|perak|portofolio|portfolio/.test(q)) {
         const assets = wallets.filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
         return assets.length ? 'Aset investasi:\n' + assets.map(wallet =>
-          '- ' + wallet.name + ': ' + Number(wallet.investmentGrams || 0).toLocaleString('id-ID') +
+          '- ' + wallet.name + ': ' + formatSystemNumber(Number(wallet.investmentGrams || 0)) +
           ' gram; nilai ' + (wallet.valuationKnown === false || wallet.currentBalance === null ? 'belum dapat dinilai' : money(wallet.currentBalance)) +
           '; P/L terealisasi ' + (wallet.investmentRealizedProfitLoss == null ? 'belum diketahui' : money(wallet.investmentRealizedProfitLoss))
         ).join('\n') : 'Belum ada aset investasi emas atau perak yang tercatat.';
@@ -11840,7 +11886,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         esc(dream.currencyCode||accountCurrency)
       ],'Belum ada impian.',4);
       const serialized=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td{overflow-wrap:anywhere}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||new Date().toLocaleString('id-ID'))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Mata uang dasar akun: <bdi dir="ltr">'+esc(accountCurrency)+'</bdi>. Setiap nominal di bawah ditampilkan menggunakan mata uang asal dompet atau catatannya.</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Mata uang</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Mata uang</th><th>Biaya transfer</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Mata uang</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Mata uang</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th><th>Mata uang</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
+      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td{overflow-wrap:anywhere}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||formatSystemDateTime(new Date()))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Mata uang dasar akun: <bdi dir="ltr">'+esc(accountCurrency)+'</bdi>. Setiap nominal di bawah ditampilkan menggunakan mata uang asal dompet atau catatannya.</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Mata uang</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Mata uang</th><th>Biaya transfer</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Mata uang</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Mata uang</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th><th>Mata uang</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
     }
 
     function _stage13ParseImport(raw) {
@@ -12251,7 +12297,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const money=(n,currency=m.currency||'IDR')=>n===null||n===undefined||!Number.isFinite(Number(n))?'—':formatMoneyLocalized(Number(n),currency);
       const reportStartLabel=report.start?formatDateID(report.start):'—';
       const reportEndLabel=report.end?formatDateID(report.end):'—';
-      const reportCreatedLabel=report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
+      const reportCreatedLabel=report.createdAt?formatSystemDateTime(report.createdAt,{dateStyle:'medium',timeStyle:'short'}):'—';
       const categoryRows=(m.topCategories||[]).map(c=>'<tr><td>'+escapeHTML(c.category)+'</td><td class="right">'+escapeHTML(money(c.amount,m.currency))+'</td></tr>').join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori yang dapat dibandingkan.</td></tr>';
       const suggestions=(report.suggestions||[]).map(x=>'<li>'+escapeHTML(x)+'</li>').join('');
       const transactionRows=(report.transactionSnapshot||[]).map(tx=>'<tr><td>'+escapeHTML(tx.date?formatDateID(tx.date):'')+'</td><td>'+escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')+'</td><td>'+escapeHTML(tx.category||'')+'</td><td>'+escapeHTML(tx.description||'')+'</td><td>'+escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)+'</td><td class="right">'+escapeHTML(money(tx.amount,tx.currencyCode||'IDR'))+'</td><td class="right">'+(tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee,tx.feeCurrencyCode||tx.currencyCode||'IDR')):'—')+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
@@ -12425,7 +12471,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       ensureSpace(38);
       addLine(margin,y+3,pageWidth-margin,rgb.border,0.6);
       y+=12;
-      addText('Dibuat otomatis oleh YUFA Finance pada '+safe(report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'-'),margin,y,7,false,rgb.muted);
+      addText('Dibuat otomatis oleh YUFA Finance pada '+safe(report.createdAt?formatSystemDateTime(report.createdAt,{dateStyle:'medium',timeStyle:'short'}):'-'),margin,y,7,false,rgb.muted);
       y+=11;
       drawWrapped('Laporan ini bersifat informatif, bukan nasihat keuangan profesional.',margin,y,contentWidth,7,false,rgb.muted);
       if(commands.length)pages.push(commands.join('\n'));
@@ -16153,7 +16199,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
       const currency = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()), 'IDR');
       try { return formatMoneyLocalized(Number(value),currency); }
-      catch (_) { return String(currency) + ' ' + Number(value).toLocaleString(); }
+      catch (_) { return String(currency) + ' ' + formatSystemNumber(Number(value)); }
     }
 
     function _chartsCard(title, subtitle, canvasId, extra = '') {
