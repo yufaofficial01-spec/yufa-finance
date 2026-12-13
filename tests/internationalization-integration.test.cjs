@@ -16,9 +16,9 @@ test('internationalization modules are loaded by the canonical entry point, app 
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.ok(sw.includes("yufa-finance-shell-v66"));
+  assert.ok(sw.includes("yufa-finance-shell-v67"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
-  assert.ok(html.includes("const APP_VERSION = '1.4.22';"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.23';"));
   assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 
@@ -68,13 +68,17 @@ test('international preferences use existing account state and cloud revision sy
   assert.ok(!intl.includes("localStorage.setItem('user-profile'"));
 });
 
-test('settings and currency converter controls have functional event handlers', () => {
+test('international preferences retain working controls without duplicating the dedicated FX converter', () => {
   const intl = read('internationalization.js');
   for (const id of [
-    'yufa-intl-language','yufa-intl-timezone-mode','yufa-intl-timezone-search',
-    'yufa-intl-timezone','yufa-intl-settings-save','yufa-intl-fx-convert'
+    'yufa-intl-language','yufa-intl-country','yufa-intl-timezone-mode',
+    'yufa-intl-timezone-search','yufa-intl-timezone','yufa-intl-settings-save'
   ]) assert.ok(intl.includes('id="' + id + '"'), id);
-  assert.ok(intl.includes("convertButton.addEventListener('click'"));
   assert.ok(intl.includes("languageSelect.addEventListener('change'"));
   assert.ok(intl.includes("saveButton.addEventListener('click'"));
+  assert.ok(intl.includes('timezoneNotFound'));
+  assert.ok(intl.includes('manualTimeZoneRequired'));
+  assert.ok(intl.includes('matchCountryRecommendation'));
+  assert.ok(!intl.includes('id="yufa-intl-fx-convert"'));
+  assert.ok(!intl.includes('mountExchangePanel('));
 });
