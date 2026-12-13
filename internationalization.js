@@ -1221,7 +1221,8 @@
     let node;
     while ((node = walker.nextNode())) {
       const parent = node.parentElement;
-      if (!parent || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|CODE|PRE)$/.test(parent.tagName)) continue;
+      if (!parent || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|CODE|PRE)$/.test(parent.tagName) ||
+          (parent.closest && parent.closest('[data-yufa-user-content="true"]'))) continue;
       const original = staticTextOriginals.has(node) ? staticTextOriginals.get(node) : node.nodeValue;
       if (!staticTextOriginals.has(node)) staticTextOriginals.set(node,original);
       const translated = translateStaticValue(original);
@@ -1230,6 +1231,8 @@
 
     const elements = rootNode.querySelectorAll ? rootNode.querySelectorAll('*') : [];
     for (const element of elements) {
+      if ((element.matches && element.matches('[data-yufa-user-content="true"]')) ||
+          (element.closest && element.closest('[data-yufa-user-content="true"]'))) continue;
       let originals = staticAttributeOriginals.get(element);
       if (!originals) { originals = Object.create(null); staticAttributeOriginals.set(element,originals); }
       for (const attribute of STATIC_TRANSLATABLE_ATTRIBUTES) {
