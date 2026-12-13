@@ -376,3 +376,17 @@ test('calendar observance and relative-date labels are available in all three la
   assert.equal(en.t('relativeToday'), 'Today');
   assert.equal(ar.t('relativeToday'), 'اليوم');
 });
+
+test('financial health recommendations are localized with dynamic counts and user categories preserved', () => {
+  const id = loadForLanguage('id-ID');
+  const en = loadForLanguage('en-US');
+  const ar = loadForLanguage('ar');
+  assert.equal(id.t('healthPraiseLogged',{count:'12'}), 'Bagus! Anda sudah mencatat 12 aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.');
+  assert.equal(en.t('healthPraiseLogged',{count:'12'}), 'Good work! You have recorded 12 financial activities since your first entry; this history forms the basis of the analysis.');
+  assert.equal(ar.t('healthPraiseLogged',{count:'12'}), 'أحسنت! لقد سجلت 12 نشاطاً مالياً منذ أول إدخال؛ ويشكّل هذا السجل أساس التحليل.');
+  const category = 'Emas Nikah';
+  const result = ar.t('healthTopCategory',{category,amount:'IDR 1,250,000'});
+  assert.ok(result.includes(category), 'user-defined category must remain unchanged');
+  assert.ok(result.includes('IDR 1,250,000'), 'formatted amount must remain Latin');
+  assert.doesNotMatch(result, /[\\u0660-\\u0669\\u06F0-\\u06F9]/);
+});
