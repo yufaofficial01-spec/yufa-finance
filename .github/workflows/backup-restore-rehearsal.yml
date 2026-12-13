@@ -204,7 +204,11 @@ jobs:
               db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
               # Restore DDL first, then auth identities, then app rows, and
               # finally constraints/indexes/triggers/policies.
-              pg_restore --dbname="$db" --no-owner --exit-on-error \
+              # The local Supabase CLI applies migrations when it starts.
+              # Remove only objects represented by this verified application
+              # dump before recreating them, avoiding duplicate functions and
+              # tables while leaving hosted production completely untouched.
+              pg_restore --dbname="$db" --no-owner --exit-on-error --clean --if-exists \
                 --schema=public --schema=private --section=pre-data /restore/application.dump
               pg_restore --dbname="$db" --no-owner --exit-on-error \
                 --disable-triggers --data-only /restore/auth-account-data.dump
