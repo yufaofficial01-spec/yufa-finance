@@ -100,8 +100,8 @@ test('time-zone presentation uses the selected locale with Latin digits while pr
   const english = timezone.formatTime(instant, 'Asia/Jakarta', 'en-US');
   const arabicDate = timezone.formatDateTime(instant, 'Asia/Jakarta', 'ar');
   const forbiddenDigits = /[\\u0660-\\u0669\\u06F0-\\u06F9]/;
-  assert.match(arabic, /14:35/);
-  assert.match(english, /02:35|2:35/);
+  assert.match(arabic, /02:35/);
+  assert.match(english, /02:35/);
   assert.equal(forbiddenDigits.test(arabic), false);
   assert.equal(forbiddenDigits.test(arabicDate), false);
   assert.equal(timezone.getOffsetMinutes(instant, 'Asia/Jakarta'), 420);
