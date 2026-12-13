@@ -111,4 +111,6 @@ test('Profile and account security are separate top-level settings panels', () =
   assert.match(html, /<strong class="text-sm text-yufa-primary">Keamanan Akun<\/strong>/);
   assert.match(html, /id="yufa-settings-cloud-tools"/);
   assert.match(html, /id="yufa-settings-signout"/);
+  assert.match(html, /window\.confirm\(prompt\)/);
+  assert.match(html, /intl\?\.t\?\.\('confirmSignOut'\)/);
 });
