@@ -96,10 +96,12 @@ begin
       and tx.value ->> 'type' = 'expense'
       and tx.value ->> 'category' = v_category
       and nullif(tx.value ->> 'walletId', '') is not null
-      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void','cancelled','canceled','deleted','rejected','pending')
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), 'completed') not in ('void','voided','cancelled','canceled','deleted','rejected','pending')
       and tx.value ->> 'deleted' is distinct from 'true'
       and tx.value ->> 'voided' is distinct from 'true'
       and tx.value ->> 'isDeleted' is distinct from 'true'
+      and tx.value ->> 'isCancelled' is distinct from 'true'
+      and tx.value ->> 'cancelled' is distinct from 'true'
       and private.yufa_try_date(tx.value ->> 'date') is not null
       and pg_catalog.to_char(private.yufa_try_date(tx.value ->> 'date'), 'YYYY-MM') = v_month;
 
@@ -130,10 +132,12 @@ begin
       and tx.value ->> 'type' = 'expense'
       and tx.value ->> 'category' = v_category
       and nullif(tx.value ->> 'walletId', '') is not null
-      and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void','cancelled','canceled','deleted','rejected','pending')
+      and coalesce(pg_catalog.lower(tx.value ->> 'status'), 'completed') not in ('void','voided','cancelled','canceled','deleted','rejected','pending')
       and tx.value ->> 'deleted' is distinct from 'true'
       and tx.value ->> 'voided' is distinct from 'true'
       and tx.value ->> 'isDeleted' is distinct from 'true'
+      and tx.value ->> 'isCancelled' is distinct from 'true'
+      and tx.value ->> 'cancelled' is distinct from 'true'
       and private.yufa_try_date(tx.value ->> 'date') is not null
       and pg_catalog.to_char(private.yufa_try_date(tx.value ->> 'date'), 'YYYY-MM') = v_month;
 
@@ -211,10 +215,12 @@ begin
       where tx.currency_code = v_daily_currency.currency_code
         and private.yufa_try_date(tx.value ->> 'date') = v_today
         and nullif(tx.value ->> 'walletId', '') is not null
-        and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void','cancelled','canceled','deleted','rejected','pending')
+        and coalesce(pg_catalog.lower(tx.value ->> 'status'), 'completed') not in ('void','voided','cancelled','canceled','deleted','rejected','pending')
         and tx.value ->> 'deleted' is distinct from 'true'
         and tx.value ->> 'voided' is distinct from 'true'
         and tx.value ->> 'isDeleted' is distinct from 'true'
+      and tx.value ->> 'isCancelled' is distinct from 'true'
+      and tx.value ->> 'cancelled' is distinct from 'true'
         and (
           tx.value ->> 'type' <> 'transfer'
           or exists (
@@ -260,10 +266,12 @@ begin
       where tx.currency_code = v_daily_currency.currency_code
         and private.yufa_try_date(tx.value ->> 'date') = v_today
         and nullif(tx.value ->> 'walletId', '') is not null
-        and coalesce(pg_catalog.lower(tx.value ->> 'status'), '') not in ('void','cancelled','canceled','deleted','rejected','pending')
+        and coalesce(pg_catalog.lower(tx.value ->> 'status'), 'completed') not in ('void','voided','cancelled','canceled','deleted','rejected','pending')
         and tx.value ->> 'deleted' is distinct from 'true'
         and tx.value ->> 'voided' is distinct from 'true'
         and tx.value ->> 'isDeleted' is distinct from 'true'
+      and tx.value ->> 'isCancelled' is distinct from 'true'
+      and tx.value ->> 'cancelled' is distinct from 'true'
         and (
           tx.value ->> 'type' <> 'transfer'
           or exists (
