@@ -74,3 +74,9 @@ test('Smart Finance Assistant derives chat and receipt language from authenticat
   assert.match(worker, /fallback,language = "id"/);
   assert.match(worker, /aiLocalizedMessage\(language,"aiProviderFailed"\)/);
 });
+
+test('Smart Finance Assistant explicitly follows the selected language and Arabic-Indic number convention',()=>{
+  assert.match(worker,/الأرقام العربية الهندية \(٠١٢٣٤٥٦٧٨٩\)/);
+  assert.match(worker,/Use 0-9 digits for numbers and dates/);
+  assert.match(worker,/Gunakan angka 0-9 untuk semua angka dan tanggal/);
+});
