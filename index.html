@@ -3122,7 +3122,7 @@
         const rawPercent = safeMax > 0 ? (safeVal / safeMax) * 100 : 0;
         const clampedWidth = Math.max(0, Math.min(100, rawPercent));
         const ariaValueNow = Math.round(clampedWidth);
-        const displayPercent = `${Math.round(rawPercent)}%`;
+        const displayPercent = `${formatNumberLocalized(Math.round(rawPercent))}%`;
         const ariaValueText = labelRight || displayPercent;
 
         const fillClasses = {
@@ -9241,7 +9241,7 @@
     }
 
     function _dashboardPercent(value) {
-      return Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}%` : '—';
+      return Number.isFinite(Number(value)) ? `${formatNumberLocalized(Number(value),{minimumFractionDigits:1,maximumFractionDigits:1})}%` : '—';
     }
 
     function _dashboardDateTime(tx) {
@@ -12176,7 +12176,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if(current.conversionComplete&&current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
       if(current.transactionCount===0)suggestions.push('Mulai catat transaksi secara konsisten agar evaluasi periode berikutnya lebih akurat.');
       if(!current.conversionComplete)suggestions.push('Lengkapi snapshot kurs historis melalui pencatatan transaksi yang valid; nominal asli tetap dipertahankan.');
-      if(expenseChange!==null)suggestions.push('Pengeluaran '+(expenseChange>0?'naik':expenseChange<0?'turun':'stabil')+' '+Math.abs(expenseChange*100).toFixed(1)+'% dibanding periode sebelumnya.');
+      if(expenseChange!==null)suggestions.push('Pengeluaran '+(expenseChange>0?'naik':expenseChange<0?'turun':'stabil')+' '+formatNumberLocalized(Math.abs(expenseChange*100),{minimumFractionDigits:1,maximumFractionDigits:1})+'% dibanding periode sebelumnya.');
       return {
         id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),
         metrics:{
