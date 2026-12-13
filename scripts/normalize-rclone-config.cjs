@@ -85,22 +85,22 @@ function safeFormatDiagnostics(raw) {
     connectionString,
     base64Like,
     // Option names are safe structural metadata; never emit their values.
-    optionKeys: value.split(/\\r\\n|\\n|\\r/).map(line => {
-      const match = line.match(/^\\s*([A-Za-z0-9_.-]+)\\s*=/);
+    optionKeys: value.split(/\r\n|\n|\r/).map(line => {
+      const match = line.match(/^\s*([A-Za-z0-9_.-]+)\s*=/);
       return match ? match[1].toLowerCase() : null;
     }).filter(Boolean).slice(0, 24)
   };
 }
 
 function normalizeDriveOptionsBody(text) {
-  const lines = text.split('\\n');
+  const lines = text.split('\n');
   const options = [];
   let hasDriveAuthHint = false;
   let explicitType = false;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-    const match = rawLine.match(/^\\s*([A-Za-z0-9_.-]+)\\s*=\\s*(.*?)\\s*$/);
+    const match = rawLine.match(/^\s*([A-Za-z0-9_.-]+)\s*=\s*(.*?)\s*$/);
     if (!match) return null;
     const key = match[1].toLowerCase();
     const value = match[2];
@@ -115,7 +115,7 @@ function normalizeDriveOptionsBody(text) {
   }
   if (!options.length || !hasDriveAuthHint) return null;
   if (explicitType) return null;
-  return '[drive]\\ntype = drive\\n' + lines.join('\\n').trim() + '\\n';
+  return '[drive]\ntype = drive\n' + lines.join('\n').trim() + '\n';
 }
 
 function jsonDriveRemote(text) {
