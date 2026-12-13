@@ -3657,7 +3657,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.23';
+    const APP_VERSION = '1.4.24';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
@@ -9248,7 +9248,7 @@
       const date = tx?.date ? formatDateID(tx.date) : 'Tanggal tidak diketahui';
       const created = tx?.createdAt ? new Date(tx.createdAt) : null;
       const time = created && Number.isFinite(created.getTime())
-        ? created.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        ? (window.YufaInternationalization?.formatTime?.(created) || new Intl.DateTimeFormat(document.documentElement.lang === 'ar' ? 'ar-u-nu-arab' : document.documentElement.lang === 'en' ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' }).format(created))
         : '';
       return time ? `${date} · ${time}` : date;
     }
@@ -16163,7 +16163,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
       const currency = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()), 'IDR');
       try { return formatMoneyLocalized(Number(value),currency); }
-      catch (_) { return String(currency) + ' ' + Number(value).toLocaleString(); }
+      catch (_) { return String(currency) + ' ' + formatNumberLocalized(Number(value)); }
     }
 
     function _chartsCard(title, subtitle, canvasId, extra = '') {
