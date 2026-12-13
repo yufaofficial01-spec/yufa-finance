@@ -83,8 +83,39 @@ function safeFormatDiagnostics(raw) {
     typeOption,
     typeDrive: hasTypeDrive,
     connectionString,
-    base64Like
+    base64Like,
+    // Option names are safe structural metadata; never emit their values.
+    optionKeys: value.split(/\\r\\n|\\n|\\r/).map(line => {
+      const match = line.match(/^\\s*([A-Za-z0-9_.-]+)\\s*=/);
+      return match ? match[1].toLowerCase() : null;
+    }).filter(Boolean).slice(0, 24)
   };
+}
+
+function normalizeDriveOptionsBody(text) {
+  const lines = text.split('\\n');
+  const options = [];
+  let hasDriveAuthHint = false;
+  let explicitType = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+    const match = rawLine.match(/^\\s*([A-Za-z0-9_.-]+)\\s*=\\s*(.*?)\\s*$/);
+    if (!match) return null;
+    const key = match[1].toLowerCase();
+    const value = match[2];
+    if (key === 'type') {
+      explicitType = true;
+      if (value.toLowerCase() !== 'drive') return null;
+    }
+    if (['token','client_id','service_account_file','service_account_credentials','service_account_email'].includes(key)) {
+      hasDriveAuthHint = true;
+    }
+    options.push(rawLine);
+  }
+  if (!options.length || !hasDriveAuthHint) return null;
+  if (explicitType) return null;
+  return '[drive]\\ntype = drive\\n' + lines.join('\\n').trim() + '\\n';
 }
 
 function jsonDriveRemote(text) {
@@ -188,6 +219,8 @@ function normalizeConfigContent(raw) {
     if (!/^\s*\[[^\]]+\]\s*$/m.test(text) && /^\s*type\s*=\s*drive\s*$/im.test(text)) {
       return {content:'[drive]\n' + text + '\n',format:candidate.format + '-single-remote'};
     }
+    const optionBody = normalizeDriveOptionsBody(text);
+    if (optionBody) return {content:optionBody,format:candidate.format + '-inferred-drive-options'};
     const connectionConfig = parseDriveConnectionString(text);
     if (connectionConfig) return {content:connectionConfig,format:candidate.format + '-connection-string'};
     const jsonConfig = jsonDriveRemote(text);
@@ -218,4 +251,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { normalizeConfigContent, normalizeConfigFile, parseDriveConnectionString, normalizeDriveSection, safeFormatDiagnostics };
+module.exports = { normalizeConfigContent, normalizeConfigFile, parseDriveConnectionString, normalizeDriveSection, normalizeDriveOptionsBody, safeFormatDiagnostics };
