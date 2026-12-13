@@ -107,6 +107,18 @@ test('restore rehearsal starts a clean isolated Supabase project without replayi
   assert.ok(restoreWorkflow.includes('rm -rf "$RUNNER_TEMP/yufa-restore" "$RUNNER_TEMP/age" "$recovery_project"'));
 });
 
+test('restore rehearsal prepares the private schema namespace with YUFA least-privilege ACL before pg_restore', () => {
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  const prepareAt = restoreWorkflow.indexOf('Prepare application private schema namespace and least-privilege ACL');
+  const restoreAt = restoreWorkflow.indexOf('Restore application schema, auth records and application data');
+  assert.ok(prepareAt >= 0 && restoreAt > prepareAt);
+  assert.ok(restoreWorkflow.includes('CREATE SCHEMA IF NOT EXISTS private AUTHORIZATION postgres;'));
+  assert.ok(restoreWorkflow.includes('REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;'));
+  assert.ok(restoreWorkflow.includes('GRANT USAGE ON SCHEMA private TO authenticated;'));
+  assert.ok(restoreWorkflow.includes("has_schema_privilege('\\''authenticated'\\'', '\\''private'\\'', '\\''USAGE'\\'')"));
+  assert.ok(restoreWorkflow.includes("NOT has_schema_privilege('\\''anon'\\'', '\\''private'\\'', '\\''USAGE'\\'')"));
+});
+
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
   assert.ok(workflow.includes('AGE_VERSION: "1.4.0"'));
   assert.ok(workflow.includes('AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"'));
