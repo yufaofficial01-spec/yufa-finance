@@ -16,9 +16,9 @@ test('internationalization modules are loaded by the canonical entry point, app 
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.ok(sw.includes("yufa-finance-shell-v67"));
+  assert.ok(sw.includes("yufa-finance-shell-v69"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
-  assert.ok(html.includes("const APP_VERSION = '1.4.23';"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.25';"));
   assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 
@@ -112,4 +112,19 @@ test('account base currency remains guarded and the migration plan explicitly pr
   assert.ok(intl.includes('if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency)'));
   assert.ok(migration.includes('Do not rewrite any transaction amount'));
   assert.ok(migration.includes('No database migration or production account update was run.'));
+});
+
+test('application locale formatters explicitly use Latin numbering for dates, times and dynamic currency output', () => {
+  const intl = read('internationalization.js');
+  const currency = read('currency-core.js');
+  const timezone = read('timezone-core.js');
+  const calendar = read('calendar.js');
+  const html = read('index.html');
+  for (const file of [intl,currency,timezone,calendar,html]) {
+    assert.match(file,/numberingSystem\s*:\s*['"]latn['"]/);
+  }
+  assert.match(html,/function formatSystemNumber/);
+  assert.match(html,/function formatSystemDateTime/);
+  assert.match(html,/function formatDateID\(dateInput/);
+  assert.doesNotMatch(html,/\.toLocale(?:String|DateString|TimeString)\(/);
 });
