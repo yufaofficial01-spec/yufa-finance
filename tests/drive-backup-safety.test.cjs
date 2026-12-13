@@ -19,13 +19,14 @@ test('scheduled Drive backup runs only on protected main and has read-only repos
   assert.match(workflow, /persist-credentials:\s*false/);
 });
 
-test('backup script fails closed unless the connection targets the verified live project', () => {
-  assert.match(script, /EXPECTED_PROJECT_REF="hepnfyfyxjytwvwmwbqo"/);
-  assert.match(script, /directHost = 'db\.' \+ expectedRef \+ '\.supabase\.co'/);
-  assert.match(script, /poolerMatch = url\.hostname\.endsWith\('\.pooler\.supabase\.com'\) && username\.includes\(expectedRef\)/);
-  assert.match(script, /SSL|TLS|sslmode/);
+test('backup script delegates URI validation to a dedicated secret-safe validator', () => {
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.match(script, /node scripts\\/validate-supabase-db-url\\.cjs "\\$EXPECTED_PROJECT_REF"/);
+  assert.match(validator, /url\\.hostname === directHost/);
+  assert.match(validator, /username !== 'postgres\\.' \\+ expectedRef/);
+  assert.match(validator, /Database connection URI must not disable or downgrade TLS/);
+  assert.doesNotMatch(validator, /console\\.(?:log|error)\\(.*(?:raw|password|username)/i);
 });
-
 test('application and durable Auth identity records are exported while session credentials are excluded', () => {
   assert.match(script, /--schema=public --schema=private/);
   assert.match(script, /--table=auth\.users/);
