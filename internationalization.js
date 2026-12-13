@@ -851,6 +851,7 @@
       adviceIncomeTransactions: "Dari {count} transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.",
       adviceEmergencyFund: "Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.",
       adviceHeadlineGood: "Pertahankan kebiasaan finansial yang baik.",
+      adviceHeadlineFoundation: "Fondasi keuangan cukup baik; terus rapikan kebiasaan.",
       adviceHeadlineSteps: "Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.",
       adviceAnalysisScope: "Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.",
 ,
@@ -1045,6 +1046,7 @@
       adviceIncomeTransactions: "Across {count} income transactions, review how funds are allocated to needs, savings, and financial goals.",
       adviceEmergencyFund: "Build an emergency fund gradually in line with your expenses and available means.",
       adviceHeadlineGood: "Keep up your good financial habits.",
+      adviceHeadlineFoundation: "Your financial foundation is solid; keep building consistent habits.",
       adviceHeadlineSteps: "Small, consistent steps can strengthen your financial position.",
       adviceAnalysisScope: "This analysis uses all available transaction history since the first entry, together with current assets, this month's budgets, and active bills.",
 
@@ -1156,6 +1158,7 @@
       adviceIncomeTransactions: "من خلال {count} معاملة دخل، راجع توزيع الأموال على الاحتياجات والمدخرات والأهداف المالية.",
       adviceEmergencyFund: "أنشئ صندوق طوارئ تدريجياً بما يتناسب مع نفقاتك وقدرتك.",
       adviceHeadlineGood: "حافظ على عاداتك المالية الجيدة.",
+      adviceHeadlineFoundation: "أساسك المالي جيد؛ واصل بناء عادات منتظمة.",
       adviceHeadlineSteps: "يمكن للخطوات الصغيرة المنتظمة أن تعزز وضعك المالي.",
       adviceAnalysisScope: "يستخدم هذا التحليل سجل المعاملات المتاح منذ أول إدخال، إلى جانب الأصول الحالية وميزانيات الشهر والفواتير النشطة.",
 
