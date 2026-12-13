@@ -3647,7 +3647,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.22';
+    const APP_VERSION = '1.4.23';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
@@ -9601,6 +9601,7 @@
     let _smartPasteDraftUserId = null;
     let _smartFinanceChat = [];
     let _smartFinanceChatUserId = null;
+    let _smartFinanceInternationalizationListenerRegistered = false;
     let _smartFinanceSessionCheck = false;
     let _smartFinanceSessionCheckFailed = false;
     let _smartFinanceAuthListenerRegistered = false;
@@ -11115,9 +11116,24 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         (_smartFinanceLastFailedChatMessage ? '<button type="button" id="sfa-chat-retry" class="mt-2 mr-2 min-h-[34px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold">Ulangi pesan</button>' : '') +
         (_smartFinanceLastReceiptFile ? '<button type="button" id="sfa-receipt-retry" class="mt-2 min-h-[34px] rounded-lg border border-yufa-border px-3 text-[11px] font-semibold">Coba scan lagi</button>' : '');
       const greetingName = String(getState().profile?.name || '').trim().slice(0,80);
-      const assistantGreeting = greetingName
-        ? 'Halo, ' + escapeHTML(greetingName) + '! Ada yang bisa saya bantu hari ini?'
-        : 'Halo! Apa yang ingin kamu bahas tentang keuanganmu?';
+      const intl = window.YufaInternationalization;
+      const assistantGreeting = intl?.t
+        ? (greetingName
+          ? intl.t('sfaGreetingNamed', { name: escapeHTML(greetingName) })
+          : intl.t('sfaGreetingFallback'))
+        : (greetingName ? 'Halo, ' + escapeHTML(greetingName) + '! Ada yang bisa saya bantu hari ini?' : 'Halo! Ada yang ingin kamu bahas hari ini?');
+      if (!_smartFinanceInternationalizationListenerRegistered) {
+        _smartFinanceInternationalizationListenerRegistered = true;
+        document.addEventListener('yufa:internationalization-changed', function () {
+          const greeting = document.getElementById('sfa-chat-empty-greeting');
+          if (!greeting) return;
+          const activeI18n = window.YufaInternationalization;
+          const activeName = String(getState().profile?.name || '').trim().slice(0,80);
+          greeting.textContent = activeI18n?.t
+            ? (activeName ? activeI18n.t('sfaGreetingNamed', { name: activeName }) : activeI18n.t('sfaGreetingFallback'))
+            : (activeName ? 'Halo, ' + activeName + '! Ada yang bisa saya bantu hari ini?' : 'Halo! Ada yang ingin kamu bahas hari ini?');
+        });
+      }
       const chatSection =
         '<section class="space-y-3">' +
         '<div class="flex items-center justify-between gap-2">' +
@@ -11125,7 +11141,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         (_smartFinanceChat.length ? '<button type="button" id="sfa-chat-clear" aria-label="Bersihkan chat" title="Bersihkan chat" class="w-8 h-8 rounded-full border border-yufa-border text-yufa-secondary flex items-center justify-center"><svg viewBox="0 0 24 24" aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>' : '') +
         '</div>' +
         '<div id="sfa-chat-log" class="max-h-[320px] overflow-y-auto space-y-3 rounded-2xl bg-yufa-surface p-3" role="log" aria-live="polite">' +
-        (chatRows || '<p class="px-2 py-3 text-sm text-yufa-secondary">' + assistantGreeting + '</p>') +
+        (chatRows || '<p id="sfa-chat-empty-greeting" class="px-2 py-3 text-sm text-yufa-secondary">' + assistantGreeting + '</p>') +
         (_smartFinanceLastReceiptFile ? '<div class="flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-elevated p-2"><div class="min-w-0 flex-1 flex items-center gap-2">' + (_smartFinanceReceiptPreview ? '<img src="'+_smartFinanceReceiptPreview+'" alt="Pratinjau foto struk" class="h-16 w-16 shrink-0 rounded-lg border border-yufa-border object-contain">' : '<span class="text-xs text-yufa-secondary">Foto terlampir dan siap diproses</span>') + '<span class="text-[11px] text-yufa-secondary">Foto struk</span></div><button type="button" id="sfa-receipt-remove" aria-label="Hapus foto terlampir" title="Hapus foto" class="min-h-9 shrink-0 rounded-lg border border-yufa-border px-3 text-xs font-semibold text-yufa-primary" ' + (_smartFinanceParsing ? 'disabled' : '') + '>Hapus foto</button></div>' : '') +
         (_smartFinanceBusy || _smartFinanceParsing ? '<p class="px-2 py-2 text-xs text-yufa-secondary" role="status" aria-live="polite">'+(_smartFinanceReceiptScanActive?escapeHTML(_smartFinanceReceiptProgress||'Membaca struk…'):'YUFA sedang memproses…')+'</p>' : '') +
         '</div>' +
@@ -12701,6 +12717,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
             <button type="button" class="yufa-menu-tile" data-yufa-menu="bills"><span class="text-2xl">🧾</span><strong class="text-sm text-yufa-primary">Tagihan</strong><span class="text-[10px] text-yufa-secondary">Jadwal & pembayaran</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="reports"><span class="text-2xl">📊</span><strong class="text-sm text-yufa-primary">Laporan</strong><span class="text-[10px] text-yufa-secondary">Review & ekspor</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="categories"><span class="text-2xl">🏷️</span><strong class="text-sm text-yufa-primary">Kategori</strong><span class="text-[10px] text-yufa-secondary">Kategori transaksi</span></button>
+            <button type="button" class="yufa-menu-tile" data-yufa-menu="currency-rates"><span class="text-2xl">💱</span><strong class="text-sm text-yufa-primary">Kurs Mata Uang</strong><span class="text-[10px] text-yufa-secondary">Konversi dan pantau nilai tukar antar mata uang.</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="investments"><span class="text-2xl">🪙</span><strong class="text-sm text-yufa-primary">Investasi</strong><span class="text-[10px] text-yufa-secondary">Emas & perak</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="debts"><span class="text-2xl">🤝</span><strong class="text-sm text-yufa-primary">Utang Piutang</strong><span class="text-[10px] text-yufa-secondary">Catatan & pembayaran</span></button>
             <button type="button" class="yufa-menu-tile" data-yufa-menu="calendar"><span class="text-2xl">📅</span><strong class="text-sm text-yufa-primary">Kalender</strong><span class="text-[10px] text-yufa-secondary">Agenda & hari besar</span></button>
@@ -12715,6 +12732,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         else if (target === 'bills') navigateToPage('bills');
         else if (target === 'reports') navigateToPage('reports');
         else if (target === 'categories') navigateToPage('categories');
+        else if (target === 'currency-rates') navigateToPage('currency-rates');
         else if (target === 'investments') navigateToPage('investments');
         else if (target === 'debts') navigateToPage('debts');
         else if (target === 'calendar') navigateToPage('calendar');
@@ -12937,9 +12955,6 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       main.innerHTML = `
         <div class="space-y-4 animate-yufa-in pb-3">
           <section class="yufa-settings-section p-4" id="yufa-profile-security-account">
-            <details id="yufa-settings-account-details">
-              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Profil dan Keamanan Akun</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola profil, kata sandi, sesi akun, dan perangkat yang terhubung.</small></span><span class="yufa-chevron" aria-hidden="true">⌄</span></summary>
-              <div class="pt-3 space-y-4">
                 <section id="yufa-profile-section" class="space-y-3 pb-4 border-b border-yufa-border">
                   <div class="flex items-start justify-between gap-3">
                     <div><h3 class="text-sm font-bold text-yufa-primary">Profil</h3><p class="mt-1 text-[11px] leading-5 text-yufa-secondary">Informasi dasar akun yang digunakan untuk personalisasi YUFA Finance.</p></div>
@@ -12974,8 +12989,13 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
                     </div>
                   </form>
                 </section>
+          </section>
+          <section class="yufa-settings-section p-4" id="yufa-account-security-panel">
+            <details id="yufa-settings-account-details">
+              <summary class="flex items-center justify-between gap-3"><span><strong class="text-sm text-yufa-primary">Keamanan Akun</strong><small class="block text-[11px] text-yufa-secondary mt-1">Kelola kata sandi, perangkat yang masuk, dan sesi akun.</small></span><span class="yufa-chevron" aria-hidden="true">⌄</span></summary>
+              <div class="pt-3 space-y-4">
                 <section id="yufa-profile-security" class="space-y-3 pb-4 border-b border-yufa-border">
-                  <div><h3 class="text-sm font-bold text-yufa-primary">Keamanan Akun</h3><p class="mt-1 text-[11px] text-yufa-secondary">Perbarui kata sandi melalui verifikasi ulang Supabase Auth.</p></div>
+                  <div><h3 class="text-sm font-bold text-yufa-primary">Ganti Kata Sandi</h3><p class="mt-1 text-[11px] text-yufa-secondary">Perbarui kata sandi melalui verifikasi ulang Supabase Auth.</p></div>
                   <button id="yufa-profile-password-open" type="button" class="yufa-dashboard-action mt-3 w-full" disabled>Ganti Kata Sandi</button>
                   <form id="yufa-profile-password-form" class="mt-3 space-y-3" hidden novalidate>
                     <label class="block text-xs font-semibold text-yufa-secondary" for="yufa-profile-current-password">Kata sandi sekarang
@@ -13297,7 +13317,13 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (accountStatus) accountStatus.textContent = window.YUFA_AUTH_SIGNED_IN ? 'Akun terhubung. Sinkronisasi otomatis berjalan saat data dan cloud sudah selaras.' : 'Mode perangkat aktif. Masuk akun melalui halaman awal untuk sinkronisasi.';
       const signOutButton = document.getElementById('yufa-settings-signout');
       if (signOutButton) signOutButton.hidden = !window.YUFA_AUTH_SIGNED_IN;
-      signOutButton?.addEventListener('click', async () => { try { await window.YufaCloudAccount?.signOut?.(); } catch (_) { showToast('Belum berhasil keluar dari akun.','error'); } });
+      signOutButton?.addEventListener('click', async () => {
+        const intl = window.YufaInternationalization;
+        const prompt = intl?.t?.('confirmSignOut') || 'Apakah Anda yakin ingin keluar dari akun ini? Data keuangan tidak akan dihapus.';
+        if (!window.confirm(prompt)) return;
+        try { await window.YufaCloudAccount?.signOut?.(); }
+        catch (_) { showToast('Belum berhasil keluar dari akun.','error'); }
+      });
 
       const profileEditButton = document.getElementById('yufa-profile-edit');
       const profileForm = document.getElementById('yufa-profile-edit-form');
@@ -14626,7 +14652,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       ).join('');
       main.innerHTML =
         '<div class="space-y-4 animate-yufa-in pb-4">' +
-          '<button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary">Kembali ke Pengaturan</button>' +
+          '<button type="button" data-yufa-menu-back="true" class="touch-target inline-flex items-center gap-2 rounded-xl border border-yufa-border bg-yufa-surface px-3 py-2 text-xs font-semibold text-yufa-primary">Kembali ke Menu</button>' +
           '<section><p class="text-xs text-yufa-secondary">Informasi pasar mata uang</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kurs Mata Uang</h2>' +
           '<p class="mt-1 text-xs text-yufa-secondary">Konversi dan bandingkan kurs indikatif menggunakan sumber data yang tersedia.</p></section>' +
           '<section class="yufa-settings-section space-y-3 p-4">' +
@@ -14775,7 +14801,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         calculate();
       });
       refresh.addEventListener('click', () => refreshRates(true));
-      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('settings'));
+      main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'));
       refreshRates(false);
     }
 
