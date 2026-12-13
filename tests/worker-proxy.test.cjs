@@ -18,6 +18,14 @@ const testSource = source
   .replace('import "./investment-transaction-ledger.js";', '');
 const moduleUrl = 'data:text/javascript;base64,' + Buffer.from(testSource).toString('base64');
 
+const TEST_SUPABASE_ENV = Object.freeze({
+  YUFA_SUPABASE_URL: 'https://hepnfyfyxjytwvwmwbqo.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key_for_ci_1234567890'
+});
+function fetchWorker(worker, request, env = {}) {
+  return worker.fetch(request, { ...TEST_SUPABASE_ENV, ...env });
+}
+
 function isTrustedFxOrigin(value) {
   try {
     return new URL(value).origin === 'https://open.er-api.com';
@@ -51,7 +59,7 @@ test('Worker HTML entity decoding is single-pass and rejects invalid numeric cod
 
 
 
-test('same-origin Supabase proxy forwards allowed API paths to the fixed project origin', async () => {
+test('same-origin Supabase proxy forwards allowed API paths to the explicitly configured project origin', async () => {
   const { default: worker } = await import(moduleUrl);
   const originalFetch = global.fetch;
   let received;
@@ -61,7 +69,7 @@ test('same-origin Supabase proxy forwards allowed API paths to the fixed project
   };
   try {
     const request = new Request('https://app.example/supabase/auth/v1/health');
-    const response = await worker.fetch(request, { ASSETS: { fetch: () => new Response('asset') } });
+    const response = await fetchWorker(worker, request, { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(new URL(received.url).origin, 'https://hepnfyfyxjytwvwmwbqo.supabase.co');
     assert.equal(new URL(received.url).pathname, '/auth/v1/health');
     assert.equal(response.status, 200);
@@ -92,7 +100,7 @@ test('same-origin Supabase proxy preserves authenticated POST body and headers',
       headers: { 'content-type': 'application/json', apikey: 'public-test-key', cookie: 'app-session=must-not-leak' },
       body: JSON.stringify({ p_expected_revision: 3 })
     });
-    const response = await worker.fetch(request, { ASSETS: { fetch: () => new Response('asset') } });
+    const response = await fetchWorker(worker, request, { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 200);
     assert.equal(receivedKey, 'public-test-key');
     assert.equal(receivedCookie, null, 'application cookies must not cross the Supabase proxy boundary');
@@ -108,7 +116,7 @@ test('proxy rejects unsupported paths and does not become an arbitrary URL proxy
   let called = false;
   global.fetch = async () => { called = true; return new Response('unexpected'); };
   try {
-    const response = await worker.fetch(
+    const response = await fetchWorker(worker, 
       new Request('https://app.example/supabase/admin/v1/secrets'),
       { ASSETS: { fetch: () => new Response('asset') } }
     );
@@ -125,7 +133,7 @@ test('proxy rejects unsupported HTTP methods before contacting Supabase', async 
   let called = false;
   global.fetch = async () => { called = true; return new Response('unexpected'); };
   try {
-    const response = await worker.fetch(
+    const response = await fetchWorker(worker, 
       new Request('https://app.example/supabase/rest/v1/rpc/yufa_save_my_data', { method: 'PROPFIND' }),
       { ASSETS: { fetch: () => new Response('asset') } }
     );
@@ -149,7 +157,7 @@ test('Realtime WebSocket proxy bridges both directions and preserves half-open s
 
 test('ordinary static assets continue through the Cloudflare Assets binding', async () => {
   const { default: worker } = await import(moduleUrl);
-  const response = await worker.fetch(
+  const response = await fetchWorker(worker, 
     new Request('https://app.example/manifest.webmanifest'),
     { ASSETS: { fetch: () => new Response('manifest', { status: 200 }) } }
   );
@@ -167,7 +175,7 @@ test('metal market proxy returns validated per-gram IDR quotes from fixed provid
     return new Response(JSON.stringify({ rates: { IDR: 16000 }, time_last_update_utc: 'Tue, 01 Dec 2026 00:00:01 +0000' }), { status: 200 });
   };
   try {
-    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    const response = await fetchWorker(worker, new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 200);
     const data = await response.json();
     const perGram = 16000 / 31.1034768;
@@ -194,12 +202,12 @@ test('metal market proxy returns validated per-gram IDR quotes from fixed provid
 
 test('metal market proxy is read-only and fails closed for bad upstream data', async () => {
   const { default: worker } = await import(moduleUrl);
-  const methodResponse = await worker.fetch(new Request('https://app.example/market-data/spot', { method: 'POST' }), { ASSETS: { fetch: () => new Response('asset') } });
+  const methodResponse = await fetchWorker(worker, new Request('https://app.example/market-data/spot', { method: 'POST' }), { ASSETS: { fetch: () => new Response('asset') } });
   assert.equal(methodResponse.status, 405);
   const originalFetch = global.fetch;
   global.fetch = async () => new Response(JSON.stringify({ price: 0, rates: {} }), { status: 200 });
   try {
-    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    const response = await fetchWorker(worker, new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 502);
   } finally { global.fetch = originalFetch; }
 });
@@ -236,7 +244,7 @@ test('Galeri24 official product tables are parsed into daily brand-specific per-
     throw new Error('Unexpected upstream: ' + value);
   };
   try {
-    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
+    const response = await fetchWorker(worker, new Request('https://app.example/market-data/spot'), { ASSETS: { fetch: () => new Response('asset') } });
     assert.equal(response.status, 200);
     const data = await response.json();
     const galeri = data.products.find(item => item.id === 'galeri24');
@@ -275,7 +283,7 @@ test('multi-provider feed normalizes digital and physical products to IDR per gr
     return new Response('<html><body>Informasi produk</body></html>', {status:200});
   };
   try {
-    const response = await worker.fetch(new Request('https://app.example/market-data/spot'), {ASSETS:{fetch:()=>new Response('asset')}});
+    const response = await fetchWorker(worker, new Request('https://app.example/market-data/spot'), {ASSETS:{fetch:()=>new Response('asset')}});
     assert.equal(response.status,200);
     const data = await response.json();
     const indoDigital = data.products.find(item => item.id === 'indogold-gold-digital');
@@ -306,13 +314,13 @@ test('Worker API and static asset responses include baseline security headers', 
     assert.equal(response.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
     assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
   };
-  const health = await worker.fetch(new Request('https://app.example/healthz'), { ASSETS: { fetch: () => new Response('asset') } });
+  const health = await fetchWorker(worker, new Request('https://app.example/healthz'), { ASSETS: { fetch: () => new Response('asset') } });
   assert.equal(health.status, 200);
   assertSecurityHeaders(health);
-  const notFound = await worker.fetch(new Request('https://app.example/supabase/admin/v1/secrets'), { ASSETS: { fetch: () => new Response('asset') } });
+  const notFound = await fetchWorker(worker, new Request('https://app.example/supabase/admin/v1/secrets'), { ASSETS: { fetch: () => new Response('asset') } });
   assert.equal(notFound.status, 404);
   assertSecurityHeaders(notFound);
-  const asset = await worker.fetch(new Request('https://app.example/manifest.webmanifest'), { ASSETS: { fetch: () => new Response('manifest') } });
+  const asset = await fetchWorker(worker, new Request('https://app.example/manifest.webmanifest'), { ASSETS: { fetch: () => new Response('manifest') } });
   assert.equal(await asset.text(), 'manifest');
   assertSecurityHeaders(asset);
 });

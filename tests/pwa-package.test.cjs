@@ -19,7 +19,7 @@ for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(root, icon.
 assert.match(sw, /request\.mode === 'navigate'/);
 assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
 assert.match(sw, /request\.destination/);
-assert.match(sw, /yufa-finance-shell-v65/);
+assert.match(sw, /yufa-finance-shell-v66/);
 assert.match(sw, /calendar\.js/);
 assert.match(sw, /investment-transaction-ledger\.js/);
 assert.ok(fs.existsSync(path.join(root, 'investment-transaction-ledger.js')));
@@ -97,8 +97,13 @@ assert.ok(pagesSmoke.includes('actions/checkout@v7'));
 assert.ok(pagesSmoke.includes('actions/setup-node@v7'));
 assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
 assert.ok(workflow.includes('pull_request:'), 'automated test workflow runs for pull requests');
-assert.ok(workflow.includes('YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01'), 'release artifact is named for 1.4.21');
-assert.ok(workflow.includes('dist/YUFA_Finance_1.4.21_Calendar_Investment_2026-12-01.zip'));
+const appVersionMatch = html.match(/const APP_VERSION = '([^']+)'/);
+assert.ok(appVersionMatch, 'PWA application version is declared in index.html');
+assert.ok(workflow.includes('ARTIFACT_NAME="YUFA_Finance_${APP_VERSION}"'), 'release artifact name derives from the application version');
+assert.ok(workflow.includes('git archive --format=zip --prefix="${ARTIFACT_NAME}/" HEAD > "dist/${ARTIFACT_NAME}.zip"'));
+assert.ok(workflow.includes('name: ${{ env.YUFA_ARTIFACT_NAME }}'));
+assert.ok(workflow.includes('path: dist/${{ env.YUFA_ARTIFACT_NAME }}.zip'));
+assert.doesNotMatch(workflow, /YUFA_Finance_1\.4\.21_Calendar_Investment/, 'stale 1.4.21 release artifact names are not retained');
 
 const apkWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-android-apk.yml'), 'utf8');
 assert.match(apkWorkflow, /^on:\n  workflow_dispatch:/m, 'APK build is manual-only');

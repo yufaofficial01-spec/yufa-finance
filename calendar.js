@@ -5,48 +5,99 @@
   const WEEKDAYS = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
   const PASARAN = ['Pahing','Pon','Wage','Kliwon','Legi'];
   const PASARAN_ANCHOR = Date.UTC(2026, 11, 1);
-  // Automatic Indonesian display estimate: Umm al-Qura calendar, fixed to Asia/Jakarta.
-  // No user/admin offset or manual correction is exposed or persisted.
-  const HIJRI_MONTH_NAMES = Object.freeze([
-    'Muharam','Safar','Rabiul Awal','Rabiul Akhir','Jumadil Awal','Jumadil Akhirah',
-    'Rajab','Syakban','Ramadan','Syawal','Zulkaidah','Zulhijah'
-  ]);
-  const hijriFormatter = (() => {
-    try { return new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', { day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Jakarta' }); }
-    catch (_) { return null; }
-  })();
-  // Read the Hijri month as a number: some Android ICU builds incorrectly
-  // localize the long month name as a Gregorian month (e.g. Juni/Juli).
-  const hijriNumericFormatter = (() => {
-    try { return new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { day:'numeric', month:'numeric', year:'numeric', timeZone:'Asia/Jakarta' }); }
-    catch (_) { return null; }
-  })();
-  let viewDate = new Date(); viewDate.setDate(1);
-  let selectedDate = localDateKey(new Date());
+  const HIJRI_MONTH_NAMES = Object.freeze({
+    id: ['Muharam','Safar','Rabiul Awal','Rabiul Akhir','Jumadil Awal','Jumadil Akhirah','Rajab','Syakban','Ramadan','Syawal','Zulkaidah','Zulhijah'],
+    en: ['Muharram','Safar','Rabi al-Awwal','Rabi al-Thani','Jumada al-Awwal','Jumada al-Thani','Rajab','Sha’ban','Ramadan','Shawwal','Dhu al-Qi’dah','Dhu al-Hijjah'],
+    ar: ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة']
+  });
+  let hijriFormatterCache = new Map();
+  let lastRenderRoot = null;
+  let lastRenderTimeZone = '';
+
+  function getActiveTimeZone() {
+    try {
+      const preferred = window.YufaInternationalization?.getTimeZone?.();
+      if (preferred && window.YufaTimezone?.isValidTimeZone?.(preferred)) return preferred;
+      const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (device && window.YufaTimezone?.isValidTimeZone?.(device)) return device;
+    } catch (_) {}
+    return 'UTC';
+  }
+  function getActiveLocale() {
+    try { return window.YufaInternationalization?.getLocale?.() || 'id-ID'; }
+    catch (_) { return 'id-ID'; }
+  }
+  function getActiveLanguage() {
+    try { return window.YufaInternationalization?.getLanguage?.() || 'id'; }
+    catch (_) { return 'id'; }
+  }
+  function getTodayDateKey() {
+    try {
+      const key = window.YufaTimezone?.getZonedDateKey?.(new Date(), getActiveTimeZone());
+      if (key) return key;
+    } catch (_) {}
+    return localDateKey(new Date());
+  }
+  function getHijriFormatters() {
+    const timeZone = getActiveTimeZone();
+    const language = getActiveLanguage();
+    const cacheKey = language + '|' + timeZone;
+    if (hijriFormatterCache.has(cacheKey)) return hijriFormatterCache.get(cacheKey);
+    const locale = language === 'ar' ? 'ar-u-ca-islamic-umalqura'
+      : language === 'en' ? 'en-US-u-ca-islamic-umalqura'
+        : 'id-ID-u-ca-islamic-umalqura';
+    let longFormatter = null, numericFormatter = null;
+    try {
+      longFormatter = new Intl.DateTimeFormat(locale, {
+        day:'numeric', month:'long', year:'numeric', timeZone:timeZone
+      });
+      numericFormatter = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
+        day:'numeric', month:'numeric', year:'numeric', timeZone:timeZone
+      });
+    } catch (_) {}
+    const value = { long:longFormatter, numeric:numericFormatter, locale:locale, timeZone:timeZone };
+    hijriFormatterCache.set(cacheKey, value);
+    if (hijriFormatterCache.size > 12) hijriFormatterCache = new Map([[cacheKey, value]]);
+    return value;
+  }
+
+  let viewDate = fromKey(getTodayDateKey());
+  let selectedDate = getTodayDateKey();
   let activeTab = 'agenda';
   let editingId = null;
 
   function localDateKey(d) { return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
   function fromKey(key) { const m=String(key||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(Number(m[1]),Number(m[2])-1,Number(m[3])) : new Date(); }
   function esc(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  const appGetState = typeof window.getState === 'function' ? window.getState.bind(window) : null;
-  const appUpdateState = typeof window.updateState === 'function' ? window.updateState.bind(window) : null;
+  const appGetState = typeof window.YUFA_INTL_BRIDGE?.getState === 'function'
+    ? window.YUFA_INTL_BRIDGE.getState.bind(window.YUFA_INTL_BRIDGE)
+    : typeof window.getState === 'function' ? window.getState.bind(window) : null;
+  const appUpdateState = typeof window.YUFA_INTL_BRIDGE?.updateState === 'function'
+    ? window.YUFA_INTL_BRIDGE.updateState.bind(window.YUFA_INTL_BRIDGE)
+    : typeof window.updateState === 'function' ? window.updateState.bind(window) : null;
   function getState() { return appGetState ? appGetState() : {}; }
-  function saveState(patch) { return appUpdateState ? appUpdateState(patch,{reason:'calendar-update'}) : false; }
+  function saveState(patch) {
+    if (!appUpdateState) return false;
+    return Boolean(appUpdateState(patch,{persist:true,immediate:true,reason:'calendar-update'}));
+  }
   function hijriParts(d) {
-    if (!hijriFormatter || !(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
+    const formatters = getHijriFormatters();
+    if (!formatters.long || !(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
     try {
-      // Construct at UTC noon from the selected Gregorian calendar date so the
-      // Asia/Jakarta calendar day does not drift with the device's local timezone.
-      const stableDate = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12));
-      const parts = hijriFormatter.formatToParts(stableDate);
-      const numericParts = hijriNumericFormatter?.formatToParts(stableDate) || [];
+      // Treat the selected day as a wall-calendar date in the active IANA zone.
+      // Noon avoids midnight boundary drift, including UTC+14 and UTC-12 zones.
+      const stableDate = window.YufaTimezone?.getZonedNoon
+        ? window.YufaTimezone.getZonedNoon(d.getFullYear(), d.getMonth(), d.getDate(), formatters.timeZone)
+        : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12));
+      const parts = formatters.long.formatToParts(stableDate);
+      const numericParts = formatters.numeric?.formatToParts(stableDate) || [];
       const get = (source,type) => source.find(p=>p.type===type)?.value || '';
       const day = Number(get(parts,'day'));
       const year = get(parts,'year');
       const monthNumber = Number(get(numericParts,'month'));
-      const month = HIJRI_MONTH_NAMES[monthNumber - 1] || get(parts,'month');
-      return { day, month, monthNumber, year, label:hijriFormatter.format(stableDate) };
+      const monthNames = HIJRI_MONTH_NAMES[getActiveLanguage()] || HIJRI_MONTH_NAMES.id;
+      const month = monthNames[monthNumber - 1] || get(parts,'month');
+      return { day, month, monthNumber, year, label:formatters.long.format(stableDate) };
     } catch (_) { return null; }
   }
   function hijriMonthSpan(year, monthIndex) {
@@ -122,10 +173,46 @@
     const key=localDateKey(d), year=d.getFullYear();
     return [...fixedEvents(year),...floatingEvents(year),...hijriEvents(d)].filter(e=>e.date===key);
   }
-  function formatShort(d) { return d.getDate()+' '+MONTHS_SHORT[d.getMonth()]+' '+d.getFullYear(); }
+  function formatShort(d) {
+    try {
+      const stable = new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),12));
+      return new Intl.DateTimeFormat(getActiveLocale(), { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' }).format(stable);
+    } catch (_) { return d.getDate()+' '+MONTHS_SHORT[d.getMonth()]+' '+d.getFullYear(); }
+  }
+  function calendarMessage(key, fallback) {
+    const translator = window.YufaInternationalization;
+    const value = translator && typeof translator.t === 'function' ? translator.t(key) : '';
+    return typeof value === 'string' && value !== key ? value : fallback;
+  }
+  function formatAgendaNotification(action, agenda) {
+    const row = agenda && typeof agenda === 'object' ? agenda : {};
+    const title = String(row.title || calendarMessage('defaultAgenda', 'Agenda'));
+    const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || ''))
+      ? formatShort(fromKey(row.date))
+      : '';
+    const timeLabel = row.time
+      ? ' ' + calendarMessage('atTime', 'pukul') + ' ' + String(row.time)
+      : '';
+    const dateSuffix = dateLabel ? ' · ' + dateLabel : '';
+    if (action === 'deleted') {
+      return calendarMessage('agendaDeleted', 'Agenda dihapus') + ': ' + title + dateSuffix + timeLabel;
+    }
+    const isUpdate = action === 'updated';
+    const actionLabel = calendarMessage(isUpdate ? 'agendaUpdated' : 'agendaAdded', isUpdate ? 'Agenda diperbarui' : 'Agenda ditambahkan');
+    return actionLabel + ': ' + title + dateSuffix + timeLabel + (row.note ? ' · ' + String(row.note) : '');
+  }
   function agendaRows() { const s=getState(); return Array.isArray(s.calendarAgendas)?s.calendarAgendas:[]; }
   function render(root) {
     if(!root) return;
+    lastRenderRoot = root;
+    const activeZone = getActiveTimeZone();
+    if (lastRenderTimeZone !== activeZone) {
+      selectedDate = getTodayDateKey();
+      viewDate = fromKey(selectedDate);
+      editingId = null;
+    }
+    lastRenderTimeZone = activeZone;
+    const todayDateKey = getTodayDateKey();
     const persistentMenuBack = root.querySelector('[data-yufa-menu-back]');
     const d=fromKey(selectedDate);
     const selectedHijri=hijriParts(d);
@@ -135,10 +222,15 @@
     const gridStart=new Date(first.getFullYear(),first.getMonth(),1-startOffset);
     const agendas=agendaRows().filter(a=>a.date===selectedDate).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
     const events=eventsForDate(d);
-    const monthLabel=MONTHS[viewDate.getMonth()]+' '+viewDate.getFullYear();
+    const monthLabel=(()=>{try{return new Intl.DateTimeFormat(getActiveLocale(),{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(viewDate.getFullYear(),viewDate.getMonth(),15,12)));}catch(_){return MONTHS[viewDate.getMonth()]+' '+viewDate.getFullYear();}})();
     const days=Array.from({length:42},(_,i)=>new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+i));
+    const weekdayLabels=Array.from({length:7},(_,i)=>{
+      const date=new Date(Date.UTC(2024,0,1+i,12));
+      try{return new Intl.DateTimeFormat(getActiveLocale(),{weekday:'short',timeZone:'UTC'}).format(date);}
+      catch(_){return WEEKDAYS[i];}
+    });
     const calendarGrid=days.map(day=>{
-      const key=localDateKey(day), inMonth=day.getMonth()===viewDate.getMonth(), isToday=key===localDateKey(new Date()), isSelected=key===selectedDate;
+      const key=localDateKey(day), inMonth=day.getMonth()===viewDate.getMonth(), isToday=key===todayDateKey, isSelected=key===selectedDate;
       const dayEvents=eventsForDate(day), dayAgendas=agendaRows().filter(a=>a.date===key).length, hp=hijriParts(day);
       return '<button type="button" data-calendar-day="'+key+'" class="min-h-[76px] rounded-xl border p-1.5 text-left '+(isSelected?'border-yufa-emerald bg-yufa-emerald-soft':isToday?'border-yufa-emerald/50 bg-yufa-surface':'border-yufa-border bg-yufa-surface')+' '+(!inMonth?'opacity-40':'')+'"><span class="flex items-center justify-between gap-1"><b class="text-sm '+(isToday?'text-yufa-emerald':'text-yufa-primary')+'">'+day.getDate()+'</b><small class="text-[9px] text-yufa-secondary">'+(hp?hp.day:'')+'</small></span><span class="block mt-1 text-[9px] text-yufa-secondary">'+pasaran(day)+'</span><span class="flex gap-1 mt-1">'+(dayEvents.length?'<i class="w-1.5 h-1.5 rounded-full bg-amber-400"></i>':'')+(dayAgendas?'<i class="w-1.5 h-1.5 rounded-full bg-yufa-emerald"></i>':'')+'</span></button>';
     }).join('');
@@ -147,9 +239,10 @@
     const eventHtml=monthEvents.length?monthEvents.map(e=>'<article class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary">'+esc(e.title)+'</p><span class="text-[10px] text-yufa-secondary shrink-0">'+esc(fromKey(e.date).getDate()+' '+MONTHS[fromKey(e.date).getMonth()])+'</span></div><p class="mt-1 text-[10px] text-yufa-secondary">'+esc(e.category)+' · '+esc(e.source)+'</p></article>').join(''):'<div class="py-8 text-center text-xs text-yufa-secondary">Belum ada hari besar yang tercatat pada bulan ini.</div>';
     const form=editingId?agendaRows().find(a=>a.id===editingId):null;
     const now = new Date();
-    const defaultTime = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const nowParts=window.YufaTimezone?.getZonedParts?.(now,activeZone);
+    const defaultTime = String(nowParts?.hour ?? now.getHours()).padStart(2,'0')+':'+String(nowParts?.minute ?? now.getMinutes()).padStart(2,'0');
     const agendaForm=activeTab==='agenda'?'<form id="calendar-agenda-form" class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 space-y-2"><p class="text-xs font-bold text-yufa-primary">'+(form?'Edit agenda':'Tambah agenda')+'</p><label class="block text-[10px] font-semibold text-yufa-secondary">Judul agenda<input name="title" required maxlength="80" class="yufa-field mt-1 px-3" value="'+esc(form?.title||'')+'" placeholder="Contoh: Rapat, belajar, janji temu"></label><div class="grid grid-cols-2 gap-2"><label class="block text-[10px] font-semibold text-yufa-secondary">Tanggal<input name="date" type="date" required class="yufa-field mt-1 px-3" value="'+esc(form?.date||selectedDate)+'"></label><label class="block text-[10px] font-semibold text-yufa-secondary">Waktu<input name="time" type="time" required class="yufa-field mt-1 px-3" value="'+esc(form?.time||defaultTime)+'"></label></div><label class="block text-[10px] font-semibold text-yufa-secondary">Keterangan (opsional)<input name="note" maxlength="180" class="yufa-field mt-1 px-3" value="'+esc(form?.note||'')+'" placeholder="Catatan agenda"></label><div class="flex gap-2"><button type="submit" class="flex-1 min-h-[42px] rounded-xl yufa-btn-primary text-xs font-bold">'+(form?'Simpan Perubahan':'Simpan Agenda')+'</button>'+(form?'<button type="button" id="calendar-agenda-cancel" class="min-h-[42px] rounded-xl border border-yufa-border px-3 text-xs">Batal</button>':'')+'</div></form>':'';
-    root.innerHTML='<div class="space-y-3 animate-yufa-in pb-4"><section class="flex items-center justify-between gap-2"><div><p class="text-xs text-yufa-secondary">Kalender Masehi & Hijriah</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kalender</h2><p class="mt-1 text-[10px] text-yufa-secondary">Hari pasaran Jawa · agenda pribadi · hari besar</p></div></section><section class="yufa-dashboard-card p-3"><div class="flex items-center justify-between"><button id="calendar-prev" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan sebelumnya">‹</button><div class="text-center"><h3 class="text-sm font-extrabold text-yufa-primary">'+monthLabel+'</h3><p class="text-[10px] font-semibold text-yufa-emerald">'+esc(monthHijriSpan.label)+'</p></div><button id="calendar-next" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan berikutnya">›</button></div><div class="grid grid-cols-7 gap-1 mt-3">'+WEEKDAYS.map(w=>'<div class="py-1 text-center text-[10px] font-semibold text-yufa-secondary">'+w+'</div>').join('')+calendarGrid+'</div><p class="mt-2 text-[9px] text-yufa-secondary">Tanggal Hijriah merupakan estimasi otomatis berdasarkan kalender Umm al-Qura dengan zona waktu Asia/Jakarta. Tanggal dapat berbeda dari penetapan rukyat resmi Indonesia.</p></section><section class="space-y-3"><div class="grid grid-cols-2 rounded-xl bg-yufa-elevated p-1"><button type="button" data-calendar-tab="agenda" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='agenda'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Agenda Saya</button><button type="button" data-calendar-tab="holidays" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='holidays'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Hari Besar</button></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="text-[10px] text-yufa-secondary">'+esc(formatShort(d))+'</p><h3 class="mt-1 text-sm font-bold text-yufa-primary">'+(activeTab==='agenda'?'Agenda Saya':'Hari Besar')+'</h3><div class="mt-3 space-y-2">'+(activeTab==='agenda'?agendaHtml:eventHtml)+'</div></div>'+agendaForm+'</section></div>';
+    root.innerHTML='<div class="space-y-3 animate-yufa-in pb-4"><section class="flex items-center justify-between gap-2"><div><p class="text-xs text-yufa-secondary">Kalender Masehi & Hijriah</p><h2 class="mt-1 text-2xl font-extrabold text-yufa-primary">Kalender</h2><p class="mt-1 text-[10px] text-yufa-secondary">Hari pasaran Jawa · agenda pribadi · hari besar</p></div></section><section class="yufa-dashboard-card p-3"><div class="flex items-center justify-between"><button id="calendar-prev" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan sebelumnya">‹</button><div class="text-center"><h3 class="text-sm font-extrabold text-yufa-primary">'+monthLabel+'</h3><p class="text-[10px] font-semibold text-yufa-emerald">'+esc(monthHijriSpan.label)+'</p></div><button id="calendar-next" class="touch-target rounded-lg px-3 text-xl text-yufa-primary" aria-label="Bulan berikutnya">›</button></div><div class="grid grid-cols-7 gap-1 mt-3">'+weekdayLabels.map(w=>'<div class="py-1 text-center text-[10px] font-semibold text-yufa-secondary">'+esc(w)+'</div>').join('')+calendarGrid+'</div><p class="mt-2 text-[9px] text-yufa-secondary">'+esc('Tanggal Hijriah merupakan estimasi otomatis berdasarkan kalender Umm al-Qura pada zona waktu aktif ('+activeZone+'). Penetapan awal bulan dapat berbeda menurut negara dan otoritas setempat.')+'</p></section><section class="space-y-3"><div class="grid grid-cols-2 rounded-xl bg-yufa-elevated p-1"><button type="button" data-calendar-tab="agenda" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='agenda'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Agenda Saya</button><button type="button" data-calendar-tab="holidays" class="min-h-[40px] rounded-lg text-xs font-bold '+(activeTab==='holidays'?'bg-yufa-surface text-yufa-primary shadow':'text-yufa-secondary')+'">Hari Besar</button></div><div class="rounded-xl border border-yufa-border bg-yufa-surface p-3"><p class="text-[10px] text-yufa-secondary">'+esc(formatShort(d))+'</p><h3 class="mt-1 text-sm font-bold text-yufa-primary">'+(activeTab==='agenda'?'Agenda Saya':'Hari Besar')+'</h3><div class="mt-3 space-y-2">'+(activeTab==='agenda'?agendaHtml:eventHtml)+'</div></div>'+agendaForm+'</section></div>';
     if (persistentMenuBack) root.prepend(persistentMenuBack);
     root.querySelector('#calendar-prev')?.addEventListener('click',()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()-1,1);render(root);});
     root.querySelector('#calendar-next')?.addEventListener('click',()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()+1,1);render(root);});
@@ -162,15 +255,15 @@
       if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return;
       const rows=agendaRows().slice();
       const previous=editingId?rows.find(a=>a.id===editingId):null;
-      const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Jakarta';
+      const timeZone=previous && previous.timeZone
+        ? previous.timeZone
+        : activeZone;
       if(editingId){
         const idx=rows.findIndex(a=>a.id===editingId);
         if(idx>=0)rows[idx]={...rows[idx],title,date,time,note,timeZone,updatedAt:new Date().toISOString()};
       }else rows.push({id:'agenda-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title,date,time,note,timeZone,createdAt:new Date().toISOString()});
       if(saveState({calendarAgendas:rows})){
-        const action=previous?'Agenda diperbarui':'Agenda ditambahkan';
-        const agendaDateLabel=formatShort(fromKey(date));
-        window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',action+': '+title+' · '+agendaDateLabel+' pukul '+time+(note?' · '+note:''),'yufa-agenda-'+(editingId||'new')+'-'+Date.now());
+        window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',formatAgendaNotification(previous?'updated':'added',{title,date,time,note}),'yufa-agenda-'+(editingId||'new')+'-'+Date.now());
         selectedDate=date;viewDate=new Date(fromKey(date).getFullYear(),fromKey(date).getMonth(),1);editingId=null;render(root);
       }
     });
@@ -182,11 +275,16 @@
       const removed=agendaRows().find(a=>a.id===id);
       const rows=agendaRows().filter(a=>a.id!==id);
       if(saveState({calendarAgendas:rows})){
-        if(removed)window.YUFA_NOTIFY_DEVICE?.('YUFA Finance','Agenda dihapus: '+String(removed.title||'Agenda')+' · '+(removed.date?formatShort(fromKey(removed.date)):'')+(removed.time?' pukul '+removed.time:''),'yufa-agenda-delete-'+id);
+        if(removed)window.YUFA_NOTIFY_DEVICE?.('YUFA Finance',formatAgendaNotification('deleted',removed),'yufa-agenda-delete-'+id);
         editingId=null;render(root);
       }
     }));
 
   }
-  window.YufaCalendar={render,localDateKey,pasaran,hijriParts,hijriMonthSpan,eventsForDate};
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('yufa:internationalization-changed', () => {
+      if (lastRenderRoot && lastRenderRoot.isConnected) render(lastRenderRoot);
+    });
+  }
+  window.YufaCalendar={render,localDateKey,pasaran,hijriParts,hijriMonthSpan,eventsForDate,getActiveTimeZone,getTodayDateKey,formatAgendaNotification};
 })();

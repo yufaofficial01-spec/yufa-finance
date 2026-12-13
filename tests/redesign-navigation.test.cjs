@@ -27,7 +27,7 @@ assert.ok(html.includes('data-yufa-menu-back'), 'menu feature pages have a back-
 assert.ok(html.includes("main.querySelector('[data-yufa-menu-back]')?.addEventListener('click', () => navigateToPage('menu'))"), 'Tagihan binds its back button directly so it survives local rerenders');
 assert.ok(
   html.includes('function _stage13PeriodMetrics') &&
-  html.includes('const rows=effectiveEnd<start?[]:_engineTransactions(state).filter(tx=>') &&
+  html.includes('const rows=effectiveEnd<start?[]:_engineTransactions(source).filter(tx=>') &&
   html.includes('txDate>=start&&txDate<=effectiveEnd'),
   'reports use the canonical financial-engine transaction collection and cap current periods at today'
 );

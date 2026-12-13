@@ -1,0 +1,80 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('internationalization modules are loaded by the canonical entry point, app shell and Pages bundle', () => {
+  const html = read('index.html');
+  const sw = read('service-worker.js');
+  const build = read('scripts/build-pages.sh');
+  for (const file of ['currency-core.js','timezone-core.js','internationalization.js']) {
+    assert.ok(html.includes('<script src="./' + file + '"></script>'), file + ' is loaded by index.html');
+    assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
+    assert.ok(build.includes(file), file + ' is packaged by the Pages build');
+  }
+  assert.ok(sw.includes("yufa-finance-shell-v66"));
+  assert.ok(html.includes("YUFA_INTL_BRIDGE"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.22';"));
+  assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
+});
+
+test('the approved application languages and Arabic right-to-left mode are defined centrally', () => {
+  const intl = read('internationalization.js');
+  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' })"));
+  assert.ok(intl.includes("html.dir = direction;"));
+  assert.ok(intl.includes("language === 'ar' ? 'rtl' : 'ltr'"));
+  assert.ok(intl.includes("html.lang = language;"));
+  assert.ok(intl.includes("verifyCloudPreferences"));
+  assert.ok(intl.includes("reason: 'international-preferences-updated'"));
+});
+
+test('FX endpoint uses a fixed upstream, validates base currency and exposes provider timestamps', () => {
+  const worker = read('worker.js');
+  assert.ok(worker.includes('if (url.pathname === "/market-data/fx")'));
+  assert.ok(worker.includes('USD_FX_ORIGIN + "/v6/latest/USD"'));
+  assert.ok(worker.includes('url.searchParams.get("base")'));
+  assert.ok(worker.includes('const normalized = value / baseRate'));
+  assert.ok(worker.includes('providerUpdatedAt'));
+  assert.ok(!worker.includes('fetch(url.searchParams.get'));
+});
+
+test('PWA does not serve stale cached market data responses', () => {
+  const sw = read('service-worker.js');
+  assert.ok(sw.includes("url.pathname.startsWith('/market-data/')"));
+  assert.ok(sw.includes("fetch(new Request(request, { cache: 'no-store' }))"));
+});
+
+test('calendar preserves agenda time zones and resolves dates using the active IANA zone', () => {
+  const calendar = read('calendar.js');
+  const edge = read('supabase/functions/agenda-push-dispatch/index.ts');
+  assert.ok(calendar.includes('const timeZone=previous && previous.timeZone'));
+  assert.ok(calendar.includes('activeZone'));
+  assert.ok(calendar.includes('getActiveTimeZone'));
+  assert.ok(calendar.includes('YUFA_INTL_BRIDGE'));
+  assert.ok(edge.includes('String(agenda.timeZone || "Asia/Jakarta")'));
+});
+
+test('international preferences use existing account state and cloud revision sync rather than a second profile store', () => {
+  const intl = read('internationalization.js');
+  const html = read('index.html');
+  assert.ok(intl.includes('api.updateState({'));
+  assert.ok(intl.includes('root.YufaCloudAccount.syncNow()'));
+  assert.ok(intl.includes('adapter.fetchMyData(session)'));
+  assert.ok(html.includes('subscribe: (listener, options = {}) => subscribe(listener, options)'));
+  assert.ok(!intl.includes("localStorage.setItem('user-profile'"));
+});
+
+test('settings and currency converter controls have functional event handlers', () => {
+  const intl = read('internationalization.js');
+  for (const id of [
+    'yufa-intl-language','yufa-intl-timezone-mode','yufa-intl-timezone-search',
+    'yufa-intl-timezone','yufa-intl-settings-save','yufa-intl-fx-convert'
+  ]) assert.ok(intl.includes('id="' + id + '"'), id);
+  assert.ok(intl.includes("convertButton.addEventListener('click'"));
+  assert.ok(intl.includes("languageSelect.addEventListener('change'"));
+  assert.ok(intl.includes("saveButton.addEventListener('click'"));
+});

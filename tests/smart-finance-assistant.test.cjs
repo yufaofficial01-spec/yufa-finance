@@ -58,7 +58,9 @@ test('Smart Finance Assistant uses one unified input for chat, transaction draft
   assert.match(html, /aria-label=\"Batalkan draft\"/);
   assert.match(html, /function dismissSmartPasteDraft\(draftId\)/);
   assert.match(html, /Array.isArray\(result\.drafts\)/);
-  assert.match(html, /createTransaction\(\{type:d\.type,amount:d\.amount,category:d\.category,walletId:d\.walletId,toWalletId:d\.type==='transfer'\?d\.toWalletId:undefined/);
+  assert.match(html, /createTransaction\(payload\)/);
+  assert.match(html, /currencyCode:sourceCurrency/);
+  assert.match(html, /createCurrencySnapshot\(d\.amount,sourceCurrency,destinationCurrency\)/);
 });
 
 
@@ -197,13 +199,42 @@ test('AI Worker route is intercepted and rate limited by a per-user Durable Obje
   assert.match(worker, /AI_RATE_LIMIT_MAX_REQUESTS = 8/);
 });
 
-test('server-side financial context reuses the investment ledger and excludes internal transfers from income/expense', () => {
-  const start = worker.indexOf('function jakartaDateString');
+test('Smart Finance Assistant keeps account base, reporting, and wealth display currencies independent', () => {
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   assert.ok(start >= 0 && end > start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start,end),context);
-  const today = context.jakartaDateString();
+  const state = {
+    settings:{accountBaseCurrency:'USD',reportingCurrency:'EUR',wealthDisplayCurrency:'MAD'},
+    wallets:[],transactions:[]
+  };
+  const financial = context.buildAiFinancialContext(state,'ringkasan pemasukan pengeluaran');
+  assert.equal(financial.accountBaseCurrency,'USD');
+  assert.equal(financial.reportingCurrency,'EUR');
+  assert.equal(financial.wealthDisplayCurrency,'MAD');
+  const actionStart = worker.indexOf('function buildSmartFinanceActionContext(');
+  const actionEnd = worker.indexOf('\nconst YUFA_FINANCE_ACTION_TOOL', actionStart);
+  assert.ok(actionStart >= 0 && actionEnd > actionStart);
+  Object.assign(context, {
+    aiCurrencyCode: value => String(value || 'IDR').trim().toUpperCase(),
+    aiAccountTimeZone: () => 'Africa/Casablanca',
+    aiDateStringInZone: () => '2026-12-12'
+  });
+  vm.runInNewContext(worker.slice(actionStart,actionEnd),context);
+  const action = context.buildSmartFinanceActionContext(state,financial);
+  assert.equal(action.accountBaseCurrency,'USD');
+  assert.equal(action.reportingCurrency,'EUR');
+  assert.equal(action.wealthDisplayCurrency,'MAD');
+});
+
+test('server-side financial context reuses the investment ledger and excludes internal transfers from income/expense', () => {
+  const start = worker.indexOf('function utcDateString');
+  const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
+  assert.ok(start >= 0 && end > start);
+  const context = {YufaInvestmentLedger:ledger};
+  vm.runInNewContext(worker.slice(start,end),context);
+  const today = context.utcDateString();
   const state = {
     wallets:[
       {id:'cash',name:'Tunai',type:'cash',balance:10000000},
@@ -229,11 +260,11 @@ test('server-side financial context reuses the investment ledger and excludes in
 });
 
 test('local transaction parsing returns a reviewable draft without persisting anything', () => {
-  const start = worker.indexOf('function jakartaDateString');
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start,end),context);
-  const today = context.jakartaDateString();
+  const today = context.utcDateString();
   const draft = context.parseLocalTransaction('Beli bensin Rp30.000 hari ini',today,[{name:'Tunai'}]);
   assert.equal(draft.type,'expense');
   assert.equal(draft.amount,30000);
@@ -263,7 +294,7 @@ test('local assistant transaction history excludes future-dated records', () => 
 
 
 test('Smart Finance Assistant keeps unvalued legacy metal assets null and flags incomplete net worth', () => {
-  const start = worker.indexOf('function jakartaDateString');
+  const start = worker.indexOf('function utcDateString');
   const end = worker.indexOf('async function readAuthenticatedFinancialState', start);
   const context = {YufaInvestmentLedger:ledger};
   vm.runInNewContext(worker.slice(start, end), context);
@@ -739,7 +770,7 @@ test('receipt file fingerprint is computed locally with SHA-256 and fails open w
 
 test('receipt fingerprint and merchant are forwarded into the normal transaction mutation path', () => {
   assert.ok(html.includes('..._normalizeSmartReceiptMetadata(input,existing)'));
-  assert.ok(html.includes('merchant:d.merchant,receiptFingerprint:d.receiptFingerprint'));
+  assert.ok(html.includes('merchant:d.merchant, receiptFingerprint:d.receiptFingerprint'));
   assert.ok(html.includes('receiptFingerprint=await _fingerprintSmartReceiptFile(file)'));
 });
 

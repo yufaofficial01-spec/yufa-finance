@@ -35,6 +35,14 @@ function request(body, authorization = 'Bearer abcdefghijklmnopqrstuvwxyz1234567
   });
 }
 
+const TEST_SUPABASE_ENV = Object.freeze({
+  YUFA_SUPABASE_URL: 'https://hepnfyfyxjytwvwmwbqo.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key_for_ci_1234567890'
+});
+function fetchWorker(worker, request, env = {}) {
+  return worker.fetch(request, { ...TEST_SUPABASE_ENV, ...env });
+}
+
 test('AI endpoint derives account identity from verified Supabase session, not frontend userId', async () => {
   const worker = await loadWorker();
   const originalFetch = global.fetch;
@@ -55,7 +63,7 @@ test('AI endpoint derives account identity from verified Supabase session, not f
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?',userId:'99999999-9999-4999-8999-999999999999'}),{
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Berapa saldo saya?',userId:'99999999-9999-4999-8999-999999999999'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -79,7 +87,7 @@ test('AI endpoint rejects missing authentication before reading account data', a
   let calls = 0;
   global.fetch = async () => { calls += 1; throw new Error('Must not fetch'); };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Saldo?'},''),{YUFA_AI_RATE_LIMITER:limiter()});
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Saldo?'},''),{YUFA_AI_RATE_LIMITER:limiter()});
     assert.equal(response.status,401);
     assert.equal(calls,0);
   } finally {
@@ -99,7 +107,7 @@ test('AI endpoint fails closed when the per-user Durable Object rate limit is ex
     throw new Error('Unexpected outbound request');
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Saldo?'}),{YUFA_AI_RATE_LIMITER:limiter(false)});
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Saldo?'}),{YUFA_AI_RATE_LIMITER:limiter(false)});
     const payload = await response.json();
     assert.equal(response.status,429);
     assert.equal(payload.code,'RATE_LIMITED');
@@ -123,7 +131,7 @@ test('AI endpoint rejects an invalid Supabase access token before reading accoun
     throw new Error('Account data must not be read for an invalid token');
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo saya?'}),{
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Berapa saldo saya?'}),{
       YUFA_AI_RATE_LIMITER:limiter()
     });
     assert.equal(response.status,401);
@@ -158,7 +166,7 @@ test('AI endpoint distinguishes invalid sessions from Supabase Auth provider fai
           }
         });
       };
-      const response = await worker.fetch(
+      const response = await fetchWorker(worker, 
         request({ mode: 'assistant', question: 'Berapa saldo saya?' }),
         { YUFA_AI_RATE_LIMITER: limiter() }
       );
@@ -170,7 +178,7 @@ test('AI endpoint distinguishes invalid sessions from Supabase Auth provider fai
     }
 
     global.fetch = async () => { throw new TypeError('Failed to fetch'); };
-    const networkResponse = await worker.fetch(
+    const networkResponse = await fetchWorker(worker, 
       request({ mode: 'assistant', question: 'Berapa saldo saya?' }),
       { YUFA_AI_RATE_LIMITER: limiter() }
     );
@@ -203,7 +211,7 @@ test('AI transaction parsing returns a local reviewable draft and never persists
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({
+    const response = await fetchWorker(worker, request({
       mode:'parse-transaction',
       text:'Beli bensin Rp30.000 hari ini'
     }),{YUFA_AI_RATE_LIMITER:limiter()});
@@ -223,7 +231,7 @@ test('AI transaction parsing returns a local reviewable draft and never persists
 
 test('AI date validation rejects impossible calendar dates instead of accepting ISO-shaped strings', () => {
   const context = {};
-  const start = source.indexOf('function jakartaDateString');
+  const start = source.indexOf('function utcDateString');
   const end = source.indexOf('async function readAuthenticatedFinancialState', start);
   vm.runInNewContext(source.slice(start, end), context);
   assert.equal(context.aiValidDateString('2026-02-28'), true);
@@ -252,7 +260,7 @@ test('AI provider falls back to a reviewable local draft when its response conta
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 hari ini'}),{
+    const response = await fetchWorker(worker, request({mode:'parse-transaction',text:'Beli bensin Rp30.000 hari ini'}),{
       YUFA_AI_RATE_LIMITER:limiter(),YUFA_AI_API_KEY:'test-only-provider-key'
     });
     const payload = await response.json();
@@ -285,17 +293,17 @@ test('AI transaction parser rejects ambiguous type and incomplete transfers inst
     throw new Error('Unexpected request: ' + parsed.pathname);
   };
   try {
-    const ambiguous = await worker.fetch(request({mode:'parse-transaction',text:'Rp30.000 hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const ambiguous = await fetchWorker(worker, request({mode:'parse-transaction',text:'Rp30.000 hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
     const ambiguousPayload = await ambiguous.json();
     assert.equal(ambiguous.status,422);
     assert.equal(ambiguousPayload.code,'AMBIGUOUS_TRANSACTION');
 
-    const incompleteTransfer = await worker.fetch(request({mode:'parse-transaction',text:'Transfer Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const incompleteTransfer = await fetchWorker(worker, request({mode:'parse-transaction',text:'Transfer Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
     const transferPayload = await incompleteTransfer.json();
     assert.equal(incompleteTransfer.status,422);
     assert.equal(transferPayload.code,'AMBIGUOUS_TRANSACTION');
 
-    const clearExpense = await worker.fetch(request({mode:'parse-transaction',text:'Beli bensin Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
+    const clearExpense = await fetchWorker(worker, request({mode:'parse-transaction',text:'Beli bensin Rp30.000 dari Tunai hari ini'}),{YUFA_AI_RATE_LIMITER:limiter()});
     const expensePayload = await clearExpense.json();
     assert.equal(clearExpense.status,200);
     assert.equal(expensePayload.draft.type,'expense');
@@ -327,7 +335,7 @@ test('Gemini text assistant uses server secret and authenticated account context
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Berapa saldo dompet saya?'}),{
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Berapa saldo dompet saya?'}),{
       GEMINI_API_KEY:'server-only-test-key',
       GEMINI_MODEL:'gemini-3.6-flash',
       YUFA_AI_RATE_LIMITER:limiter()
@@ -359,7 +367,7 @@ test('Smart Finance Assistant chat does not silently use OpenAI when Gemini is n
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Halo'}),{
       OPENAI_API_KEY:'legacy-test-key',AI_PROVIDER:'openai',YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload=await response.json();
@@ -394,7 +402,7 @@ test('Gemini receipt scan fails over to a distinct Gemini model after a model-sp
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response=await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload=await response.json();
@@ -421,7 +429,7 @@ test('Gemini receipt scan does not conceal non-retryable credential errors behin
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response=await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload=await response.json();
@@ -442,7 +450,7 @@ test('Gemini depleted prepaid credits use a billing error rather than a false mo
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response=await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload=await response.json();
@@ -465,7 +473,7 @@ test('Gemini receipt scan reports an accurate Retry-After after every eligible m
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response=await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()
     });
     const payload=await response.json();
@@ -505,7 +513,7 @@ test('Gemini receipt vision receives transient image data and returns a draft wi
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response = await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -548,7 +556,7 @@ test('Gemini receipt scan keeps an unreadable date empty for explicit user revie
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
+    const response = await fetchWorker(worker, request({mode:'receipt-scan',image:{mimeType:'image/jpeg',data:'aGVsbG8='}}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -602,7 +610,7 @@ test('Gemini general conversation answers greetings, arithmetic, and preserves m
         }
         throw new Error('Unexpected outbound request: '+parsed.pathname);
       };
-      const response=await worker.fetch(request({mode:'assistant',question:item.question,messages:item.messages||[]}),{
+      const response=await fetchWorker(worker, request({mode:'assistant',question:item.question,messages:item.messages||[]}),{
         GEMINI_API_KEY:'server-only-test-key',AI_PROVIDER:'openai',
         YUFA_AI_RATE_LIMITER:limiter()
       });
@@ -635,7 +643,7 @@ test('Gemini function calling returns a validated agenda proposal and does not w
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Tambahkan jadwal besok jam 14.00 untuk rapat proyek'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Tambahkan jadwal besok jam 14.00 untuk rapat proyek'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload=await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
@@ -660,7 +668,7 @@ test('Gemini function calling asks for clarification when an action wallet is no
     throw new Error('Unexpected outbound request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Tambahkan tagihan WiFi 250 ribu'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Tambahkan tagihan WiFi 250 ribu'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload=await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
@@ -698,7 +706,7 @@ test('Gemini assistant fails over to an independent Gemini model after a transie
   };
   console.log=(...args)=>capturedLogs.push(args.join(' '));
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Kalimat uji yang tidak boleh masuk log.'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Kalimat uji yang tidak boleh masuk log.'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -739,7 +747,7 @@ test('Gemini provider outage exhausts only bounded distinct Gemini models and re
     throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Apa kabar?'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -771,7 +779,7 @@ test('Gemini authentication failures are surfaced distinctly and are not retried
     throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Apa kabar?'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Apa kabar?'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -806,7 +814,7 @@ test('Gemini 429 honors Retry-After before trying a distinct Gemini model', asyn
     throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Halo'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -834,7 +842,7 @@ test('Gemini invalid request errors do not trigger retries or alternate model ca
     throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Halo'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -864,7 +872,7 @@ test('Gemini network failure is bounded and can recover through a distinct Gemin
     throw new Error('Unexpected request: '+parsed.pathname);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Halo'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -899,7 +907,7 @@ test('Pages AI requests are forwarded through the secret-bearing production Work
   const worker = await loadWorker();
   let forwarded = null;
   const upstreamResponse = Response.json({ok:true,provider:'gemini'});
-  const response = await worker.fetch(request({mode:'assistant',question:'Ringkas keuangan saya'}),{
+  const response = await fetchWorker(worker, request({mode:'assistant',question:'Ringkas keuangan saya'}),{
     YUFA_AI_BACKEND:{
       fetch:async incoming=>{
         forwarded={url:incoming.url,method:incoming.method,authorization:incoming.headers.get('authorization'),body:await incoming.json()};
@@ -927,7 +935,7 @@ test('Gemini outage returns a sanitized unavailable response instead of a succes
     throw new Error('Unexpected outbound request: ' + parsed.pathname);
   };
   try {
-    const response = await worker.fetch(request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{
+    const response = await fetchWorker(worker, request({mode:'assistant',question:'Tolong evaluasi kondisi keuangan saya'}),{
       GEMINI_API_KEY:'server-only-test-key',
       YUFA_AI_RATE_LIMITER:limiter()
     });
@@ -964,7 +972,7 @@ test('Pages AI service binding transparently forwards multipart bodies, auth hea
     'Content-Type':'text/plain',
     'X-YUFA-AI-Backend':'verified-test'
   }});
-  const response = await worker.fetch(new Request('https://app.example/ai/assistant?source=ios-camera',{
+  const response = await fetchWorker(worker, new Request('https://app.example/ai/assistant?source=ios-camera',{
     method:'POST',
     headers:{
       'origin':'https://app.example',
@@ -1010,7 +1018,7 @@ test('simple greetings are answered by Gemini instead of a local canned response
     throw new Error('Unexpected outbound request: '+path);
   };
   try{
-    const response=await worker.fetch(request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
+    const response=await fetchWorker(worker, request({mode:'assistant',question:'Halo'}),{GEMINI_API_KEY:'server-only-test-key',YUFA_AI_RATE_LIMITER:limiter()});
     const payload=await response.json();
     assert.equal(response.status,200);
     assert.equal(payload.provider,'gemini');
@@ -1049,7 +1057,7 @@ test('Smart Finance Assistant uses only the authenticated account profile name a
         }
         throw new Error('Unexpected outbound request: ' + parsed.pathname);
       };
-      const response = await worker.fetch(request({
+      const response = await fetchWorker(worker, request({
         mode: 'assistant',
         question: 'Halo, bisa bantu?',
         userId: '99999999-9999-4999-8999-999999999999',
@@ -1066,6 +1074,58 @@ test('Smart Finance Assistant uses only the authenticated account profile name a
       assert.doesNotMatch(JSON.stringify(latest.verifiedFinancialContext), new RegExp(scenario.name));
       assert.match(geminiPayload.systemInstruction.parts[0].text, /Nama tampilan akun yang terverifikasi/);
       assert.match(geminiPayload.systemInstruction.parts[0].text, /sapaan/);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('Smart Finance Assistant responds using the authenticated account language preference', async () => {
+  const worker = await loadWorker();
+  const originalFetch = global.fetch;
+  const cases = [
+    { language:'id', expected:/Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia/ },
+    { language:'en', expected:/Answer naturally, warmly, clearly, and concisely in English/ },
+    { language:'ar', expected:/أجب بشكل طبيعي وودود وواضح وموجز باللغة العربية/ }
+  ];
+  try {
+    for (const scenario of cases) {
+      let geminiRequest = null;
+      global.fetch = async (url, init = {}) => {
+        const parsed = new URL(typeof url === 'string' ? url : url.url);
+        if (parsed.pathname === '/auth/v1/user') {
+          return Response.json({id:'11111111-2222-4333-8444-555555555555'});
+        }
+        if (parsed.pathname === '/rest/v1/yufa_user_data') {
+          return Response.json([{
+            state:{
+              settings:{internationalization:{language:scenario.language,timezoneMode:'manual',timezone:'Africa/Casablanca'}},
+              wallets:[],transactions:[]
+            },
+            revision:9
+          }]);
+        }
+        if (parsed.hostname === 'generativelanguage.googleapis.com') {
+          geminiRequest = JSON.parse(init.body);
+          return Response.json({candidates:[{content:{parts:[{text:'Response language fixture.'}]}}]});
+        }
+        throw new Error('Unexpected request: ' + parsed.pathname);
+      };
+      const response = await fetchWorker(worker, request({mode:'assistant',question:'Explain this briefly.'}),{
+        GEMINI_API_KEY:'server-only-test-key',
+        YUFA_AI_RATE_LIMITER:limiter()
+      });
+      const payload = await response.json();
+      assert.equal(response.status,200);
+      assert.equal(payload.provider,'gemini');
+      assert.ok(geminiRequest);
+      const system = geminiRequest.systemInstruction.parts[0].text;
+      assert.match(system,scenario.expected);
+      assert.match(system,/If the user explicitly requests a different language|Jika pengguna secara eksplisit meminta bahasa lain/);
+      const latest = JSON.parse(geminiRequest.contents.at(-1).parts[0].text);
+      assert.equal(latest.verifiedFinancialContext.language,scenario.language);
+      assert.equal(latest.verifiedFinancialContext.timeZone,'Africa/Casablanca');
     }
   } finally {
     global.fetch = originalFetch;
