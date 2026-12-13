@@ -1096,7 +1096,7 @@ async function main() {
     const languageControl = page.locator('#yufa-intl-language');
     await languageControl.selectOption('ar');
     await page.waitForFunction(() =>
-      document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+      document.documentElement.lang === 'ar-u-nu-arab' && document.documentElement.dir === 'rtl',
       null, { timeout:5000 }
     );
     const rtlHeading = await page.locator('#yufa-intl-settings-details summary strong').textContent();
