@@ -64,7 +64,7 @@
       name = names.of(normalized) || normalized;
     } catch (_) {}
     try {
-      const formatter = new Intl.NumberFormat(activeLocale, { style: 'currency', currency: normalized });
+      const formatter = new Intl.NumberFormat(activeLocale, { style: 'currency', currency: normalized, numberingSystem: 'latn' });
       displayFractionDigits = formatter.resolvedOptions().maximumFractionDigits;
       const parts = formatter.formatToParts(0);
       symbol = (parts.find(function (part) { return part.type === 'currency'; }) || {}).value || normalized;
@@ -212,7 +212,7 @@
         currency: meta.code,
         minimumFractionDigits: meta.displayFractionDigits,
         maximumFractionDigits: meta.displayFractionDigits
-      }, options || {})).format(number);
+      }, options || {}, { numberingSystem: 'latn' })).format(number);
     } catch (_) {
       return meta.code + ' ' + number.toFixed(meta.displayFractionDigits);
     }
