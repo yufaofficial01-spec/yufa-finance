@@ -212,7 +212,7 @@
         currency: meta.code,
         minimumFractionDigits: meta.displayFractionDigits,
         maximumFractionDigits: meta.displayFractionDigits
-      }, options || {})).format(number);
+      }, options || {}, { numberingSystem: 'latn' })).format(number);
     } catch (_) {
       return meta.code + ' ' + number.toFixed(meta.displayFractionDigits);
     }
