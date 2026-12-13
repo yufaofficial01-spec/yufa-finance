@@ -1905,6 +1905,12 @@ export default {
       if (request.method !== "GET") {
         return secureJson({ code: "METHOD_NOT_ALLOWED" }, { status: 405, headers: { Allow: "GET" } });
       }
+      // Pages does not hold the FX signing key. Forward FX requests to the
+      // secret-bearing production Worker through the existing service binding.
+      // The standalone Worker has no such binding and signs rates locally.
+      if (env.YUFA_AI_BACKEND && typeof env.YUFA_AI_BACKEND.fetch === "function") {
+        return env.YUFA_AI_BACKEND.fetch(request);
+      }
       const base = String(url.searchParams.get("base") || "USD").trim().toUpperCase();
       if (!/^[A-Z]{3}$/.test(base)) {
         return secureJson({ code: "INVALID_CURRENCY", message: "Use a supported ISO 4217 currency code." }, { status: 400 });
