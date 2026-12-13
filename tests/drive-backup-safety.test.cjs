@@ -196,6 +196,42 @@ test('rclone config show output without an explicit type is normalized as the na
   assert.ok(result.content.includes('scope = drive'));
 });
 
+test('rclone config normalizer infers the named Drive remote from a type-less OAuth option body', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const body = [
+    'client_id = synthetic-client',
+    'client_secret = synthetic-secret',
+    'token = {"access_token":"synthetic","refresh_token":"synthetic"}',
+    'scope = drive',
+    'team_drive =',
+    ''
+  ].join(eol);
+  const result = normalizeConfigContent(body);
+  assert.equal(result.format, 'plain-inferred-drive-options');
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive' + eol));
+  assert.ok(result.content.includes('scope = drive'));
+  assert.ok(result.content.includes('client_secret = synthetic-secret'));
+  const { safeFormatDiagnostics } = require('../scripts/normalize-rclone-config.cjs');
+  assert.doesNotMatch(JSON.stringify(safeFormatDiagnostics(body)), /synthetic-secret/);
+});
+
+test('rclone config normalizer does not infer Drive from arbitrary option bodies', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const body = ['host = example.invalid','password = synthetic','timeout = 30s',''].join(eol);
+  assert.throws(() => normalizeConfigContent(body), /Unsupported rclone config input/);
+});
+
+test('safe rclone diagnostics expose option names but never option values', () => {
+  const { safeFormatDiagnostics } = require('../scripts/normalize-rclone-config.cjs');
+  const raw = 'client_id = PUBLIC_FIELD_NAME_ONLY' + String.fromCharCode(10) +
+    'token = VERY_SECRET_TEST_VALUE';
+  const diagnostics = safeFormatDiagnostics(raw);
+  assert.deepEqual(diagnostics.optionKeys, ['client_id','token']);
+  assert.doesNotMatch(JSON.stringify(diagnostics), /PUBLIC_FIELD_NAME_ONLY|VERY_SECRET_TEST_VALUE/);
+});
+
 test('rclone config normalizer never overwrites a non-drive backend type', () => {
   const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
   const eol = String.fromCharCode(10);
