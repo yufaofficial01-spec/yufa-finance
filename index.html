@@ -14279,7 +14279,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <div><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.remaining > 0 ? 'text-yufa-primary' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
-          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Progress</span><span class="font-bold text-yufa-primary">${row.progress.toFixed(1)}%</span></div>
+          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Progress</span><span class="font-bold text-yufa-primary">${formatNumberLocalized(row.progress,{minimumFractionDigits:1,maximumFractionDigits:1})}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${progressWidth}%;background:var(--yufa-emerald);"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
@@ -14315,7 +14315,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <div><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${escapeHTML(_stage9Money(row.spent, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
-          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Penggunaan</span><span class="font-bold ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${usage.toFixed(1)}%</span></div>
+          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Penggunaan</span><span class="font-bold ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${formatNumberLocalized(usage,{minimumFractionDigits:1,maximumFractionDigits:1})}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${width}%;background:${row.status === 'exceeded' ? 'var(--yufa-danger)' : row.status === 'warning' ? 'var(--yufa-warning)' : 'var(--yufa-emerald)'};"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
