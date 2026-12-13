@@ -81,7 +81,13 @@ test('rclone container uploads and downloads individual Drive objects through mo
 test('credentials are external GitHub settings and the guide does not request secrets in chat', () => {
   assert.match(workflow, /secrets\.YUFA_SUPABASE_DB_URL/);
   assert.match(workflow, /secrets\.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG/);
-  assert.ok(workflow.includes('AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT || secrets.YUFA_BACKUP_AGE_RECIPIENT }}'));
+  assert.ok(workflow.includes('AGE_IDENTITY: ${{ secrets.YUFA_BACKUP_AGE_IDENTITY }}'));
+  assert.ok(workflow.includes('recipient="$(age-keygen -y "$identity_file")"'));
+  assert.ok(workflow.includes('echo "AGE_RECIPIENT=$recipient" >> "$GITHUB_ENV"'));
+  assert.ok(!workflow.includes('YUFA_BACKUP_AGE_RECIPIENT'));
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  assert.ok(restoreWorkflow.includes('age --decrypt --identity "$RUNNER_TEMP/yufa-age-identity.txt"'));
+  assert.ok(!restoreWorkflow.includes('does not match the configured backup recipient'));
   assert.doesNotMatch(script, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(guide, /Do not commit or paste this content into chat/);
   assert.match(guide, /private key stays offline/);

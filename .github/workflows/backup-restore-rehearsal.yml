@@ -89,24 +89,12 @@ jobs:
           age --version | grep -F "v${AGE_VERSION}"
           age-keygen -h >/dev/null 2>&1 || true
 
-      - name: Verify private identity matches configured backup recipient
-        env:
-          EXPECTED_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT || secrets.YUFA_BACKUP_AGE_RECIPIENT }}
+      - name: Validate recovery identity format
         shell: bash
         run: |
           set -euo pipefail
-          test -s "$RUNNER_TEMP/yufa-age-identity.txt"
-          test -n "${EXPECTED_RECIPIENT:-}" || {
-            echo "::error::Missing YUFA_BACKUP_AGE_RECIPIENT GitHub variable/secret."
-            exit 1
-          }
-          derived_recipient="$(age-keygen -y "$RUNNER_TEMP/yufa-age-identity.txt")"
-          if [ "$derived_recipient" != "$EXPECTED_RECIPIENT" ]; then
-            echo "::error::YUFA_BACKUP_AGE_IDENTITY does not match the configured backup recipient."
-            exit 1
-          fi
-          unset derived_recipient EXPECTED_RECIPIENT
-          echo "Recovery identity matches the configured backup recipient."
+          age-keygen -y "$RUNNER_TEMP/yufa-age-identity.txt" >/dev/null
+          echo "Recovery identity format is valid; decryption will verify that it matches the downloaded backup."
 
       - name: Download newest encrypted backup and verify remote bytes
         shell: bash
