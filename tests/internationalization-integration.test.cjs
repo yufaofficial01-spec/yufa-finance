@@ -108,8 +108,8 @@ test('country recommendations are opt-in and cannot bypass the existing base cur
 test('account base currency remains guarded and the migration plan explicitly prohibits historical rewriting', () => {
   const intl = read('internationalization.js');
   const migration = read('docs/STAGE2_DATA_ARCHITECTURE_VERIFICATION_2026-11-29.md');
-  assert.ok(intl.includes('const baseCurrencyLocked ='));
+  assert.ok(intl.includes('baseCurrencyLocked: hasFinancialData'));
   assert.ok(intl.includes('if (current.baseCurrencyLocked && next.baseCurrency !== current.baseCurrency)'));
-  assert.ok(migration.includes('Never rewrite any transaction amount'));
+  assert.ok(migration.includes('Do not rewrite any transaction amount'));
   assert.ok(migration.includes('No database migration or production account update was run.'));
 });
