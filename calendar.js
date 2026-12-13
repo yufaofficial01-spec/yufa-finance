@@ -49,10 +49,10 @@
     let longFormatter = null, numericFormatter = null;
     try {
       longFormatter = new Intl.DateTimeFormat(locale, {
-        day:'numeric', month:'long', year:'numeric', timeZone:timeZone
+        day:'numeric', month:'long', year:'numeric', timeZone:timeZone, numberingSystem:'latn'
       });
       numericFormatter = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
-        day:'numeric', month:'numeric', year:'numeric', timeZone:timeZone
+        day:'numeric', month:'numeric', year:'numeric', timeZone:timeZone, numberingSystem:'latn'
       });
     } catch (_) {}
     const value = { long:longFormatter, numeric:numericFormatter, locale:locale, timeZone:timeZone };
@@ -176,7 +176,7 @@
   function formatShort(d) {
     try {
       const stable = new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),12));
-      return new Intl.DateTimeFormat(getActiveLocale(), { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' }).format(stable);
+      return new Intl.DateTimeFormat(getActiveLocale(), { day:'numeric', month:'short', year:'numeric', timeZone:'UTC', numberingSystem:'latn' }).format(stable);
     } catch (_) { return d.getDate()+' '+MONTHS_SHORT[d.getMonth()]+' '+d.getFullYear(); }
   }
   function calendarMessage(key, fallback) {
@@ -222,11 +222,11 @@
     const gridStart=new Date(first.getFullYear(),first.getMonth(),1-startOffset);
     const agendas=agendaRows().filter(a=>a.date===selectedDate).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
     const events=eventsForDate(d);
-    const monthLabel=(()=>{try{return new Intl.DateTimeFormat(getActiveLocale(),{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(viewDate.getFullYear(),viewDate.getMonth(),15,12)));}catch(_){return MONTHS[viewDate.getMonth()]+' '+viewDate.getFullYear();}})();
+    const monthLabel=(()=>{try{return new Intl.DateTimeFormat(getActiveLocale(),{month:'long',year:'numeric',timeZone:'UTC',numberingSystem:'latn'}).format(new Date(Date.UTC(viewDate.getFullYear(),viewDate.getMonth(),15,12)));}catch(_){return MONTHS[viewDate.getMonth()]+' '+viewDate.getFullYear();}})();
     const days=Array.from({length:42},(_,i)=>new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+i));
     const weekdayLabels=Array.from({length:7},(_,i)=>{
       const date=new Date(Date.UTC(2024,0,1+i,12));
-      try{return new Intl.DateTimeFormat(getActiveLocale(),{weekday:'short',timeZone:'UTC'}).format(date);}
+      try{return new Intl.DateTimeFormat(getActiveLocale(),{weekday:'short',timeZone:'UTC',numberingSystem:'latn'}).format(date);}
       catch(_){return WEEKDAYS[i];}
     });
     const calendarGrid=days.map(day=>{
