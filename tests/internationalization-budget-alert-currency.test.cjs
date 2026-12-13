@@ -73,3 +73,11 @@ test('legacy accounts without a saved IANA zone keep the historical Jakarta remi
   assert.ok(!internationalReminderMigration.includes("), 'UTC') as local_time_zone"));
   assert.ok(!budgetAlertMigration.includes("v_time_zone := coalesce(v_time_zone, 'UTC')"));
 });
+
+
+test('budget alerts exclude voided and explicitly cancelled transactions in every old/new comparison', () => {
+  assert.equal(sql.split("'voided'").length - 1, 4);
+  for (const flag of ['isCancelled', 'cancelled']) {
+    assert.equal(sql.split(`tx.value ->> '${flag}' is distinct from 'true'`).length - 1, 4);
+  }
+});
