@@ -670,6 +670,75 @@
     "Tagihan tidak aktif.": ["This bill is inactive.", "هذه الفاتورة غير نشطة."],
     "Pembayaran tagihan berhasil dicatat.": ["Bill payment recorded.", "تم تسجيل دفع الفاتورة."],
     "Tagihan dihapus. Transaksi historis tetap dipertahankan.": ["Bill deleted. Historical transactions are preserved.", "تم حذف الفاتورة. تم الاحتفاظ بالمعاملات السابقة."],
+    "Pusat fitur": ["Feature center","مركز الميزات"],
+    "Saldo & rekening": ["Balances & accounts","الأرصدة والحسابات"],
+    "Jadwal & pembayaran": ["Schedules & payments","الجداول والمدفوعات"],
+    "Review & ekspor": ["Review & export","المراجعة والتصدير"],
+    "Emas & perak": ["Gold & silver","الذهب والفضة"],
+    "Catatan & pembayaran": ["Records & payments","السجلات والمدفوعات"],
+    "Agenda & hari besar": ["Agenda & holidays","المواعيد والعطلات"],
+    "Tampilkan rincian per mata uang": ["Show details by currency","عرض التفاصيل حسب العملة"],
+    "Tips & trik finansial": ["Financial tips & tricks","نصائح وحيل مالية"],
+    "Pemasukan Hari Ini": ["Today's Income","دخل اليوم"],
+    "Batas harian": ["Daily limit","الحد اليومي"],
+    "Anggaran harian": ["Daily budget","الميزانية اليومية"],
+    "Valuasi belum tersedia": ["Valuation unavailable","التقييم غير متاح"],
+    "Saldo per mata uang · tidak dijumlahkan langsung": ["Balances by currency · not added together","الأرصدة حسب العملة · لا تُجمع مباشرةً"],
+    "Total tampilan belum lengkap: periksa dompet yang belum memiliki valuasi atau transaksi dengan metadata mata uang tidak valid.": ["The displayed total is incomplete: check wallets without a valuation or transactions with invalid currency metadata.","الإجمالي المعروض غير مكتمل: تحقق من المحافظ التي لا تتوفر لها قيمة أو المعاملات ذات بيانات العملة غير الصالحة."],
+    "Rincian saldo per mata uang": ["Balance details by currency","تفاصيل الرصيد حسب العملة"],
+    "Tidak dapat dikonsolidasikan": ["Cannot be consolidated","لا يمكن تجميعه"],
+    "Konversi tampilan gagal karena nominal atau presisi mata uang tidak valid.": ["Display conversion failed because the amount or currency precision is invalid.","تعذر تحويل العرض لأن المبلغ أو دقة العملة غير صالحين."],
+    "Semua saldo menggunakan mata uang yang sama. Tidak diperlukan konversi kurs.": ["All balances use the same currency. No exchange-rate conversion is needed.","جميع الأرصدة بالعملة نفسها. لا حاجة إلى تحويل سعر الصرف."],
+    "Rasio tabungan": ["Savings ratio","نسبة الادخار"],
+    "Besok": ["Tomorrow","غداً"],
+    "Agenda & hari libur": ["Agenda & holidays","المواعيد والعطلات"],
+    "Tanggal Hijriah perkiraan": ["Estimated Hijri date","التاريخ الهجري التقديري"],
+    "Kalender peringatan tahunan": ["Annual observance calendar","تقويم المناسبات السنوية"],
+    "Hijriah tidak tersedia": ["Hijri date unavailable","التاريخ الهجري غير متاح"],
+    "Nasional": ["National","وطني"],
+    "Internasional": ["International","دولي"],
+    "Tahun Baru Masehi": ["New Year's Day","رأس السنة الميلادية"],
+    "Hari Gizi Nasional": ["National Nutrition Day","اليوم الوطني للتغذية"],
+    "Hari Pers Nasional": ["National Press Day","اليوم الوطني للصحافة"],
+    "Hari Bahasa Ibu Internasional": ["International Mother Language Day","اليوم الدولي للغة الأم"],
+    "Hari Perempuan Internasional": ["International Women's Day","اليوم الدولي للمرأة"],
+    "Hari Kebahagiaan Internasional": ["International Day of Happiness","اليوم الدولي للسعادة"],
+    "Hari Hutan Sedunia": ["International Day of Forests","اليوم الدولي للغابات"],
+    "Hari Air Sedunia": ["World Water Day","اليوم العالمي للمياه"],
+    "Hari Kartini": ["Kartini Day","يوم كارتيني"],
+    "Hari Bumi": ["Earth Day","يوم الأرض"],
+    "Hari Buku Sedunia": ["World Book Day","اليوم العالمي للكتاب"],
+    "Hari Buruh Internasional": ["International Workers' Day","اليوم العالمي للعمال"],
+    "Hari Pendidikan Nasional": ["National Education Day","اليوم الوطني للتعليم"],
+    "Hari Kebangkitan Nasional": ["National Awakening Day","يوم الصحوة الوطنية"],
+    "Hari Dialog dan Keberagaman Budaya": ["World Day for Cultural Diversity for Dialogue and Development","اليوم العالمي للتنوع الثقافي للحوار والتنمية"],
+    "Hari Lahir Pancasila": ["Pancasila Day","يوم بانكاسيلا"],
+    "Hari Lingkungan Hidup Sedunia": ["World Environment Day","اليوم العالمي للبيئة"],
+    "Hari Laut Sedunia": ["World Oceans Day","اليوم العالمي للمحيطات"],
+    "Hari Penanggulangan Degradasi Lahan": ["World Day to Combat Desertification and Drought","اليوم العالمي لمكافحة التصحر والجفاف"],
+    "Hari Anak Nasional": ["National Children's Day","اليوم الوطني للطفل"],
+    "Hari Veteran Nasional": ["National Veterans Day","اليوم الوطني للمحاربين القدامى"],
+    "Hari Pramuka": ["Scouting Day","يوم الكشافة"],
+    "Hari Kemerdekaan Republik Indonesia": ["Indonesian Independence Day","يوم استقلال إندونيسيا"],
+    "Hari Konstitusi Republik Indonesia": ["Constitution Day of Indonesia","يوم الدستور الإندونيسي"],
+    "Hari Aksara Internasional": ["International Literacy Day","اليوم الدولي لمحو الأمية"],
+    "Hari Perdamaian Internasional": ["International Day of Peace","اليوم الدولي للسلام"],
+    "Hari Kesaktian Pancasila": ["Pancasila Sanctity Day","يوم قدسية بانكاسيلا"],
+    "Hari Batik Nasional": ["National Batik Day","اليوم الوطني للباتيك"],
+    "Hari Tentara Nasional Indonesia": ["Indonesian National Armed Forces Day","يوم القوات المسلحة الإندونيسية"],
+    "Hari Santri Nasional": ["National Santri Day","اليوم الوطني للطلاب الدينيين"],
+    "Hari Sumpah Pemuda": ["Youth Pledge Day","يوم عهد الشباب"],
+    "Hari Pahlawan": ["Heroes' Day","يوم الأبطال"],
+    "Hari Ayah Nasional": ["National Father's Day","يوم الأب الوطني"],
+    "Hari Guru Nasional": ["National Teachers' Day","اليوم الوطني للمعلم"],
+    "Hari AIDS Sedunia": ["World AIDS Day","اليوم العالمي للإيدز"],
+    "Hari Hak Asasi Manusia": ["Human Rights Day","يوم حقوق الإنسان"],
+    "Hari Ibu": ["Mother's Day","يوم الأم"],
+    "Hari Natal": ["Christmas Day","عيد الميلاد"],
+    "Mulai percakapan": ["Start a conversation","ابدأ محادثة"],
+    "Percakapan": ["Conversation","المحادثة"],
+    "Bersihkan chat": ["Clear chat","مسح المحادثة"],
+    "Berdasarkan tanggal dan zona waktu akun yang tersimpan.": ["Based on the saved account date and time zone.","استناداً إلى التاريخ والمنطقة الزمنية المحفوظين للحساب."],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
@@ -693,6 +762,22 @@
     "Pemulihan gagal pada tahap": ["Recovery failed at stage","فشلت الاستعادة في المرحلة"],
     "Login gagal:": ["Sign-in failed:","تعذّر تسجيل الدخول:"],
     "Pemeriksaan gagal:": ["Check failed:","فشل التحقق:"],
+    "Pemasukan ": ["Income ","الدخل "],
+    "Pengeluaran ": ["Expenses ","المصروفات "],
+    "Masuk ": ["Income ","الوارد "],
+    "Keluar ": ["Expenses ","الصادر "],
+  });
+  const STATIC_TEXT_SUFFIX = Object.freeze({
+    " dompet aktif": [" active wallets", " محافظ نشطة"],
+    " transaksi valid": [" valid transactions", " معاملات صالحة"],
+    " bulan aktif": [" active months", " أشهر نشطة"]
+  });
+  const STATIC_ENGLISH_TEXT = Object.freeze({
+    "Transaction Management": ["Manajemen Transaksi", "إدارة المعاملات"],
+    "Financial Review": ["Tinjauan Keuangan", "مراجعة مالية"],
+    "Saving Rate": ["Rasio tabungan", "معدل الادخار"],
+    "Savings rate": ["Rasio tabungan", "معدل الادخار"],
+    "Start a conversation": ["Mulai percakapan", "ابدأ محادثة"]
   });
 
   const staticTextOriginals = new WeakMap();
@@ -702,6 +787,7 @@
   const MESSAGES = Object.freeze({
     id: {
       heading: 'Preferensi Internasional',
+      translationMissing: 'Terjemahan untuk teks ini belum tersedia.',
       description: 'Atur bahasa, wilayah, dan zona waktu akun secara terpisah.',
       language: 'Bahasa aplikasi',
       baseCurrency: 'Mata uang dasar akun',
@@ -785,6 +871,7 @@
     },
     en: {
       heading: 'International Preferences',
+      translationMissing: 'A translation for this text is not available yet.',
       description: 'Set the account language, region, and time zone independently.',
       language: 'Application language',
       baseCurrency: 'Account base currency',
@@ -868,6 +955,7 @@
     },
     ar: {
       heading: 'التفضيلات الدولية',
+      translationMissing: 'ترجمة هذا النص غير متاحة حالياً.',
       description: 'يمكنك ضبط لغة الحساب والبلد والمنطقة الزمنية بشكل مستقل.',
       language: 'لغة التطبيق',
       baseCurrency: 'العملة الأساسية للحساب',
@@ -1018,7 +1106,9 @@
   function translate(key, values) {
     const language = getLanguage();
     const table = MESSAGES[language] || MESSAGES.id;
-    let value = table[key] || MESSAGES.id[key] || String(key);
+    let value = Object.prototype.hasOwnProperty.call(table, key)
+      ? table[key]
+      : table.translationMissing;
     Object.keys(values || {}).forEach(function (name) {
       value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(values[name]));
     });
@@ -1027,7 +1117,7 @@
 
   function translateStaticValue(original) {
     const language = getLanguage();
-    if (language === 'id' || original === null || original === undefined) return original;
+    if (original === null || original === undefined) return original;
     const raw = String(original);
     const leading = (raw.match(/^\\s*/) || [''])[0];
     const content = raw.slice(leading.length);
@@ -1035,23 +1125,40 @@
     const body = content.slice(0, content.length - trailing.length);
     if (!body) return original;
 
+    const englishEntry = STATIC_ENGLISH_TEXT[body];
+    if (englishEntry) {
+      if (language === 'en') return original;
+      const translatedEnglish = englishEntry[language === 'ar' ? 1 : 0];
+      if (translatedEnglish) return leading + translatedEnglish + trailing;
+    }
+    if (language === 'id') return original;
+
     const targetIndex = language === 'ar' ? 1 : 0;
     const exactEntry = STATIC_TEXT[body];
     const exactTranslation = exactEntry && exactEntry[targetIndex];
     if (exactTranslation) return leading + exactTranslation + trailing;
 
-    // Translate known fixed message prefixes while preserving provider details,
-    // error codes, user identifiers, and other dynamic suffixes verbatim.
     const matchingPrefix = Object.keys(STATIC_TEXT_PREFIX)
       .sort((a, b) => b.length - a.length)
       .find(prefix => body.startsWith(prefix));
-    if (!matchingPrefix) return original;
-    const prefixTranslation = STATIC_TEXT_PREFIX[matchingPrefix][targetIndex];
-    if (!prefixTranslation) return original;
-    const suffix = body.slice(matchingPrefix.length);
-    const suffixEntry = STATIC_TEXT[suffix];
-    const suffixTranslation = suffixEntry && suffixEntry[targetIndex];
-    return leading + prefixTranslation + (suffixTranslation || suffix) + trailing;
+    if (matchingPrefix) {
+      const prefixTranslation = STATIC_TEXT_PREFIX[matchingPrefix][targetIndex];
+      if (prefixTranslation) {
+        const suffix = body.slice(matchingPrefix.length);
+        const suffixEntry = STATIC_TEXT[suffix];
+        const suffixTranslation = suffixEntry && suffixEntry[targetIndex];
+        return leading + prefixTranslation + (suffixTranslation || suffix) + trailing;
+      }
+    }
+
+    const matchingSuffix = Object.keys(STATIC_TEXT_SUFFIX)
+      .sort((a, b) => b.length - a.length)
+      .find(suffix => body.endsWith(suffix));
+    if (matchingSuffix) {
+      const prefix = body.slice(0, body.length - matchingSuffix.length);
+      return leading + prefix + STATIC_TEXT_SUFFIX[matchingSuffix][targetIndex] + trailing;
+    }
+    return original;
   }
 
   function applyStaticDomTranslations(scope) {
@@ -1158,7 +1265,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         dateStyle: 'medium', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString().slice(0, 10);
     }
@@ -1170,7 +1277,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         dateStyle: 'medium', timeStyle: 'short', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString();
     }
@@ -1182,7 +1289,7 @@
     try {
       return new Intl.DateTimeFormat(getLocale(), Object.assign({
         hour: '2-digit', minute: '2-digit', timeZone: getTimeZone()
-      }, options || {})).format(date);
+      }, options || {}, { numberingSystem: 'latn' })).format(date);
     } catch (_) {
       return date.toISOString().slice(11, 16);
     }
@@ -1193,6 +1300,22 @@
     option.value = value;
     option.textContent = label;
     return option;
+  }
+
+
+  const TIME_ZONE_CITY_LABELS = Object.freeze({
+    'Asia/Jakarta': Object.freeze({ ar: 'جاكرتا' }),
+    'Africa/Cairo': Object.freeze({ ar: 'القاهرة' }),
+    'Africa/Casablanca': Object.freeze({ ar: 'الدار البيضاء' }),
+    'Asia/Beirut': Object.freeze({ ar: 'بيروت' }),
+    'Europe/London': Object.freeze({ ar: 'لندن' }),
+    'America/New_York': Object.freeze({ ar: 'نيويورك' }),
+    'Asia/Tokyo': Object.freeze({ ar: 'طوكيو' })
+  });
+
+  function localizedTimeZoneCity(zoneId, fallbackCity) {
+    const labels = TIME_ZONE_CITY_LABELS[String(zoneId || '')];
+    return labels && labels[getLanguage()] ? labels[getLanguage()] : String(fallbackCity || zoneId || '');
   }
 
   function matchCountryRecommendation(value) {
@@ -1315,7 +1438,7 @@
         countryRecommendationPanel.hidden = !activeCountryRecommendation;
         if (!activeCountryRecommendation) return;
         countryRecommendationText.textContent = translate('countryRecommendationDetail', {
-          city: activeCountryRecommendation.city,
+          city: localizedTimeZoneCity(activeCountryRecommendation.timeZone, activeCountryRecommendation.city),
           timeZone: activeCountryRecommendation.timeZone,
           currency: activeCountryRecommendation.currency
         });
@@ -1415,7 +1538,7 @@
           return;
         }
         zones.forEach(function (item) {
-          zoneSelect.appendChild(makeOption(item.id, item.city + ' · ' + item.offsetLabel + ' · ' + item.id));
+          zoneSelect.appendChild(makeOption(item.id, localizedTimeZoneCity(item.id, item.city) + ' · ' + item.offsetLabel + ' · ' + item.id));
         });
         // Keep the saved zone selected only when it belongs to the current result set.
         // A temporary non-matching query must not mutate the persisted preference.
