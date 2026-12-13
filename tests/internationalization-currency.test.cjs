@@ -76,7 +76,7 @@ test('currency conversion fails closed when a required rate is missing or malfor
 });
 
 test('immutable transaction conversion snapshot preserves original amount and rate timestamp', () => {
-  const updatedAt = '2026-12-12T02:00:00.000Z';
+  const updatedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const provider = 'Rates By Exchange Rate API';
   const rates = { USD: '1', MAD: '10' };
   const snapshot = currency.createConversionSnapshot('100.00', 'MAD', 'USD', {
