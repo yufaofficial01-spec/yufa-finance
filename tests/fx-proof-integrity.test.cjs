@@ -372,9 +372,9 @@ test('FX snapshot validation honors the independent reporting currency before ac
       path.join(__dirname, '..', 'supabase', 'migrations', filename),
       'utf8'
     );
-    assert.match(
-      sql,
-      /v_reporting_currency := upper\(coalesce\(\s*p_state -> 'settings' ->> 'reportingCurrency',\s*p_state -> 'settings' ->> 'accountBaseCurrency'/
-    );
+    const reportingIndex = sql.indexOf("p_state #>> '{settings,reportingCurrency}'");
+    const baseIndex = sql.indexOf("p_state #>> '{settings,accountBaseCurrency}'");
+    assert.ok(reportingIndex >= 0 && baseIndex > reportingIndex, 'reporting currency takes precedence over account base currency');
+    assert.match(sql, /nullif\(pg_catalog\.btrim\(p_state #>> '\{settings,reportingCurrency\}'\), ''\)/);
   }
 });
