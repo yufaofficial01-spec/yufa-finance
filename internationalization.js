@@ -1304,6 +1304,11 @@
       const zoneSearch = section.querySelector('#yufa-intl-timezone-search');
       const zoneSelect = section.querySelector('#yufa-intl-timezone');
       const saveButton = section.querySelector('#yufa-intl-settings-save');
+      const status = section.querySelector('#yufa-intl-settings-status');
+      const countryRecommendationPanel = section.querySelector('#yufa-intl-country-recommendation');
+      const countryRecommendationText = section.querySelector('#yufa-intl-country-recommendation-text');
+      const countryRecommendationUse = section.querySelector('#yufa-intl-country-recommendation-use');
+      let activeCountryRecommendation = null;
       const refreshCountryRecommendation = function () {
         activeCountryRecommendation = matchCountryRecommendation(countryInput.value);
         if (!countryRecommendationPanel || !countryRecommendationText || !countryRecommendationUse) return;
@@ -1329,11 +1334,6 @@
         status.dataset.translationKey = 'countryRecommendationApplied';
         status.textContent = translate('countryRecommendationApplied');
       });
-      const status = section.querySelector('#yufa-intl-settings-status');
-      const countryRecommendationPanel = section.querySelector('#yufa-intl-country-recommendation');
-      const countryRecommendationText = section.querySelector('#yufa-intl-country-recommendation-text');
-      const countryRecommendationUse = section.querySelector('#yufa-intl-country-recommendation-use');
-      let activeCountryRecommendation = null;
 
       languageSelect.value = current.language;
       countryInput.value = current.country;
