@@ -12371,7 +12371,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         ['Total Pemasukan ('+(metrics.currency||'IDR')+')',money(metrics.income,metrics.currency),rgb.green],
         ['Total Pengeluaran ('+(metrics.currency||'IDR')+')',money(metrics.expense,metrics.currency),rgb.red],
         ['Surplus / Defisit ('+(metrics.currency||'IDR')+')',money(metrics.net,metrics.currency),metrics.net!==null&&Number(metrics.net)>=0?rgb.green:rgb.red],
-        ['Saving Rate',metrics.savingsRate===null||metrics.savingsRate===undefined?'-':formatNumberLocalized(Number(metrics.savingsRate)*100,{minimumFractionDigits:1,maximumFractionDigits:1})+'%',rgb.ink]
+        ['Saving Rate',metrics.savingsRate===null||metrics.savingsRate===undefined?'-':new Intl.NumberFormat(window.YufaInternationalization?.getLocale?.() || 'id-ID',{minimumFractionDigits:1,maximumFractionDigits:1,numberingSystem:'latn'}).format(Number(metrics.savingsRate)*100)+'%',rgb.ink]
       ];
       cards.forEach((card,index)=>{
         const col=index%2,row=Math.floor(index/2),x=margin+col*(cardWidth+cardGap),top=y+row*(cardHeight+8);
