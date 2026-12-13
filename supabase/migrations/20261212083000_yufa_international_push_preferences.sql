@@ -81,6 +81,13 @@ as $function$
               and tx.value ->> 'billId' = b.bill ->> 'id'
               and tx.value ->> 'billDueDate' = b.due_date::text
               and tx.value ->> 'type' = 'expense'
+              and coalesce(pg_catalog.lower(tx.value ->> 'status'), 'completed')
+                not in ('pending','cancelled','canceled','void','voided','deleted','rejected')
+              and tx.value ->> 'deleted' is distinct from 'true'
+              and tx.value ->> 'isDeleted' is distinct from 'true'
+              and tx.value ->> 'voided' is distinct from 'true'
+              and tx.value ->> 'isCancelled' is distinct from 'true'
+              and tx.value ->> 'cancelled' is distinct from 'true'
           )
       )
   ),
