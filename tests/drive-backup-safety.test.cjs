@@ -81,7 +81,7 @@ test('rclone container uploads and downloads individual Drive objects through mo
 test('restore rehearsal cleans only dumped application objects in the isolated local target before schema recreation', () => {
   const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
   assert.match(restoreWorkflow, /supabase start --exclude/);
-  assert.match(restoreWorkflow, /pg_restore --dbname="\$db" --no-owner --exit-on-error --clean --if-exists[\\s\\\\]*--schema=public --schema=private --section=pre-data \/restore\/application\.dump/);
+  assert.ok(restoreWorkflow.includes('pg_restore --dbname="$db" --no-owner --exit-on-error --clean --if-exists \\\n                --schema=public --schema=private --section=pre-data /restore/application.dump'));
   assert.match(restoreWorkflow, /Restore application schema, auth records and application data/);
   assert.match(restoreWorkflow, /Verify restored row counts and schema integrity/);
   assert.match(restoreWorkflow, /Restore row-count verification failed/);
