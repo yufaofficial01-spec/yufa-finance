@@ -217,10 +217,23 @@ archive_name="$(basename "$ENCRYPTED_ARCHIVE")"
 rclone copyto "/work/$archive_name" "$REMOTE_DIR/$archive_name" --retries 3 --low-level-retries 5
 rclone copyto "/work/$archive_name.sha256" "$REMOTE_DIR/$archive_name.sha256" --retries 3 --low-level-retries 5
 
-# Download remote bytes for an end-to-end content comparison. Retention is
-# performed only after this comparison and checksum sidecar upload succeed.
-rclone check "/work/$archive_name" "$REMOTE_DIR/$archive_name" --download --one-way
-rclone check "/work/$archive_name.sha256" "$REMOTE_DIR/$archive_name.sha256" --download --one-way
+# Verify each uploaded object by downloading it to a distinct local file.
+# rclone check is directory-oriented; passing a single Drive file path makes
+# the Drive backend try to treat that file as a filesystem root ("is a file
+# not a directory"). copyto is the correct single-object operation.
+# Retention is performed only after both byte-for-byte comparisons succeed.
+readonly VERIFY_ARCHIVE="$BACKUP_DIR/verified-$archive_name"
+readonly VERIFY_SIDECAR="$BACKUP_DIR/verified-$archive_name.sha256"
+rclone copyto "$REMOTE_DIR/$archive_name" "/work/$(basename "$VERIFY_ARCHIVE")" --retries 3 --low-level-retries 5
+rclone copyto "$REMOTE_DIR/$archive_name.sha256" "/work/$(basename "$VERIFY_SIDECAR")" --retries 3 --low-level-retries 5
+cmp --silent "$ENCRYPTED_ARCHIVE" "$VERIFY_ARCHIVE" || {
+  echo "::error::Downloaded encrypted backup differs from the uploaded archive."
+  exit 1
+}
+cmp --silent "$ENCRYPTED_ARCHIVE.sha256" "$VERIFY_SIDECAR" || {
+  echo "::error::Downloaded checksum sidecar differs from the uploaded sidecar."
+  exit 1
+}
 
 # Retain the 14 most recent encrypted backups. Never prune before a new copy
 # has uploaded and passed the remote-byte verification above.
