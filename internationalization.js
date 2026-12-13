@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' });
+  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' });
   const LANGUAGE_NAMES = Object.freeze({ id: 'Bahasa Indonesia', en: 'English', ar: 'العربية' });
   const COUNTRY_RECOMMENDATIONS = Object.freeze([
     Object.freeze({ label: 'Indonesia', aliases: ['indonesia', 'indonesian', 'republik indonesia', 'إندونيسيا'], city: 'Jakarta', timeZone: 'Asia/Jakarta', currency: 'IDR' }),
@@ -670,49 +670,6 @@
     "Tagihan tidak aktif.": ["This bill is inactive.", "هذه الفاتورة غير نشطة."],
     "Pembayaran tagihan berhasil dicatat.": ["Bill payment recorded.", "تم تسجيل دفع الفاتورة."],
     "Tagihan dihapus. Transaksi historis tetap dipertahankan.": ["Bill deleted. Historical transactions are preserved.", "تم حذف الفاتورة. تم الاحتفاظ بالمعاملات السابقة."],
-    "Semua jenis": ["All types","جميع الأنواع"],
-    "Transaksi hari ini": ["Today's transactions","معاملات اليوم"],
-    "Jumlah transaksi": ["Number of transactions","عدد المعاملات"],
-    "Tanggal transaksi": ["Transaction date","تاريخ المعاملة"],
-    "Semua kategori": ["All categories","جميع الفئات"],
-    "Semua mata uang": ["All currencies","جميع العملات"],
-    "Simpan Transaksi": ["Save Transaction","حفظ المعاملة"],
-    "Mata uang laporan": ["Reporting currency","عملة التقارير"],
-    "Mata uang tampilan kekayaan": ["Wealth display currency","عملة عرض الثروة"],
-    "Pilih secara manual": ["Choose manually","اختيار يدوي"],
-    "Cari kota, negara, atau zona waktu": ["Search city, country, or time zone","ابحث عن مدينة أو دولة أو منطقة زمنية"],
-    "Zona waktu aktif": ["Active time zone","المنطقة الزمنية النشطة"],
-    "Waktu lokal saat ini": ["Current local time","الوقت المحلي الحالي"],
-    "Kota:": ["City:","المدينة:"],
-    "Zona waktu:": ["Time zone:","المنطقة الزمنية:"],
-    "Mata uang:": ["Currency:","العملة:"],
-    "Contoh: 250.000": ["Example: 250,000","مثال: ٢٥٠٬٠٠٠"],
-    "Contoh: 7500000 atau 7,5jt": ["Example: 7,500,000 or 7.5 million","مثال: ٧٬٥٠٠٬٠٠٠"],
-    "Semua jenis transaksi": ["All transaction types","جميع أنواع المعاملات"],
-    "Saldo per mata uang · tidak dijumlahkan langsung": ["Balance by currency · not added together","الرصيد حسب العملة · لا يتم جمعه مباشرة"],
-    "Kesehatan keuangan": ["Financial health","الصحة المالية"],
-    "Cari catatan, kategori, dompet...": ["Search notes, categories, wallets...","ابحث في الملاحظات والفئات والمحافظ..."],
-    "Cari nama, kategori, dompet...": ["Search names, categories, wallets...","ابحث عن الأسماء والفئات والمحافظ..."],
-    "Membaca struk…": ["Reading receipt…","جارٍ قراءة الإيصال…"],
-    "Memeriksa sesi akun…": ["Checking account session…","جارٍ التحقق من جلسة الحساب…"],
-    "Mengirim dan menganalisis struk…": ["Sending and analyzing receipt…","جارٍ إرسال الإيصال وتحليله…"],
-    "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.": ["Great start building a habit of tracking and monitoring your finances.","بداية رائعة لبناء عادة تسجيل أموالك ومتابعتها."],
-    "Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.": ["Consider allocating your surplus to savings, an emergency fund, or priority goals.","فكّر في تخصيص الفائض للمدخرات أو صندوق الطوارئ أو الأهداف ذات الأولوية."],
-    "Fondasi keuangan cukup baik; terus rapikan kebiasaan.": ["Your financial foundation is solid; keep building consistent habits.","أساسك المالي جيد؛ واصل بناء عادات منتظمة."],
-    "Laporan ini bersifat informatif, bukan nasihat keuangan profesional.": ["This report is informational and is not professional financial advice.","هذا التقرير للمعلومات فقط وليس نصيحة مالية مهنية."],
-    "Pilih foto JPEG, PNG, WebP, atau HEIC/HEIF yang didukung browser.": ["Choose a JPEG, PNG, WebP, or HEIC/HEIF photo supported by your browser.","اختر صورة JPEG أو PNG أو WebP أو HEIC/HEIF يدعمها المتصفح."],
-    "Browser ini belum dapat membaca HEIC/HEIF. Ekspor foto sebagai JPEG, PNG, atau WebP lalu coba lagi.": ["This browser cannot read HEIC/HEIF. Export the photo as JPEG, PNG, or WebP and try again.","لا يستطيع هذا المتصفح قراءة HEIC/HEIF. صدّر الصورة بصيغة JPEG أو PNG أو WebP ثم حاول مرة أخرى."],
-    "Foto tidak dapat dibuka. Pilih JPEG, PNG, atau WebP yang valid.": ["The photo could not be opened. Choose a valid JPEG, PNG, or WebP file.","تعذر فتح الصورة. اختر ملف JPEG أو PNG أو WebP صالحاً."],
-    "Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.": ["The Gemini model is at its request limit. You can still remove or replace the photo; try scanning again later.","وصل نموذج Gemini إلى حد الطلبات. لا يزال بإمكانك حذف الصورة أو استبدالها؛ حاول المسح مرة أخرى لاحقاً."],
-    "“Cek kondisi keuanganku.”": ["“Review my financial health.”","«راجع وضعي المالي.»"],
-    "“Catat makan siang Rp35.000 hari ini.”": ["“Record lunch for IDR 35,000 today.”","«سجّل وجبة الغداء اليوم بمبلغ ٣٥٬٠٠٠ روبية.»"],
-    "“Tambah anggaran makan Rp800.000 bulan ini.”": ["“Add an IDR 800,000 food budget this month.”","«أضف ميزانية طعام بقيمة ٨٠٠٬٠٠٠ روبية لهذا الشهر.»"],
-    "“Tambah tagihan internet Rp250.000 setiap tanggal 10.”": ["“Add a recurring internet bill of IDR 250,000 on the 10th.”","«أضف فاتورة إنترنت متكررة بقيمة ٢٥٠٬٠٠٠ روبية في اليوم العاشر.»"],
-    "“Buat impian laptop target Rp8.000.000.”": ["“Create a laptop savings goal with a target of IDR 8,000,000.”","«أنشئ هدف ادخار لشراء حاسوب محمول بقيمة ٨٬٠٠٠٬٠٠٠ روبية.»"],
-    "Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.": ["Write your question as if you were chatting. For account-data actions, review and approve the confirmation card before saving changes.","اكتب سؤالك كما لو كنت تتحدث. بالنسبة للإجراءات المتعلقة ببيانات الحساب، راجع بطاقة التأكيد ووافق عليها قبل حفظ التغييرات."],
-    "Pengeluaran valid bulan berjalan mencakup transaksi 10 ribu pada 1 November dan 1,2 juta hari ini; pending/cancelled dikecualikan.": ["Valid expenses for the current month include a 10,000 transaction on November 1 and 1.2 million today; pending/cancelled items are excluded.","تشمل المصروفات الصحيحة للشهر الحالي معاملة بقيمة ١٠٬٠٠٠ في الأول من نوفمبر و١٫٢ مليون اليوم؛ وتُستثنى العناصر المعلقة أو الملغاة."],
-    "Progress": ["Progress","التقدم"],
-    "Penggunaan": ["Usage","الاستخدام"],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
@@ -736,16 +693,6 @@
     "Pemulihan gagal pada tahap": ["Recovery failed at stage","فشلت الاستعادة في المرحلة"],
     "Login gagal:": ["Sign-in failed:","تعذّر تسجيل الدخول:"],
     "Pemeriksaan gagal:": ["Check failed:","فشل التحقق:"],
-    "Riwayat transaksi (": ["Transaction history (","سجل المعاملات ("],
-    "Pemasukan (": ["Income (","الدخل ("],
-    "Pengeluaran (": ["Expenses (","المصروفات ("],
-    "Total Pemasukan (": ["Total income (","إجمالي الدخل ("],
-    "Total Pengeluaran (": ["Total expenses (","إجمالي المصروفات ("],
-    "Pilih dompet ": ["Select wallet ","اختر محفظة "],
-    "Pilih draft ": ["Select draft ","اختر مسودة "],
-    "Saldo awal ": ["Opening balance ","الرصيد الافتتاحي "],
-    "Tersedia ": ["Available ","المتاح "],
-    "Dibuat: ": ["Created: ","تاريخ الإنشاء: "],
   });
 
   const staticTextOriginals = new WeakMap();
@@ -834,36 +781,7 @@
       agendaUpdated: 'Agenda diperbarui',
       agendaDeleted: 'Agenda dihapus',
       atTime: 'pukul',
-      defaultAgenda: 'Agenda',
-      adviceTrackingHabit: "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.",
-      adviceLoggedCount: "Bagus! Anda sudah mencatat {count} aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.",
-      advicePositiveCashflow: "Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.",
-      adviceExpenseOnly: "Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.",
-      adviceCompleteRecords: "Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.",
-      adviceNoIndicators: "Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.",
-      adviceRecordTransactions: "Catat pemasukan dan pengeluaran yang benar-benar terjadi.",
-      adviceAddBudgetBills: "Tambahkan anggaran dan tagihan bila relevan.",
-      adviceSavingsNegative: "Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.",
-      adviceSavingsLow: "Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.",
-      adviceSavingsPositive: "Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.",
-      adviceBudgetExceeded: "Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.",
-      adviceBudgetNearLimit: "Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.",
-      adviceBudgetOnTrack: "Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.",
-      adviceNoActiveBudget: "Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.",
-      adviceOverdueBills: "Ada {count} tagihan aktif yang terlambat. Atur prioritas pembayarannya.",
-      adviceNoOverdueBills: "Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.",
-      adviceTopExpense: "Kategori {category} menjadi pengeluaran terbesar sepanjang riwayat ({amount}). Tinjau pola kategori ini dan tetapkan batas realistis.",
-      adviceIncompleteHistory: "Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.",
-      adviceTransfers: "Anda mencatat {count} transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.",
-      adviceGoals: "Anda memiliki {count} impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.",
-      adviceWallets: "Saldo tersebar di {count} dompet. Periksa saldo aktual setiap dompet secara berkala.",
-      adviceIncomeTransactions: "Dari {count} transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.",
-      adviceEmergencyFund: "Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.",
-      adviceHeadlineGood: "Pertahankan kebiasaan finansial yang baik.",
-      adviceHeadlineFoundation: "Fondasi keuangan cukup baik; terus rapikan kebiasaan.",
-      adviceHeadlineSteps: "Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.",
-      adviceAnalysisScope: "Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.",
-
+      defaultAgenda: 'Agenda'
     },
     en: {
       heading: 'International Preferences',
@@ -946,36 +864,7 @@
       agendaUpdated: 'Agenda updated',
       agendaDeleted: 'Agenda deleted',
       atTime: 'at',
-      defaultAgenda: 'Agenda',
-      adviceTrackingHabit: "Great start building a habit of tracking and monitoring your finances.",
-      adviceLoggedCount: "Great! You have recorded {count} financial activities since your first entry; this history provides a basis for analysis.",
-      advicePositiveCashflow: "Excellent! Your recorded cash flow over time is positive. Keep recording consistently.",
-      adviceExpenseOnly: "Thank you for tracking expenses carefully; this is the first step toward managing cash flow.",
-      adviceCompleteRecords: "Complete your income, expense, budget, and bill records to improve the accuracy of your financial health analysis.",
-      adviceNoIndicators: "There are not enough indicators to assess yet. This is an initial score, not a conclusion about your financial condition. Add transactions, budgets, or bills for a measurable assessment.",
-      adviceRecordTransactions: "Record income and expenses that actually occurred.",
-      adviceAddBudgetBills: "Add budgets and bills where relevant.",
-      adviceSavingsNegative: "Recorded expenses over time exceed income. Review transaction patterns and needs that could be adjusted.",
-      adviceSavingsLow: "Your historical surplus ratio is still limited. Consider setting aside a small, realistic amount whenever you receive income.",
-      adviceSavingsPositive: "Maintain positive cash flow and allocate savings consistently.",
-      adviceBudgetExceeded: "Actual expenses have exceeded the budget. Review the categories with the highest usage.",
-      adviceBudgetNearLimit: "Most of the budget has been used. Monitor the remaining limit before non-essential spending.",
-      adviceBudgetOnTrack: "Spending remains within the budget; keep tracking.",
-      adviceNoActiveBudget: "There is no active budget this month. Set limits for essential categories.",
-      adviceOverdueBills: "You have {count} overdue active bills. Prioritize their payments.",
-      adviceNoOverdueBills: "Great! No active overdue bills are shown in the recorded data.",
-      adviceTopExpense: "{category} is the largest expense category in your recorded history ({amount}). Review this category's pattern and set a realistic limit.",
-      adviceIncompleteHistory: "Expense categories are not compared because some transactions do not have valid historical exchange-rate snapshots.",
-      adviceTransfers: "You have recorded {count} wallet transfers over time. Internal transfers are not new income or expenses, except for administrative fees.",
-      adviceGoals: "You have {count} active goals. Allocate funds gradually within your means without affecting routine needs.",
-      adviceWallets: "Your balance is spread across {count} wallets. Review each wallet's actual balance regularly.",
-      adviceIncomeTransactions: "Across {count} income transactions, review how funds are allocated to needs, savings, and financial goals.",
-      adviceEmergencyFund: "Build an emergency fund gradually in line with your expenses and available means.",
-      adviceHeadlineGood: "Keep up your good financial habits.",
-      adviceHeadlineFoundation: "Your financial foundation is solid; keep building consistent habits.",
-      adviceHeadlineSteps: "Small, consistent steps can strengthen your financial position.",
-      adviceAnalysisScope: "This analysis uses all available transaction history since the first entry, together with current assets, this month's budgets, and active bills.",
-
+      defaultAgenda: 'Agenda'
     },
     ar: {
       heading: 'التفضيلات الدولية',
@@ -1058,36 +947,7 @@
       agendaUpdated: 'تم تحديث الموعد',
       agendaDeleted: 'تم حذف الموعد',
       atTime: 'في الساعة',
-      defaultAgenda: 'موعد',
-      adviceTrackingHabit: "بداية جيدة لبناء عادة تسجيل أموالك ومتابعتها.",
-      adviceLoggedCount: "رائع! لقد سجلت {count} نشاطاً مالياً منذ أول إدخال؛ ويشكّل هذا السجل أساساً للتحليل.",
-      advicePositiveCashflow: "ممتاز! التدفق النقدي المسجل لديك موجب على مدار الفترة. واصل التسجيل بانتظام.",
-      adviceExpenseOnly: "شكراً لتسجيل نفقاتك بعناية؛ فهذه هي الخطوة الأولى للتحكم في التدفق النقدي.",
-      adviceCompleteRecords: "أكمل سجلات الدخل والمصروفات والميزانيات والفواتير لتحسين دقة تحليل صحتك المالية.",
-      adviceNoIndicators: "لا توجد مؤشرات كافية للتقييم بعد. هذه نتيجة أولية وليست حكماً على وضعك المالي. أضف المعاملات أو الميزانيات أو الفواتير للحصول على تقييم قابل للقياس.",
-      adviceRecordTransactions: "سجّل الدخل والمصروفات التي حدثت بالفعل.",
-      adviceAddBudgetBills: "أضف الميزانيات والفواتير عند الحاجة.",
-      adviceSavingsNegative: "تتجاوز المصروفات المسجلة الدخل على مدار الفترة. راجع أنماط المعاملات والاحتياجات التي يمكن تعديلها.",
-      adviceSavingsLow: "لا تزال نسبة الفائض التاريخية محدودة. فكّر في ادخار مبلغ صغير وواقعي عند استلام الدخل.",
-      adviceSavingsPositive: "حافظ على التدفق النقدي الإيجابي وخصص المدخرات بانتظام.",
-      adviceBudgetExceeded: "تجاوزت المصروفات الفعلية الميزانية. راجع الفئات الأعلى استهلاكاً.",
-      adviceBudgetNearLimit: "تم استخدام معظم الميزانية. راقب الحد المتبقي قبل الإنفاق غير الضروري.",
-      adviceBudgetOnTrack: "لا تزال المصروفات ضمن الميزانية؛ واصل التسجيل.",
-      adviceNoActiveBudget: "لا توجد ميزانية نشطة لهذا الشهر. ضع حدوداً للفئات الأساسية.",
-      adviceOverdueBills: "لديك {count} فواتير نشطة متأخرة. رتّب أولويات سدادها.",
-      adviceNoOverdueBills: "رائع! لا تظهر البيانات المسجلة أي فواتير نشطة متأخرة.",
-      adviceTopExpense: "تُعد فئة {category} أكبر فئة إنفاق في سجلك ({amount}). راجع نمط هذه الفئة وحدد حداً واقعياً.",
-      adviceIncompleteHistory: "لم تتم مقارنة فئات المصروفات لأن بعض المعاملات لا تحتوي على لقطات صحيحة لأسعار الصرف التاريخية.",
-      adviceTransfers: "لقد سجلت {count} تحويلات بين المحافظ. التحويلات الداخلية ليست دخلاً أو مصروفاً جديداً، باستثناء الرسوم الإدارية.",
-      adviceGoals: "لديك {count} أهداف نشطة. خصص الأموال تدريجياً وفقاً لقدرتك دون التأثير في الاحتياجات المعتادة.",
-      adviceWallets: "أرصدتك موزعة على {count} محافظ. راجع الرصيد الفعلي لكل محفظة بانتظام.",
-      adviceIncomeTransactions: "من خلال {count} معاملة دخل، راجع توزيع الأموال على الاحتياجات والمدخرات والأهداف المالية.",
-      adviceEmergencyFund: "أنشئ صندوق طوارئ تدريجياً بما يتناسب مع نفقاتك وقدرتك.",
-      adviceHeadlineGood: "حافظ على عاداتك المالية الجيدة.",
-      adviceHeadlineFoundation: "أساسك المالي جيد؛ واصل بناء عادات منتظمة.",
-      adviceHeadlineSteps: "يمكن للخطوات الصغيرة المنتظمة أن تعزز وضعك المالي.",
-      adviceAnalysisScope: "يستخدم هذا التحليل سجل المعاملات المتاح منذ أول إدخال، إلى جانب الأصول الحالية وميزانيات الشهر والفواتير النشطة.",
-
+      defaultAgenda: 'موعد'
     }
   });
 
@@ -1153,16 +1013,6 @@
   function getTimeZone() {
     const prefs = readPreferences();
     return root.YufaTimezone ? root.YufaTimezone.resolveTimeZone(prefs) : 'UTC';
-  }
-
-  function formatNumber(value, options) {
-    const number = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(number)) return String(value == null ? '—' : value);
-    try {
-      return new Intl.NumberFormat(getLocale(), options || {}).format(number);
-    } catch (_) {
-      return String(number);
-    }
   }
 
   function translate(key, values) {
@@ -1774,7 +1624,6 @@
     applyStaticDomTranslations: applyStaticDomTranslations,
     formatDate: formatDate,
     formatDateTime: formatDateTime,
-    formatNumber: formatNumber,
     formatTime: formatTime,
     apply: applyDirection,
     mount: mount,
