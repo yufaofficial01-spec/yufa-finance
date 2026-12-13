@@ -165,6 +165,37 @@ jobs:
             '
           echo "Encrypted backup decrypted and both PostgreSQL archives are readable."
 
+      - name: Prepare application restore TOC without Supabase-managed default ACL
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/yufa-restore/extracted"
+          restore_list="$RUNNER_TEMP/yufa-restore/extracted/application.restore.toc"
+          skipped_report="$RUNNER_TEMP/yufa-restore/extracted/platform-default-acl-filter-count.txt"
+          # Keep every YUFA object ACL and every schema/data/constraint entry.
+          # Only omit DEFAULT ACL TOC records owned by Supabase's internal
+          # supabase_admin role; its defaults are managed by the local Supabase
+          # platform and the runner's postgres role is not permitted to mutate
+          # that internal role's defaults.
+          awk -v report="$skipped_report" '
+            substr($0, 1, 1) != ";" && /DEFAULT ACL/ && /supabase_admin/ {
+              print ";" $0
+              skipped++
+              next
+            }
+            { print }
+            END {
+              if (skipped < 1) {
+                print "::error::No Supabase-managed supabase_admin DEFAULT ACL entry was found to filter."
+                exit 1
+              }
+              print skipped > report
+            }
+          ' application.toc > "$restore_list"
+          test -s "$restore_list"
+          skipped="$(cat "$skipped_report")"
+          printf 'Prepared pg_restore TOC; excluded %s Supabase-managed default ACL record(s), retained all YUFA object ACLs.\n' "$skipped"
+
       - name: Install Supabase CLI
         shell: bash
         run: |
@@ -259,13 +290,13 @@ jobs:
               # supabase_auth_admin role, not the local postgres role. Keeping
               # FK/constraint triggers enabled validates the restored records.
               # The clean target deliberately has no YUFA auth.users triggers.
-              pg_restore --dbname="$db" --no-owner --exit-on-error \
+              pg_restore --use-list=/restore/application.restore.toc --dbname="$db" --no-owner --exit-on-error \
                 --schema=public --schema=private --section=pre-data /restore/application.dump
               pg_restore --dbname="$db" --no-owner --exit-on-error \
                 --data-only /restore/auth-account-data.dump
-              pg_restore --dbname="$db" --no-owner --exit-on-error \
+              pg_restore --use-list=/restore/application.restore.toc --dbname="$db" --no-owner --exit-on-error \
                 --schema=public --schema=private --section=data /restore/application.dump
-              pg_restore --dbname="$db" --no-owner --exit-on-error \
+              pg_restore --use-list=/restore/application.restore.toc --dbname="$db" --no-owner --exit-on-error \
                 --schema=public --schema=private --section=post-data /restore/application.dump
             '
           echo "PostgreSQL restore phases completed in isolated local Supabase."
