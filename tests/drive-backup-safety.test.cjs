@@ -89,11 +89,12 @@ test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release 
 });
 
 test('database URI validation reads the secret from the environment, not process arguments', () => {
-  assert.match(script, /node - "\$EXPECTED_PROJECT_REF" <<'NODE'/);
-  assert.match(script, /process\.env\.SUPABASE_DB_URL/);
-  assert.doesNotMatch(script, /node - "\$SUPABASE_DB_URL"/);
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.ok(script.includes('node scripts/validate-supabase-db-url.cjs "$EXPECTED_PROJECT_REF"'));
+  assert.match(validator, /process\\.env\\.SUPABASE_DB_URL/);
+  assert.doesNotMatch(script, /node - "\\$SUPABASE_DB_URL"/);
+  assert.doesNotMatch(validator, /process\\.argv[^;]*SUPABASE_DB_URL/);
 });
-
 test('backup preflights the AGE recipient and Drive OAuth before database export', () => {
   const recipientCheck = script.indexOf('age --encrypt --recipient');
   const driveCheck = script.indexOf('rclone about drive: --json');
