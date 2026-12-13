@@ -20,31 +20,9 @@ if [[ "$SUPABASE_PROJECT_REF" != "$EXPECTED_PROJECT_REF" ]]; then
   exit 1
 fi
 
-# Validate the actual PostgreSQL endpoint and pooler username instead of merely
-# searching the URI text; this prevents an accidental cross-project dump.
-node - "$EXPECTED_PROJECT_REF" <<'NODE'
-const raw = process.env.SUPABASE_DB_URL || '';
-const expectedRef = process.argv[2];
-let url;
-try { url = new URL(raw); } catch { throw new Error('YUFA_SUPABASE_DB_URL is not a valid PostgreSQL URI.'); }
-if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
-  throw new Error('YUFA_SUPABASE_DB_URL must use the PostgreSQL protocol.');
-}
-const directHost = 'db.' + expectedRef + '.supabase.co';
-const username = decodeURIComponent(url.username || '');
-const directMatch = url.hostname === directHost;
-const poolerMatch = url.hostname.endsWith('.pooler.supabase.com') && username.includes(expectedRef);
-if (!directMatch && !poolerMatch) {
-  throw new Error('Database endpoint does not match the verified YUFA Finance project.');
-}
-if (url.port !== '5432') {
-  throw new Error('Database connection must use port 5432 (Direct or Session Pooler).');
-}
-const sslMode = url.searchParams.get('sslmode');
-if (sslMode && ['disable', 'allow', 'prefer'].includes(sslMode.toLowerCase())) {
-  throw new Error('Database connection URI must not disable or downgrade TLS.');
-}
-NODE
+# Validate connection mode, exact project-scoped username and TLS policy.
+# The validator reads the secret from the environment and emits metadata only.
+node scripts/validate-supabase-db-url.cjs "$EXPECTED_PROJECT_REF"
 
 if [[ ! "$AGE_RECIPIENT" =~ ^age1[0-9a-z]{40,}$ ]]; then
   echo "::error::AGE recipient does not look like a valid age public recipient."
