@@ -711,6 +711,8 @@
     "“Buat impian laptop target Rp8.000.000.”": ["“Create a laptop savings goal with a target of IDR 8,000,000.”","«أنشئ هدف ادخار لشراء حاسوب محمول بقيمة ٨٬٠٠٠٬٠٠٠ روبية.»"],
     "Tulis pertanyaan seperti sedang mengobrol. Untuk tindakan pada data akun, periksa kartu konfirmasi dan setujui sebelum perubahan disimpan.": ["Write your question as if you were chatting. For account-data actions, review and approve the confirmation card before saving changes.","اكتب سؤالك كما لو كنت تتحدث. بالنسبة للإجراءات المتعلقة ببيانات الحساب، راجع بطاقة التأكيد ووافق عليها قبل حفظ التغييرات."],
     "Pengeluaran valid bulan berjalan mencakup transaksi 10 ribu pada 1 November dan 1,2 juta hari ini; pending/cancelled dikecualikan.": ["Valid expenses for the current month include a 10,000 transaction on November 1 and 1.2 million today; pending/cancelled items are excluded.","تشمل المصروفات الصحيحة للشهر الحالي معاملة بقيمة ١٠٬٠٠٠ في الأول من نوفمبر و١٫٢ مليون اليوم؛ وتُستثنى العناصر المعلقة أو الملغاة."],
+    "Progress": ["Progress","التقدم"],
+    "Penggunaan": ["Usage","الاستخدام"],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
