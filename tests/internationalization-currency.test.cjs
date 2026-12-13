@@ -158,3 +158,14 @@ test('stale provider data is visibly distinguished and cannot price new investme
   assert.match(i18n, /sourceStale: 'The provider returned rates older/);
   assert.match(i18n, /sourceStale: 'أعاد مزود الأسعار بيانات أقدم/);
 });
+
+test('Arabic currency formatting always uses Latin digits without changing currency values', () => {
+  const arabic = currency.formatMoney(1250000, 'IDR', 'ar');
+  const english = currency.formatMoney(1250000, 'IDR', 'en-US');
+  const forbiddenDigits = /[\\u0660-\\u0669\\u06F0-\\u06F9]/;
+  assert.ok(arabic.length > 0);
+  assert.equal(forbiddenDigits.test(arabic), false, 'Arabic currency output must use Latin digits');
+  assert.equal(forbiddenDigits.test(english), false, 'English currency output must use Latin digits');
+  assert.match(arabic, /1/);
+  assert.equal(currency.formatMoney(1250000, 'IDR', 'ar').replace(/[^0-9]/g, ''), '125000000');
+});

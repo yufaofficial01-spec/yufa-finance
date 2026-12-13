@@ -146,6 +146,21 @@
     let adminMountSequence = 0;
     const ADMIN_OVERVIEW_TIMEOUT_MS = 12000;
 
+    const formatAccountDateTime = (value) => {
+      if (!value) return '—';
+      const view = doc.defaultView || (typeof window !== 'undefined' ? window : null);
+      const intl = view && view.YufaInternationalization;
+      if (intl && typeof intl.formatDateTime === 'function') return intl.formatDateTime(value);
+      const language = String(doc.documentElement && doc.documentElement.lang || 'id').split('-')[0];
+      const locale = language === 'ar' ? 'ar' : language === 'en' ? 'en-US' : 'id-ID';
+      let timeZone;
+      try { timeZone = intl && typeof intl.getTimeZone === 'function' ? intl.getTimeZone() : Intl.DateTimeFormat().resolvedOptions().timeZone; }
+      catch (_) { timeZone = 'UTC'; }
+      return new Date(value).toLocaleString(locale, {
+        dateStyle:'medium', timeStyle:'short', timeZone:timeZone || 'UTC', numberingSystem:'latn'
+      });
+    };
+
     const el = (tag, attrs, text) => {
       const node = doc.createElement(tag);
       Object.keys(attrs || {}).forEach((key) => {
@@ -1354,7 +1369,7 @@
         deviceSection.appendChild(deviceHeader);
         deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.'));
         deviceSection.appendChild(deviceList);
-        const formatDeviceDate = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const formatDeviceDate = formatAccountDateTime;
         const loadDeviceHistory = async () => {
           deviceRefresh.disabled = true;
           deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Memuat daftar perangkat…'));
@@ -1732,7 +1747,7 @@
             'Privasi: Admin Center hanya menampilkan metadata akun dan status perangkat. Kata sandi, token sesi, saldo, transaksi, serta rincian keuangan pribadi tidak ditampilkan.'));
 
           const formatAdminDate = (value) => value
-            ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+            ? formatAccountDateTime(value)
             : '—';
           const approvalLabels = {
             pending_email_verification: 'Menunggu verifikasi email',
@@ -1874,7 +1889,7 @@
             auditSection.appendChild(auditTableWrap);
           }
           wrap.appendChild(auditSection);
-          const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+          const generated = formatAccountDateTime(overview.generated_at);
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
           accordion.appendChild(wrap);
           // A fresh Settings visit starts collapsed; refresh while expanded preserves its state.
