@@ -39,9 +39,7 @@ as $function$
     select
       a.user_id,
       'bill:' || (b.value ->> 'id') as reminder_id,
-      pg_catalog.left(pg_catalog.regexp_replace(
-        pg_catalog.btrim(coalesce(b.value ->> 'title', 'Tagihan rutin')),
-        '[[:cntrl:]]', '', 'g'), 80) as title,
+      'Pengingat tagihan'::text as title,
       private.yufa_try_date(b.value ->> 'nextDueDate') as due_date,
       a.local_today,
       a.local_time_zone,
@@ -53,7 +51,6 @@ as $function$
         then a.state -> 'bills' else '[]'::jsonb end
     ) b(value)
     where nullif(b.value ->> 'id', '') is not null
-      and nullif(pg_catalog.btrim(b.value ->> 'title'), '') is not null
       and b.value ->> 'isActive' = 'true'
       and (
         private.yufa_try_date(b.value ->> 'endDate') is null
@@ -95,14 +92,7 @@ as $function$
     select
       a.user_id,
       'debt:' || (r.value ->> 'id') as reminder_id,
-      case when r.value ->> 'kind' = 'receivable'
-        then 'Piutang dari ' || pg_catalog.left(pg_catalog.regexp_replace(
-          coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak'),
-          '[[:cntrl:]]', '', 'g'), 60)
-        else 'Utang kepada ' || pg_catalog.left(pg_catalog.regexp_replace(
-          coalesce(nullif(pg_catalog.btrim(r.value ->> 'counterparty'), ''), 'kontak'),
-          '[[:cntrl:]]', '', 'g'), 60)
-      end as title,
+      'Pengingat kewajiban'::text as title,
       private.yufa_try_date(r.value ->> 'dueDate') as due_date,
       a.local_today,
       a.local_time_zone,
@@ -127,37 +117,37 @@ as $function$
   reminders as (
     select user_id, reminder_id, 'ONE_DAY_BEFORE'::text as reminder_kind,
       ((due_date - 1)::timestamp at time zone local_time_zone) as scheduled_for,
-      title, title || ' jatuh tempo besok.' as body
+      title, 'Ada tagihan atau kewajiban yang jatuh tempo besok.' as body
     from unpaid_bills
     where due_date > local_today
     union all
     select user_id, reminder_id, 'DUE_TODAY',
       (due_date::timestamp at time zone local_time_zone),
-      title, title || ' jatuh tempo hari ini.'
+      title, 'Ada tagihan atau kewajiban yang jatuh tempo hari ini.'
     from unpaid_bills
     where due_date = local_today
     union all
     select user_id, reminder_id, 'OVERDUE_DAILY',
       (local_today::timestamp at time zone local_time_zone),
-      title, title || ' masih belum diselesaikan dan sudah melewati jatuh tempo.'
+      title, 'Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo.'
     from unpaid_bills
     where due_date < local_today
     union all
     select user_id, reminder_id, 'ONE_DAY_BEFORE',
       ((due_date - 1)::timestamp at time zone local_time_zone),
-      title, title || ' jatuh tempo besok.'
+      title, 'Ada tagihan atau kewajiban yang jatuh tempo besok.'
     from debt_rows
     where due_date > local_today and amount > paid
     union all
     select user_id, reminder_id, 'DUE_TODAY',
       (due_date::timestamp at time zone local_time_zone),
-      title, title || ' jatuh tempo hari ini.'
+      title, 'Ada tagihan atau kewajiban yang jatuh tempo hari ini.'
     from debt_rows
     where due_date = local_today and amount > paid
     union all
     select user_id, reminder_id, 'OVERDUE_DAILY',
       (local_today::timestamp at time zone local_time_zone),
-      title, title || ' masih memiliki sisa dan sudah melewati jatuh tempo.'
+      title, 'Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo.'
     from debt_rows
     where due_date < local_today and amount > paid
   )
