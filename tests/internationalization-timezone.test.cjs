@@ -55,9 +55,21 @@ test('daylight-saving autumn folds expose both instants and use an explicit disa
   assert.equal(later.epochMs - earlier.epochMs, 60 * 60 * 1000);
 });
 
-test('time zone search accepts city names and IANA identifiers', () => {
-  assert.ok(timezone.searchTimeZones('Casablanca').some(item => item.id === 'Africa/Casablanca'));
-  assert.ok(timezone.searchTimeZones('Africa/Cairo').some(item => item.id === 'Africa/Cairo'));
+test('time zone search accepts city, country, Indonesian, English, Arabic, and IANA aliases', () => {
+  for (const query of ['Casablanca', 'Morocco', 'Maroko', 'المغرب']) {
+    assert.ok(timezone.searchTimeZones(query).some(item => item.id === 'Africa/Casablanca'), query);
+  }
+  for (const query of ['Cairo', 'Kairo', 'Egypt', 'Mesir', 'القاهرة', 'مصر', 'Africa/Cairo']) {
+    assert.ok(timezone.searchTimeZones(query).some(item => item.id === 'Africa/Cairo'), query);
+  }
+  for (const query of ['Jakarta', 'Indonesia', 'جاكرتا']) {
+    assert.ok(timezone.searchTimeZones(query).some(item => item.id === 'Asia/Jakarta'), query);
+  }
+  for (const query of ['Beirut', 'Lebanon', 'لبنان', 'بيروت']) {
+    assert.ok(timezone.searchTimeZones(query).some(item => item.id === 'Asia/Beirut'), query);
+  }
+  assert.ok(timezone.searchTimeZones('London').some(item => item.id === 'Europe/London'));
+  assert.ok(timezone.searchTimeZones('New York').some(item => item.id === 'America/New_York'));
 });
 
 test('invalid local calendar date and wall clock are rejected', () => {
