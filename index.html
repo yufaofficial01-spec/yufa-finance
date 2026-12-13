@@ -2523,6 +2523,7 @@
       const day = date.getDate(), monthIndex = date.getMonth(), year = date.getFullYear();
       const stableDate = new Date(Date.UTC(year,monthIndex,day,12));
       const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const configuredFormat = 'DD MMM YYYY';
       const fallback = () => {
         const dayName = INDONESIAN_DAYS[date.getDay()];
         if (format === 'iso') return _stage13FormatDateParts(day,monthIndex,year,'YYYY-MM-DD');
@@ -2531,7 +2532,7 @@
         if (format === 'medium') return String(day) + ' ' + INDONESIAN_MONTHS[monthIndex] + ' ' + year;
         if (format === 'full') return dayName + ', ' + day + ' ' + INDONESIAN_MONTHS[monthIndex] + ' ' + year;
         if (format === 'weekday') return dayName;
-        return _stage13FormatDateParts(day,monthIndex,year,'DD MMM YYYY');
+        return _stage13FormatDateParts(day,monthIndex,year,configuredFormat);
       };
       if (format === 'iso') return _stage13FormatDateParts(day,monthIndex,year,'YYYY-MM-DD');
       if (format === 'relative') {
