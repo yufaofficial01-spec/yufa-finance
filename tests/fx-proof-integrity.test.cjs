@@ -136,6 +136,35 @@ test('FX Worker signs each normalized provider rate with its secret binding', as
   }
 });
 
+test('Pages FX requests delegate to the secret-bearing production Worker binding', async () => {
+  const worker = (await import(workerModuleUrl)).default;
+  const seen = [];
+  const response = await worker.fetch(
+    new Request('https://app.example/market-data/fx?base=EUR'),
+    {
+      YUFA_AI_BACKEND: {
+        fetch: async incoming => {
+          seen.push(new URL(incoming.url));
+          return Response.json({
+            base: 'EUR',
+            proofVersion: 1,
+            proofsAvailable: true,
+            rateProofs: { USD: 'a'.repeat(64) }
+          });
+        }
+      },
+      ASSETS: { fetch: () => new Response('asset') }
+    }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].pathname, '/market-data/fx');
+  assert.equal(seen[0].searchParams.get('base'), 'EUR');
+  const payload = await response.json();
+  assert.equal(payload.proofsAvailable, true);
+  assert.equal(payload.proofVersion, 1);
+});
+
 test('FX Worker does not fabricate proofs when its secret binding is absent', async () => {
   const worker = (await import(workerModuleUrl)).default;
   const originalFetch = global.fetch;
