@@ -211,7 +211,9 @@ test('rclone config normalizer infers the named Drive remote from a type-less OA
   assert.equal(result.format, 'plain-inferred-drive-options');
   assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive' + eol));
   assert.ok(result.content.includes('scope = drive'));
-  assert.doesNotMatch(JSON.stringify(result), /synthetic-secret/);
+  assert.ok(result.content.includes('client_secret = synthetic-secret'));
+  const { safeFormatDiagnostics } = require('../scripts/normalize-rclone-config.cjs');
+  assert.doesNotMatch(JSON.stringify(safeFormatDiagnostics(body)), /synthetic-secret/);
 });
 
 test('rclone config normalizer does not infer Drive from arbitrary option bodies', () => {
