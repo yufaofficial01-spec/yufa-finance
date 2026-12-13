@@ -20,7 +20,7 @@ Create these two repository secrets:
 
 | Name | Value |
 |---|---|
-| `YUFA_SUPABASE_DB_URL` | PostgreSQL connection URI for project `hepnfyfyxjytwvwmwbqo`. Prefer the Session Pooler URI from Supabase Dashboard → Connect. Keep the password in this secret only. Ensure the URI uses SSL (`sslmode=require`) and its username/host identifies the same project reference. |
+| `YUFA_SUPABASE_DB_URL` | Full PostgreSQL URI copied from Supabase Dashboard → Connect for project `hepnfyfyxjytwvwmwbqo`. For **Session Pooler**, the username must be exactly `postgres.hepnfyfyxjytwvwmwbqo`; for **Direct**, use `postgres` with host `db.hepnfyfyxjytwvwmwbqo.supabase.co`. Keep the password in this secret only, URL-encode reserved characters, and use TLS (`sslmode=require`). |
 | `YUFA_GOOGLE_DRIVE_RCLONE_CONFIG` | Complete `rclone.conf` content for a remote named `[drive]`, with `type = drive`, your own Google OAuth client ID/secret, `scope = drive.file`, and an OAuth token JSON containing a refresh token. Do not commit or paste this content into chat. |
 
 Create this repository variable (not a secret):
