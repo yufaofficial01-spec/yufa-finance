@@ -98,8 +98,8 @@ test('rejects missing passwords, URL fragments and invalid credential encoding',
   ), /username and URL-encoded password/);
 
   assert.throws(() => validateSupabaseDbUrl(
-    'postgresql://postgres.' + projectRef + ':synthetic#fragment@' +
-      poolerHost + ':5432/postgres',
+    'postgresql://postgres.' + projectRef + ':synthetic@' +
+      poolerHost + ':5432/postgres#fragment',
     projectRef
   ), /without a fragment/);
 
