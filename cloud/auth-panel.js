@@ -1354,7 +1354,7 @@
         deviceSection.appendChild(deviceHeader);
         deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.'));
         deviceSection.appendChild(deviceList);
-        const formatDeviceDate = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const formatDeviceDate = (value) => value ? (window.YufaInternationalization?.formatDateTime?.(value) || new Intl.DateTimeFormat(document.documentElement.lang === 'ar' ? 'ar-u-nu-arab' : document.documentElement.lang === 'en' ? 'en-US' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))) : '—';
         const loadDeviceHistory = async () => {
           deviceRefresh.disabled = true;
           deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Memuat daftar perangkat…'));
@@ -1732,7 +1732,7 @@
             'Privasi: Admin Center hanya menampilkan metadata akun dan status perangkat. Kata sandi, token sesi, saldo, transaksi, serta rincian keuangan pribadi tidak ditampilkan.'));
 
           const formatAdminDate = (value) => value
-            ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+            ? (window.YufaInternationalization?.formatDateTime?.(value) || new Intl.DateTimeFormat(document.documentElement.lang === 'ar' ? 'ar-u-nu-arab' : document.documentElement.lang === 'en' ? 'en-US' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)))
             : '—';
           const approvalLabels = {
             pending_email_verification: 'Menunggu verifikasi email',
@@ -1874,7 +1874,7 @@
             auditSection.appendChild(auditTableWrap);
           }
           wrap.appendChild(auditSection);
-          const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+          const generated = overview.generated_at ? (window.YufaInternationalization?.formatDateTime?.(overview.generated_at) || new Intl.DateTimeFormat(document.documentElement.lang === 'ar' ? 'ar-u-nu-arab' : document.documentElement.lang === 'en' ? 'en-US' : 'id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(overview.generated_at))) : '—';
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
           accordion.appendChild(wrap);
           // A fresh Settings visit starts collapsed; refresh while expanded preserves its state.
