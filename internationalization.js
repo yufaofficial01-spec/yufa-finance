@@ -727,6 +727,16 @@
     "Pemulihan gagal pada tahap": ["Recovery failed at stage","فشلت الاستعادة في المرحلة"],
     "Login gagal:": ["Sign-in failed:","تعذّر تسجيل الدخول:"],
     "Pemeriksaan gagal:": ["Check failed:","فشل التحقق:"],
+    "Riwayat transaksi (": ["Transaction history (","سجل المعاملات ("],
+    "Pemasukan (": ["Income (","الدخل ("],
+    "Pengeluaran (": ["Expenses (","المصروفات ("],
+    "Total Pemasukan (": ["Total income (","إجمالي الدخل ("],
+    "Total Pengeluaran (": ["Total expenses (","إجمالي المصروفات ("],
+    "Pilih dompet ": ["Select wallet ","اختر محفظة "],
+    "Pilih draft ": ["Select draft ","اختر مسودة "],
+    "Saldo awal ": ["Opening balance ","الرصيد الافتتاحي "],
+    "Tersedia ": ["Available ","المتاح "],
+    "Dibuat: ": ["Created: ","تاريخ الإنشاء: "],
   });
 
   const staticTextOriginals = new WeakMap();
