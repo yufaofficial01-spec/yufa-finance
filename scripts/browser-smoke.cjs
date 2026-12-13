@@ -1116,6 +1116,31 @@ async function main() {
       throw new Error('Manual Casablanca timezone selection did not update its preview: ' + timezonePreview);
     }
 
+    const arabicNumberPresentation = await page.evaluate(() => {
+      const i18n = window.YufaInternationalization;
+      const currency = window.YufaCurrency;
+      const instant = '2026-12-14T07:08:09.000Z';
+      return {
+        locale: i18n?.getLocale?.(),
+        direction: document.documentElement.dir,
+        number: i18n?.formatNumber?.(1234567.89, { maximumFractionDigits:2 }),
+        dateTime: i18n?.formatDateTime?.(instant, { timeZone:'Africa/Casablanca' }),
+        timezoneClock: document.querySelector('#yufa-intl-timezone-clock')?.textContent || '',
+        currency: currency?.formatMoney?.(123456.78, 'USD', 'ar') || ''
+      };
+    });
+    const forbiddenLocaleDigits = /[\u0660-\u0669\u06F0-\u06F9]/;
+    for (const key of ['number','dateTime','timezoneClock','currency']) {
+      const value = arabicNumberPresentation[key] || '';
+      if (!/[0-9]/.test(value) || forbiddenLocaleDigits.test(value)) {
+        throw new Error('Arabic system-generated ' + key + ' must use Latin digits: ' + JSON.stringify(arabicNumberPresentation));
+      }
+    }
+    if (arabicNumberPresentation.locale !== 'ar' || arabicNumberPresentation.direction !== 'rtl') {
+      throw new Error('Arabic number formatting must preserve semantic ar locale and RTL direction: ' + JSON.stringify(arabicNumberPresentation));
+    }
+    console.log('PASS Arabic Latin-digit browser smoke: number, date/time, timezone preview, currency; ar locale and RTL preserved.');
+
     // Verify reporting currency is an independent control: selecting it must not
     // alter the account base currency or wealth display currency. Do not save this
     // preview choice, so browser smoke never writes financial preferences.

@@ -12,7 +12,7 @@ const authPanel = fs.readFileSync(path.join(root, 'cloud/auth-panel.js'), 'utf8'
 test('date format and week start are fixed globally for every account', () => {
   assert.match(html, /normSettings\.dateFormat = 'DD MMM YYYY'/);
   assert.match(html, /normSettings\.firstDayOfWeek = 1/);
-  assert.match(html, /const configuredFormat='DD MMM YYYY'/);
+  assert.ok(html.includes("new Intl.DateTimeFormat(locale, Object.assign({}, options, { timeZone:'UTC', numberingSystem:'latn' })).format(stable)"));
   assert.match(calendar, /const WEEKDAYS = \['Sen','Sel','Rab','Kam','Jum','Sab','Min'\]/);
   assert.match(calendar, /const startOffset=\(first\.getDay\(\)\+6\)%7/);
   assert.match(calendar, /function formatShort\(d\)/);

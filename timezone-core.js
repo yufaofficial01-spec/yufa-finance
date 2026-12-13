@@ -143,7 +143,7 @@
   }
 
   function formatter(locale, timeZone, options) {
-    const opts = Object.assign({}, options || {}, { timeZone: timeZone || 'UTC' });
+    const opts = Object.assign({}, options || {}, { timeZone: timeZone || 'UTC', numberingSystem: 'latn' });
     const key = String(locale || 'en') + '|' + String(timeZone || 'UTC') + '|' + JSON.stringify(opts);
     if (!formatterCache.has(key)) formatterCache.set(key, new Intl.DateTimeFormat(locale || 'en', opts));
     return formatterCache.get(key);
