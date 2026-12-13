@@ -111,8 +111,8 @@ jobs:
           const updatedAt = String(response.updatedAt || '');
           const provider = String(response.provider || '');
           if (!/^[a-fA-F0-9]{64}$/.test(signature) ||
-              !/^[0-9]+(?:\\.[0-9]+)?$/.test(rate) ||
-              !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(updatedAt)) {
+              !/^[0-9]+(?:\.[0-9]+)?$/.test(rate) ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(updatedAt)) {
             throw new Error('Production FX proof fields have an invalid format.');
           }
           const sqlLiteral = (value) => "'" + String(value).replace(/'/g, "''") + "'";
@@ -123,7 +123,7 @@ jobs:
             "SELECT CASE WHEN private.yufa_fx_rate_proof_valid(" + args + ") THEN 'PASS' ELSE 'FAIL' END",
             "|| '|' || CASE WHEN NOT private.yufa_fx_rate_proof_valid(" + alteredArgs + ") THEN 'PASS' ELSE 'FAIL' END;"
           ].join(' ');
-          fs.writeFileSync(sqlPath, sql + '\\n', { mode: 0o600 });
+          fs.writeFileSync(sqlPath, sql + '\n', { mode: 0o600 });
           NODE
           docker pull postgres:17-alpine >/dev/null
           docker run --rm --network host \
@@ -133,7 +133,7 @@ jobs:
             postgres:17-alpine psql "$SUPABASE_DB_URL" --no-psqlrc \
               --set ON_ERROR_STOP=1 --tuples-only --no-align \
               --file=/work/fx-proof-check.sql > "$RUNNER_TEMP/fx-proof-result.txt"
-          result="$(tr -d '\\r\\n' < "$RUNNER_TEMP/fx-proof-result.txt")"
+          result="$(tr -d '\r\n' < "$RUNNER_TEMP/fx-proof-result.txt")"
           if [ "$result" != "PASS|PASS" ]; then
             echo "::error::Live Worker/Vault HMAC parity check failed (result: $result)."
             exit 1
