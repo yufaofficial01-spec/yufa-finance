@@ -973,14 +973,14 @@ async function main() {
       const details = document.getElementById('yufa-settings-account-details');
       const summary = details?.querySelector(':scope > summary');
       const chevron = summary?.querySelector('.yufa-chevron');
-      const container = document.getElementById('yufa-profile-security-account');
+      const container = document.getElementById('yufa-account-security-panel');
       const containerRect = container?.getBoundingClientRect();
       const summaryRect = summary?.getBoundingClientRect();
       const chevronRect = chevron?.getBoundingClientRect();
       return {
         detailsCount: document.querySelectorAll('#app-main details').length,
         internationalSettings: !!document.querySelector('#yufa-intl-settings-details'),
-        currencyConverter: !!document.querySelector('#yufa-intl-fx-convert'),
+        currencyConverterRemoved: !document.querySelector('#yufa-intl-fx-convert'),
         languageControl: !!document.querySelector('#yufa-intl-language'),
         timezoneSearch: !!document.querySelector('#yufa-intl-timezone-search'),
         open: details?.open ?? null,
@@ -996,13 +996,13 @@ async function main() {
       };
     });
     if (initialAccountAccordion.detailsCount !== 6 || !initialAccountAccordion.internationalSettings ||
-        !initialAccountAccordion.currencyConverter || !initialAccountAccordion.languageControl ||
+        !initialAccountAccordion.currencyConverterRemoved || !initialAccountAccordion.languageControl ||
         !initialAccountAccordion.timezoneSearch || initialAccountAccordion.open !== false ||
-        !initialAccountAccordion.title.includes('Profil dan Keamanan Akun') ||
+        !initialAccountAccordion.title.includes('Keamanan Akun') ||
         initialAccountAccordion.chevronTransform !== 'none' ||
         !initialAccountAccordion.chevronTransitionDuration?.includes('0.18s') ||
         !initialAccountAccordion.chevronInside || !initialAccountAccordion.summaryInside) {
-      throw new Error('Combined account accordion initial UI does not match native Settings pattern: ' +
+      throw new Error('Account Security disclosure initial UI does not match native Settings pattern: ' +
         JSON.stringify(initialAccountAccordion));
     }
     await accountAccordion.locator(':scope > summary').click();
@@ -1016,28 +1016,29 @@ async function main() {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
       const visibleIds = [
-        'yufa-profile-readonly', 'yufa-profile-edit',
         'yufa-profile-password-open', 'yufa-settings-account-status',
         'yufa-settings-signout', 'yufa-settings-cloud-tools'
       ];
+      const profile = document.getElementById('yufa-profile-readonly');
       return {
         open: details?.open ?? false,
         chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
-        visible: visibleIds.every(id => {
+        securityControlsVisible: visibleIds.every(id => {
           const element = document.getElementById(id);
           return !!element && element.getClientRects().length > 0;
         }),
-        profileHeading: details?.querySelector('#yufa-profile-section h3')?.textContent || '',
+        profileHeading: document.querySelector('#yufa-profile-section h3')?.textContent || '',
+        profileVisible: !!profile && profile.getClientRects().length > 0,
         passwordHeading: details?.querySelector('#yufa-profile-security h3')?.textContent || '',
         accountHeading: details?.querySelector('#yufa-cloud-account-section h3')?.textContent || ''
       };
     });
     if (!expandedAccountAccordion.open || expandedAccountAccordion.chevronTransform === 'none' ||
-        !expandedAccountAccordion.visible ||
+        !expandedAccountAccordion.securityControlsVisible || !expandedAccountAccordion.profileVisible ||
         expandedAccountAccordion.profileHeading !== 'Profil' ||
-        expandedAccountAccordion.passwordHeading !== 'Keamanan Akun' ||
+        expandedAccountAccordion.passwordHeading !== 'Ganti Kata Sandi' ||
         expandedAccountAccordion.accountHeading !== 'Akun dan Keamanan') {
-      throw new Error('Opening the consolidated account accordion did not reveal all original groups: ' +
+      throw new Error('Opening Account Security did not reveal security controls while preserving the separate Profile panel: ' +
         JSON.stringify(expandedAccountAccordion));
     }
     await accountAccordion.locator(':scope > summary').click();
@@ -1049,18 +1050,21 @@ async function main() {
     const collapsedAccountAccordion = await page.evaluate(() => {
       const details = document.getElementById('yufa-settings-account-details');
       const chevron = details?.querySelector(':scope > summary .yufa-chevron');
+      const securityField = document.getElementById('yufa-profile-password-open');
       const profile = document.getElementById('yufa-profile-readonly');
       return {
         open: details?.open ?? true,
         chevronTransform: chevron ? getComputedStyle(chevron).transform : 'missing',
-        profileContentHidden: !!profile &&
-          (typeof profile.checkVisibility === 'function' ? !profile.checkVisibility() : profile.getClientRects().length === 0)
+        securityContentHidden: !!securityField &&
+          (typeof securityField.checkVisibility === 'function' ? !securityField.checkVisibility() : securityField.getClientRects().length === 0),
+        profileRemainsVisible: !!profile && profile.getClientRects().length > 0
       };
     });
     if (collapsedAccountAccordion.open !== false ||
         collapsedAccountAccordion.chevronTransform !== 'none' ||
-        !collapsedAccountAccordion.profileContentHidden) {
-      throw new Error('Closing the consolidated account accordion did not hide its content and reset the chevron: ' +
+        !collapsedAccountAccordion.securityContentHidden ||
+        !collapsedAccountAccordion.profileRemainsVisible) {
+      throw new Error('Closing Account Security should hide its controls while leaving the separate Profile panel visible: ' +
         JSON.stringify(collapsedAccountAccordion));
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -1070,7 +1074,7 @@ async function main() {
         JSON.stringify(desktopAccountAccordion));
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
+    console.log('PASS Settings: separate Profile panel remains visible; Account Security disclosure expands/collapses security controls with the native chevron, 180ms transition and responsive layout');
 
     // The i18n settings are mounted dynamically at the end of #app-main.
     // Expand the actual details element and any details ancestors if the Settings
