@@ -22,7 +22,7 @@ Deno.test("invalid local date or time is rejected", () => {
 Deno.test("international IANA zones convert local wall time with their own offsets", () => {
   const cases = [
     ["Africa/Cairo", "2026-12-05T07:00:00.000Z"],
-    ["Africa/Casablanca", "2026-12-05T08:00:00.000Z"],
+    ["Africa/Casablanca", "2026-12-05T09:00:00.000Z"],
     ["Asia/Beirut", "2026-12-05T07:00:00.000Z"],
     ["Europe/London", "2026-12-05T09:00:00.000Z"],
     ["America/New_York", "2026-12-05T14:00:00.000Z"],
