@@ -31,39 +31,37 @@ export function localizeAgendaReminder(
     : { title: "Agenda dimulai sekarang", body: title + " · Waktu mulai " + time };
 }
 
-function localizeFinancialTitle(value: string, language: PushLanguage): string {
-  const title = String(value || "Pengingat keuangan").slice(0, 100);
-  if (language === "id") return title;
-  const receivable = title.match(/^Piutang dari\s+(.+)$/i);
-  if (receivable) return language === "en" ? "Receivable from " + receivable[1] : "مبلغ مستحق من " + receivable[1];
-  const payable = title.match(/^Utang kepada\s+(.+)$/i);
-  if (payable) return language === "en" ? "Debt to " + payable[1] : "دين إلى " + payable[1];
-  return title;
-}
-
 export function localizeFinancialReminder(
   candidate: { reminder_kind: FinancialReminderKind; title: string; body: string },
   languageValue: unknown,
 ): { title: string; body: string } {
   const language = normalizePushLanguage(languageValue);
-  const title = localizeFinancialTitle(candidate.title, language);
-  if (language === "en") {
-    const body = candidate.reminder_kind === "ONE_DAY_BEFORE"
-      ? title + " is due tomorrow."
-      : candidate.reminder_kind === "DUE_TODAY"
-        ? title + " is due today."
-        : title + " is overdue and still has an outstanding balance.";
-    return { title: "Financial reminder", body };
-  }
-  if (language === "ar") {
-    const body = candidate.reminder_kind === "ONE_DAY_BEFORE"
-      ? title + " يستحق غداً."
-      : candidate.reminder_kind === "DUE_TODAY"
-        ? title + " يستحق اليوم."
-        : title + " متأخر ولا يزال هناك مبلغ مستحق.";
-    return { title: "تذكير مالي", body };
-  }
-  return { title, body: String(candidate.body || "").slice(0, 180) };
+  const copy = {
+    id: {
+      title: "Pengingat keuangan",
+      oneDay: "Ada tagihan atau kewajiban yang jatuh tempo besok.",
+      today: "Ada tagihan atau kewajiban yang jatuh tempo hari ini.",
+      overdue: "Ada tagihan atau kewajiban yang melewati tanggal jatuh tempo.",
+    },
+    en: {
+      title: "Financial reminder",
+      oneDay: "A bill or payment is due tomorrow.",
+      today: "A bill or payment is due today.",
+      overdue: "A bill or payment is past its due date.",
+    },
+    ar: {
+      title: "تذكير مالي",
+      oneDay: "هناك فاتورة أو دفعة مستحقة غدًا.",
+      today: "هناك فاتورة أو دفعة مستحقة اليوم.",
+      overdue: "هناك فاتورة أو دفعة تجاوزت تاريخ الاستحقاق.",
+    },
+  }[language];
+  const body = candidate.reminder_kind === "ONE_DAY_BEFORE"
+    ? copy.oneDay
+    : candidate.reminder_kind === "DUE_TODAY"
+      ? copy.today
+      : copy.overdue;
+  return { title: copy.title, body };
 }
 
 const ACTIVITY_TRANSLATIONS: Readonly<Record<string, { en: string; ar: string }>> = Object.freeze({
