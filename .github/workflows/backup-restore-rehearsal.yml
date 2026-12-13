@@ -1,0 +1,244 @@
+name: YUFA Finance encrypted backup restore rehearsal
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly recovery drill, after the daily 02:00 WIB backup window.
+    - cron: '0 21 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yufa-finance-backup-restore-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  restore-rehearsal:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RCLONE_CONFIG_CONTENT: ${{ secrets.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG }}
+      AGE_IDENTITY: ${{ secrets.YUFA_BACKUP_AGE_IDENTITY }}
+    steps:
+      - name: Checkout protected production source
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate recovery credentials without exposing them
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RCLONE_CONFIG_CONTENT:-}" || {
+            echo "::error::Missing GitHub secret YUFA_GOOGLE_DRIVE_RCLONE_CONFIG."
+            exit 1
+          }
+          test -n "${AGE_IDENTITY:-}" || {
+            echo "::error::Missing GitHub secret YUFA_BACKUP_AGE_IDENTITY. The age private identity must be stored as a GitHub Actions secret; it is never printed."
+            exit 1
+          }
+          umask 077
+          printf '%s' "$AGE_IDENTITY" > "$RUNNER_TEMP/yufa-age-identity.txt"
+          chmod 600 "$RUNNER_TEMP/yufa-age-identity.txt"
+          printf '%s' "$RCLONE_CONFIG_CONTENT" > "$RUNNER_TEMP/rclone.conf"
+          chmod 600 "$RUNNER_TEMP/rclone.conf"
+          unset AGE_IDENTITY RCLONE_CONFIG_CONTENT
+
+      - name: Install pinned age v1.4.0
+        env:
+          AGE_VERSION: "1.4.0"
+          AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          curl --fail --location --retry 3 --retry-all-errors \
+            --output "$archive" \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          printf '%s  %s\n' "$AGE_SHA256" "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/age/age" /usr/local/bin/age
+          age --version | grep -F "v${AGE_VERSION}"
+
+      - name: Download newest encrypted backup and verify remote bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/yufa-restore"
+          docker pull rclone/rclone:1.76.1 >/dev/null
+          rclone() {
+            docker run --rm \
+              --volume "$RUNNER_TEMP:/work" \
+              --user "$(id -u):$(id -g)" \
+              --env RCLONE_CONFIG=/work/rclone.conf \
+              rclone/rclone:1.76.1 "$@"
+          }
+          rclone lsf --files-only --include 'yufa-finance-*.tar.age' \
+            drive:YUFA_Finance_Backups > "$RUNNER_TEMP/yufa-backups.txt"
+          archive_name="$(sort -r "$RUNNER_TEMP/yufa-backups.txt" | head -n 1)"
+          test -n "$archive_name" || {
+            echo "::error::No encrypted YUFA Finance backup was found in Google Drive."
+            exit 1
+          }
+          rclone copyto "drive:YUFA_Finance_Backups/$archive_name" \
+            "/work/yufa-restore/$archive_name" --retries 3 --low-level-retries 5
+          rclone copyto "drive:YUFA_Finance_Backups/$archive_name.sha256" \
+            "/work/yufa-restore/$archive_name.sha256" --retries 3 --low-level-retries 5
+          cd "$RUNNER_TEMP/yufa-restore"
+          sha256sum --check "$archive_name.sha256"
+          printf 'Downloaded and checksum-verified encrypted backup: %s\n' "$archive_name"
+
+      - name: Decrypt backup and validate archive structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/yufa-restore"
+          archive_name="$(find . -maxdepth 1 -type f -name 'yufa-finance-*.tar.age' -printf '%f\n' | sort -r | head -n 1)"
+          age --decrypt --identity "$RUNNER_TEMP/yufa-age-identity.txt" \
+            --output "$RUNNER_TEMP/yufa-restore/backup.tar" "$archive_name"
+          mkdir -p "$RUNNER_TEMP/yufa-restore/extracted"
+          tar -xf "$RUNNER_TEMP/yufa-restore/backup.tar" \
+            -C "$RUNNER_TEMP/yufa-restore/extracted"
+          cd "$RUNNER_TEMP/yufa-restore/extracted"
+          for required in application.dump auth-account-data.dump manifest.json application.toc auth-account-data.toc; do
+            test -s "$required" || {
+              echo "::error::Backup archive is missing or has an empty required file: $required"
+              exit 1
+            }
+          done
+          node -e '
+            const fs = require("node:fs");
+            const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            if (m.product !== "YUFA Finance" || m.sourceProjectRef !== "hepnfyfyxjytwvwmwbqo" ||
+                m.backupFormat !== 1 || !m.counts || !Array.isArray(m.included)) {
+              throw new Error("Backup manifest identity or format validation failed.");
+            }
+            for (const key of ["auth_users", "auth_identities", "finance_snapshots",
+              "account_devices", "device_sessions", "push_subscriptions"]) {
+              if (!Number.isSafeInteger(Number(m.counts[key])) || Number(m.counts[key]) < 0) {
+                throw new Error("Backup manifest has an invalid count: " + key);
+              }
+            }
+            console.log("Backup manifest validated; row values and credentials are not displayed.");
+          '
+          docker pull postgres:17-alpine >/dev/null
+          docker run --rm --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore:ro" \
+            postgres:17-alpine sh -euc '
+              pg_restore --list /restore/application.dump >/dev/null
+              pg_restore --list /restore/auth-account-data.dump >/dev/null
+            '
+          echo "Encrypted backup decrypted and both PostgreSQL archives are readable."
+
+      - name: Install Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global supabase@latest
+          supabase --version
+
+      - name: Start isolated local Supabase recovery target
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only the local Postgres and Auth services are required for this
+          # logical restore rehearsal. This never connects to hosted projects.
+          supabase start --exclude realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          docker ps --format '{{.Names}}' | grep -E 'supabase_db_' >/dev/null
+          for attempt in $(seq 1 30); do
+            if docker run --rm --network host postgres:17-alpine \
+              pg_isready --host 127.0.0.1 --port 54322 --username postgres --dbname postgres >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker run --rm --network host postgres:17-alpine \
+            pg_isready --host 127.0.0.1 --port 54322 --username postgres --dbname postgres
+          docker run --rm --network host postgres:17-alpine sh -euc \
+            'PGPASSWORD=postgres psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -Atqc "SELECT to_regclass('\''auth.users'\'') IS NOT NULL" | grep -Fx t'
+
+      - name: Restore application schema, auth records and application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          local_db_url='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          docker run --rm --network host \
+            --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore:ro" \
+            postgres:17-alpine sh -euc '
+              export PGPASSWORD=postgres
+              db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+              # Restore DDL first, then auth identities, then app rows, and
+              # finally constraints/indexes/triggers/policies.
+              pg_restore --dbname="$db" --no-owner --exit-on-error \
+                --schema=public --schema=private --section=pre-data /restore/application.dump
+              pg_restore --dbname="$db" --no-owner --exit-on-error \
+                --disable-triggers --data-only /restore/auth-account-data.dump
+              pg_restore --dbname="$db" --no-owner --exit-on-error \
+                --schema=public --schema=private --section=data /restore/application.dump
+              pg_restore --dbname="$db" --no-owner --exit-on-error \
+                --schema=public --schema=private --section=post-data /restore/application.dump
+            '
+          echo "PostgreSQL restore phases completed in isolated local Supabase."
+
+      - name: Verify restored row counts and schema integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore:ro" \
+            postgres:17-alpine sh -euc '
+              export PGPASSWORD=postgres
+              db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+              psql "$db" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+                --command "SELECT json_build_object(
+                  '\''auth_users'\'', (SELECT count(*)::bigint FROM auth.users),
+                  '\''auth_identities'\'', (SELECT count(*)::bigint FROM auth.identities),
+                  '\''finance_snapshots'\'', (SELECT count(*)::bigint FROM public.yufa_user_data),
+                  '\''account_devices'\'', (SELECT count(*)::bigint FROM public.yufa_account_devices),
+                  '\''device_sessions'\'', (SELECT count(*)::bigint FROM public.yufa_device_sessions),
+                  '\''push_subscriptions'\'', (SELECT count(*)::bigint FROM public.yufa_push_subscriptions),
+                  '\''mfa_factors'\'', (SELECT count(*)::bigint FROM auth.mfa_factors),
+                  '\''mfa_recovery_code_sets'\'', (SELECT count(*)::bigint FROM auth.mfa_recovery_code_sets),
+                  '\''storage_buckets'\'', (SELECT count(*)::bigint FROM storage.buckets),
+                  '\''storage_objects'\'', (SELECT count(*)::bigint FROM storage.objects)
+                )::text" > /restore/actual-counts.json
+            '
+          node - "$RUNNER_TEMP/yufa-restore/extracted/manifest.json" \
+            "$RUNNER_TEMP/yufa-restore/extracted/actual-counts.json" <<'NODE'
+          const fs = require('node:fs');
+          const [manifestPath, actualPath] = process.argv.slice(2);
+          const expected = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).counts;
+          const actual = JSON.parse(fs.readFileSync(actualPath, 'utf8'));
+          const keys = ['auth_users','auth_identities','finance_snapshots','account_devices',
+            'device_sessions','push_subscriptions','mfa_factors','mfa_recovery_code_sets',
+            'storage_buckets','storage_objects'];
+          const failures = [];
+          for (const key of keys) {
+            if (Number(expected[key]) !== Number(actual[key])) {
+              failures.push(key + ': expected ' + expected[key] + ', restored ' + actual[key]);
+            }
+          }
+          if (failures.length) {
+            throw new Error('Restore row-count verification failed: ' + failures.join('; '));
+          }
+          console.log('Restore rehearsal passed. Restored row counts match the encrypted backup manifest:');
+          for (const key of keys) console.log('  ' + key + ': ' + actual[key]);
+          NODE
+          docker run --rm --network host postgres:17-alpine sh -euc '
+            export PGPASSWORD=postgres
+            psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+              --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+              --command "SELECT CASE WHEN count(*) = 0 THEN '\''PASS'\'' ELSE '\''FAIL'\'' END FROM pg_constraint WHERE convalidated = false"
+          ' | grep -Fx PASS
+          echo "All restored foreign-key/check constraints are validated."
+
+      - name: Stop isolated recovery stack and remove local recovery material
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          supabase stop --no-backup >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/yufa-age-identity.txt" "$RUNNER_TEMP/rclone.conf"
+          rm -rf "$RUNNER_TEMP/yufa-restore" "$RUNNER_TEMP/age"
