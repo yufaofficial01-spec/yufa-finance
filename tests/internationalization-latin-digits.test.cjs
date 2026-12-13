@@ -120,10 +120,10 @@ test('user-entered labels and source identifiers are not translated or digit-nor
 });
 
 test('AI and receipt prompts request Latin digits but explicitly preserve receipt/source values', () => {
-  assert.match(workerSource, /Use Latin digits 0-9 for all numbers and dates/);
+  assert.match(workerSource, /Use Latin digits 0-9 for all numbers and dates you generate/);
   assert.match(workerSource, /استخدم الأرقام اللاتينية 0-9/);
   assert.match(workerSource, /Gunakan angka Latin 0-9/);
-  assert.match(workerSource, /Preserve merchant names, source descriptions, and all values exactly as shown on the receipt/);
+  assert.match(workerSource, /Preserve merchant names, source descriptions, and literal receipt values exactly as shown/);
   assert.match(workerSource, /احتفظ بأسماء التجار والأوصاف والقيم كما تظهر في الإيصال/);
   assert.match(workerSource, /jangan menerjemahkan data sumber/);
   assert.doesNotMatch(workerSource, /ar-u-nu-arab/);
