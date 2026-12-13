@@ -1,6 +1,6 @@
 export function localDateTimeToUtc(date: string, time: string, timeZone: string): Date | null {
-  const dateMatch = date.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
-  const timeMatch = time.match(/^(\\d{2}):(\\d{2})$/);
+  const dateMatch = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const timeMatch = time.match(/^(\d{2}):(\d{2})$/);
   if (!dateMatch || !timeMatch) return null;
 
   const [, year, month, day] = dateMatch.map(Number);
