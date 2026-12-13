@@ -74,3 +74,87 @@ test('Smart Finance Assistant derives chat and receipt language from authenticat
   assert.match(worker, /fallback,language = "id"/);
   assert.match(worker, /aiLocalizedMessage\(language,"aiProviderFailed"\)/);
 });
+
+function loadLocalAiAnswer() {
+  const messagesStart = worker.indexOf('const YUFA_AI_LOCALIZED_MESSAGES = Object.freeze({');
+  const messagesEnd = worker.indexOf('\\n});\\n\\nfunction aiApplicationLanguage', messagesStart);
+  const moneyStart = worker.indexOf('function aiFormatMoney(value, currency, locale) {');
+  const dateStart = worker.indexOf('function aiDisplayDate(value, locale) {', moneyStart);
+  const localStart = worker.indexOf('function localAiAssistantAnswer(question, context) {', dateStart);
+  const localEnd = worker.indexOf('\\nfunction parseLocalTransaction', localStart);
+  const localizedStart = worker.indexOf('function aiLocalizedMessage(language, key, values) {');
+  const localizedEnd = worker.indexOf('\\n\\nasync function handleYufaAiRequest', localizedStart);
+  assert.ok(messagesStart >= 0 && messagesEnd > messagesStart, 'AI translation catalog exists');
+  assert.ok(moneyStart >= 0 && dateStart > moneyStart && localEnd > localStart, 'localized local-answer helpers exist');
+  assert.ok(localizedStart >= 0 && localizedEnd > localizedStart, 'AI translation helper exists');
+  const source = [
+    worker.slice(messagesStart, messagesEnd + 4),
+    worker.slice(moneyStart, dateStart),
+    worker.slice(localizedStart, localizedEnd),
+    worker.slice(dateStart, localEnd),
+    'this.localAiAssistantAnswer = localAiAssistantAnswer;'
+  ].join('\\n');
+  const context = { Intl, Date, Number, String, Object, Array, Math };
+  vm.runInNewContext(source, context);
+  return context.localAiAssistantAnswer;
+}
+
+test('local Smart Finance Assistant summaries follow Indonesian, English and Arabic language preferences', () => {
+  const answer = loadLocalAiAnswer();
+  const base = {
+    asOf:'2026-12-13',
+    timeZone:'Asia/Jakarta',
+    currentMonth:{month:'2026-12',income:1250000,expense:250000,netCashflow:1000000,currency:'IDR'},
+    netWorth:5000000,
+    netWorthCurrency:'IDR',
+    mixedCurrency:false,
+    netWorthComplete:true,
+    currencyBreakdown:[],
+    wallets:[],
+    investments:[],
+    budgets:[],
+    expenseByCategory:{}
+  };
+  const cases = [
+    ['id','id-ID','ringkasan kondisi keuangan','Total aset'],
+    ['en','en-US','financial overview','Total assets'],
+    ['ar','ar','ملخص الوضع المالي','إجمالي الأصول']
+  ];
+  for (const [language,locale,question,expected] of cases) {
+    const result = answer(question,{...base,language,locale});
+    assert.ok(result.includes(expected), language + ' output should be localized');
+    assert.equal(/[\\u0660-\\u0669\\u06F0-\\u06F9]/.test(result), false, language + ' system output must use Latin digits');
+    assert.match(result, /1/);
+  }
+});
+
+test('local Arabic assistant output preserves original user-entered numerals in transaction notes', () => {
+  const answer = loadLocalAiAnswer();
+  const note = 'ملاحظة المستخدم ١٢٣';
+  const result = answer('سجل المعاملات',{
+    language:'ar',
+    locale:'ar',
+    asOf:'2026-12-13',
+    timeZone:'Asia/Jakarta',
+    reportingCurrency:'IDR',
+    wallets:[],
+    recentTransactions:[{
+      date:'2026-12-13',
+      type:'expense',
+      amount:25000,
+      currency:'IDR',
+      note
+    }]
+  });
+  assert.ok(result.includes(note), 'user-entered note must remain byte-for-byte unchanged');
+});
+
+test('display-only locale helpers request Latin digits and keep semantic application language values', () => {
+  assert.match(worker, /numberingSystem:\\s*["']latn["']/);
+  assert.match(worker, /Use Latin digits 0-9/);
+  assert.match(worker, /استخدم الأرقام اللاتينية 0-9/);
+  assert.match(worker, /use Latin digits 0-9/);
+  assert.doesNotMatch(worker, /ar-u-nu-arab/);
+  const app = fs.readFileSync(path.join(root,'cloud/auth-panel.js'),'utf8');
+  assert.doesNotMatch(app, /toLocaleString\\(['"]id-ID['"]/);
+});
