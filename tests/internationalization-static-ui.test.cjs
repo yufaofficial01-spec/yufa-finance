@@ -345,3 +345,44 @@ test('Smart Finance Assistant greeting is translated in every supported app lang
   assert.equal(en.t('sfaGreetingFallback'), 'Hello! What would you like to discuss today?');
   assert.equal(ar.t('sfaGreetingFallback'), 'مرحباً! ما الذي تود مناقشته اليوم؟');
 });
+
+test('Arabic uses Arabic-Indic digits for system numbers, dates and times while English and Indonesian retain their locales',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const arabicNumber=ar.formatNumber(1234567.89,{maximumFractionDigits:2});
+  assert.match(arabicNumber,/[\\u0660-\\u0669]/);
+  assert.doesNotMatch(arabicNumber,/[0-9]/);
+  assert.match(en.formatNumber(1234567.89),/[0-9]/);
+  assert.match(id.formatNumber(1234567.89),/[0-9]/);
+  const arabicDate=ar.formatDateTime('2026-12-13T14:05:00.000Z',{timeZone:'UTC'});
+  assert.match(arabicDate,/[\\u0660-\\u0669]/);
+  assert.equal(ar.getLocale(),'ar-u-nu-arab');
+});
+
+test('core finance UI labels visible in transaction, wallet and international settings stay fully localized',()=>{
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Semua jenis','Riwayat transaksi','Transaksi hari ini','Jumlah transaksi',
+    'Tanggal transaksi','Dompet tujuan','Pilih dompet tujuan','Semua kategori',
+    'Semua dompet','Simpan Transaksi','Mata uang dasar akun','Mata uang laporan',
+    'Mata uang tampilan kekayaan','Pilih secara manual','Cari kota, negara, atau zona waktu',
+    'Zona waktu aktif','Waktu lokal saat ini','Pilih Foto (Galeri)','Ambil Foto (Kamera)',
+    'Membaca struk…','Yang bisa dilakukan','Catat transaksi dari teks'
+  ];
+  for(const label of labels){
+    assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
+  }
+});
+
+test('visible date and numeric formatters do not hardcode Indonesian locale in other language modes',()=>{
+  const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const auth=fs.readFileSync(path.join(__dirname,'..','cloud','auth-panel.js'),'utf8');
+  assert.doesNotMatch(app,/toLocaleString\\(['"]id-ID/);
+  assert.doesNotMatch(app,/toLocaleTimeString\\(['"]id-ID/);
+  assert.doesNotMatch(auth,/toLocaleString\\(['"]id-ID/);
+  assert.match(app,/formatNumberLocalized/);
+  assert.match(auth,/YufaInternationalization\\?\\.formatDateTime/);
+});
