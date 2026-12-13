@@ -24,7 +24,7 @@ test('internationalization modules are loaded by the canonical entry point, app 
 
 test('the approved application languages and Arabic right-to-left mode are defined centrally', () => {
   const intl = read('internationalization.js');
-  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' })"));
+  assert.ok(intl.includes("LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' })"));
   assert.ok(intl.includes("html.dir = direction;"));
   assert.ok(intl.includes("language === 'ar' ? 'rtl' : 'ltr'"));
   assert.ok(intl.includes("html.lang = language;"));
