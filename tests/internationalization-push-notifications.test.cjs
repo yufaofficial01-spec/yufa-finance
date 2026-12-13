@@ -94,3 +94,13 @@ test('daily and category budget threshold alerts use the account IANA time zone'
   assert.doesNotMatch(budgetTimezoneMigration, /at time zone 'Asia\/Jakarta'/);
   assert.match(budgetTimezoneMigration, /create or replace function private\.yufa_budget_transition_label/);
 });
+
+
+test('bill reminder payment history ignores cancelled, voided, deleted, pending, and orphaned transactions', () => {
+  assert.match(migration, /coalesce\(pg_catalog\.lower\(tx\.value ->> 'status'\), 'completed'\)[\s\S]*not in \('pending','cancelled','canceled','void','voided','deleted','rejected'\)/);
+  for (const flag of ['deleted', 'isDeleted', 'voided', 'isCancelled', 'cancelled']) {
+    assert.ok(migration.includes(`tx.value ->> '${flag}' is distinct from 'true'`), flag);
+  }
+  assert.match(migration, /tx\.value ->> 'id' = h\.value ->> 'transactionId'/);
+  assert.match(migration, /tx\.value ->> 'billId' = b\.bill ->> 'id'/);
+});
