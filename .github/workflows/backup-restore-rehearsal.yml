@@ -172,7 +172,7 @@ jobs:
           # logical restore rehearsal. This never connects to hosted projects.
           supabase start --exclude realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           docker ps --format '{{.Names}}' | grep -E 'supabase_db_' >/dev/null
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker run --rm --network host postgres:17-alpine \
               pg_isready --host 127.0.0.1 --port 54322 --username postgres --dbname postgres >/dev/null 2>&1; then
               break
@@ -188,7 +188,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          local_db_url='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
           docker run --rm --network host \
             --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore:ro" \
             postgres:17-alpine sh -euc '
