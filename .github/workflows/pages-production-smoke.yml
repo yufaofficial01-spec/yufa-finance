@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify-pages-production:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Checkout expected source
         uses: actions/checkout@v7
@@ -90,7 +90,7 @@ jobs:
           node scripts/validate-supabase-db-url.cjs "$SUPABASE_PROJECT_REF"
           fx_ready="false"
           for attempt in $(seq 1 36); do
-            if curl --fail --silent --show-error --location --max-time 15 \
+            if curl --fail --silent --show-error --location --connect-timeout 5 --max-time 10 \
               "$PAGES_BASE_URL/market-data/fx?base=USD" -o "$RUNNER_TEMP/fx-proof.json" 2>/dev/null; then
               fx_ready="$(node -e 'const x=require(process.argv[1]);process.stdout.write(x.proofVersion===1&&x.proofsAvailable===true&&Object.keys(x.rateProofs||{}).length>0?"true":"false")' "$RUNNER_TEMP/fx-proof.json" 2>/dev/null || echo false)"
               if [ "$fx_ready" = "true" ]; then break; fi
