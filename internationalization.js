@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar' });
+  const LANGUAGE_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US', ar: 'ar-u-nu-arab' });
   const LANGUAGE_NAMES = Object.freeze({ id: 'Bahasa Indonesia', en: 'English', ar: 'العربية' });
   const COUNTRY_RECOMMENDATIONS = Object.freeze([
     Object.freeze({ label: 'Indonesia', aliases: ['indonesia', 'indonesian', 'republik indonesia', 'إندونيسيا'], city: 'Jakarta', timeZone: 'Asia/Jakarta', currency: 'IDR' }),
@@ -670,6 +670,40 @@
     "Tagihan tidak aktif.": ["This bill is inactive.", "هذه الفاتورة غير نشطة."],
     "Pembayaran tagihan berhasil dicatat.": ["Bill payment recorded.", "تم تسجيل دفع الفاتورة."],
     "Tagihan dihapus. Transaksi historis tetap dipertahankan.": ["Bill deleted. Historical transactions are preserved.", "تم حذف الفاتورة. تم الاحتفاظ بالمعاملات السابقة."],
+    "Semua jenis": ["All types","جميع الأنواع"],
+    "Transaksi hari ini": ["Today's transactions","معاملات اليوم"],
+    "Jumlah transaksi": ["Number of transactions","عدد المعاملات"],
+    "Tanggal transaksi": ["Transaction date","تاريخ المعاملة"],
+    "Semua kategori": ["All categories","جميع الفئات"],
+    "Semua mata uang": ["All currencies","جميع العملات"],
+    "Simpan Transaksi": ["Save Transaction","حفظ المعاملة"],
+    "Mata uang laporan": ["Reporting currency","عملة التقارير"],
+    "Mata uang tampilan kekayaan": ["Wealth display currency","عملة عرض الثروة"],
+    "Pilih secara manual": ["Choose manually","اختيار يدوي"],
+    "Cari kota, negara, atau zona waktu": ["Search city, country, or time zone","ابحث عن مدينة أو دولة أو منطقة زمنية"],
+    "Zona waktu aktif": ["Active time zone","المنطقة الزمنية النشطة"],
+    "Waktu lokal saat ini": ["Current local time","الوقت المحلي الحالي"],
+    "Kota:": ["City:","المدينة:"],
+    "Zona waktu:": ["Time zone:","المنطقة الزمنية:"],
+    "Mata uang:": ["Currency:","العملة:"],
+    "Contoh: 250.000": ["Example: 250,000","مثال: ٢٥٠٬٠٠٠"],
+    "Contoh: 7500000 atau 7,5jt": ["Example: 7,500,000 or 7.5 million","مثال: ٧٬٥٠٠٬٠٠٠"],
+    "Semua jenis transaksi": ["All transaction types","جميع أنواع المعاملات"],
+    "Saldo per mata uang · tidak dijumlahkan langsung": ["Balance by currency · not added together","الرصيد حسب العملة · لا يتم جمعه مباشرة"],
+    "Kesehatan keuangan": ["Financial health","الصحة المالية"],
+    "Cari catatan, kategori, dompet...": ["Search notes, categories, wallets...","ابحث في الملاحظات والفئات والمحافظ..."],
+    "Cari nama, kategori, dompet...": ["Search names, categories, wallets...","ابحث عن الأسماء والفئات والمحافظ..."],
+    "Membaca struk…": ["Reading receipt…","جارٍ قراءة الإيصال…"],
+    "Memeriksa sesi akun…": ["Checking account session…","جارٍ التحقق من جلسة الحساب…"],
+    "Mengirim dan menganalisis struk…": ["Sending and analyzing receipt…","جارٍ إرسال الإيصال وتحليله…"],
+    "Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.": ["Great start building a habit of tracking and monitoring your finances.","بداية رائعة لبناء عادة تسجيل أموالك ومتابعتها."],
+    "Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.": ["Consider allocating your surplus to savings, an emergency fund, or priority goals.","فكّر في تخصيص الفائض للمدخرات أو صندوق الطوارئ أو الأهداف ذات الأولوية."],
+    "Fondasi keuangan cukup baik; terus rapikan kebiasaan.": ["Your financial foundation is solid; keep building consistent habits.","أساسك المالي جيد؛ واصل بناء عادات منتظمة."],
+    "Laporan ini bersifat informatif, bukan nasihat keuangan profesional.": ["This report is informational and is not professional financial advice.","هذا التقرير للمعلومات فقط وليس نصيحة مالية مهنية."],
+    "Pilih foto JPEG, PNG, WebP, atau HEIC/HEIF yang didukung browser.": ["Choose a JPEG, PNG, WebP, or HEIC/HEIF photo supported by your browser.","اختر صورة JPEG أو PNG أو WebP أو HEIC/HEIF يدعمها المتصفح."],
+    "Browser ini belum dapat membaca HEIC/HEIF. Ekspor foto sebagai JPEG, PNG, atau WebP lalu coba lagi.": ["This browser cannot read HEIC/HEIF. Export the photo as JPEG, PNG, or WebP and try again.","لا يستطيع هذا المتصفح قراءة HEIC/HEIF. صدّر الصورة بصيغة JPEG أو PNG أو WebP ثم حاول مرة أخرى."],
+    "Foto tidak dapat dibuka. Pilih JPEG, PNG, atau WebP yang valid.": ["The photo could not be opened. Choose a valid JPEG, PNG, or WebP file.","تعذر فتح الصورة. اختر ملف JPEG أو PNG أو WebP صالحاً."],
+    "Kuota atau batas permintaan model Gemini sedang tercapai. Foto tetap bisa dihapus atau diganti; coba scan kembali setelah jeda.": ["The Gemini model is at its request limit. You can still remove or replace the photo; try scanning again later.","وصل نموذج Gemini إلى حد الطلبات. لا يزال بإمكانك حذف الصورة أو استبدالها؛ حاول المسح مرة أخرى لاحقاً."],
   });
   const STATIC_TEXT_PREFIX = Object.freeze({
     "Email verifikasi belum dapat dikirim: ": ["Verification email could not be sent: ","تعذّر إرسال رسالة تأكيد البريد الإلكتروني: "],
@@ -1013,6 +1047,16 @@
   function getTimeZone() {
     const prefs = readPreferences();
     return root.YufaTimezone ? root.YufaTimezone.resolveTimeZone(prefs) : 'UTC';
+  }
+
+  function formatNumber(value, options) {
+    const number = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(number)) return String(value == null ? '—' : value);
+    try {
+      return new Intl.NumberFormat(getLocale(), options || {}).format(number);
+    } catch (_) {
+      return String(number);
+    }
   }
 
   function translate(key, values) {
@@ -1624,6 +1668,7 @@
     applyStaticDomTranslations: applyStaticDomTranslations,
     formatDate: formatDate,
     formatDateTime: formatDateTime,
+    formatNumber: formatNumber,
     formatTime: formatTime,
     apply: applyDirection,
     mount: mount,
