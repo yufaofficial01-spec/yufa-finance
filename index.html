@@ -2032,6 +2032,17 @@
       return formatRupiah(amount);
     }
 
+    function formatNumberLocalized(value, options = {}) {
+      const i18n = typeof window !== 'undefined' ? window.YufaInternationalization : null;
+      if (i18n && typeof i18n.formatNumber === 'function') return i18n.formatNumber(value, options);
+      if (value === null || value === undefined || value === '') return '—';
+      const number = typeof value === 'number' || typeof value === 'bigint' ? value : Number(value);
+      if (typeof number === 'number' && !Number.isFinite(number)) return '—';
+      const language = i18n?.getLanguage?.() || (typeof document !== 'undefined' ? document.documentElement.lang : 'id');
+      const locale = language === 'ar' ? 'ar' : language === 'en' ? 'en-US' : 'id-ID';
+      try { return new Intl.NumberFormat(locale, Object.assign({}, options, { numberingSystem:'latn' })).format(number); }
+      catch (_) { return String(value); }
+    }
     function getWalletCurrency(wallet) {
       const raw = String(wallet?.currency || 'IDR').trim().toUpperCase();
       return typeof window !== 'undefined' && window.YufaCurrency?.normalizeCode
@@ -2492,7 +2503,10 @@
       const year = Number(match[1]);
       const monthIdx = Number(match[2]) - 1;
       if (monthIdx < 0 || monthIdx > 11) return '-';
-      return `${INDONESIAN_MONTHS[monthIdx]} ${year}`;
+      const stable = new Date(Date.UTC(year, monthIdx, 15, 12));
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      try { return new Intl.DateTimeFormat(locale, { month:'long', year:'numeric', timeZone:'UTC', numberingSystem:'latn' }).format(stable); }
+      catch (_) { return INDONESIAN_MONTHS[monthIdx] + ' ' + formatNumberLocalized(year); }
     }
 
     /**
@@ -2510,49 +2524,29 @@
     function formatDateID(dateInput, format = 'short') {
       const date = parseLocalDate(dateInput);
       if (!date) return '-';
-
       const day = date.getDate();
       const monthIndex = date.getMonth();
       const year = date.getFullYear();
-      const dayName = INDONESIAN_DAYS[date.getDay()];
-
-      if (format === 'iso') {
-        return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      }
-
+      if (format === 'iso') return String(year).padStart(4,'0') + '-' + String(monthIndex + 1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
       if (format === 'relative') {
         const today = parseLocalDate(getTodayDateString());
         const diffDays = Math.round((date.getTime() - today.getTime()) / 86400000);
-        if (diffDays === 0) return 'Hari ini';
-        if (diffDays === -1) return 'Kemarin';
-        if (diffDays === 1) return 'Besok';
-        return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+        const i18n = window.YufaInternationalization;
+        if (diffDays === 0) return i18n?.t?.('dateToday') || 'Hari ini';
+        if (diffDays === -1) return i18n?.t?.('dateYesterday') || 'Kemarin';
+        if (diffDays === 1) return i18n?.t?.('dateTomorrow') || 'Besok';
       }
-
-      if (format === 'dayMonth') {
-        return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]}`;
-      }
-
-      if (format === 'monthYear') {
-        return `${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      if (format === 'medium') {
-        return `${day} ${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      if (format === 'full') {
-        return `${dayName}, ${day} ${INDONESIAN_MONTHS[monthIndex]} ${year}`;
-      }
-
-      // Default 'short' format follows the saved user preference.
-      if(format==='short') {
-        const configuredFormat='DD MMM YYYY';
-        return _stage13FormatDateParts(day,monthIndex,year,configuredFormat);
-      }
-      return `${day} ${INDONESIAN_MONTHS_SHORT[monthIndex]} ${year}`;
+      const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
+      const stable = new Date(Date.UTC(year, monthIndex, day, 12));
+      let options;
+      if (format === 'dayMonth') options = { day:'numeric', month:'short' };
+      else if (format === 'monthYear') options = { month:'long', year:'numeric' };
+      else if (format === 'full') options = { dateStyle:'full' };
+      else if (format === 'medium') options = { dateStyle:'medium' };
+      else options = { day:'numeric', month:'short', year:'numeric' };
+      try { return new Intl.DateTimeFormat(locale, Object.assign({}, options, { timeZone:'UTC', numberingSystem:'latn' })).format(stable); }
+      catch (_) { return formatNumberLocalized(day) + ' ' + INDONESIAN_MONTHS_SHORT[monthIndex] + ' ' + formatNumberLocalized(year); }
     }
-
     // --- 1.6 NOTIFICATION SYSTEM (TOAST + DUKUNGAN CALLBACK UNDO) ---
     const TOAST_MAX_VISIBLE = 3;
     const _activeToasts = new Map();
@@ -3112,7 +3106,7 @@
         const rawPercent = safeMax > 0 ? (safeVal / safeMax) * 100 : 0;
         const clampedWidth = Math.max(0, Math.min(100, rawPercent));
         const ariaValueNow = Math.round(clampedWidth);
-        const displayPercent = `${Math.round(rawPercent)}%`;
+        const displayPercent = `${formatNumberLocalized(Math.round(rawPercent))}%`;
         const ariaValueText = labelRight || displayPercent;
 
         const fillClasses = {
@@ -3647,7 +3641,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.23';
+    const APP_VERSION = '1.4.24';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
@@ -6294,36 +6288,36 @@
       const budgets = (Array.isArray(source.budgets) ? source.budgets : []).filter(b => b.active !== false && b.isArchived !== true && (!b.month || b.month === month));
       const advice = [];
       const tips = [];
-      let praise = 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
-      if (allRows.length) praise = 'Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.';
-      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
-      else if (expenseRows.length && !incomeRows.length) praise = 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
+      let praise = window.YufaInternationalization?.t?.('adviceTrackingHabit') || 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
+      if (allRows.length) praise = window.YufaInternationalization?.t?.('adviceLoggedCount',{count:formatNumberLocalized(allRows.length)}) || ('Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.');
+      if (components.savings && components.savings.savingsRate > 0) praise = window.YufaInternationalization?.t?.('advicePositiveCashflow') || 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
+      else if (expenseRows.length && !incomeRows.length) praise = window.YufaInternationalization?.t?.('adviceExpenseOnly') || 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
       tips.push(praise);
       if (!health.coverage) {
-        tips.push('Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.');
-        return {headline:'Skor awal 50/100 ditampilkan.',message:'Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.',advice:['Catat pemasukan dan pengeluaran yang benar-benar terjadi.','Tambahkan anggaran dan tagihan bila relevan.'],tips:tips.slice(0,3)};
+        tips.push(window.YufaInternationalization?.t?.('adviceCompleteRecords') || 'Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.');
+        return {headline:'Skor awal 50/100 ditampilkan.',message:window.YufaInternationalization?.t?.('adviceNoIndicators') || 'Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.',advice:[window.YufaInternationalization?.t?.('adviceRecordTransactions') || 'Catat pemasukan dan pengeluaran yang benar-benar terjadi.',window.YufaInternationalization?.t?.('adviceAddBudgetBills') || 'Tambahkan anggaran dan tagihan bila relevan.'],tips:tips.slice(0,3)};
       }
       const savings = components.savings, budget = components.budget, bills = components.bills;
       if (savings && savings.score !== null && savings.score !== undefined) {
-        if (savings.savingsRate < 0) advice.push('Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
-        else if (savings.savingsRate < 10) advice.push('Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
-        else advice.push('Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
+        if (savings.savingsRate < 0) advice.push(window.YufaInternationalization?.t?.('adviceSavingsNegative') || 'Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
+        else if (savings.savingsRate < 10) advice.push(window.YufaInternationalization?.t?.('adviceSavingsLow') || 'Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
+        else advice.push(window.YufaInternationalization?.t?.('adviceSavingsPositive') || 'Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
       }
       if (budget && budget.score !== null && budget.score !== undefined) {
-        if (budget.expenseRatio > 1) advice.push('Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.');
-        else if (budget.expenseRatio > .8) advice.push('Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.');
-        else advice.push('Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.');
-      } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
-      if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
-      else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
-      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatMoneyLocalized(topExpense[1], lifetimeSummary.currency) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
-      else if (!lifetimeSummary.conversionComplete && expenseRows.length) tips.push('Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.');
-      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.');
-      if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
-      if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
-      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.');
-      if (tips.length < 2) tips.push('Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
-      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
+        if (budget.expenseRatio > 1) advice.push(window.YufaInternationalization?.t?.('adviceBudgetExceeded') || 'Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.');
+        else if (budget.expenseRatio > .8) advice.push(window.YufaInternationalization?.t?.('adviceBudgetNearLimit') || 'Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.');
+        else advice.push(window.YufaInternationalization?.t?.('adviceBudgetOnTrack') || 'Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.');
+      } else if (!budgets.length) advice.push(window.YufaInternationalization?.t?.('adviceNoActiveBudget') || 'Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
+      if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push(window.YufaInternationalization?.t?.('adviceOverdueBills',{count:formatNumberLocalized(bills.overdueCount)}) || ('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.'));
+      else if (bills && bills.score !== null && bills.score !== undefined) advice.push(window.YufaInternationalization?.t?.('adviceNoOverdueBills') || 'Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
+      if (topExpense) tips.push(window.YufaInternationalization?.t?.('adviceTopExpense',{category:topExpense[0],amount:formatMoneyLocalized(topExpense[1],lifetimeSummary.currency)}) || ('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatMoneyLocalized(topExpense[1], lifetimeSummary.currency) + '). Tinjau pola kategori ini dan tetapkan batas realistis.'));
+      else if (!lifetimeSummary.conversionComplete && expenseRows.length) tips.push(window.YufaInternationalization?.t?.('adviceIncompleteHistory') || 'Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.');
+      if (transfers.length) tips.push(window.YufaInternationalization?.t?.('adviceTransfers',{count:formatNumberLocalized(transfers.length)}) || ('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.'));
+      if (dreams.length) tips.push(window.YufaInternationalization?.t?.('adviceGoals',{count:formatNumberLocalized(dreams.length)}) || ('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.'));
+      if (wallets.length > 1) tips.push(window.YufaInternationalization?.t?.('adviceWallets',{count:formatNumberLocalized(wallets.length)}) || ('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.'));
+      if (incomeRows.length) tips.push(window.YufaInternationalization?.t?.('adviceIncomeTransactions',{count:formatNumberLocalized(incomeRows.length)}) || ('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.'));
+      if (tips.length < 2) tips.push(window.YufaInternationalization?.t?.('adviceEmergencyFund') || 'Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
+      return {headline:health.score >= 85 ? (window.YufaInternationalization?.t?.('adviceHeadlineGood') || 'Pertahankan kebiasaan finansial yang baik.') : health.score >= 70 ? (window.YufaInternationalization?.t?.('adviceHeadlineFoundation') || 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.') : (window.YufaInternationalization?.t?.('adviceHeadlineSteps') || 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.'),message:window.YufaInternationalization?.t?.('adviceAnalysisScope') || 'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
     }
     /** Pengujian unit murni Financial Engine; tidak menyentuh state maupun Local Storage pengguna. */
     function runStage5AutomatedTests() {
@@ -6677,7 +6671,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
                 <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatMoneyLocalized(wallet.currentBalance,wallet.currency) : 'Valuasi belum tersedia'}</p>
-                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${Number(wallet.investmentGrams || 0).toLocaleString('id-ID')} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${wallet.transactionCount} transaksi terkait</p>
+                <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${formatNumberLocalized(Number(wallet.investmentGrams || 0))} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${formatNumberLocalized(wallet.transactionCount)} transaksi terkait</p>
                 <div class="mt-2 flex gap-2">
                   <button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-elevated border border-yufa-border text-yufa-primary">${renderIcon('edit','w-3.5 h-3.5 inline mr-1')}Edit</button>
                   <button type="button" data-wallet-delete="${escapeHTML(wallet.id)}" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-yufa-danger-soft text-yufa-danger">${renderIcon('trash','w-3.5 h-3.5 inline mr-1')}Hapus</button>
@@ -6859,7 +6853,7 @@
       const date = new Date(value);
       const timeZone = window.YufaInternationalization?.getTimeZone?.() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const locale = window.YufaInternationalization?.getLocale?.() || 'id-ID';
-      return Number.isFinite(date.getTime()) ? date.toLocaleString(locale, { dateStyle:'medium', timeStyle:'short', timeZone }) : String(value);
+      return Number.isFinite(date.getTime()) ? (window.YufaInternationalization?.formatDateTime?.(date,{timeZone}) || new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone,numberingSystem:'latn'}).format(date)) : String(value);
     }
     function openInvestmentTransactionEditor(investmentWalletId, action = 'buy', transactionId = null) {
       const state = getState();
@@ -6964,13 +6958,13 @@
         }, grams, price, feeAmount);
         if (!preview.valid) {
           previewEl.textContent = preview.reason === 'insufficient-grams'
-            ? 'Kepemilikan tidak mencukupi. Tersedia ' + ledger.grams.toLocaleString('id-ID') + ' gram.'
+            ? 'Kepemilikan tidak mencukupi. Tersedia ' + formatNumberLocalized(ledger.grams) + ' gram.'
             : 'Biaya penjualan harus lebih kecil dari nilai penjualan kotor.';
         } else if (preview.realizedProfitLoss === null) {
           previewEl.textContent = 'Estimasi P/L belum tersedia karena modal awal aset belum diketahui.';
         } else {
           previewEl.textContent = 'Estimasi realized P/L: ' + _investmentMoney(preview.realizedProfitLoss, investmentCurrency) +
-            ' (' + Number(preview.realizedProfitLossPercent || 0).toLocaleString('id-ID', { maximumFractionDigits:2 }) + '%).';
+            ' (' + formatNumberLocalized(Number(preview.realizedProfitLossPercent || 0), { maximumFractionDigits:2 }) + '%).';
         }
       };
       const syncAmounts = source => {
@@ -7066,10 +7060,10 @@
         const realizedLabel = realized === null || realized === undefined ? 'Tidak diketahui' : _investmentMoney(realized,walletCurrency);
         const realizedClass = realized === null || realized === undefined ? 'text-yufa-secondary' : Number(realized) >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger';
         const gainClass = gain === null ? 'text-yufa-secondary' : gain >= 0 ? 'text-yufa-emerald' : 'text-yufa-danger';
-        const gainLabel = gain === null ? 'Isi harga beli dan harga sekarang untuk melihat perubahan' : (gain >= 0 ? 'Naik ' : 'Turun ') + _investmentMoney(Math.abs(gain),walletCurrency) + ' (' + Math.abs(gainPercent).toLocaleString('id-ID',{maximumFractionDigits:2}) + '%)';
+        const gainLabel = gain === null ? 'Isi harga beli dan harga sekarang untuk melihat perubahan' : (gain >= 0 ? 'Naik ' : 'Turun ') + _investmentMoney(Math.abs(gain),walletCurrency) + ' (' + formatNumberLocalized(Math.abs(gainPercent),{maximumFractionDigits:2}) + '%)';
         const updatedAt = _formatInvestmentTimestamp(wallet.investmentManualPriceUpdatedAt);
         return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3">
-          <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${grams.toLocaleString('id-ID')} gram · kadar ${purity.toLocaleString('id-ID')}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
+          <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-yufa-primary">${escapeHTML(wallet.name)}</p><p class="mt-1 text-[11px] text-yufa-secondary">${metal}${identity ? ' · ' + escapeHTML(identity) : ''}</p><p class="mt-1 text-xs text-yufa-secondary">${formatNumberLocalized(grams)} gram · kadar ${formatNumberLocalized(purity)}‰</p></div><div class="flex flex-wrap gap-1.5"><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="buy" class="min-h-[36px] rounded-lg yufa-btn-primary px-2.5 text-[11px] font-semibold">Beli</button><button type="button" data-investment-trade="${escapeHTML(wallet.id)}" data-action="sell" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold">Jual</button><button type="button" data-wallet-edit="${escapeHTML(wallet.id)}" class="min-h-[36px] rounded-lg border border-yufa-border px-2.5 text-[11px] font-semibold text-yufa-primary">Edit</button></div></div>
           <div class="mt-3 grid grid-cols-2 gap-2"><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga beli / gram · <span dir="ltr">${escapeHTML(walletCurrency)}</span></p><p class="mt-1 text-xs font-bold text-yufa-primary">${buyPrice > 0 ? _investmentMoney(buyPrice,walletCurrency) : 'Belum diisi'}</p></div><div class="rounded-lg bg-yufa-surface p-2"><p class="text-[10px] text-yufa-secondary">Harga sekarang / gram · <span dir="ltr">${escapeHTML(valuationCurrency)}</span></p><p class="mt-1 text-xs font-bold text-yufa-primary">${currentPrice > 0 ? _investmentMoney(currentPriceOriginal,valuationCurrency) : 'Belum diisi'}</p>${currentPrice > 0 && valuationCurrency !== walletCurrency ? '<p class="mt-1 text-[9px] text-yufa-secondary">Valuasi tersimpan: ' + escapeHTML(_investmentMoney(currentPrice,walletCurrency)) + ' / gram</p>' : ''}</div></div>
           ${valuationSnapshot && valuationCurrency !== walletCurrency ? '<p class="mt-1 text-[10px] text-yufa-secondary">Konversi: 1 ' + escapeHTML(valuationCurrency) + ' = ' + escapeHTML(String(valuationSnapshot.exchangeRate)) + ' ' + escapeHTML(walletCurrency) + ' · ' + escapeHTML(String(valuationSnapshot.rateSource || '')) + '</p>' : ''}
           <div class="mt-2 rounded-lg border border-yufa-border p-2"><div class="flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Modal pembelian</span><strong class="text-yufa-primary">${buyPrice > 0 ? _investmentMoney(purchaseValue,walletCurrency) : '—'}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">Nilai saat ini</span><strong class="text-yufa-primary">${currentValueLabel}</strong></div><div class="mt-1 flex justify-between gap-2 text-xs"><span class="text-yufa-secondary">P/L terealisasi</span><strong class="${realizedClass}">${realizedLabel}</strong></div><p class="mt-2 text-xs font-bold ${gainClass}">${gainLabel}</p>${updatedAt ? `<p class="mt-1 text-[10px] text-yufa-secondary">Harga manual diperbarui: ${escapeHTML(updatedAt)}</p>` : ''}</div>
@@ -7284,7 +7278,7 @@
         });
         const inventory = ledgerApi.calculate(investmentWallet, inventoryRows);
         if (action === 'sell' && grams > inventory.grams + 1e-9) {
-          return { ok:false, error:`Kepemilikan tidak mencukupi. Tersedia ${inventory.grams.toLocaleString('id-ID')} gram.` };
+          return { ok:false, error:`Kepemilikan tidak mencukupi. Tersedia ${formatNumberLocalized(inventory.grams)} gram.` };
         }
         investmentAsset = {
           metal, action, grams, pricePerGram, totalPrice, feeAmount:feeInput,
@@ -9231,14 +9225,14 @@
     }
 
     function _dashboardPercent(value) {
-      return Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}%` : '—';
+      return Number.isFinite(Number(value)) ? `${formatNumberLocalized(Number(value),{minimumFractionDigits:1,maximumFractionDigits:1})}%` : '—';
     }
 
     function _dashboardDateTime(tx) {
       const date = tx?.date ? formatDateID(tx.date) : 'Tanggal tidak diketahui';
       const created = tx?.createdAt ? new Date(tx.createdAt) : null;
       const time = created && Number.isFinite(created.getTime())
-        ? created.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        ? (window.YufaInternationalization?.formatTime?.(created) || new Intl.DateTimeFormat(window.YufaInternationalization?.getLocale?.() || 'id-ID',{hour:'2-digit',minute:'2-digit',numberingSystem:'latn'}).format(created))
         : '';
       return time ? `${date} · ${time}` : date;
     }
@@ -9984,7 +9978,7 @@
       if (/investasi|emas|perak|portofolio|portfolio/.test(q)) {
         const assets = wallets.filter(wallet => wallet.type === 'investment' && ['gold','silver'].includes(wallet.investmentMetal));
         return assets.length ? 'Aset investasi:\n' + assets.map(wallet =>
-          '- ' + wallet.name + ': ' + Number(wallet.investmentGrams || 0).toLocaleString('id-ID') +
+          '- ' + wallet.name + ': ' + formatNumberLocalized(Number(wallet.investmentGrams || 0)) +
           ' gram; nilai ' + (wallet.valuationKnown === false || wallet.currentBalance === null ? 'belum dapat dinilai' : money(wallet.currentBalance)) +
           '; P/L terealisasi ' + (wallet.investmentRealizedProfitLoss == null ? 'belum diketahui' : money(wallet.investmentRealizedProfitLoss))
         ).join('\n') : 'Belum ada aset investasi emas atau perak yang tercatat.';
@@ -11840,7 +11834,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         esc(dream.currencyCode||accountCurrency)
       ],'Belum ada impian.',4);
       const serialized=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td{overflow-wrap:anywhere}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||new Date().toLocaleString('id-ID'))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Mata uang dasar akun: <bdi dir="ltr">'+esc(accountCurrency)+'</bdi>. Setiap nominal di bawah ditampilkan menggunakan mata uang asal dompet atau catatannya.</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Mata uang</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Mata uang</th><th>Biaya transfer</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Mata uang</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Mata uang</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th><th>Mata uang</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
+      return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backup YUFA Finance</title><style>body{font:14px system-ui;color:#172033;margin:24px auto;padding:0 16px;max-width:1000px}h1{color:#2563eb}h2{margin-top:26px;font-size:18px}p,small{color:#64748b}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.card{border:1px solid #dbe3ef;border-radius:12px;padding:12px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e7eb;vertical-align:top}th{background:#eff6ff}td{overflow-wrap:anywhere}@media print{body{margin:0}}</style></head><body><h1>YUFA FINANCE</h1><h2>Backup Data Keuangan</h2><p>Dibuat: '+esc(payload.exportedAt||payload.createdAt||(window.YufaInternationalization?.formatDateTime?.(new Date()) || new Date().toISOString()))+' · Versi aplikasi '+esc(payload.appVersion||APP_VERSION)+'</p><p>Mata uang dasar akun: <bdi dir="ltr">'+esc(accountCurrency)+'</bdi>. Setiap nominal di bawah ditampilkan menggunakan mata uang asal dompet atau catatannya.</p><p>Dokumen ini menampilkan data dalam bentuk yang dapat dibaca. Simpan file HTML ini untuk melihat atau memulihkan data melalui menu Restore YUFA Finance.</p><div class="summary"><div class="card"><small>Dompet</small><h2>'+wallets.length+'</h2></div><div class="card"><small>Transaksi</small><h2>'+txs.length+'</h2></div><div class="card"><small>Anggaran</small><h2>'+(state.budgets||[]).length+'</h2></div><div class="card"><small>Tagihan</small><h2>'+(state.bills||[]).length+'</h2></div><div class="card"><small>Impian</small><h2>'+(state.dreams||[]).length+'</h2></div></div><h2>Daftar Dompet</h2><table><thead><tr><th>Nama dompet</th><th>Jenis</th><th>Mata uang</th><th>Saldo</th></tr></thead><tbody>'+walletRows+'</tbody></table><h2>Riwayat Semua Transaksi</h2><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Dompet</th><th>Dompet tujuan</th><th>Nominal</th><th>Mata uang</th><th>Biaya transfer</th><th>Keterangan</th></tr></thead><tbody>'+txRows+'</tbody></table><h2>Anggaran</h2><table><thead><tr><th>Nama/kategori</th><th>Nominal</th><th>Mata uang</th><th>Periode</th></tr></thead><tbody>'+budgetRows+'</tbody></table><h2>Tagihan</h2><table><thead><tr><th>Nama</th><th>Nominal</th><th>Mata uang</th><th>Jatuh tempo</th><th>Status</th></tr></thead><tbody>'+billRows+'</tbody></table><h2>Impian</h2><table><thead><tr><th>Nama impian</th><th>Target</th><th>Terkumpul</th><th>Mata uang</th></tr></thead><tbody>'+dreamRows+'</tbody></table><p>Backup ini mencakup data aplikasi yang tercatat pada saat file dibuat. Data pemulihan disimpan di dalam file dan tidak ditampilkan sebagai kode pada halaman dokumen.</p><script type="application/json" id="yufa-finance-backup-payload">'+serialized+'<\/script></body></html>';
     }
 
     function _stage13ParseImport(raw) {
@@ -12157,16 +12151,16 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const comparable=current.conversionComplete&&previous.conversionComplete&&previous.expense>0;
       const expenseChange=comparable?(current.expense-previous.expense)/previous.expense:null;
       let assessment=current.conversionComplete
-        ?(current.net>=0?'Periode ini menghasilkan surplus.':'Pengeluaran periode ini lebih besar daripada pemasukan.')
-        :'Konsolidasi laporan ditahan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.';
-      if(current.conversionComplete&&current.income===0&&current.expense===0)assessment='Belum ada transaksi pemasukan atau pengeluaran yang tercatat pada periode ini.';
+        ?(current.net>=0?(window.YufaInternationalization?.t?.('reportSurplus') || 'Periode ini menghasilkan surplus.'):(window.YufaInternationalization?.t?.('reportDeficit') || 'Pengeluaran periode ini lebih besar daripada pemasukan.'))
+        :(window.YufaInternationalization?.t?.('reportIncomplete') || 'Konsolidasi laporan ditahan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.');
+      if(current.conversionComplete&&current.income===0&&current.expense===0)assessment=window.YufaInternationalization?.t?.('reportNoActivity') || 'Belum ada transaksi pemasukan atau pengeluaran yang tercatat pada periode ini.';
       const suggestions=[];
-      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
-      if(current.conversionComplete&&current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
-      if(current.conversionComplete&&current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
-      if(current.transactionCount===0)suggestions.push('Mulai catat transaksi secara konsisten agar evaluasi periode berikutnya lebih akurat.');
-      if(!current.conversionComplete)suggestions.push('Lengkapi snapshot kurs historis melalui pencatatan transaksi yang valid; nominal asli tetap dipertahankan.');
-      if(expenseChange!==null)suggestions.push('Pengeluaran '+(expenseChange>0?'naik':expenseChange<0?'turun':'stabil')+' '+Math.abs(expenseChange*100).toFixed(1)+'% dibanding periode sebelumnya.');
+      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push(window.YufaInternationalization?.t?.('reportReduceExpenses') || 'Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
+      if(current.conversionComplete&&current.topCategories.length)suggestions.push(window.YufaInternationalization?.t?.('reportLargestCategory',{category:current.topCategories[0].category}) || ('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.'));
+      if(current.conversionComplete&&current.net>0)suggestions.push(window.YufaInternationalization?.t?.('reportAllocateSurplus') || 'Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
+      if(current.transactionCount===0)suggestions.push(window.YufaInternationalization?.t?.('reportStartTracking') || 'Mulai catat transaksi secara konsisten agar evaluasi periode berikutnya lebih akurat.');
+      if(!current.conversionComplete)suggestions.push(window.YufaInternationalization?.t?.('reportCompleteFx') || 'Lengkapi snapshot kurs historis melalui pencatatan transaksi yang valid; nominal asli tetap dipertahankan.');
+      if(expenseChange!==null)suggestions.push(window.YufaInternationalization?.t?.('reportExpenseChange',{trend:window.YufaInternationalization?.t?.(expenseChange>0?'trendUp':expenseChange<0?'trendDown':'trendStable') || (expenseChange>0?'naik':expenseChange<0?'turun':'stabil'),percent:formatNumberLocalized(Math.abs(expenseChange*100),{minimumFractionDigits:1,maximumFractionDigits:1})}) || ('Pengeluaran '+(expenseChange>0?'naik':expenseChange<0?'turun':'stabil')+' '+formatNumberLocalized(Math.abs(expenseChange*100),{minimumFractionDigits:1,maximumFractionDigits:1})+'% dibanding periode sebelumnya.'));
       return {
         id:period.id,type:period.type,label:period.label,start:period.start,end:period.end,createdAt:createdAt.toISOString(),
         metrics:{
@@ -12200,9 +12194,9 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         ?(current.net>=0?'Rentang ini menghasilkan surplus.':'Pengeluaran pada rentang ini lebih besar daripada pemasukan.')
         :'Konsolidasi laporan ditahan karena sebagian transaksi tidak memiliki snapshot kurs historis yang valid.';
       const suggestions=[];
-      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push('Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
-      if(current.conversionComplete&&current.topCategories.length)suggestions.push('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.');
-      if(current.conversionComplete&&current.net>0)suggestions.push('Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
+      if(current.conversionComplete&&current.expense>current.income&&current.income>0)suggestions.push(window.YufaInternationalization?.t?.('reportReduceExpenses') || 'Evaluasi pengeluaran yang dapat dikurangi agar arus kas kembali positif.');
+      if(current.conversionComplete&&current.topCategories.length)suggestions.push(window.YufaInternationalization?.t?.('reportLargestCategory',{category:current.topCategories[0].category}) || ('Perhatikan kategori pengeluaran terbesar: '+current.topCategories[0].category+'.'));
+      if(current.conversionComplete&&current.net>0)suggestions.push(window.YufaInternationalization?.t?.('reportAllocateSurplus') || 'Pertimbangkan mengalokasikan surplus untuk tabungan, dana darurat, atau target prioritas.');
       if(current.transactionCount===0)suggestions.push('Tidak ada transaksi valid pada rentang tanggal yang dipilih.');
       if(!current.conversionComplete)suggestions.push('Lengkapi snapshot kurs historis yang valid. Nominal asli transaksi tidak diubah.');
       return {
@@ -12251,7 +12245,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const money=(n,currency=m.currency||'IDR')=>n===null||n===undefined||!Number.isFinite(Number(n))?'—':formatMoneyLocalized(Number(n),currency);
       const reportStartLabel=report.start?formatDateID(report.start):'—';
       const reportEndLabel=report.end?formatDateID(report.end):'—';
-      const reportCreatedLabel=report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
+      const reportCreatedLabel=report.createdAt?(window.YufaInternationalization?.formatDateTime?.(report.createdAt) || new Date(report.createdAt).toISOString()):'—';
       const categoryRows=(m.topCategories||[]).map(c=>'<tr><td>'+escapeHTML(c.category)+'</td><td class="right">'+escapeHTML(money(c.amount,m.currency))+'</td></tr>').join('')||'<tr><td colspan="2">Belum ada pengeluaran kategori yang dapat dibandingkan.</td></tr>';
       const suggestions=(report.suggestions||[]).map(x=>'<li>'+escapeHTML(x)+'</li>').join('');
       const transactionRows=(report.transactionSnapshot||[]).map(tx=>'<tr><td>'+escapeHTML(tx.date?formatDateID(tx.date):'')+'</td><td>'+escapeHTML(tx.type==='income'?'Pemasukan':tx.type==='expense'?'Pengeluaran':'Transfer')+'</td><td>'+escapeHTML(tx.category||'')+'</td><td>'+escapeHTML(tx.description||'')+'</td><td>'+escapeHTML(tx.type==='transfer'?(tx.walletName+' → '+tx.toWalletName):tx.walletName)+'</td><td class="right">'+escapeHTML(money(tx.amount,tx.currencyCode||'IDR'))+'</td><td class="right">'+(tx.type==='transfer'&&Number(tx.adminFee||0)>0?escapeHTML(money(tx.adminFee,tx.feeCurrencyCode||tx.currencyCode||'IDR')):'—')+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada transaksi pada periode ini.</td></tr>';
@@ -12425,7 +12419,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       ensureSpace(38);
       addLine(margin,y+3,pageWidth-margin,rgb.border,0.6);
       y+=12;
-      addText('Dibuat otomatis oleh YUFA Finance pada '+safe(report.createdAt?new Date(report.createdAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'-'),margin,y,7,false,rgb.muted);
+      addText('Dibuat otomatis oleh YUFA Finance pada '+safe(report.createdAt?(window.YufaInternationalization?.formatDateTime?.(report.createdAt) || new Date(report.createdAt).toISOString()):'-'),margin,y,7,false,rgb.muted);
       y+=11;
       drawWrapped('Laporan ini bersifat informatif, bukan nasihat keuangan profesional.',margin,y,contentWidth,7,false,rgb.muted);
       if(commands.length)pages.push(commands.join('\n'));
@@ -14269,7 +14263,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <div><p class="text-[10px] text-yufa-secondary">Sisa target</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.remaining > 0 ? 'text-yufa-primary' : 'text-yufa-emerald'}">${escapeHTML(_stage9Money(row.remaining, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
-          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Progress</span><span class="font-bold text-yufa-primary">${row.progress.toFixed(1)}%</span></div>
+          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Progress</span><span class="font-bold text-yufa-primary">${formatNumberLocalized(row.progress,{minimumFractionDigits:1,maximumFractionDigits:1})}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${progressWidth}%;background:var(--yufa-emerald);"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
@@ -14305,7 +14299,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <div><p class="text-[10px] text-yufa-secondary">Realisasi</p><p class="mt-1 text-sm font-bold yufa-stage9-number ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${escapeHTML(_stage9Money(row.spent, row.currencyCode))}</p></div>
         </div>
         <div class="mt-3">
-          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Penggunaan</span><span class="font-bold ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${usage.toFixed(1)}%</span></div>
+          <div class="flex justify-between gap-2 text-[10px]"><span class="text-yufa-secondary">Penggunaan</span><span class="font-bold ${row.status === 'exceeded' ? 'text-yufa-danger' : 'text-yufa-primary'}">${formatNumberLocalized(usage,{minimumFractionDigits:1,maximumFractionDigits:1})}%</span></div>
           <div class="mt-1.5 yufa-stage9-progress"><span style="width:${width}%;background:${row.status === 'exceeded' ? 'var(--yufa-danger)' : row.status === 'warning' ? 'var(--yufa-warning)' : 'var(--yufa-emerald)'};"></span></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 text-[10px]">
@@ -14702,7 +14696,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) return '—';
         try {
-          return new Intl.DateTimeFormat(locale, { dateStyle:'medium', timeStyle:'short', timeZone:activeTimeZone }).format(date);
+          return window.YufaInternationalization?.formatDateTime?.(date,{timeZone:activeTimeZone}) || new Intl.DateTimeFormat(locale, { dateStyle:'medium', timeStyle:'short', timeZone:activeTimeZone, numberingSystem:'latn' }).format(date);
         } catch (_) { return date.toISOString(); }
       };
       const setRateMetadata = data => {
@@ -16153,7 +16147,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
       const currency = _normalizeFinanceCurrency(currencyCode || _chartsReportingCurrency(getState()), 'IDR');
       try { return formatMoneyLocalized(Number(value),currency); }
-      catch (_) { return String(currency) + ' ' + Number(value).toLocaleString(); }
+      catch (_) { return String(currency) + ' ' + formatNumberLocalized(Number(value)); }
     }
 
     function _chartsCard(title, subtitle, canvasId, extra = '') {
@@ -16173,7 +16167,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       const categoryDetails=categories.rows.map((row,index)=>{
         return '<div class="flex items-center justify-between gap-3 py-2 border-b border-yufa-border last:border-0">' +
           '<div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:'+CHARTS_CONFIG.colors.palette[index%CHARTS_CONFIG.colors.palette.length]+'"></span><span class="text-[11px] text-yufa-primary truncate">'+escapeHTML(row.category)+'</span></div>' +
-          '<div class="text-right shrink-0"><p class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">'+_chartsMoney(row.amount,categories.currency)+'</p><p class="text-[10px] yufa-stage11-muted">'+row.percentage.toFixed(1)+'%</p></div></div>';
+          '<div class="text-right shrink-0"><p class="text-[11px] font-bold text-yufa-primary yufa-dashboard-number">'+_chartsMoney(row.amount,categories.currency)+'</p><p class="text-[10px] yufa-stage11-muted">'+formatNumberLocalized(row.percentage,{minimumFractionDigits:1,maximumFractionDigits:1})+'%</p></div></div>';
       }).join('');
       const budgetDetails=budgetRows.length?budgetRows.map(row=>{
         const amountText=_chartsMoney(row.actual,row.currencyCode)+' / '+_chartsMoney(row.limit,row.currencyCode);
@@ -16214,7 +16208,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
         '<section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Distribusi Pengeluaran</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Kategori dikonsolidasikan dalam <bdi dir="ltr">'+escapeHTML(categories.currency)+'</bdi>.</p></div>' +
         '<div class="yufa-stage11-chart-wrap '+(categories.conversionComplete?'':'hidden')+'"><canvas id="stage11-expense-category" role="img" aria-label="Distribusi kategori pengeluaran"></canvas></div>' +
         '<p id="stage11-expense-category-empty" class="'+(categories.rows.length?'hidden':'')+' mt-3 text-center text-[11px] yufa-stage11-muted">'+escapeHTML(categoryNotice)+'</p>' +
-        (categories.largest?'<p class="mt-3 rounded-lg p-2.5 text-[10px] bg-yufa-elevated text-yufa-primary">Kategori terbesar: <strong>'+escapeHTML(categories.largest.category)+'</strong> · '+_chartsMoney(categories.largest.amount,categories.currency)+' ('+categories.largest.percentage.toFixed(1)+'%)</p>':'') +
+        (categories.largest?'<p class="mt-3 rounded-lg p-2.5 text-[10px] bg-yufa-elevated text-yufa-primary">Kategori terbesar: <strong>'+escapeHTML(categories.largest.category)+'</strong> · '+_chartsMoney(categories.largest.amount,categories.currency)+' ('+formatNumberLocalized(categories.largest.percentage,{minimumFractionDigits:1,maximumFractionDigits:1})+'%)</p>':'') +
         '<div class="mt-2">'+categoryDetails+'</div></section>' +
         '<section class="yufa-stage11-card p-4 min-w-0"><div class="mb-3"><h3 class="text-sm font-extrabold text-yufa-primary">Anggaran vs Realisasi</h3><p class="mt-1 text-[10px] yufa-stage11-muted">Bulan '+escapeHTML(_chartsMonthLabel(vm.budget.month))+' · anggaran aktif saja</p></div>' +
         '<div class="yufa-stage11-chart-wrap '+(vm.budget.chartable?'':'hidden')+'"><canvas id="stage11-budget-actual" role="img" aria-label="Anggaran dibanding realisasi"></canvas></div>' +
@@ -16317,7 +16311,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           responsive:true,maintainAspectRatio:false,
           plugins:{
             legend:{position:'bottom',labels:{color:_chartsThemeColors().text,usePointStyle:true,boxWidth:8,font:{size:9}}},
-            tooltip:{callbacks:{label:ctx=>String(ctx.label)+': '+_chartsMoney(ctx.parsed,vm.categories.currency)+' ('+vm.categories.percentages[ctx.dataIndex].toFixed(1)+'%)'}}
+            tooltip:{callbacks:{label:ctx=>String(ctx.label)+': '+_chartsMoney(ctx.parsed,vm.categories.currency)+' ('+formatNumberLocalized(vm.categories.percentages[ctx.dataIndex],{minimumFractionDigits:1,maximumFractionDigits:1})+'%)'}}
           }
         };
         _createFinancialChart('categories','stage11-expense-category',{

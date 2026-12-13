@@ -779,9 +779,9 @@ function aiFormatMoney(value, currency, locale) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "nilai belum dapat dikonsolidasikan";
   const code = aiCurrencyCode(currency);
   try {
-    return new Intl.NumberFormat(locale || "id-ID",{style:"currency",currency:code}).format(Number(value));
+    return new Intl.NumberFormat(locale || "id-ID",{style:"currency",currency:code,numberingSystem:"latn"}).format(Number(value));
   } catch (_) {
-    return Number(value).toLocaleString(locale || "id-ID") + " " + code;
+    return Number(value).toLocaleString(locale || "id-ID",{numberingSystem:"latn"}) + " " + code;
   }
 }
 
@@ -1100,10 +1100,10 @@ async function handleYufaAiRequest(request, env) {
     if (!env.GEMINI_API_KEY) return secureJson({ok:false,code:"GEMINI_NOT_CONFIGURED",message:aiLocalizedMessage(context.language,"receiptNotConfigured")},{status:503,headers:{"Cache-Control":"no-store"}});
     const receiptBasePrompt = "Analisis seluruh gambar untuk YUFA Finance dan kembalikan JSON saja dengan bentuk {transactions:[...]}. SATU elemen transactions = SATU transaksi independen, bukan satu item barang. Jika gambar berisi beberapa struk/nota/bukti pembayaran yang terpisah, kenali batas tiap bukti lalu buat satu objek untuk setiap transaksi. Jangan gabungkan nominal transaksi yang berbeda dan jangan menghilangkan bukti yang terbaca. Namun beberapa produk/baris barang pada SATU struk yang dibayar dalam SATU pembayaran adalah SATU transaksi: gunakan grand total/total akhir setelah diskon, pajak, dan biaya yang memang dibayar; jangan membuat transaksi per produk, subtotal, total, atau uang kembalian. Jangan menghitung subtotal dan grand total sekaligus. Jika salinan foto/struk yang sama tampak berulang, jangan buat draft duplikat. Untuk setiap objek, ekstrak hanya data yang terlihat: type (income|expense|transfer|null), amount (number|null), date (YYYY-MM-DD|null), merchant (string|null), itemsSummary (string|null), note (string|null), paymentMethod (string|null), category (string|null), adminFee (number|null), confidence (high|medium|low), clarification (string|null). Klasifikasikan setiap transaksi secara independen menggunakan daftar kategori yang tersedia; jangan menyalin kategori transaksi lain. Transfer harus tetap transfer, bukan income atau expense. Ambil tanggal dari bukti yang bersangkutan; jika tidak terlihat, isi null dan jangan gunakan tanggal hari ini, tanggal unggah, atau tanggal bukti lain. Jangan mengarang nominal, tanggal, jenis, deskripsi, atau biaya admin. Jika suatu data meragukan, gunakan null/teks klarifikasi dan turunkan confidence; tetap keluarkan transaksi yang memiliki bukti jelas meskipun detail lain belum terbaca. Jangan menentukan dompet atau mengisi wallet apa pun. Ini hanya ekstraksi draft; jangan pernah menyimpan atau menjalankan transaksi.";
     const receiptLanguageInstruction = context.language === "en"
-      ? "Write clarification text in English. Preserve merchant names, source descriptions, and all values exactly as shown on the receipt; do not translate user/source data."
+      ? "Write clarification text in English and use Latin digits 0-9 for all numbers. Preserve merchant names, source descriptions, and all values exactly as shown on the receipt; do not translate user/source data."
       : context.language === "ar"
-        ? "اكتب نص الاستيضاح باللغة العربية. احتفظ بأسماء التجار والأوصاف والقيم كما تظهر في الإيصال ولا تترجم بيانات المصدر."
-        : "Tulis teks klarifikasi dalam Bahasa Indonesia. Pertahankan nama merchant, keterangan, dan seluruh nilai persis seperti tercetak pada struk; jangan menerjemahkan data sumber.";
+        ? "اكتب نص الاستيضاح باللغة العربية واستخدم الأرقام اللاتينية 0-9 لجميع الأعداد. احتفظ بأسماء التجار والأوصاف والقيم كما تظهر في الإيصال ولا تترجم بيانات المصدر."
+        : "Tulis teks klarifikasi dalam Bahasa Indonesia dan gunakan angka Latin 0-9 untuk semua bilangan. Pertahankan nama merchant, keterangan, dan seluruh nilai persis seperti tercetak pada struk; jangan menerjemahkan data sumber.";
     const receiptPrompt = receiptBasePrompt + " " + receiptLanguageInstruction;
 
     const payload = {
@@ -1181,10 +1181,10 @@ async function handleYufaAiRequest(request, env) {
   const localReply = localAiAssistantAnswer(contextIntent,context);
   if (!selectYufaAiProvider(env) && mode !== "assistant") return secureJson({ok:true,provider:"local",answer:localReply,notice:aiLocalizedMessage(context.language,"localAnalysisNotice")},{headers:{"Cache-Control":"no-store"}});
   const languageInstruction = context.language === "en"
-    ? "Answer in English unless the user explicitly requests another language."
+    ? "Answer in English unless the user explicitly requests another language. Use Latin digits 0-9 for all numbers and dates."
     : context.language === "ar"
-      ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً."
-      : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain.";
+      ? "أجب باللغة العربية ما لم يطلب المستخدم لغة أخرى صراحةً، واستخدم الأرقام اللاتينية 0-9 في جميع الأعداد والتواريخ."
+      : "Jawab dalam Bahasa Indonesia kecuali pengguna secara eksplisit meminta bahasa lain. Gunakan angka Latin 0-9 untuk semua bilangan dan tanggal.";
   const system = "You are Smart Finance Assistant, the personal finance assistant inside YUFA Finance. " + languageInstruction +
     " Use account time zone " + context.timeZone + ", account base currency " + context.accountBaseCurrency + ", reporting currency " + context.reportingCurrency + ", and wealth display currency " + context.wealthDisplayCurrency + ". " +
     "Never add amounts from different currencies directly. Use only verified currencyBreakdown values or immutable reporting conversion snapshots. " +
@@ -1702,10 +1702,10 @@ async function callGeminiActionGenerateContent(env,input) {
   // Gemini 3.7 is deprecated and routes to 3.8, so it is not an independent fallback.
   const models=[preferred,"gemini-3.6-flash","gemini-3.5-flash-lite"].filter((value,index,array)=>array.indexOf(value)===index);
   const responseLanguageInstruction = input.context?.language === "en"
-    ? "Answer naturally, warmly, clearly, and concisely in English. General conversation, current affairs, general knowledge, and ideas are welcome; do not force every topic into finance."
+    ? "Answer naturally, warmly, clearly, and concisely in English, using Latin digits 0-9 for numbers and dates. General conversation, current affairs, general knowledge, and ideas are welcome; do not force every topic into finance."
     : input.context?.language === "ar"
-      ? "أجب بشكل طبيعي وودود وواضح وموجز باللغة العربية. يمكنك مناقشة المحادثات العامة والأخبار والمعرفة العامة والأفكار؛ ولا تحوّل كل موضوع إلى نقاش مالي."
-      : "Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia. Anda boleh membahas percakapan umum, kabar, pengetahuan umum, ide, dan pertanyaan acak; jangan memaksa semua topik menjadi pembahasan keuangan.";
+      ? "أجب بشكل طبيعي وودود وواضح وموجز باللغة العربية، واستخدم الأرقام اللاتينية 0-9 لجميع الأعداد والتواريخ. يمكنك مناقشة المحادثات العامة والأخبار والمعرفة العامة والأفكار؛ ولا تحوّل كل موضوع إلى نقاش مالي."
+      : "Jawab secara natural, ramah, relevan, dan ringkas dalam Bahasa Indonesia. Gunakan angka Latin 0-9 untuk semua bilangan dan tanggal. Anda boleh membahas percakapan umum, kabar, pengetahuan umum, ide, dan pertanyaan acak; jangan memaksa semua topik menjadi pembahasan keuangan.";
   const systemInstruction=[
     "Anda adalah Smart Finance Assistant YUFA Finance, asisten percakapan umum dan keuangan pribadi.",
     responseLanguageInstruction,
