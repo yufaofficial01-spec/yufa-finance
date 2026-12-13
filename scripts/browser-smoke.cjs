@@ -1129,7 +1129,7 @@ async function main() {
         currency: currency?.formatMoney?.(123456.78, 'USD', 'ar') || ''
       };
     });
-    const forbiddenLocaleDigits = /[\\u0660-\\u0669\\u06F0-\\u06F9]/;
+    const forbiddenLocaleDigits = /[\u0660-\u0669\u06F0-\u06F9]/;
     for (const key of ['number','dateTime','timezoneClock','currency']) {
       const value = arabicNumberPresentation[key] || '';
       if (!/[0-9]/.test(value) || forbiddenLocaleDigits.test(value)) {
