@@ -1284,6 +1284,14 @@
     });
   }
 
+  function formatNumber(value, options) {
+    if (value === null || value === undefined || value === '') return '—';
+    const number = typeof value === 'number' || typeof value === 'bigint' ? value : Number(value);
+    if (typeof number === 'number' && !Number.isFinite(number)) return '—';
+    try {
+      return new Intl.NumberFormat(getLocale(), Object.assign({}, options || {}, { numberingSystem: 'latn' })).format(number);
+    } catch (_) { return String(value); }
+  }
   function formatDate(value, options) {
     const date = value instanceof Date ? value : new Date(value);
     if (!Number.isFinite(date.getTime())) return '—';
@@ -1752,6 +1760,7 @@
     getTimeZone: getTimeZone,
     getPreferences: readPreferences,
     t: translate,
+    formatNumber: formatNumber,
     translateUiText: translateStaticValue,
     applyStaticDomTranslations: applyStaticDomTranslations,
     formatDate: formatDate,
