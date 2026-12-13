@@ -162,7 +162,7 @@ test('all three message catalogs contain the same unique translation keys', () =
       const value = i18n.t(key);
       assert.equal(typeof value, 'string');
       assert.ok(value.length > 0, language + ' has an empty translation ' + key);
-      if (key !== 'recorded') assert.notEqual(value, key, language + ' is missing translation ' + key);
+      if (!['recorded'].includes(key)) assert.notEqual(value, key, language + ' is missing translation ' + key);
     }
   }
 });
