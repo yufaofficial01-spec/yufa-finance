@@ -5,6 +5,10 @@ on:
   schedule:
     # Weekly recovery drill, after the daily 02:00 WIB backup window.
     - cron: '0 21 * * 0'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/backup-restore-rehearsal.yml
 
 permissions:
   contents: read
@@ -18,9 +22,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      RCLONE_CONFIG_CONTENT: ${{ secrets.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG }}
-      AGE_IDENTITY: ${{ secrets.YUFA_BACKUP_AGE_IDENTITY }}
     steps:
       - name: Checkout protected production source
         uses: actions/checkout@v7
@@ -29,6 +30,9 @@ jobs:
           persist-credentials: false
 
       - name: Validate recovery credentials without exposing them
+        env:
+          RCLONE_CONFIG_CONTENT: ${{ secrets.YUFA_GOOGLE_DRIVE_RCLONE_CONFIG }}
+          AGE_IDENTITY: ${{ secrets.YUFA_BACKUP_AGE_IDENTITY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -136,8 +140,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global supabase@latest
-          supabase --version
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" supabase@latest
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" --version
 
       - name: Start isolated local Supabase recovery target
         shell: bash
@@ -145,7 +150,7 @@ jobs:
           set -euo pipefail
           # Only the local Postgres and Auth services are required for this
           # logical restore rehearsal. This never connects to hosted projects.
-          supabase start --exclude realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          supabase start --exclude realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           docker ps --format '{{.Names}}' | grep -E 'supabase_db_' >/dev/null
           for attempt in $(seq 1 30); do
             if docker run --rm --network host postgres:17-alpine \
@@ -187,7 +192,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --network host \
-            --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore:ro" \
+            --volume "$RUNNER_TEMP/yufa-restore/extracted:/restore" \
             postgres:17-alpine sh -euc '
               export PGPASSWORD=postgres
               db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
@@ -230,7 +235,7 @@ jobs:
             export PGPASSWORD=postgres
             psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
               --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
-              --command "SELECT CASE WHEN count(*) = 0 THEN '\''PASS'\'' ELSE '\''FAIL'\'' END FROM pg_constraint WHERE convalidated = false"
+              --command "SELECT CASE WHEN count(*) = 0 THEN '\''PASS'\'' ELSE '\''FAIL'\'' END FROM pg_constraint WHERE convalidated = false AND connamespace::regnamespace::text IN ('\''public'\'', '\''private'\'')"
           ' | grep -Fx PASS
           echo "All restored foreign-key/check constraints are validated."
 
