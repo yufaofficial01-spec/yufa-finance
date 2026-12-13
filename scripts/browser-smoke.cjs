@@ -3,10 +3,24 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { normalizeVisibleText } = require('./browser-smoke-helpers.cjs');
 
 const root = path.resolve(__dirname, '..');
+
+async function selectWalletOption(page, selector, walletName) {
+  const optionValue = await page.locator(selector + ' option').evaluateAll((options, name) => {
+    const option = options.find(item => {
+      const label = String(item.textContent || '').trim();
+      return label === name || label.startsWith(name + ' · ');
+    });
+    return option ? option.value : null;
+  }, walletName);
+  if (!optionValue) throw new Error('Wallet option not found: ' + walletName + ' in ' + selector);
+  await page.locator(selector).selectOption(optionValue);
+}
+
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -90,7 +104,7 @@ async function runAuthPasswordToggleResponsiveSmoke(page) {
 }
 
 async function runAuthGateRecoverySmoke(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
   const runtimeErrors = [];
   const consoleErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
@@ -325,7 +339,7 @@ async function runAuthGateRecoverySmoke(browser) {
 }
 
 async function runAuthGateInitialBaselineBootstrapSmoke(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
   const runtimeErrors = [];
   const consoleErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
@@ -550,7 +564,7 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     await runAuthGateRecoverySmoke(browser);
     await runAuthGateInitialBaselineBootstrapSmoke(browser);
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'id-ID' });
     const runtimeErrors = [];
     const consoleErrors = [];
     page.on('pageerror', error => runtimeErrors.push(error.stack || error.message));
@@ -857,18 +871,30 @@ async function main() {
     }
     console.log('PASS reports: weekly, monthly, yearly in-app preview, return control, and aligned mobile content');
 
-    await page.evaluate(() => {
-      const start = document.getElementById('stage13-range-start');
-      const end = document.getElementById('stage13-range-end');
-      if (start) start.value = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-01';
-      if (end) end.value = new Date().toISOString().slice(0, 10);
-      document.getElementById('stage13-range-generate')?.click();
-    });
+    const rangeEndDate = await page.locator('#stage13-range-end').inputValue();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rangeEndDate)) {
+      throw new Error('Report range end date is not initialized: ' + rangeEndDate);
+    }
+    await page.locator('#stage13-range-start').fill(rangeEndDate.slice(0, 7) + '-01');
+    await page.locator('#stage13-range-end').fill(rangeEndDate);
+    await page.locator('#stage13-range-generate').click();
     const rangePdf = page.locator('#stage13-range-pdf');
-    await page.waitForFunction(() => {
-      const button = document.getElementById('stage13-range-pdf');
-      return button && !button.disabled;
-    }, { timeout: 10000 });
+    await page.waitForTimeout(50);
+    const rangeGenerationState = await page.evaluate(() => ({
+      enabled: !!document.getElementById('stage13-range-pdf') &&
+        !document.getElementById('stage13-range-pdf').disabled,
+      error: document.getElementById('stage13-range-error')?.textContent || '',
+      errorHidden: document.getElementById('stage13-range-error')?.classList.contains('hidden') ?? true,
+      start: document.getElementById('stage13-range-start')?.value || '',
+      end: document.getElementById('stage13-range-end')?.value || '',
+      generateExists: !!document.getElementById('stage13-range-generate'),
+      reportArchiveExists: !!document.getElementById('stage13-report-archive'),
+      previewText: document.getElementById('stage13-range-preview')?.textContent || ''
+    }));
+    if (!rangeGenerationState.enabled) {
+      throw new Error('Custom range report did not generate: ' +
+        JSON.stringify({ ...rangeGenerationState, runtimeErrors:runtimeErrors.slice(-5) }));
+    }
     await rangePdf.click();
     await page.waitForSelector('#stage13-report-preview-layer', { timeout: 5000 });
     await page.locator('#stage13-report-preview-layer [data-stage13-preview-save]').click();
@@ -940,6 +966,10 @@ async function main() {
       const chevronRect = chevron?.getBoundingClientRect();
       return {
         detailsCount: document.querySelectorAll('#app-main details').length,
+        internationalSettings: !!document.querySelector('#yufa-intl-settings-details'),
+        currencyConverter: !!document.querySelector('#yufa-intl-fx-convert'),
+        languageControl: !!document.querySelector('#yufa-intl-language'),
+        timezoneSearch: !!document.querySelector('#yufa-intl-timezone-search'),
         open: details?.open ?? null,
         title: summary?.innerText || '',
         chevronTransform: chevron ? getComputedStyle(chevron).transform : null,
@@ -952,7 +982,9 @@ async function main() {
           summaryRect.right <= containerRect.right + 1)
       };
     });
-    if (initialAccountAccordion.detailsCount !== 5 || initialAccountAccordion.open !== false ||
+    if (initialAccountAccordion.detailsCount !== 6 || !initialAccountAccordion.internationalSettings ||
+        !initialAccountAccordion.currencyConverter || !initialAccountAccordion.languageControl ||
+        !initialAccountAccordion.timezoneSearch || initialAccountAccordion.open !== false ||
         !initialAccountAccordion.title.includes('Profil dan Keamanan Akun') ||
         initialAccountAccordion.chevronTransform !== 'none' ||
         !initialAccountAccordion.chevronTransitionDuration?.includes('0.18s') ||
@@ -1026,6 +1058,253 @@ async function main() {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     console.log('PASS Settings accordion: one native container expands/collapses all three groups with the existing chevron, 180ms transition and mobile/desktop layout');
+
+    // The i18n settings are mounted dynamically at the end of #app-main.
+    // Expand the actual details element and any details ancestors if the Settings
+    // route has retained a collapsed container from the preceding interaction.
+    await page.evaluate(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      if (!details) throw new Error('International preferences section was not mounted');
+      for (let parent = details; parent; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+      }
+    });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-language')?.getClientRects().length > 0,
+      null, { timeout:5000 }
+    );
+
+    // Exercise the real language preview and Arabic RTL document direction without saving preferences.
+    const internationalSettings = page.locator('#yufa-intl-settings-details');
+    const languageControl = page.locator('#yufa-intl-language');
+    await languageControl.selectOption('ar');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+      null, { timeout:5000 }
+    );
+    const rtlHeading = await page.locator('#yufa-intl-settings-details summary strong').textContent();
+    if (rtlHeading?.trim() !== 'التفضيلات الدولية') {
+      throw new Error('Arabic language preview did not translate the international settings heading: ' + rtlHeading);
+    }
+    await page.locator('#yufa-intl-timezone-mode').selectOption('manual');
+    await page.locator('#yufa-intl-timezone-search').fill('Casablanca');
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('#yufa-intl-timezone')?.options || [])
+        .some(option => option.value === 'Africa/Casablanca'),
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-timezone').selectOption('Africa/Casablanca');
+    const timezonePreview = await page.locator('#yufa-intl-timezone-offset').textContent();
+    if (!timezonePreview?.includes('Africa/Casablanca')) {
+      throw new Error('Manual Casablanca timezone selection did not update its preview: ' + timezonePreview);
+    }
+
+    // Verify reporting currency is an independent control: selecting it must not
+    // alter the account base currency or wealth display currency. Do not save this
+    // preview choice, so browser smoke never writes financial preferences.
+    const reportingCurrencySelect = page.locator('#yufa-intl-reporting-currency');
+    const baseCurrencySelect = page.locator('#yufa-intl-base-currency');
+    const wealthCurrencySelect = page.locator('#yufa-intl-wealth-currency');
+    const originalReportingCurrency = await reportingCurrencySelect.inputValue();
+    const originalBaseCurrency = await baseCurrencySelect.inputValue();
+    const originalWealthCurrency = await wealthCurrencySelect.inputValue();
+    await reportingCurrencySelect.selectOption('EUR');
+    const selectedReportingCurrency = await reportingCurrencySelect.inputValue();
+    const unchangedBaseCurrency = await baseCurrencySelect.inputValue();
+    const unchangedWealthCurrency = await wealthCurrencySelect.inputValue();
+    if (selectedReportingCurrency !== 'EUR' ||
+        unchangedBaseCurrency !== originalBaseCurrency ||
+        unchangedWealthCurrency !== originalWealthCurrency) {
+      throw new Error('Reporting currency control is not independent: ' + JSON.stringify({
+        selectedReportingCurrency,originalReportingCurrency,originalBaseCurrency,
+        unchangedBaseCurrency,originalWealthCurrency,unchangedWealthCurrency
+      }));
+    }
+    await reportingCurrencySelect.selectOption(originalReportingCurrency);
+    const rtlLayouts = [];
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      rtlLayouts.push(await page.evaluate(() => {
+        const main = document.getElementById('app-main');
+        const details = document.getElementById('yufa-intl-settings-details')?.getBoundingClientRect();
+        const search = document.getElementById('yufa-intl-timezone-search')?.getBoundingClientRect();
+        return {
+          viewport:window.innerWidth,
+          documentWidth:document.documentElement.scrollWidth,
+          bodyWidth:document.body.scrollWidth,
+          mainWidth:main?.clientWidth || 0,
+          mainScrollWidth:main?.scrollWidth || 0,
+          detailsInside:!!details && details.left >= -1 && details.right <= window.innerWidth + 1,
+          searchInside:!!search && search.left >= -1 && search.right <= window.innerWidth + 1
+        };
+      }));
+    }
+    if (rtlLayouts.some(layout => layout.documentWidth > layout.viewport + 1 ||
+        layout.bodyWidth > layout.viewport + 1 ||
+        layout.mainScrollWidth > layout.mainWidth + 1 ||
+        !layout.detailsInside || !layout.searchInside)) {
+      throw new Error('Arabic RTL layout overflow or clipped settings controls: ' + JSON.stringify(rtlLayouts));
+    }
+    await languageControl.selectOption('en');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+    const englishHeading = await page.locator('#yufa-intl-settings-details summary strong').textContent();
+    if (englishHeading?.trim() !== 'International Preferences') {
+      throw new Error('English language preview did not translate the international settings heading: ' + englishHeading);
+    }
+    await languageControl.selectOption('en');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+
+    // Exercise the dedicated FX page with deterministic provider data. The
+    // test never treats this fixture as live market data.
+    let fxRequestCount = 0;
+    await page.route('**/market-data/fx**', async route => {
+      fxRequestCount += 1;
+      const updatedAt = new Date().toISOString();
+      const usdRates = { USD:1, EUR:0.92, MAD:10, IDR:16000, GBP:0.78, JPY:150 };
+      const requestedBase = new URL(route.request().url()).searchParams.get('base') || 'USD';
+      const baseRate = Number(usdRates[requestedBase]);
+      if (!(baseRate > 0)) {
+        await route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({code:'FX_CURRENCY_NOT_AVAILABLE'})});
+        return;
+      }
+      const rates = Object.fromEntries(Object.entries(usdRates).map(([code,value]) => [code,String(value / baseRate)]));
+      rates[requestedBase] = '1';
+      const provider = 'YUFA FX browser fixture';
+      const proofSecret = 'test-only-fx-proof-secret-for-browser-fixture-32-bytes';
+      const canonicalRate = value => Number(value).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+      const rateProofs = Object.fromEntries(Object.entries(rates).map(([quote,rate]) => {
+        const payload = `yufa-fx-proof-v1|${requestedBase}|${quote}|${canonicalRate(rate)}|${updatedAt}|${provider}`;
+        return [quote, crypto.createHmac('sha256', proofSecret).update(payload, 'utf8').digest('hex')];
+      }));
+      await route.fulfill({
+        status:200,
+        contentType:'application/json',
+        body:JSON.stringify({
+          base:requestedBase,
+          rates,
+          updatedAt,
+          nextUpdateAt:new Date(Date.now()+60*60*1000).toISOString(),
+          provider,
+          attribution:'Automated browser fixture; not live market data.',
+          proofVersion:1,
+          proofsAvailable:true,
+          rateProofs
+        })
+      });
+    });
+    await page.locator('#yufa-intl-open-currency-rates').click();
+    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-fx-provider')?.textContent === 'YUFA FX browser fixture',
+      null, { timeout:10000 }
+    );
+    await page.locator('#yufa-fx-from').selectOption('USD');
+    await page.locator('#yufa-fx-to').selectOption('EUR');
+    await page.locator('#yufa-fx-amount').fill('10');
+    await page.waitForFunction(() =>
+      /9[,.]20/.test(document.getElementById('yufa-fx-result')?.textContent || ''),
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-fx-search').fill('MAD');
+    await page.waitForFunction(() =>
+      (document.getElementById('yufa-fx-comparison')?.innerText || '').includes('MAD'),
+      null, { timeout:5000 }
+    );
+    const englishFx = await page.evaluate(() => ({
+      language:document.documentElement.lang,
+      direction:document.documentElement.dir,
+      provider:document.getElementById('yufa-fx-provider')?.textContent || '',
+      result:document.getElementById('yufa-fx-result')?.textContent || '',
+      comparison:document.getElementById('yufa-fx-comparison')?.innerText || ''
+    }));
+    if (englishFx.language !== 'en' || englishFx.direction !== 'ltr' ||
+        !englishFx.provider.includes('YUFA FX browser fixture') ||
+        !/9[,.]20/.test(englishFx.result) || !englishFx.comparison.includes('MAD') || fxRequestCount < 1) {
+      throw new Error('English currency rates workflow failed: ' + JSON.stringify(englishFx));
+    }
+    await page.locator('#yufa-fx-swap').click();
+    const swappedCurrencies = await page.evaluate(() => ({
+      from:document.getElementById('yufa-fx-from')?.value,
+      to:document.getElementById('yufa-fx-to')?.value
+    }));
+    if (swappedCurrencies.from !== 'EUR' || swappedCurrencies.to !== 'USD') {
+      throw new Error('Currency swap did not exchange source and destination: ' + JSON.stringify(swappedCurrencies));
+    }
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    // Returning from Currency Rates re-renders Settings. Wait for the international
+    // panel to be mounted again, then explicitly expand its fresh <details> element.
+    await page.waitForFunction(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      return !!details && details.isConnected;
+    }, null, { timeout:5000 });
+    await page.evaluate(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      if (!details) throw new Error('International preferences were not remounted after returning to Settings');
+      details.open = true;
+    });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-language')?.getClientRects().length > 0,
+      null, { timeout:5000 }
+    );
+
+    await languageControl.selectOption('ar');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-open-currency-rates').click();
+    await page.waitForSelector('#yufa-fx-form', { timeout:10000 });
+    await page.waitForFunction(() =>
+      document.querySelector('#app-main h2')?.textContent?.trim() === 'صرف العملات',
+      null, { timeout:5000 }
+    );
+    const arabicFxLayout = await page.evaluate(() => ({
+      language:document.documentElement.lang,
+      direction:document.documentElement.dir,
+      viewport:window.innerWidth,
+      documentWidth:document.documentElement.scrollWidth,
+      bodyWidth:document.body.scrollWidth,
+      mainWidth:document.getElementById('app-main')?.clientWidth || 0,
+      mainScrollWidth:document.getElementById('app-main')?.scrollWidth || 0,
+      sourceCode:document.getElementById('yufa-fx-from')?.value,
+      resultDirection:document.getElementById('yufa-fx-result')?.getAttribute('dir')
+    }));
+    if (arabicFxLayout.language !== 'ar' || arabicFxLayout.direction !== 'rtl' ||
+        arabicFxLayout.documentWidth > arabicFxLayout.viewport + 1 ||
+        arabicFxLayout.bodyWidth > arabicFxLayout.viewport + 1 ||
+        arabicFxLayout.mainScrollWidth > arabicFxLayout.mainWidth + 1 ||
+        arabicFxLayout.resultDirection !== 'auto') {
+      throw new Error('Arabic currency rates RTL layout failed: ' + JSON.stringify(arabicFxLayout));
+    }
+    await page.locator('#app-main [data-yufa-menu-back]').click();
+    // The Arabic FX return also remounts Settings with the preference accordion closed.
+    await page.waitForFunction(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      return !!details && details.isConnected;
+    }, null, { timeout:5000 });
+    await page.evaluate(() => {
+      const details = document.getElementById('yufa-intl-settings-details');
+      if (!details) throw new Error('International preferences were not remounted after Arabic FX navigation');
+      details.open = true;
+    });
+    await page.waitForFunction(() =>
+      document.getElementById('yufa-intl-language')?.getClientRects().length > 0,
+      null, { timeout:5000 }
+    );
+    await languageControl.selectOption('id');
+    await page.waitForFunction(() =>
+      document.documentElement.lang === 'id' && document.documentElement.dir === 'ltr',
+      null, { timeout:5000 }
+    );
+    await page.locator('#yufa-intl-timezone-mode').selectOption('auto');
+    await page.setViewportSize({ width:390, height:844 });
+    console.log('PASS internationalization browser smoke: ID/EN/AR preview, Arabic RTL, Casablanca timezone search, FX convert/swap/search and currency-rate cache fixture');
 
     await page.evaluate(() => {
       document.getElementById('yufa-theme-mode')?.closest('details')?.setAttribute('open', '');
@@ -1122,9 +1401,28 @@ async function main() {
     await page.locator('#wallet-investment-grams').fill('0');
     await page.locator('#wallet-investment-purity').fill('999.9');
     await page.locator('#wallet-investment-buy-price').fill('0');
-    await page.locator('#wallet-investment-manual-price').fill('0');
+    // No manual valuation is being supplied for this empty investment wallet.
+    // An explicit zero is invalid as a market price; leave the optional field blank.
+    await page.locator('#wallet-investment-manual-price').fill('');
     await page.locator('#wallet-editor-save').click();
-    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'));
+    await page.waitForFunction(() => !document.getElementById('wallet-editor-form'), { timeout: 10000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const form = document.getElementById('wallet-editor-form');
+        const error = document.getElementById('wallet-editor-error');
+        const controls = form ? Array.from(form.elements).map(element => ({
+          id: element.id, value: element.value, required: element.required,
+          valid: element.validity?.valid, validationMessage: element.validationMessage
+        })) : [];
+        return {
+          error: error?.textContent || '',
+          formValid: form?.checkValidity(),
+          controls,
+          walletCount: window.getState?.()?.wallets?.length ?? null,
+          walletEditorSaveDisabled: document.getElementById('wallet-editor-save')?.disabled
+        };
+      });
+      throw new Error('Investment wallet creation did not complete: ' + JSON.stringify(diagnostic));
+    });
     await page.locator('#app-main [data-yufa-menu-back]').click();
     await page.locator('#app-main [data-yufa-menu="investments"]').click();
     await page.waitForSelector('[data-investment-trade][data-action="buy"]', { timeout: 10000 });
@@ -1307,7 +1605,7 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E generic CRUD');
     await page.locator('button[form="wb7-transaction-form"]').click();
@@ -1363,8 +1661,8 @@ async function main() {
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('transfer');
     await page.locator('#wb7-amount').fill('100000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
-    await page.locator('#wb7-target').selectOption({label:'E2E Bank'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
+    await selectWalletOption(page, '#wb7-target', 'E2E Bank');
     await page.locator('#wb7-admin-fee').fill('2500');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E transfer lifecycle');
@@ -1404,11 +1702,131 @@ async function main() {
     }
     console.log('PASS transfer E2E: create, edit without duplicates, fee treatment, and delete balance replay');
 
+    // Exercise native multi-currency wallet creation and a real cross-currency
+    // transfer using the deterministic FX fixture installed by the i18n smoke.
+    const createCurrencyWallet = async (name, currency) => {
+      await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+      await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+      await page.waitForSelector('#stage8-add-wallet', { timeout:10000 });
+      await page.locator('#stage8-add-wallet').click();
+      await page.locator('#wallet-editor-name').fill(name);
+      await page.locator('#wallet-editor-type').selectOption('cash');
+      await page.locator('#wallet-editor-currency').selectOption(currency);
+      await page.locator('#wallet-editor-balance').fill('0');
+      await page.locator('#wallet-editor-save').click();
+      await page.waitForFunction(() => !document.getElementById('wallet-editor-form'), { timeout:10000 });
+    };
+    await createCurrencyWallet('E2E MAD', 'MAD');
+    await createCurrencyWallet('E2E USD', 'USD');
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+    await page.locator('#wb7-add-transaction').click();
+    await page.locator('#wb7-type').selectOption('transfer');
+    await page.locator('#wb7-amount').fill('16000');
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
+    await selectWalletOption(page, '#wb7-target', 'E2E MAD');
+    await page.locator('#wb7-admin-fee').fill('100');
+    await page.locator('#wb7-date').fill(investmentDates.today);
+    await page.locator('#wb7-note').fill('E2E cross currency transfer');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), null, { timeout:15000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const form = document.getElementById('wb7-transaction-form');
+        const state = window.YUFA_INTL_BRIDGE?.getState?.();
+        const source = state?.wallets?.find(wallet => wallet.name === 'E2E Cash');
+        const target = state?.wallets?.find(wallet => wallet.name === 'E2E MAD');
+        const cache = window.YufaCurrency?.readRatesCache?.();
+        return {
+          error:document.getElementById('wb7-error')?.textContent || '',
+          formValid:form?.checkValidity(),
+          type:document.getElementById('wb7-type')?.value,
+          amount:document.getElementById('wb7-amount')?.value,
+          sourceCurrency:source?.currency,
+          targetCurrency:target?.currency,
+          sourceBalance:source?.balance,
+          cachedBase:cache?.base,
+          cachedProvider:cache?.provider,
+          cachedUpdatedAt:cache?.updatedAt,
+          cachedRates:{IDR:cache?.rates?.IDR,MAD:cache?.rates?.MAD}
+        };
+      });
+      throw new Error('Cross-currency transfer did not save: ' + JSON.stringify(diagnostic));
+    });
+    const crossCurrencySnapshot = await page.evaluate(() => {
+      const state = window.YUFA_INTL_BRIDGE?.getState?.();
+      const tx = state?.transactions?.find(item => item.note === 'E2E cross currency transfer');
+      return tx ? {
+        type:tx.type, amount:tx.amount, currencyCode:tx.currencyCode,
+        destinationCurrencyCode:tx.destinationCurrencyCode,
+        destinationAmount:tx.destinationAmount,
+        rateSource:tx.exchangeSnapshot?.rateSource,
+        rateTimestamp:tx.exchangeSnapshot?.rateTimestamp,
+        exchangeRate:tx.exchangeSnapshot?.exchangeRate
+      } : null;
+    });
+    if (!crossCurrencySnapshot ||
+        crossCurrencySnapshot.type !== 'transfer' ||
+        crossCurrencySnapshot.amount !== 16000 ||
+        crossCurrencySnapshot.currencyCode !== 'IDR' ||
+        crossCurrencySnapshot.destinationCurrencyCode !== 'MAD' ||
+        Math.abs(Number(crossCurrencySnapshot.destinationAmount) - 10) > 1e-9 ||
+        crossCurrencySnapshot.rateSource !== 'YUFA FX browser fixture' ||
+        !crossCurrencySnapshot.rateTimestamp ||
+        !(Number(crossCurrencySnapshot.exchangeRate) > 0)) {
+      throw new Error('Cross-currency transfer did not preserve its native amount and FX snapshot: ' + JSON.stringify(crossCurrencySnapshot));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout:10000 });
+    const crossCash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const crossMad = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E MAD'}).innerText();
+    const crossUsd = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E USD'}).innerText();
+    if (!crossCash.includes('8.283.900') || !crossMad.includes('10') || !crossUsd.includes('0')) {
+      throw new Error('Cross-currency transfer must debit IDR amount plus fee, credit converted MAD amount, and leave USD unchanged: ' +
+        JSON.stringify({crossCash,crossMad,crossUsd}));
+    }
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+    let crossRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E cross currency transfer'});
+    await crossRow.locator('[data-tx-edit]').click();
+    await page.locator('#wb7-note').fill('E2E cross currency transfer edited');
+    await page.locator('button[form="wb7-transaction-form"]').click();
+    await page.waitForFunction(() => !document.getElementById('wb7-transaction-form'), { timeout:10000 });
+    const editedCrossSnapshot = await page.evaluate(() => {
+      const state = window.YUFA_INTL_BRIDGE?.getState?.();
+      const tx = state?.transactions?.find(item => item.note === 'E2E cross currency transfer edited');
+      return tx ? { amount:tx.amount, destinationAmount:tx.destinationAmount, rateSource:tx.exchangeSnapshot?.rateSource } : null;
+    });
+    if (!editedCrossSnapshot || editedCrossSnapshot.amount !== 16000 ||
+        Math.abs(Number(editedCrossSnapshot.destinationAmount) - 10) > 1e-9 ||
+        editedCrossSnapshot.rateSource !== 'YUFA FX browser fixture') {
+      throw new Error('Editing a cross-currency transfer note must preserve its immutable FX snapshot: ' + JSON.stringify(editedCrossSnapshot));
+    }
+    crossRow = page.locator('#wb7-transaction-management article').filter({hasText:'E2E cross currency transfer edited'});
+    await crossRow.locator('[data-tx-delete]').click();
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForFunction(() =>
+      !(document.getElementById('wb7-transaction-management')?.innerText || '').includes('E2E cross currency transfer edited')
+    );
+    await page.locator('#app-bottom-nav [data-nav-page="menu"]').click();
+    await page.locator('#app-main [data-yufa-menu="wallets"]').click();
+    await page.waitForSelector('#wb6-wallet-management article', { timeout:10000 });
+    const restoredCash = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E Cash'}).innerText();
+    const restoredMad = await page.locator('#wb6-wallet-management article').filter({hasText:'E2E MAD'}).innerText();
+    if (!restoredCash.includes('8.300.000') || !restoredMad.includes('0')) {
+      throw new Error('Deleting a cross-currency transfer must restore both native wallet balances: ' +
+        JSON.stringify({restoredCash,restoredMad}));
+    }
+    console.log('PASS multi-currency E2E: IDR/MAD/USD wallets, cross-currency transfer snapshot, edit preservation, fee and delete replay');
+
+    await page.locator('#app-bottom-nav [data-nav-page="transactions"]').click();
+    await page.waitForSelector('#wb7-filter-wallet', { timeout:10000 });
+
     // Change a normal transaction from expense to income and move its wallet.
     await page.locator('#wb7-add-transaction').click();
     await page.locator('#wb7-type').selectOption('expense');
     await page.locator('#wb7-amount').fill('25000');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Cash'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Cash');
     await page.locator('#wb7-date').fill(investmentDates.today);
     await page.locator('#wb7-note').fill('E2E type-wallet change');
     await page.locator('button[form="wb7-transaction-form"]').click();
@@ -1422,7 +1840,7 @@ async function main() {
 
     await changedRow.locator('[data-tx-edit]').click();
     await page.locator('#wb7-type').selectOption('income');
-    await page.locator('#wb7-wallet').selectOption({label:'E2E Bank'});
+    await selectWalletOption(page, '#wb7-wallet', 'E2E Bank');
     await page.locator('#wb7-amount').fill('30000');
     await page.locator('#wb7-note').fill('E2E type-wallet change edited');
     await page.locator('button[form="wb7-transaction-form"]').click();

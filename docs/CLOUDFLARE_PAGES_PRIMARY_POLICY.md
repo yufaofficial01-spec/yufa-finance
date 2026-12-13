@@ -25,7 +25,7 @@ All user-facing application changes, static assets, same-origin Supabase proxy r
 3. The Pages release workflow validates `YUFA_VAPID_PUBLIC_KEY` from GitHub Actions secrets and publishes only the public half into `cloud/supabase-config.js` when it is missing.
 4. Pages rebuilds from the exact resulting `main` commit.
 5. Verify the live Pages build SHA, VAPID public key, `/healthz`, same-origin Supabase Auth proxy, market-data endpoint, and critical browser/PWA assets.
-6. Only after Pages production passes, disable the old public `workers.dev` subdomain for the application Worker.
+6. Verify that `workers.dev` ingress remains disabled for the application Worker. A Worker may remain deployed for backend-only service bindings and scheduled jobs, but its hostname must never be used as the public application origin.
 
 A Pages build failure, missing public key, failed test, or stale deployment is a release blocker. The previous working Pages deployment remains available until a new deployment succeeds.
 

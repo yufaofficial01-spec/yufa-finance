@@ -54,8 +54,8 @@ test('Smart Paste date is formatted only at render time; ISO remains the stored 
   assert.doesNotMatch(renderer, /escapeHTML\(d\.date\s*\|\|/);
   assert.match(html, /parseLocalDate\(String\(draft\.date\|\|''\)\)/);
   assert.match(html, /date:\s*dateInfo\.date/);
-  const recapStart = html.indexOf('const recap=chosen.map');
-  const recapEnd = html.indexOf('if(!window.confirm', recapStart);
+  const recapStart = html.indexOf('const recap = chosen.map');
+  const recapEnd = html.indexOf('if (!window.confirm', recapStart);
   const recap = html.slice(recapStart, recapEnd);
   assert.match(recap, /formatDateID\(d\.date\)/);
   assert.doesNotMatch(recap, /\$\{d\.date\}/);

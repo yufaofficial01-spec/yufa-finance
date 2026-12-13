@@ -1,8 +1,10 @@
 # YUFA Finance — Production Readiness & Remediation Ledger
 **Last verified:** 2026-12-02  
 **Production branch:** `main`  
-**Production app:** `https://yufa-finance.yufaofficial01.workers.dev`  
+**Production app:** `https://yufa-finance-access.pages.dev/`  
 **Current release observed in source:** `1.4.21`
+
+> **Historical snapshot — 2026-12-02.** This ledger records the state at that date and is not the active release checklist. Its former Workers-hosted application URL and any references to a secondary application origin are superseded. As of 2026-12-12, the canonical public application is `https://yufa-finance-access.pages.dev/`; Worker services are backend-only and must not be used as the app URL.
 
 This document is the current remediation ledger. Older roadmap notes in `NEXT_REQUIRED_ACTIONS.md` and `README_FINAL_DEPLOY.md` are historical context and must not override the verified status below.
 

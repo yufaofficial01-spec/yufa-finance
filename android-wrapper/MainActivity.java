@@ -33,7 +33,7 @@ public class MainActivity extends BridgeActivity {
         String host = current.getHost();
         return "https".equalsIgnoreCase(current.getScheme())
                 && ("localhost".equalsIgnoreCase(host)
-                    || "yufa-finance.yufaofficial01.workers.dev".equalsIgnoreCase(host));
+                    || "yufa-finance-access.pages.dev".equalsIgnoreCase(host));
     }
 
     private final class YufaNativeBridge {
