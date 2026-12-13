@@ -94,6 +94,19 @@ test('credentials are external GitHub settings and the guide does not request se
   assert.match(guide, /must never be uploaded to GitHub/);
 });
 
+test('restore rehearsal starts a clean isolated Supabase project without replaying YUFA migrations', () => {
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  assert.ok(restoreWorkflow.includes('recovery_project="$RUNNER_TEMP/yufa-restore-project"'));
+  assert.ok(restoreWorkflow.includes('mkdir -p "$recovery_project/supabase/migrations"'));
+  assert.ok(restoreWorkflow.includes('project_id = "yufa-finance-restore-rehearsal"'));
+  assert.ok(restoreWorkflow.includes('find "$recovery_project/supabase/migrations"'));
+  assert.match(restoreWorkflow, /cd "\$recovery_project"[\s\S]*?supabase start/);
+  assert.ok(restoreWorkflow.includes("to_regclass('\\''public.yufa_user_data'\\'') IS NULL"));
+  assert.ok(restoreWorkflow.includes("to_regprocedure('\\''private.yufa_admin_overview()'\\'') IS NULL"));
+  assert.match(restoreWorkflow, /cd "\$recovery_project" && supabase stop --no-backup/);
+  assert.ok(restoreWorkflow.includes('rm -rf "$RUNNER_TEMP/yufa-restore" "$RUNNER_TEMP/age" "$recovery_project"'));
+});
+
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
   assert.ok(workflow.includes('AGE_VERSION: "1.4.0"'));
   assert.ok(workflow.includes('AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"'));

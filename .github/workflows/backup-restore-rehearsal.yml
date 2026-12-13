@@ -173,14 +173,29 @@ jobs:
           echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" --version
 
-      - name: Start isolated local Supabase recovery target
+      - name: Start clean isolated Supabase recovery target without YUFA migrations
         shell: bash
         run: |
           set -euo pipefail
-          # Only the local Postgres and Auth services are required for this
-          # logical restore rehearsal. This never connects to hosted projects.
-          supabase start --exclude realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          docker ps --format '{{.Names}}' | grep -E 'supabase_db_' >/dev/null
+          # Supabase CLI applies project migrations and seed data during start.
+          # Do NOT start from the repository root: that would pre-create YUFA
+          # functions/tables and collide with the production schema dump.
+          recovery_project="$RUNNER_TEMP/yufa-restore-project"
+          mkdir -p "$recovery_project/supabase/migrations"
+          cat > "$recovery_project/supabase/config.toml" <<'TOML'
+          project_id = "yufa-finance-restore-rehearsal"
+          TOML
+          test -d "$recovery_project/supabase/migrations"
+          if find "$recovery_project/supabase/migrations" -maxdepth 1 -type f -name '*.sql' -print -quit | grep -q .; then
+            echo "::error::Recovery project unexpectedly contains application migrations."
+            exit 1
+          fi
+          test ! -f "$recovery_project/supabase/seed.sql"
+          (
+            cd "$recovery_project"
+            supabase start --exclude realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          )
+          docker ps --format '{{.Names}}' | grep -F 'supabase_db_yufa-finance-restore-rehearsal' >/dev/null
           for _ in $(seq 1 30); do
             if docker run --rm --network host postgres:17-alpine \
               pg_isready --host 127.0.0.1 --port 54322 --username postgres --dbname postgres >/dev/null 2>&1; then
@@ -190,8 +205,17 @@ jobs:
           done
           docker run --rm --network host postgres:17-alpine \
             pg_isready --host 127.0.0.1 --port 54322 --username postgres --dbname postgres
-          docker run --rm --network host postgres:17-alpine sh -euc \
-            'PGPASSWORD=postgres psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -Atqc "SELECT to_regclass('\''auth.users'\'') IS NOT NULL" | grep -Fx t'
+          docker run --rm --network host postgres:17-alpine sh -euc '
+            export PGPASSWORD=postgres
+            db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+            psql "$db" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+              --command "SELECT CASE WHEN
+                to_regclass('\''auth.users'\'') IS NOT NULL
+                AND to_regclass('\''public.yufa_user_data'\'') IS NULL
+                AND to_regprocedure('\''private.yufa_admin_overview()'\'') IS NULL
+                THEN '\''PASS'\'' ELSE '\''FAIL'\'' END" | grep -Fx PASS
+          '
+          echo "Clean Supabase baseline verified: Auth exists and no YUFA application migration objects are preloaded."
 
       - name: Restore application schema, auth records and application data
         shell: bash
@@ -272,6 +296,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          supabase stop --no-backup >/dev/null 2>&1 || true
+          recovery_project="$RUNNER_TEMP/yufa-restore-project"
+          if [ -f "$recovery_project/supabase/config.toml" ]; then
+            (cd "$recovery_project" && supabase stop --no-backup) >/dev/null 2>&1 || true
+          fi
           rm -f "$RUNNER_TEMP/yufa-age-identity.txt" "$RUNNER_TEMP/rclone.conf"
-          rm -rf "$RUNNER_TEMP/yufa-restore" "$RUNNER_TEMP/age"
+          rm -rf "$RUNNER_TEMP/yufa-restore" "$RUNNER_TEMP/age" "$recovery_project"
