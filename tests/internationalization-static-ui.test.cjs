@@ -351,12 +351,12 @@ test('Arabic uses Arabic-Indic digits for system numbers, dates and times while 
   const en=loadForLanguage('en-US');
   const ar=loadForLanguage('ar');
   const arabicNumber=ar.formatNumber(1234567.89,{maximumFractionDigits:2});
-  assert.match(arabicNumber,/[\\u0660-\\u0669]/);
+  assert.match(arabicNumber,/[\u0660-\u0669]/);
   assert.doesNotMatch(arabicNumber,/[0-9]/);
   assert.match(en.formatNumber(1234567.89),/[0-9]/);
   assert.match(id.formatNumber(1234567.89),/[0-9]/);
   const arabicDate=ar.formatDateTime('2026-12-13T14:05:00.000Z',{timeZone:'UTC'});
-  assert.match(arabicDate,/[\\u0660-\\u0669]/);
+  assert.match(arabicDate,/[\u0660-\u0669]/);
   assert.equal(ar.getLocale(),'ar-u-nu-arab');
 });
 
@@ -380,9 +380,9 @@ test('core finance UI labels visible in transaction, wallet and international se
 test('visible date and numeric formatters do not hardcode Indonesian locale in other language modes',()=>{
   const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const auth=fs.readFileSync(path.join(__dirname,'..','cloud','auth-panel.js'),'utf8');
-  assert.doesNotMatch(app,/toLocaleString\\(['"]id-ID/);
-  assert.doesNotMatch(app,/toLocaleTimeString\\(['"]id-ID/);
-  assert.doesNotMatch(auth,/toLocaleString\\(['"]id-ID/);
+  assert.doesNotMatch(app,/toLocaleString\(['"]id-ID/);
+  assert.doesNotMatch(app,/toLocaleTimeString\(['"]id-ID/);
+  assert.doesNotMatch(auth,/toLocaleString\(['"]id-ID/);
   assert.match(app,/formatNumberLocalized/);
-  assert.match(auth,/YufaInternationalization\\?\\.formatDateTime/);
+  assert.match(auth,/YufaInternationalization\?\.formatDateTime/);
 });
