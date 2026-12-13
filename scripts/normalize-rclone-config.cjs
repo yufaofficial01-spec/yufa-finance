@@ -24,21 +24,67 @@ function configCandidates(raw) {
   return values;
 }
 
-function hasDriveSection(text) {
+function normalizeDriveSection(text) {
   const lines = text.split('\n');
   let inDrive = false;
-  let foundDrive = false;
-  let foundType = false;
-  for (const line of lines) {
-    const section = line.trim().match(/^\[([^\]]+)\]$/);
+  let sectionLine = -1;
+  let typeLine = -1;
+  let typeValue = '';
+  for (let index = 0; index < lines.length; index++) {
+    const section = lines[index].trim().match(/^\[([^\]]+)\]$/);
     if (section) {
+      if (inDrive) break;
       inDrive = section[1].toLowerCase() === 'drive';
-      if (inDrive) foundDrive = true;
+      if (inDrive) sectionLine = index;
       continue;
     }
-    if (inDrive && /^type\s*=\s*drive\s*$/i.test(line)) foundType = true;
+    if (inDrive) {
+      const type = lines[index].match(/^\s*type\s*=\s*([^\s#;]+)\s*$/i);
+      if (type) {
+        typeLine = index;
+        typeValue = type[1].toLowerCase();
+        break;
+      }
+    }
   }
-  return foundDrive && foundType;
+  if (sectionLine < 0) return null;
+  if (typeLine >= 0 && typeValue !== 'drive') return null;
+  if (typeLine < 0) {
+    // rclone config show <remote> can omit the implicit backend type.
+    // This file is pinned to the drive remote name, so restore the only
+    // missing required field deterministically instead of rejecting it.
+    lines.splice(sectionLine + 1, 0, 'type = drive');
+    return {content:lines.join('\n') + '\n',format:'ini-inferred-drive-type'};
+  }
+  return {content:lines.join('\n') + '\n',format:'ini'};
+}
+
+function safeFormatDiagnostics(raw) {
+  const value = String(raw || '');
+  const trimmed = value.trimStart();
+  const first = trimmed[0] || '';
+  let firstClass = 'empty';
+  if (first === '[') firstClass = 'section-or-array';
+  else if (first === '{') firstClass = 'json-object';
+  else if (first === ':') firstClass = 'connection-string';
+  else if (/[A-Za-z0-9]/.test(first)) firstClass = 'alphanumeric';
+  else if (first) firstClass = 'other';
+  const lines = value.split(/\r\n|\n|\r/).length;
+  const driveHeader = /^\s*\[drive\]\s*$/im.test(value);
+  const typeOption = /^\s*type\s*=\s*[^\s#;]+/im.test(value);
+  const hasTypeDrive = /^\s*type\s*=\s*drive\s*$/im.test(value);
+  const connectionString = /^\s*:drive(?:,|:)/i.test(value) || /^\s*drive,/i.test(value);
+  const base64Like = /^[A-Za-z0-9+/]+={0,2}$/.test(trimmed) && trimmed.length > 40;
+  return {
+    bytes: Buffer.byteLength(value, 'utf8'),
+    lines,
+    firstClass,
+    driveHeader,
+    typeOption,
+    typeDrive: hasTypeDrive,
+    connectionString,
+    base64Like
+  };
 }
 
 function jsonDriveRemote(text) {
@@ -135,8 +181,9 @@ function parseDriveConnectionString(value) {
 function normalizeConfigContent(raw) {
   for (const candidate of configCandidates(raw)) {
     const text = candidate.text;
-    if (hasDriveSection(text)) {
-      return {content:text + '\n',format:candidate.format + '-ini'};
+    const driveIni = normalizeDriveSection(text);
+    if (driveIni) {
+      return {content:driveIni.content,format:candidate.format + '-' + driveIni.format};
     }
     if (!/^\s*\[[^\]]+\]\s*$/m.test(text) && /^\s*type\s*=\s*drive\s*$/im.test(text)) {
       return {content:'[drive]\n' + text + '\n',format:candidate.format + '-single-remote'};
@@ -146,7 +193,10 @@ function normalizeConfigContent(raw) {
     const jsonConfig = jsonDriveRemote(text);
     if (jsonConfig) return {content:jsonConfig,format:candidate.format + '-json'};
   }
-  throw new Error('Unsupported rclone config input: provide a complete [drive] INI remote, a single drive remote body, base64-encoded INI, or JSON drive remote. Values were not printed.');
+  const diagnostics = safeFormatDiagnostics(raw);
+  throw new Error('Unsupported rclone config input. Safe format diagnostics: ' +
+    JSON.stringify(diagnostics) +
+    '. Provide the [drive] INI section from rclone config show drive, or an official rclone drive connection string. Config values were not printed.');
 }
 
 function normalizeConfigFile(file) {
@@ -168,4 +218,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { normalizeConfigContent, normalizeConfigFile, parseDriveConnectionString };
+module.exports = { normalizeConfigContent, normalizeConfigFile, parseDriveConnectionString, normalizeDriveSection, safeFormatDiagnostics };

@@ -185,3 +185,30 @@ test('rclone config normalizer rejects unsupported connection-string backends', 
   const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
   assert.throws(() => normalizeConfigContent(':s3,provider=AWS:'), /Unsupported rclone config input/);
 });
+
+test('rclone config show output without an explicit type is normalized as the named drive remote', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const showOutput = ['[drive]','scope = drive','token = {"access_token":"test-only","refresh_token":"synthetic"}','team_drive =',''].join(eol);
+  const result = normalizeConfigContent(showOutput);
+  assert.equal(result.format, 'plain-ini-inferred-drive-type');
+  assert.ok(result.content.startsWith('[drive]' + eol + 'type = drive' + eol));
+  assert.ok(result.content.includes('scope = drive'));
+});
+
+test('rclone config normalizer never overwrites a non-drive backend type', () => {
+  const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
+  const eol = String.fromCharCode(10);
+  const invalid = ['[drive]','type = s3','provider = AWS',''].join(eol);
+  assert.throws(() => normalizeConfigContent(invalid), /Safe format diagnostics/);
+});
+
+test('rclone config format diagnostics contain structure only, never token values', () => {
+  const { safeFormatDiagnostics } = require('../scripts/normalize-rclone-config.cjs');
+  const raw = '[drive]' + String.fromCharCode(10) + 'token = VERY_SECRET_TEST_VALUE';
+  const result = safeFormatDiagnostics(raw);
+  assert.equal(result.driveHeader, true);
+  assert.equal(result.typeOption, false);
+  assert.equal(result.typeDrive, false);
+  assert.doesNotMatch(JSON.stringify(result), /VERY_SECRET_TEST_VALUE/);
+});
