@@ -345,3 +345,34 @@ test('Smart Finance Assistant greeting is translated in every supported app lang
   assert.equal(en.t('sfaGreetingFallback'), 'Hello! What would you like to discuss today?');
   assert.equal(ar.t('sfaGreetingFallback'), 'مرحباً! ما الذي تود مناقشته اليوم؟');
 });
+
+test('Arabic date and time formatters preserve semantic locale and emit Latin digits', () => {
+  const ar = loadForLanguage('ar');
+  const instant = new Date('2026-12-13T07:35:00.000Z');
+  const forbiddenDigits = /[\\u0660-\\u0669\\u06F0-\\u06F9]/;
+  assert.equal(ar.getLanguage(), 'ar');
+  assert.equal(ar.getLocale(), 'ar');
+  for (const value of [ar.formatDate(instant), ar.formatDateTime(instant), ar.formatTime(instant)]) {
+    assert.equal(forbiddenDigits.test(value), false, value);
+    assert.match(value, /[0-9]/, 'formatted output must contain Latin digits');
+  }
+});
+
+test('missing translation keys do not silently fall back to Indonesian', () => {
+  const en = loadForLanguage('en-US');
+  const ar = loadForLanguage('ar');
+  assert.equal(en.t('intentionallyMissingKey'), 'intentionallyMissingKey');
+  assert.equal(ar.t('intentionallyMissingKey'), 'intentionallyMissingKey');
+});
+
+test('calendar observance and relative-date labels are available in all three languages', () => {
+  const id = loadForLanguage('id-ID');
+  const en = loadForLanguage('en-US');
+  const ar = loadForLanguage('ar');
+  assert.equal(id.translateUiText('Tahun Baru Masehi'), 'Tahun Baru Masehi');
+  assert.equal(en.translateUiText('Tahun Baru Masehi'), "New Year's Day");
+  assert.equal(ar.translateUiText('Tahun Baru Masehi'), 'رأس السنة الميلادية');
+  assert.equal(id.t('relativeToday'), 'Hari ini');
+  assert.equal(en.t('relativeToday'), 'Today');
+  assert.equal(ar.t('relativeToday'), 'اليوم');
+});
