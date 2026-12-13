@@ -1240,7 +1240,7 @@
     const direction = language === 'ar' ? 'rtl' : 'ltr';
     const html = root.document && root.document.documentElement;
     if (!html) return;
-    html.lang = language;
+    html.lang = locale;
     html.dir = direction;
     html.dataset.locale = language;
     html.dataset.yufaDirection = direction;
