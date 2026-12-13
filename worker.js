@@ -1003,7 +1003,9 @@ const YUFA_AI_LOCALIZED_MESSAGES = Object.freeze({
     geminiInvalidResponse: "Format hasil Gemini tidak valid. Periksa input dan coba lagi.",
     geminiBusy: "Gemini sedang sibuk atau tidak tersedia. Hasil lokal perlu diperiksa.",
     defaultUnderstanding: "Saya memahami permintaan Anda.",
-    localAnalysisNotice: "Analisis lokal deterministik. AI eksternal belum dikonfigurasi."
+    localAnalysisNotice: "Analisis lokal deterministik. AI eksternal belum dikonfigurasi.",
+    financialValueUnavailable: "nilai belum dapat dikonsolidasikan",
+    translationMissing: "Terjemahan pesan belum tersedia."
   }),
   en: Object.freeze({
     assistantNotConfigured: "Smart Finance Assistant chat requires GEMINI_API_KEY to be configured on the server.",
@@ -1019,7 +1021,9 @@ const YUFA_AI_LOCALIZED_MESSAGES = Object.freeze({
     geminiInvalidResponse: "Gemini returned an invalid format. Check the input and try again.",
     geminiBusy: "Gemini is busy or unavailable. The local result needs review.",
     defaultUnderstanding: "I understand your request.",
-    localAnalysisNotice: "Deterministic local analysis. External AI is not configured."
+    localAnalysisNotice: "Deterministic local analysis. External AI is not configured.",
+    financialValueUnavailable: "value cannot be consolidated",
+    translationMissing: "A translation for this message is not available."
   }),
   ar: Object.freeze({
     assistantNotConfigured: "تتطلب محادثة المساعد المالي الذكي إعداد GEMINI_API_KEY على الخادم.",
@@ -1035,7 +1039,9 @@ const YUFA_AI_LOCALIZED_MESSAGES = Object.freeze({
     geminiInvalidResponse: "أعاد Gemini تنسيقاً غير صالح. تحقق من الإدخال وحاول مرة أخرى.",
     geminiBusy: "Gemini مشغول أو غير متاح. يجب مراجعة النتيجة المحلية.",
     defaultUnderstanding: "فهمت طلبك.",
-    localAnalysisNotice: "تحليل محلي حتمي. الذكاء الاصطناعي الخارجي غير مُعدّ."
+    localAnalysisNotice: "تحليل محلي حتمي. الذكاء الاصطناعي الخارجي غير مُعدّ.",
+    financialValueUnavailable: "لا يمكن تجميع القيمة",
+    translationMissing: "ترجمة هذه الرسالة غير متاحة حالياً."
   })
 });
 
@@ -1046,7 +1052,10 @@ function aiApplicationLanguage(state) {
 
 function aiLocalizedMessage(language, key) {
   const selected = ["id","en","ar"].includes(language) ? language : "id";
-  return YUFA_AI_LOCALIZED_MESSAGES[selected][key] || YUFA_AI_LOCALIZED_MESSAGES.id[key] || "";
+  const messages = YUFA_AI_LOCALIZED_MESSAGES[selected];
+  return Object.prototype.hasOwnProperty.call(messages,key)
+    ? messages[key]
+    : messages.translationMissing;
 }
 
 async function handleYufaAiRequest(request, env) {
