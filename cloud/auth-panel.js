@@ -9,6 +9,27 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  function formatAccountDateTime(value) {
+    if (!value) return '—';
+    const formatter = typeof globalThis !== 'undefined' ? globalThis.YufaInternationalization : null;
+    if (formatter && typeof formatter.formatDateTime === 'function') {
+      return formatter.formatDateTime(value, { dateStyle: 'medium', timeStyle: 'short' });
+    }
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    try {
+      const locale = formatter && typeof formatter.getLocale === 'function' ? formatter.getLocale() : 'id-ID';
+      const timeZone = formatter && typeof formatter.getTimeZone === 'function'
+        ? formatter.getTimeZone()
+        : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      return new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium', timeStyle: 'short', timeZone, numberingSystem: 'latn'
+      }).format(date);
+    } catch (_) {
+      return date.toISOString();
+    }
+  }
+
   function stableJson(value) {
     if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
     if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map((k) => JSON.stringify(k) + ':' + stableJson(value[k])).join(',') + '}';
@@ -1354,7 +1375,7 @@
         deviceSection.appendChild(deviceHeader);
         deviceSection.appendChild(el('p', { className: 'mt-1 text-[10px] text-yufa-secondary' }, 'Daftar browser dan perangkat yang pernah digunakan untuk masuk ke akun terverifikasi ini.'));
         deviceSection.appendChild(deviceList);
-        const formatDeviceDate = (value) => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const formatDeviceDate = formatAccountDateTime;
         const loadDeviceHistory = async () => {
           deviceRefresh.disabled = true;
           deviceList.replaceChildren(el('p', { className: 'text-[11px] text-yufa-secondary' }, 'Memuat daftar perangkat…'));
@@ -1731,9 +1752,7 @@
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' },
             'Privasi: Admin Center hanya menampilkan metadata akun dan status perangkat. Kata sandi, token sesi, saldo, transaksi, serta rincian keuangan pribadi tidak ditampilkan.'));
 
-          const formatAdminDate = (value) => value
-            ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
-            : '—';
+          const formatAdminDate = formatAccountDateTime;
           const approvalLabels = {
             pending_email_verification: 'Menunggu verifikasi email',
             pending_developer_approval: 'Menunggu persetujuan',
@@ -1874,7 +1893,7 @@
             auditSection.appendChild(auditTableWrap);
           }
           wrap.appendChild(auditSection);
-          const generated = overview.generated_at ? new Date(overview.generated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+          const generated = formatAccountDateTime(overview.generated_at);
           wrap.appendChild(el('p', { className: 'text-[10px] text-yufa-secondary' }, 'Data diperbarui: ' + generated));
           accordion.appendChild(wrap);
           // A fresh Settings visit starts collapsed; refresh while expanded preserves its state.
