@@ -361,3 +361,20 @@ test('Smart Finance AI values an investment wallet in its own non-IDR currency',
   assert.equal(result.wallets[0].balance, 4400);
   assert.equal(result.investments[0].currentValue, 4400);
 });
+
+
+test('FX snapshot validation honors the independent reporting currency before account-base fallback', () => {
+  for (const filename of [
+    '20261212170000_yufa_verify_cross_currency_fx_proofs.sql',
+    '20261212180000_yufa_fix_fx_snapshot_null_guards.sql'
+  ]) {
+    const sql = fs.readFileSync(
+      path.join(__dirname, '..', 'supabase', 'migrations', filename),
+      'utf8'
+    );
+    assert.match(
+      sql,
+      /v_reporting_currency := upper\(coalesce\(\s*p_state -> 'settings' ->> 'reportingCurrency',\s*p_state -> 'settings' ->> 'accountBaseCurrency'/
+    );
+  }
+});
