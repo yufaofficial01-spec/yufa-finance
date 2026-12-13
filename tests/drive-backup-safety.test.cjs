@@ -103,10 +103,10 @@ test('backup preflights the AGE recipient and Drive OAuth before database export
 });
 
 test('PostgreSQL connection must use port 5432 for Direct or Session Pooler', () => {
-  assert.match(script, /url\.port !== '5432'/);
-  assert.match(script, /port 5432 \(Direct or Session Pooler\)/);
+  const validator = fs.readFileSync(path.join(root, 'scripts/validate-supabase-db-url.cjs'), 'utf8');
+  assert.match(validator, /url\\.port !== '5432'/);
+  assert.match(validator, /port 5432 \\(Direct or Session Pooler\\)/);
 });
-
 test('rclone config normalizer accepts complete plaintext INI and preserves the named drive remote', () => {
   const { normalizeConfigContent } = require('../scripts/normalize-rclone-config.cjs');
   const eol = String.fromCharCode(10);
