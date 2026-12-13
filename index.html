@@ -6304,36 +6304,36 @@
       const budgets = (Array.isArray(source.budgets) ? source.budgets : []).filter(b => b.active !== false && b.isArchived !== true && (!b.month || b.month === month));
       const advice = [];
       const tips = [];
-      let praise = 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
-      if (allRows.length) praise = 'Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.';
-      if (components.savings && components.savings.savingsRate > 0) praise = 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
-      else if (expenseRows.length && !incomeRows.length) praise = 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
+      let praise = window.YufaInternationalization?.t?.('adviceTrackingHabit') || 'Bagus, Anda sudah mulai membangun kebiasaan mencatat dan memantau keuangan.';
+      if (allRows.length) praise = window.YufaInternationalization?.t?.('adviceLoggedCount',{count:formatNumberLocalized(allRows.length)}) || ('Bagus! Anda sudah mencatat ' + allRows.length + ' aktivitas keuangan sejak pencatatan pertama; seluruh riwayat ini menjadi dasar analisis.');
+      if (components.savings && components.savings.savingsRate > 0) praise = window.YufaInternationalization?.t?.('advicePositiveCashflow') || 'Hebat! Akumulasi arus kas sepanjang riwayat yang tercatat positif. Pertahankan pencatatan yang konsisten.';
+      else if (expenseRows.length && !incomeRows.length) praise = window.YufaInternationalization?.t?.('adviceExpenseOnly') || 'Terima kasih sudah mencatat pengeluaran dengan tertib; data ini menjadi langkah awal untuk mengendalikan arus kas.';
       tips.push(praise);
       if (!health.coverage) {
-        tips.push('Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.');
-        return {headline:'Skor awal 50/100 ditampilkan.',message:'Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.',advice:['Catat pemasukan dan pengeluaran yang benar-benar terjadi.','Tambahkan anggaran dan tagihan bila relevan.'],tips:tips.slice(0,3)};
+        tips.push(window.YufaInternationalization?.t?.('adviceCompleteRecords') || 'Lengkapi catatan pemasukan, pengeluaran, anggaran, dan tagihan agar analisis kesehatan keuangan semakin akurat.');
+        return {headline:'Skor awal 50/100 ditampilkan.',message:window.YufaInternationalization?.t?.('adviceNoIndicators') || 'Belum ada indikator yang dapat dinilai. Angka ini adalah skor awal, bukan kesimpulan kondisi keuangan. Tambahkan transaksi, anggaran, atau tagihan agar penilaian menjadi terukur.',advice:[window.YufaInternationalization?.t?.('adviceRecordTransactions') || 'Catat pemasukan dan pengeluaran yang benar-benar terjadi.',window.YufaInternationalization?.t?.('adviceAddBudgetBills') || 'Tambahkan anggaran dan tagihan bila relevan.'],tips:tips.slice(0,3)};
       }
       const savings = components.savings, budget = components.budget, bills = components.bills;
       if (savings && savings.score !== null && savings.score !== undefined) {
-        if (savings.savingsRate < 0) advice.push('Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
-        else if (savings.savingsRate < 10) advice.push('Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
-        else advice.push('Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
+        if (savings.savingsRate < 0) advice.push(window.YufaInternationalization?.t?.('adviceSavingsNegative') || 'Akumulasi pengeluaran sepanjang riwayat lebih besar daripada pemasukan. Tinjau pola transaksi dan kebutuhan yang dapat diatur kembali.');
+        else if (savings.savingsRate < 10) advice.push(window.YufaInternationalization?.t?.('adviceSavingsLow') || 'Rasio surplus sepanjang riwayat masih terbatas. Pertimbangkan alokasi tabungan yang kecil dan realistis setiap menerima pemasukan.');
+        else advice.push(window.YufaInternationalization?.t?.('adviceSavingsPositive') || 'Pertahankan arus kas positif dan alokasikan tabungan secara konsisten.');
       }
       if (budget && budget.score !== null && budget.score !== undefined) {
-        if (budget.expenseRatio > 1) advice.push('Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.');
-        else if (budget.expenseRatio > .8) advice.push('Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.');
-        else advice.push('Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.');
-      } else if (!budgets.length) advice.push('Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
-      if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.');
-      else if (bills && bills.score !== null && bills.score !== undefined) advice.push('Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
-      if (topExpense) tips.push('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatMoneyLocalized(topExpense[1], lifetimeSummary.currency) + '). Tinjau pola kategori ini dan tetapkan batas realistis.');
-      else if (!lifetimeSummary.conversionComplete && expenseRows.length) tips.push('Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.');
-      if (transfers.length) tips.push('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.');
-      if (dreams.length) tips.push('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.');
-      if (wallets.length > 1) tips.push('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.');
-      if (incomeRows.length) tips.push('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.');
-      if (tips.length < 2) tips.push('Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
-      return {headline:health.score >= 85 ? 'Pertahankan kebiasaan finansial yang baik.' : health.score >= 70 ? 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.' : 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.',message:'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
+        if (budget.expenseRatio > 1) advice.push(window.YufaInternationalization?.t?.('adviceBudgetExceeded') || 'Realisasi pengeluaran telah melampaui anggaran. Evaluasi kategori dengan pemakaian terbesar.');
+        else if (budget.expenseRatio > .8) advice.push(window.YufaInternationalization?.t?.('adviceBudgetNearLimit') || 'Sebagian besar anggaran telah terpakai. Pantau sisa batas sebelum belanja non-prioritas.');
+        else advice.push(window.YufaInternationalization?.t?.('adviceBudgetOnTrack') || 'Pengeluaran masih terjaga dalam batas anggaran; lanjutkan pencatatan.');
+      } else if (!budgets.length) advice.push(window.YufaInternationalization?.t?.('adviceNoActiveBudget') || 'Belum ada anggaran aktif bulan ini. Buat batas pada kategori kebutuhan utama.');
+      if (bills && bills.score !== null && bills.score !== undefined && bills.overdueCount > 0) advice.push(window.YufaInternationalization?.t?.('adviceOverdueBills',{count:formatNumberLocalized(bills.overdueCount)}) || ('Ada ' + bills.overdueCount + ' tagihan aktif yang terlambat. Atur prioritas pembayarannya.'));
+      else if (bills && bills.score !== null && bills.score !== undefined) advice.push(window.YufaInternationalization?.t?.('adviceNoOverdueBills') || 'Bagus, tidak ada tagihan aktif yang terlambat berdasarkan data tercatat.');
+      if (topExpense) tips.push(window.YufaInternationalization?.t?.('adviceTopExpense',{category:topExpense[0],amount:formatMoneyLocalized(topExpense[1],lifetimeSummary.currency)}) || ('Kategori ' + topExpense[0] + ' menjadi pengeluaran terbesar sepanjang riwayat (' + formatMoneyLocalized(topExpense[1], lifetimeSummary.currency) + '). Tinjau pola kategori ini dan tetapkan batas realistis.'));
+      else if (!lifetimeSummary.conversionComplete && expenseRows.length) tips.push(window.YufaInternationalization?.t?.('adviceIncompleteHistory') || 'Kategori pengeluaran tidak dibandingkan karena sebagian transaksi belum memiliki snapshot kurs historis yang valid.');
+      if (transfers.length) tips.push(window.YufaInternationalization?.t?.('adviceTransfers',{count:formatNumberLocalized(transfers.length)}) || ('Anda mencatat ' + transfers.length + ' transfer antar-dompet sepanjang riwayat. Transfer internal bukan pemasukan atau pengeluaran baru, kecuali biaya adminnya.'));
+      if (dreams.length) tips.push(window.YufaInternationalization?.t?.('adviceGoals',{count:formatNumberLocalized(dreams.length)}) || ('Anda memiliki ' + dreams.length + ' impian aktif. Sisihkan alokasi bertahap sesuai kemampuan tanpa mengganggu kebutuhan rutin.'));
+      if (wallets.length > 1) tips.push(window.YufaInternationalization?.t?.('adviceWallets',{count:formatNumberLocalized(wallets.length)}) || ('Saldo tersebar di ' + wallets.length + ' dompet. Periksa saldo aktual setiap dompet secara berkala.'));
+      if (incomeRows.length) tips.push(window.YufaInternationalization?.t?.('adviceIncomeTransactions',{count:formatNumberLocalized(incomeRows.length)}) || ('Dari ' + incomeRows.length + ' transaksi pemasukan sepanjang riwayat, evaluasi pembagian untuk kebutuhan, tabungan, dan tujuan keuangan.'));
+      if (tips.length < 2) tips.push(window.YufaInternationalization?.t?.('adviceEmergencyFund') || 'Bangun dana darurat secara bertahap sesuai pengeluaran dan kemampuan pribadi.');
+      return {headline:health.score >= 85 ? (window.YufaInternationalization?.t?.('adviceHeadlineGood') || 'Pertahankan kebiasaan finansial yang baik.') : health.score >= 70 ? (window.YufaInternationalization?.t?.('adviceHeadlineGood') || 'Fondasi keuangan cukup baik; terus rapikan kebiasaan.') : (window.YufaInternationalization?.t?.('adviceHeadlineSteps') || 'Langkah kecil yang konsisten dapat memperkuat kondisi keuangan.'),message:window.YufaInternationalization?.t?.('adviceAnalysisScope') || 'Analisis memakai seluruh riwayat transaksi yang tersedia sejak pencatatan pertama, ditambah kondisi aset, anggaran bulan berjalan, dan tagihan aktif.',advice:advice.slice(0,3),tips:tips.slice(0,3)};
     }
     /** Pengujian unit murni Financial Engine; tidak menyentuh state maupun Local Storage pengguna. */
     function runStage5AutomatedTests() {
