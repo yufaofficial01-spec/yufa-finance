@@ -3,6 +3,26 @@
   const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const WEEKDAYS = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+  const FALLBACK_CALENDAR_NAMES = Object.freeze({
+    id: Object.freeze({
+      months:['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],
+      monthsShort:['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],
+      weekdays:['Sen','Sel','Rab','Kam','Jum','Sab','Min']
+    }),
+    en: Object.freeze({
+      months:['January','February','March','April','May','June','July','August','September','October','November','December'],
+      monthsShort:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      weekdays:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+    }),
+    ar: Object.freeze({
+      months:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+      monthsShort:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+      weekdays:['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد']
+    })
+  });
+  function fallbackCalendarNames() {
+    return FALLBACK_CALENDAR_NAMES[getActiveLanguage()] || FALLBACK_CALENDAR_NAMES.id;
+  }
   const PASARAN = ['Pahing','Pon','Wage','Kliwon','Legi'];
   const PASARAN_ANCHOR = Date.UTC(2026, 11, 1);
   const HIJRI_MONTH_NAMES = Object.freeze({
@@ -176,15 +196,19 @@
   function formatEventDate(dateKey) {
     const date = fromKey(dateKey);
     const stable = new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate(),12));
-    return new Intl.DateTimeFormat(getActiveLocale(), {
-      day:'numeric', month:'long', timeZone:'UTC', numberingSystem:'latn'
-    }).format(stable);
+    try {
+      return new Intl.DateTimeFormat(getActiveLocale(), {
+        day:'numeric', month:'long', timeZone:'UTC', numberingSystem:'latn'
+      }).format(stable);
+    } catch (_) {
+      return date.getDate()+' '+fallbackCalendarNames().months[date.getMonth()];
+    }
   }
   function formatShort(d) {
     try {
       const stable = new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),12));
       return new Intl.DateTimeFormat(getActiveLocale(), { day:'numeric', month:'short', year:'numeric', timeZone:'UTC', numberingSystem:'latn' }).format(stable);
-    } catch (_) { return d.getDate()+' '+MONTHS_SHORT[d.getMonth()]+' '+d.getFullYear(); }
+    } catch (_) { const names=fallbackCalendarNames(); return d.getDate()+' '+names.monthsShort[d.getMonth()]+' '+d.getFullYear(); }
   }
   function calendarMessage(key, fallback) {
     const translator = window.YufaInternationalization;
@@ -229,12 +253,12 @@
     const gridStart=new Date(first.getFullYear(),first.getMonth(),1-startOffset);
     const agendas=agendaRows().filter(a=>a.date===selectedDate).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
     const events=eventsForDate(d);
-    const monthLabel=(()=>{try{return new Intl.DateTimeFormat(getActiveLocale(),{month:'long',year:'numeric',timeZone:'UTC',numberingSystem:'latn'}).format(new Date(Date.UTC(viewDate.getFullYear(),viewDate.getMonth(),15,12)));}catch(_){return MONTHS[viewDate.getMonth()]+' '+viewDate.getFullYear();}})();
+    const monthLabel=(()=>{try{return new Intl.DateTimeFormat(getActiveLocale(),{month:'long',year:'numeric',timeZone:'UTC',numberingSystem:'latn'}).format(new Date(Date.UTC(viewDate.getFullYear(),viewDate.getMonth(),15,12)));}catch(_){return fallbackCalendarNames().months[viewDate.getMonth()]+' '+viewDate.getFullYear();}})();
     const days=Array.from({length:42},(_,i)=>new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+i));
     const weekdayLabels=Array.from({length:7},(_,i)=>{
       const date=new Date(Date.UTC(2024,0,1+i,12));
       try{return new Intl.DateTimeFormat(getActiveLocale(),{weekday:'short',timeZone:'UTC',numberingSystem:'latn'}).format(date);}
-      catch(_){return WEEKDAYS[i];}
+      catch(_){return fallbackCalendarNames().weekdays[i];}
     });
     const calendarGrid=days.map(day=>{
       const key=localDateKey(day), inMonth=day.getMonth()===viewDate.getMonth(), isToday=key===todayDateKey, isSelected=key===selectedDate;
