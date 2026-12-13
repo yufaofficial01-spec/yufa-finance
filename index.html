@@ -1712,7 +1712,11 @@
      * @param {unknown} value
      * @returns {string}
      */
-    function escapeHTML(value) {
+    function escapeUserHTML(value) {
+  return '<span data-yufa-user-content="true" style="display:contents">' + escapeHTML(value) + '</span>';
+}
+
+function escapeHTML(value) {
       if (value === null || value === undefined) return '';
       return String(value)
         .replace(/&/g, '&amp;')
@@ -6723,7 +6727,7 @@
             <div class="flex items-start gap-3">
               <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${escapeHTML(wallet.color || meta.defaultColor)}22;color:${escapeHTML(wallet.color || meta.defaultColor)}">${renderIcon(meta.icon, 'w-5 h-5')}</span>
               <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
+                <div class="flex items-center justify-between gap-2"><p class="font-semibold text-sm text-yufa-primary truncate">${escapeUserHTML(wallet.name)}</p><span class="text-[10px] rounded-full px-2 py-1 bg-yufa-elevated text-yufa-secondary">${escapeHTML(meta.shortLabel)}</span></div>
                 <p class="mt-1 text-base font-bold font-numeric text-yufa-primary">${Number.isFinite(wallet.currentBalance) ? formatMoneyLocalized(wallet.currentBalance,wallet.currency) : 'Valuasi belum tersedia'}</p>
                 <p class="mt-0.5 text-[10px] text-yufa-secondary">${wallet.investmentMetal ? `${formatSystemNumber(Number(wallet.investmentGrams || 0))} gram ${wallet.investmentMetal === 'gold' ? 'emas' : 'perak'} · kadar ${wallet.investmentPurity || 999.9}‰` : `Saldo awal ${formatMoneyLocalized(wallet.initialBalance,wallet.currency)} · ${escapeHTML(wallet.currency)}`} · ${wallet.transactionCount} transaksi terkait</p>
                 <div class="mt-2 flex gap-2">
@@ -7554,9 +7558,9 @@
             : formatMoneyLocalized(tx.amount,tx.currencyCode || sourceCurrency);
           return `<article class="rounded-xl border border-yufa-border bg-yufa-elevated p-3 flex items-start gap-3">
             <span class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center" style="background:${meta.softBg};color:${meta.color}">${renderIcon(meta.icon,'w-4 h-4')}</span>
-            <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${escapeHTML(tx.note || tx.category || label)}</p><p class="text-xs font-bold font-numeric ${color} whitespace-nowrap">${sign} ${amountMarkup}</p></div>
+            <div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><p class="text-xs font-bold text-yufa-primary truncate">${tx.note ? escapeUserHTML(tx.note) : escapeHTML(tx.category || label)}</p><p class="text-xs font-bold font-numeric ${color} whitespace-nowrap">${sign} ${amountMarkup}</p></div>
               <p class="mt-1 text-[11px] text-yufa-secondary">${escapeHTML(formatDateID(tx.date))} · ${escapeHTML(label)} · ${escapeHTML(tx.category || '')}</p>
-              <p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeHTML(source?.name || 'Dompet tidak diketahui')}${tx.type==='transfer' ? ` → ${escapeHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
+              <p class="mt-0.5 text-[11px] text-yufa-secondary">${escapeUserHTML(source?.name || 'Dompet tidak diketahui')}${tx.type==='transfer' ? ` → ${escapeUserHTML(target?.name || 'Tujuan tidak diketahui')}` : ''}</p>
               <div class="mt-2 flex gap-2"><button type="button" data-tx-edit="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg border border-yufa-border text-[11px] font-semibold text-yufa-primary">${renderIcon('edit','w-3 h-3 inline mr-1')}Edit</button><button type="button" data-tx-delete="${escapeHTML(tx.id)}" class="min-h-[34px] px-2.5 rounded-lg bg-yufa-danger-soft text-yufa-danger text-[11px] font-semibold">${renderIcon('trash','w-3 h-3 inline mr-1')}Hapus</button></div>
             </div></article>`;
         }).join('')}</div>` : YUFA_UI.emptyState({ icon: 'transactions', title: 'Belum Ada Transaksi', description: 'Catat pemasukan, pengeluaran, atau transfer untuk mulai membangun riwayat keuangan.' })}
@@ -15717,7 +15721,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
           <span class="w-10 h-10 rounded-xl shrink-0 bg-yufa-danger-soft text-yufa-danger flex items-center justify-center">${renderIcon('receipt','w-5 h-5')}</span>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-2">
-              <div class="min-w-0"><p class="text-sm font-bold text-yufa-primary truncate">${escapeHTML(row.title)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${escapeHTML(row.category)} · ${escapeHTML(row.walletName)} · ${escapeHTML(row.frequencyLabel)}</p></div>
+              <div class="min-w-0"><p class="text-sm font-bold text-yufa-primary truncate">${escapeUserHTML(row.title)}</p><p class="mt-1 text-[10px] text-yufa-secondary">${escapeUserHTML(row.category)} · ${escapeUserHTML(row.walletName)} · ${escapeHTML(row.frequencyLabel)}</p></div>
               <span class="yufa-stage10-status ${meta.cls}">${meta.label}</span>
             </div>
             <p class="mt-3 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(row.amount, row.currencyCode))}</p>
@@ -15898,7 +15902,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       openModal({
         title: 'Konfirmasi Pembayaran',
         contentHtml: `<form id="stage10-pay-form" class="space-y-3">
-          <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3"><p class="text-xs font-bold text-yufa-primary">${escapeHTML(bill.title)}</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(bill.amount, _recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(bill.walletId))))))}</p><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo ${escapeHTML(formatDateID(bill.nextDueDate))} · ${escapeHTML(_stage10FrequencyLabel(bill.frequency))}</p></div>
+          <div class="rounded-xl bg-yufa-elevated border border-yufa-border p-3"><p class="text-xs font-bold text-yufa-primary">${escapeUserHTML(bill.title)}</p><p class="mt-1 text-lg font-bold font-numeric text-yufa-primary">${escapeHTML(formatMoneyLocalized(bill.amount, _recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(bill.walletId))))))}</p><p class="mt-1 text-[10px] text-yufa-secondary">Jatuh tempo ${escapeHTML(formatDateID(bill.nextDueDate))} · ${escapeHTML(_stage10FrequencyLabel(bill.frequency))}</p></div>
           <div><label class="block text-[11px] font-bold text-yufa-primary">Dompet</label><select id="stage10-pay-wallet" class="yufa-field mt-1 px-3">${wallets.filter(w => getWalletCurrency(w) === _recordCurrencyCode(bill, getWalletCurrency(wallets.find(item => String(item.id) === String(bill.walletId))))).map(w => `<option value="${escapeHTML(w.id)}" ${String(w.id)===String(bill.walletId)?'selected':''}>${escapeHTML(w.name)} · ${escapeHTML(getWalletCurrency(w))}</option>`).join('')}</select></div>
           <div><label class="block text-[11px] font-bold text-yufa-primary">Nominal pembayaran · ${escapeHTML(_recordCurrencyCode(bill, getWalletCurrency(wallets.find(w => String(w.id) === String(bill.walletId)))))}</label><input id="stage10-pay-amount" type="text" inputmode="decimal" class="yufa-field mt-1 px-3" value="${escapeHTML(bill.amount)}"></div>
           <div><label class="block text-[11px] font-bold text-yufa-primary">Tanggal pembayaran</label><input id="stage10-pay-date" type="date" class="yufa-field mt-1 px-3" value="${escapeHTML(getTodayDateString())}"></div>
@@ -15947,7 +15951,7 @@ function classifySmartFinanceInputIntent(rawMessage, hasPendingTransactionDrafts
       if (!bill) return showToast('Tagihan tidak ditemukan.', 'error');
       openModal({
         title: 'Hapus Tagihan',
-        contentHtml: `<div class="space-y-3"><p class="text-xs text-yufa-secondary">Pengaturan tagihan <strong class="text-yufa-primary">${escapeHTML(bill.title)}</strong> akan dihapus. Transaksi dan riwayat pembayaran historis tidak dihapus otomatis.</p><div class="flex gap-2"><button type="button" id="stage10-delete-cancel" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border text-xs font-bold text-yufa-primary">Batal</button><button type="button" id="stage10-delete-confirm" class="flex-1 min-h-[44px] rounded-xl yufa-btn-danger text-xs font-bold">Hapus</button></div></div>`,
+        contentHtml: `<div class="space-y-3"><p class="text-xs text-yufa-secondary">Pengaturan tagihan <strong class="text-yufa-primary">${escapeUserHTML(bill.title)}</strong> akan dihapus. Transaksi dan riwayat pembayaran historis tidak dihapus otomatis.</p><div class="flex gap-2"><button type="button" id="stage10-delete-cancel" class="flex-1 min-h-[44px] rounded-xl border border-yufa-border text-xs font-bold text-yufa-primary">Batal</button><button type="button" id="stage10-delete-confirm" class="flex-1 min-h-[44px] rounded-xl yufa-btn-danger text-xs font-bold">Hapus</button></div></div>`,
         onOpen: () => {
           document.getElementById('stage10-delete-cancel')?.addEventListener('click', closeModal);
           document.getElementById('stage10-delete-confirm')?.addEventListener('click', () => {
