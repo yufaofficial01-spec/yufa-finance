@@ -345,3 +345,29 @@ test('Smart Finance Assistant greeting is translated in every supported app lang
   assert.equal(en.t('sfaGreetingFallback'), 'Hello! What would you like to discuss today?');
   assert.equal(ar.t('sfaGreetingFallback'), 'مرحباً! ما الذي تود مناقشته اليوم؟');
 });
+
+test('mixed English UI labels and menu subtitles are translated in Indonesian and Arabic',()=>{
+  const id=loadForLanguage('id-ID');
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  const labels=[
+    'Transaction Management','Review & ekspor','Emas & perak','Catatan & pembayaran',
+    'Agenda & hari besar','Pusat fitur','Semua Menu','Pilih fitur yang ingin dibuka.',
+    'Total Kekayaan Bersih','Ringkasan Keuangan','Kesehatan Keuangan',
+    'Pemasukan Hari Ini','Pengeluaran Hari Ini','Financial Review','Saving Rate'
+  ];
+  for(const label of labels){
+    assert.notEqual(en.translateUiText(label),label,'English translation missing: '+label);
+    assert.notEqual(ar.translateUiText(label),label,'Arabic translation missing: '+label);
+    if(label!=='Transaction Management'&&label!=='Financial Review'&&label!=='Saving Rate'){
+      assert.equal(id.translateUiText(label),label);
+    }
+  }
+});
+
+test('missing translation keys do not silently fall back to Indonesian in English or Arabic',()=>{
+  const en=loadForLanguage('en-US');
+  const ar=loadForLanguage('ar');
+  assert.equal(en.t('__missing_test_key__'),'A translation for this text is not available yet.');
+  assert.equal(ar.t('__missing_test_key__'),'ترجمة هذا النص غير متاحة حالياً.');
+});
