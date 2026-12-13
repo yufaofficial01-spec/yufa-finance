@@ -532,7 +532,7 @@ function buildAiFinancialContext(state, question, deviceTimeZone) {
     ? settings.internationalization : {};
   const language = ["id","en","ar"].includes(String(international.language || "").toLowerCase())
     ? String(international.language).toLowerCase() : "id";
-  const locale = language === "ar" ? "ar" : language === "en" ? "en-US" : "id-ID";
+  const locale = language === "ar" ? "ar-u-nu-arab" : language === "en" ? "en-US" : "id-ID";
   const accountBaseCurrency = aiCurrencyCode(settings.accountBaseCurrency || settings.currency || "IDR");
   const reportingCurrency = aiCurrencyCode(settings.reportingCurrency || accountBaseCurrency);
   const wealthDisplayCurrency = aiCurrencyCode(settings.wealthDisplayCurrency || accountBaseCurrency);
