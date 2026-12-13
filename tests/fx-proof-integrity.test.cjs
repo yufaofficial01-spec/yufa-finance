@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const currency = require('../currency-core.js');
 
 const PROVIDER = 'Rates By Exchange Rate API';
-const UPDATED_AT = '2026-12-12T02:00:00.000Z';
+const UPDATED_AT = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const BASE = 'USD';
 const SECRET = 'test-only-fx-proof-secret-for-ci';
 
