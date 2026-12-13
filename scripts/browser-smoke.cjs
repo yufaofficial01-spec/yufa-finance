@@ -627,7 +627,7 @@ async function main() {
       ['menu', 'Semua Menu'],
       ['calendar', 'Kalender'],
       ['reports', 'Laporan Keuangan'],
-      ['settings', 'Profil dan Keamanan Akun']
+      ['settings', 'Profil']
     ];
     for (const [route, expected] of pages) {
       const result = await page.evaluate(({ route, expected }) => {
@@ -639,6 +639,12 @@ async function main() {
         }
         const main = document.getElementById('app-main');
         const text = main?.innerText || '';
+        const accountSettings = route === 'settings' ? {
+          profilePanel: !!main?.querySelector('#yufa-profile-security-account #yufa-profile-section'),
+          securityPanel: !!main?.querySelector('#yufa-account-security-panel #yufa-settings-account-details'),
+          profileTitle: text.includes('Profil'),
+          securityTitle: text.includes('Keamanan Akun')
+        } : null;
         const assistantHost = document.getElementById('stage12-smart-paste');
         const assistant = route === 'transactions' ? (() => {
           const initial = {
@@ -701,11 +707,18 @@ async function main() {
             placeholder
           };
         })() : null;
-        return { text, found: text.includes(expected), length: text.length, assistant };
+        return { text, found: text.includes(expected), length: text.length, assistant, accountSettings };
       }, { route, expected });
       if (!result.found || result.length < 20) {
         throw new Error('Browser smoke failed on ' + route + ': expected "' + expected + '", rendered ' + result.length + ' characters.');
       }
+      if (route === 'settings' && (!result.accountSettings?.profilePanel ||
+          !result.accountSettings?.securityPanel || !result.accountSettings?.profileTitle ||
+          !result.accountSettings?.securityTitle)) {
+        throw new Error('Browser smoke failed: Profile and Account Security are not rendered as separate panels: ' +
+          JSON.stringify(result.accountSettings));
+      }
+      if (route === 'settings') console.log('PASS browser settings: Profile and Account Security render as separate panels');
       if (route === 'transactions' && (!result.assistant?.card || !result.assistant?.unifiedInput ||
           !result.assistant?.sendButton || !result.assistant?.cameraInput || !result.assistant?.galleryInput ||
           !result.assistant?.infoButton || !result.assistant?.collapseButton || !result.assistant?.plusButton ||
