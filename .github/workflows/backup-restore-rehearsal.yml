@@ -253,12 +253,16 @@ jobs:
             postgres:17-alpine sh -euc '
               export PGPASSWORD=postgres
               db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-              # Restore DDL first, then auth identities, then app rows, and
-              # finally constraints/indexes/triggers/policies.
+              # Restore DDL first, then Auth rows in the dependency order
+              # recorded by pg_dump, then app rows, then post-data objects.
+              # Do not disable triggers: Auth tables are owned by the internal
+              # supabase_auth_admin role, not the local postgres role. Keeping
+              # FK/constraint triggers enabled validates the restored records.
+              # The clean target deliberately has no YUFA auth.users triggers.
               pg_restore --dbname="$db" --no-owner --exit-on-error \
                 --schema=public --schema=private --section=pre-data /restore/application.dump
               pg_restore --dbname="$db" --no-owner --exit-on-error \
-                --disable-triggers --data-only /restore/auth-account-data.dump
+                --data-only /restore/auth-account-data.dump
               pg_restore --dbname="$db" --no-owner --exit-on-error \
                 --schema=public --schema=private --section=data /restore/application.dump
               pg_restore --dbname="$db" --no-owner --exit-on-error \

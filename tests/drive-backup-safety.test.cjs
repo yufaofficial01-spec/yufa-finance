@@ -119,6 +119,17 @@ test('restore rehearsal prepares the private schema namespace with YUFA least-pr
   assert.ok(restoreWorkflow.includes("NOT has_schema_privilege('\\''anon'\\'', '\\''private'\\'', '\\''USAGE'\\'')"));
 });
 
+test('Auth data restore keeps foreign-key and ownership triggers enabled', () => {
+  const restoreWorkflow = fs.readFileSync(path.join(root, '.github/workflows/backup-restore-rehearsal.yml'), 'utf8');
+  const preDataAt = restoreWorkflow.indexOf('--schema=public --schema=private --section=pre-data /restore/application.dump');
+  const authDataAt = restoreWorkflow.indexOf('--data-only /restore/auth-account-data.dump');
+  const appDataAt = restoreWorkflow.indexOf('--schema=public --schema=private --section=data /restore/application.dump');
+  assert.ok(preDataAt >= 0 && authDataAt > preDataAt && appDataAt > authDataAt);
+  assert.ok(!restoreWorkflow.includes('--disable-triggers'));
+  assert.ok(restoreWorkflow.includes('Auth tables are owned by the internal'));
+  assert.ok(restoreWorkflow.includes('FK/constraint triggers enabled'));
+});
+
 test('workflow installs pinned age v1.4.0 with the verified Linux AMD64 release checksum', () => {
   assert.ok(workflow.includes('AGE_VERSION: "1.4.0"'));
   assert.ok(workflow.includes('AGE_SHA256: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"'));
