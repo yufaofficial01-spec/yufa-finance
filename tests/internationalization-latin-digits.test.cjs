@@ -124,8 +124,8 @@ test('AI and receipt prompts request Latin digits but explicitly preserve receip
   assert.match(workerSource, /استخدم الأرقام اللاتينية 0-9/);
   assert.match(workerSource, /Gunakan angka Latin 0-9/);
   assert.match(workerSource, /Preserve merchant names, source descriptions, and literal receipt values exactly as shown/);
-  assert.match(workerSource, /احتفظ بأسماء التجار والأوصاف والقيم كما تظهر في الإيصال/);
-  assert.match(workerSource, /jangan menerjemahkan data sumber/);
+  assert.match(workerSource, /احتفظ بأسماء التجار والأوصاف والقيم الحرفية كما تظهر في الإيصال/);
+  assert.match(workerSource, /jangan menerjemahkan atau menormalkan data sumber/);
   assert.doesNotMatch(workerSource, /ar-u-nu-arab/);
 });
 
