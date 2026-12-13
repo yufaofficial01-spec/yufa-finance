@@ -217,6 +217,33 @@ jobs:
           '
           echo "Clean Supabase baseline verified: Auth exists and no YUFA application migration objects are preloaded."
 
+      - name: Prepare application private schema namespace and least-privilege ACL
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The filtered application dump contains private-schema functions but
+          # the clean Supabase baseline does not create YUFA's private schema.
+          # Recreate the same namespace/ACL declared by the first YUFA migration.
+          docker run --rm --network host postgres:17-alpine sh -euc '
+            export PGPASSWORD=postgres
+            db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+            psql "$db" --no-psqlrc --set ON_ERROR_STOP=1 <<'\''SQL'\''
+          CREATE SCHEMA IF NOT EXISTS private AUTHORIZATION postgres;
+          REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+          GRANT USAGE ON SCHEMA private TO authenticated;
+          SQL
+          '
+          docker run --rm --network host postgres:17-alpine sh -euc '
+            export PGPASSWORD=postgres
+            db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+            psql "$db" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+              --command "SELECT CASE WHEN
+                has_schema_privilege('\''authenticated'\'', '\''private'\'', '\''USAGE'\'')
+                AND NOT has_schema_privilege('\''anon'\'', '\''private'\'', '\''USAGE'\'')
+                THEN '\''PASS'\'' ELSE '\''FAIL'\'' END" | grep -Fx PASS
+          '
+          echo "Private schema namespace prepared with the YUFA migration's least-privilege ACL."
+
       - name: Restore application schema, auth records and application data
         shell: bash
         run: |
