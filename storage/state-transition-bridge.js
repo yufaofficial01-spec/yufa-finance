@@ -105,6 +105,9 @@
           lastError = String(error && (error.code || error.message) || 'PERSISTENCE_FAILED');
           return { ok: false, revision, durable: false, code: lastError };
         }).finally(() => { pending -= 1; });
+        // Flush must include deferred settlement (including pending decrement), not only
+        // the lower-level persist request. Later writes remain ordered after settlement.
+        persistTail = durability.then(() => undefined);
         return { ok: true, revision, durable: false, durability };
       });
     }
