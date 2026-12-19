@@ -138,7 +138,7 @@ test('authentication, account approval and cloud recovery messages have English 
   const labels=[
     'Akun YUFA Finance',
     'Masuk untuk mengakses akun dan sinkronisasi pribadi.',
-    'Masuk menggunakan email dan kata sandi akun YUFA Finance.',
+    'Masuk menggunakan email dan kata sandi, atau akun Google Anda.',
     'Pendaftaran terbuka untuk siapa pun. Masukkan nama, email aktif, dan kata sandi; verifikasi email diperlukan sebelum mengajukan persetujuan akun.',
     'Gunakan email aktif. Verifikasi email hanya diperlukan satu kali saat membuat akun baru.',
     'Kata sandi minimal 8 karakter. Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol.',

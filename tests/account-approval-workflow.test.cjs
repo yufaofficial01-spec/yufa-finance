@@ -12,7 +12,8 @@ const authCss = read('cloud/auth-panel.css');
 
 assert.match(panel, /input\('Nama lengkap', 'name', 'text', 'name'\)/);
 assert.match(panel, /Pendaftaran terbuka untuk siapa pun/);
-assert.doesNotMatch(panel, /signInWithGoogle|invitationToken|invitation_code|invite_code/i);
+assert.match(panel, /signInWithGoogle/);
+assert.doesNotMatch(panel, /invitationToken|invitation_code|invite_code/i);
 assert.match(panel, /DEVELOPER_WHATSAPP_NUMBER = '6285168168331'/);
 assert.match(panel, /https:\/\/wa\.me\//);
 assert.match(panel, /encodeURIComponent\(message\)/);
@@ -83,7 +84,7 @@ assert.match(adapter, /options\.data = \{ full_name: displayName \}/);
 assert.match(adapter, /client\.rpc\('yufa_get_my_account_approval'\)/);
 assert.match(adapter, /getAccountApprovalStatus/);
 assert.match(adapter, /client\.rpc\('yufa_admin_manage_account'/);
-assert.doesNotMatch(adapter, /signInWithGoogle/);
+assert.match(adapter, /async function signInWithGoogle/);
 
 assert.match(migration, /create table if not exists public\.yufa_account_approvals/i);
 assert.match(migration, /pending_email_verification/);

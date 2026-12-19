@@ -1,3 +1,8 @@
+## 1.4.25 — Liquid Glass clear-glass UI and Google sign-in restored (2026-12-20)
+- Add a clear liquid-glass theme layer (`cloud/liquid-glass.css` + `cloud/liquid-glass.js`): transparent clear-glass cards, header, floating pill bottom navigation, modal/menu tiles and inputs over a navy gradient with soft colour blobs; button press/hover/focus micro-interactions and gentle staggered card entrances. Honours light/dark themes, `prefers-reduced-motion`, `prefers-reduced-transparency`, and a no-`backdrop-filter` fallback. Financial text contrast is preserved; no financial logic, database schema, or data is changed.
+- Restore the "Masuk dengan Google" button on the login screen (removed in 1.4.4) with a divider, official G logo, loading state, and friendly Indonesian error handling. The Supabase adapter again exposes `signInWithGoogle` via `signInWithOAuth({ provider: 'google' })` redirecting back to the current origin/path. Google sign-in still requires the Google provider to be enabled in the Supabase Dashboard (Authentication → Providers → Google) with an allow-listed redirect URL; if it is not enabled, users see a friendly message and can still sign in with email/password.
+- Bump `APP_VERSION` to 1.4.25 and the PWA shell cache to v69 so installed clients receive the new UI.
+
 ## 1.4.23 — International preferences, SFA language, and currency navigation (2026-12-13)
 - Extend IANA time-zone search with city, country, Indonesian, English, and Arabic aliases without changing canonical zone IDs.
 - Preserve saved manual time-zone preferences on empty searches; require a valid explicit result before saving.

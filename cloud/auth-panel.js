@@ -164,6 +164,12 @@
     const status = el('p', { className: 'yufa-auth-status', role: 'status', 'aria-live': 'polite' });
     const form = el('form', { className: 'yufa-auth-form' });
     const nav = el('div', { className: 'yufa-auth-nav' });
+    const googleArea = el('div', { className: 'yufa-auth-google-area' });
+    const googleDivider = el('div', { className: 'yufa-auth-divider', 'aria-hidden': 'true' }, 'atau');
+    const googleButton = el('button', { type: 'button', className: 'yufa-auth-google' });
+    googleButton.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 35.4 44 30 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg><span>Masuk dengan Google</span>';
+    googleArea.appendChild(googleDivider);
+    googleArea.appendChild(googleButton);
     const fields = el('div', { className: 'yufa-auth-fields' });
     const submit = el('button', { type: 'submit' }, 'Masuk');
     const sessionActions = el('div', { className: 'yufa-auth-session-actions' });
@@ -185,6 +191,7 @@
     panel.appendChild(status);
     panel.appendChild(approvalGate);
     panel.appendChild(form);
+    panel.appendChild(googleArea);
     panel.appendChild(nav);
     panel.appendChild(syncArea);
     panel.appendChild(syncStatus);
@@ -206,6 +213,7 @@
       clearAlignmentRetry();
       sessionActive = false;
       form.hidden = true;
+      googleArea.hidden = true;
       nav.hidden = true;
       syncArea.hidden = true;
       syncStatus.hidden = true;
@@ -346,6 +354,7 @@
       mode = 'login';
       hideApprovalGate();
       form.hidden = false;
+      googleArea.hidden = mode !== 'login';
       nav.hidden = false;
       retryCloudButton.hidden = true;
       retryCloudButton.textContent = 'Masuk';
@@ -393,6 +402,7 @@
     function setBusy(value) {
       busy = value;
       submit.disabled = value;
+      googleButton.disabled = value;
       Array.from(nav.children).forEach((b) => { b.disabled = value; });
       logout.disabled = value;
       retryCloudButton.disabled = value;
@@ -417,11 +427,12 @@
         password.parentNode.parentNode.appendChild(passwordHint);
       }
       if (mode === 'update-password') confirmPassword = input('Konfirmasi kata sandi baru', 'confirmPassword', 'password', 'new-password', 8);
+      googleArea.hidden = mode !== 'login';
       submit.textContent = mode === 'login' ? 'Masuk' : mode === 'signup' ? 'Buat akun' : mode === 'update-password' ? 'Simpan kata sandi baru' : 'Kirim tautan reset';
       if (mode === 'login') {
         nav.appendChild(button('Buat akun', () => { mode = 'signup'; say(''); render(); }));
         nav.appendChild(button('Lupa kata sandi?', () => { mode = 'reset'; say(''); render(); }));
-        intro.textContent = 'Masuk menggunakan email dan kata sandi akun YUFA Finance.';
+        intro.textContent = 'Masuk menggunakan email dan kata sandi, atau akun Google Anda.';
       } else if (mode === 'signup') {
         nav.appendChild(button('Sudah punya akun? Masuk', () => { mode = 'login'; say(''); render(); }));
         intro.textContent = 'Pendaftaran terbuka untuk siapa pun. Masukkan nama, email aktif, dan kata sandi; verifikasi email diperlukan sebelum mengajukan persetujuan akun.';
@@ -512,6 +523,37 @@
         } finally { setBusy(false); }
       };
     }
+    googleButton.addEventListener('click', async () => {
+      if (busy) return;
+      if (typeof cloud.signInWithGoogle !== 'function') {
+        say('Login Google belum tersedia. Silakan masuk dengan email dan kata sandi.', true);
+        return;
+      }
+      setBusy(true);
+      googleButton.setAttribute('aria-busy', 'true');
+      const label = googleButton.querySelector('span');
+      const originalLabel = label ? label.textContent : '';
+      if (label) label.textContent = 'Menghubungkan ke Google…';
+      const spinner = el('span', { className: 'yufa-auth-spinner', 'aria-hidden': 'true' });
+      googleButton.appendChild(spinner);
+      say('Mengalihkan ke Google untuk masuk dengan aman…');
+      try {
+        const loc = doc.defaultView && doc.defaultView.location;
+        const redirectTo = loc && /^https?:\/\//i.test(loc.origin)
+          ? loc.origin + loc.pathname : defaultAuthRedirect;
+        await cloud.signInWithGoogle({ redirectTo });
+        // Browser normally redirects to Google here; if it returns, keep waiting state briefly.
+        say('Mengalihkan ke Google… Jika halaman tidak berpindah, coba lagi atau masuk dengan email.');
+      } catch (error) {
+        say(String(error && error.message || 'Login Google belum berhasil. Silakan masuk dengan email dan kata sandi.'), true);
+        if (options.onError) options.onError(error);
+      } finally {
+        spinner.remove();
+        if (label) label.textContent = originalLabel;
+        googleButton.removeAttribute('aria-busy');
+        setBusy(false);
+      }
+    });
     logout.addEventListener('click', async () => {
       if (busy) return;
       setBusy(true);
@@ -1110,6 +1152,7 @@
         const recoveryActive = signedIn && recoveryPending && mode === 'update-password';
         sessionActive = signedIn;
         form.hidden = signedIn && !recoveryActive;
+        googleArea.hidden = (signedIn && !recoveryActive) || mode !== 'login';
         nav.hidden = signedIn && !recoveryActive;
         logout.hidden = !signedIn || recoveryActive;
         retryCloudButton.hidden = !signedIn || recoveryActive;
@@ -1124,7 +1167,7 @@
           panel.appendChild(syncArea); panel.appendChild(syncStatus);
         }
         syncStatus.textContent = '';
-        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Memeriksa persetujuan akun sebelum membuka YUFA Finance.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi akun YUFA Finance.' : intro.textContent);
+        intro.textContent = recoveryActive ? 'Buat kata sandi baru untuk menyelesaikan pemulihan akun.' : signedIn ? 'Memeriksa persetujuan akun sebelum membuka YUFA Finance.' : (mode === 'login' ? 'Masuk menggunakan email dan kata sandi, atau akun Google Anda.' : intro.textContent);
         let deviceSessionReady = false;
         if (signedIn && !recoveryActive) {
           hydrationStage = 'account-approval';
@@ -1158,6 +1201,7 @@
               try { await cloud.signOut(); } catch (_) {}
               sessionActive = false;
               form.hidden = false;
+              googleArea.hidden = mode !== 'login';
               nav.hidden = false;
               logout.hidden = true;
               retryCloudButton.hidden = true;
