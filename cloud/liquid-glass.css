@@ -1,0 +1,192 @@
+/* YUFA Finance — Liquid Glass (kaca bening jernih), v1.4.25.
+   Lapisan tema saja: tidak mengubah logika keuangan, data, atau auth.
+   Referensi pola: hyalite--liquid-glass (MIT), liquid-glass-effect (MIT),
+   nikdelvin/liquid-glass (MIT) — diadaptasi ringan untuk vanilla JS + HP. */
+
+:root {
+  --yufa-glass-tint: 255 255 255;
+  --yufa-glass-alpha: 0.10;
+  --yufa-glass-alpha-strong: 0.16;
+  --yufa-glass-edge: rgba(255, 255, 255, 0.35);
+  --yufa-glass-blur: 14px;
+  --yufa-glass-shadow: 0 12px 32px rgba(0, 8, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] {
+  --yufa-glass-alpha: 0.42;
+  --yufa-glass-alpha-strong: 0.58;
+  --yufa-glass-edge: rgba(255, 255, 255, 0.75);
+  --yufa-glass-shadow: 0 12px 32px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Latar gradasi navy + blob warna lembut yang tembus kaca bening. */
+body {
+  background-image:
+    radial-gradient(42rem 30rem at 8% -6%, rgba(79, 140, 255, 0.34), transparent 62%),
+    radial-gradient(36rem 26rem at 96% 12%, rgba(45, 212, 191, 0.22), transparent 60%),
+    radial-gradient(30rem 24rem at 50% 108%, rgba(167, 139, 250, 0.20), transparent 62%),
+    linear-gradient(180deg, #0b2d6b 0%, var(--yufa-bg) 46%, var(--yufa-bg) 100%);
+  background-attachment: fixed;
+}
+[data-theme="light"] body {
+  background-image:
+    radial-gradient(42rem 30rem at 8% -6%, rgba(96, 165, 250, 0.38), transparent 62%),
+    radial-gradient(36rem 26rem at 96% 12%, rgba(45, 212, 191, 0.30), transparent 60%),
+    radial-gradient(30rem 24rem at 50% 108%, rgba(196, 181, 253, 0.32), transparent 62%),
+    linear-gradient(180deg, #dbeafe 0%, var(--yufa-bg) 52%, var(--yufa-bg) 100%);
+}
+
+/* Permukaan kaca bening: putih sangat tipis, bukan berwarna pekat. */
+.yufa-dashboard-card,
+.yufa-stage9-card,
+.yufa-stage10-card,
+.yufa-stage11-card,
+.yufa-settings-section,
+.yufa-modal-panel,
+.yufa-menu-tile,
+.yufa-auth-panel {
+  background:
+    linear-gradient(135deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha)) 55%, rgb(var(--yufa-glass-tint) / 0.04)),
+    rgb(var(--yufa-surface-rgb) / 0.42);
+  border: 1px solid var(--yufa-glass-edge);
+  box-shadow: var(--yufa-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--yufa-glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--yufa-glass-blur)) saturate(160%);
+}
+.yufa-header-bar {
+  background:
+    linear-gradient(180deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / 0.05)),
+    rgb(var(--yufa-bg-rgb) / 0.45);
+  border-bottom: 1px solid var(--yufa-glass-edge);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+/* Navigasi bawah melayang bentuk pill kaca. */
+.yufa-nav-bar {
+  inset-inline: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  border: 1px solid var(--yufa-glass-edge);
+  border-radius: 28px;
+  background:
+    linear-gradient(135deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha))),
+    rgb(var(--yufa-surface-rgb) / 0.42);
+  box-shadow: var(--yufa-glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  overflow: hidden;
+}
+
+/* Input kaca bening, teks tetap kontras tinggi. */
+.yufa-field,
+.yufa-auth-panel input {
+  background: rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha));
+  border-color: var(--yufa-glass-edge);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
+}
+[data-theme="light"] .yufa-field,
+[data-theme="light"] .yufa-auth-panel input {
+  background: rgb(255 255 255 / 0.55);
+}
+
+/* Animasi tombol di seluruh aplikasi: tekan, hover, fokus. */
+button,
+a[role="button"],
+.yufa-btn-primary,
+.yufa-dashboard-action,
+.yufa-menu-tile {
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 160ms ease, box-shadow 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  button:not(:disabled):hover,
+  a[role="button"]:hover,
+  .yufa-menu-tile:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.07);
+  }
+}
+button:not(:disabled):active,
+a[role="button"]:active,
+.yufa-menu-tile:active {
+  transform: scale(0.97);
+  filter: brightness(1.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -8px 16px rgba(255, 255, 255, 0.10);
+}
+button:focus-visible,
+a[role="button"]:focus-visible,
+.yufa-menu-tile:focus-visible {
+  outline: 3px solid var(--yufa-focus-ring, #4f8cff);
+  outline-offset: 2px;
+}
+button:disabled { opacity: 0.55; }
+
+/* Kartu masuk berurutan ringan (stagger lewat --yufa-glass-delay dari JS). */
+@keyframes yufa-glass-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.yufa-glass-enter {
+  animation: yufa-glass-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--yufa-glass-delay, 0ms);
+}
+
+/* Tombol Masuk dengan Google — seragam kaca bening. */
+.yufa-auth-panel .yufa-auth-divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 16px 0 12px; color: var(--yufa-muted, #94a3b8);
+  font-size: 0.85rem; font-weight: 600;
+}
+.yufa-auth-panel .yufa-auth-divider::before,
+.yufa-auth-panel .yufa-auth-divider::after {
+  content: ""; flex: 1; height: 1px; background: var(--yufa-glass-edge, rgba(255,255,255,.35));
+}
+.yufa-auth-panel .yufa-auth-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 50px; padding: 12px 16px;
+  border-radius: 13px; border: 1px solid var(--yufa-glass-edge, rgba(255,255,255,.4));
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.20), rgb(255 255 255 / 0.08));
+  color: var(--yufa-text, #f8fafc); font-weight: 700; cursor: pointer;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(0,8,24,.18);
+}
+[data-theme="light"] .yufa-auth-panel .yufa-auth-google,
+html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-google {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.45));
+  color: #182230;
+}
+.yufa-auth-panel .yufa-auth-google svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.yufa-auth-panel .yufa-auth-google[aria-busy="true"] { opacity: 0.75; pointer-events: none; }
+.yufa-auth-panel .yufa-auth-google .yufa-auth-spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid currentColor; border-top-color: transparent;
+  animation: yufa-glass-spin 700ms linear infinite;
+}
+@keyframes yufa-glass-spin { to { transform: rotate(360deg); } }
+
+/* Fallback tanpa backdrop-filter: permukaan lebih pekat agar teks terbaca. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card, .yufa-stage11-card,
+  .yufa-settings-section, .yufa-modal-panel, .yufa-menu-tile, .yufa-auth-panel,
+  .yufa-nav-bar, .yufa-header-bar {
+    background: rgb(var(--yufa-surface-rgb) / 0.94);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card, .yufa-stage11-card,
+  .yufa-settings-section, .yufa-modal-panel, .yufa-menu-tile, .yufa-auth-panel,
+  .yufa-nav-bar, .yufa-header-bar, .yufa-field, .yufa-auth-panel input {
+    background: rgb(var(--yufa-surface-rgb) / 0.97);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, a[role="button"], .yufa-btn-primary, .yufa-dashboard-action, .yufa-menu-tile {
+    transition: none;
+  }
+  button:not(:disabled):active, a[role="button"]:active, .yufa-menu-tile:active { transform: none; }
+  .yufa-glass-enter { animation: none; }
+  .yufa-auth-panel .yufa-auth-google .yufa-auth-spinner { animation-duration: 1.6s; }
+}

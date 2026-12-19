@@ -560,6 +560,30 @@
       return result.data;
     }
 
+    async function signInWithGoogle(input) {
+      input = input || {};
+      if (!client.auth || typeof client.auth.signInWithOAuth !== 'function') {
+        throw cloudError('GOOGLE_SIGN_IN_UNAVAILABLE', 'Login Google belum tersedia di perangkat ini. Silakan masuk dengan email dan kata sandi.');
+      }
+      let result;
+      try {
+        result = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: input.redirectTo ? { redirectTo: input.redirectTo } : undefined
+        });
+      } catch (cause) {
+        throw cloudError('GOOGLE_SIGN_IN_FAILED', 'Login Google belum berhasil dimulai. Periksa koneksi internet lalu coba lagi, atau masuk dengan email dan kata sandi.', cause);
+      }
+      if (result && result.error) {
+        const message = String(result.error.message || '').toLowerCase();
+        if (/provider.*(not enabled|disabled)|unsupported provider|validation_failed/.test(message)) {
+          throw cloudError('GOOGLE_PROVIDER_NOT_ENABLED', 'Login Google belum diaktifkan oleh pengelola YUFA Finance. Silakan masuk dengan email dan kata sandi.', result.error);
+        }
+        throw cloudError('GOOGLE_SIGN_IN_FAILED', 'Login Google belum berhasil dimulai. Silakan coba lagi, atau masuk dengan email dan kata sandi.', result.error);
+      }
+      return (result && result.data) || { ok: true };
+    }
+
     async function resendSignupConfirmation(input) {
       input = input || {};
       if (!input.email) throw cloudError('MISSING_EMAIL', 'Email is required.');
@@ -951,7 +975,7 @@
         : () => {};
     }
 
-    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, changePassword, signOut, getAccountApprovalStatus, adminManageAccount, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
+    return Object.freeze({ currentSession, refreshCurrentSession, signUp, signIn, signInWithGoogle, registerCurrentDevice, listMyDevices, revokeDevice, removeDeviceFromList, getPushSubscriptionStatus, savePushSubscription, removePushSubscription, resendSignupConfirmation, requestPasswordReset, updatePassword, changePassword, signOut, getAccountApprovalStatus, adminManageAccount, getAdminOverview, fetchMyData, saveMyData, replayQueuedWrites, pendingWriteStatus, clearPendingWrite, subscribeMyDataChanges, onAuthStateChange, mergeDocuments });
   }
 
   return Object.freeze({ create, TABLE, RPC, SELECT_COLUMNS });

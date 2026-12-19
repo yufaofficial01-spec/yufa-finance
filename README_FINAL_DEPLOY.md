@@ -4,7 +4,7 @@
 
 ## Current account authentication policy
 
-YUFA Finance uses YUFA email/password accounts only. Google sign-in and Google OAuth are not part of the current application. Email confirmation, password recovery/update, one personal-account path, and Supabase sessions are retained. The service-worker shell cache is v10 so installed clients invalidate previously cached login assets.
+As of 1.4.25 (2026-12-20), YUFA Finance offers YUFA email/password sign-in and "Masuk dengan Google" (Supabase Google OAuth) on the login screen. Google sign-in requires the Google provider to be enabled in the Supabase Dashboard (Authentication → Providers → Google) with the production origin allow-listed as a redirect URL; until that is verified, the button shows a friendly Indonesian message and email/password sign-in remains available. Email confirmation, password recovery/update, one personal-account path, and Supabase sessions are retained. The service-worker shell cache is v69 so installed clients receive the liquid-glass UI. Historical notes below describe earlier releases (Google sign-in was removed in 1.4.4 and restored in 1.4.25).
 
 ## Package contents
 

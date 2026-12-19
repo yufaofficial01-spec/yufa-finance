@@ -101,11 +101,13 @@
 
   <!-- YUFA Finance cloud account and safe sync modules -->
   <link rel="stylesheet" href="cloud/auth-panel.css" />
+  <link rel="stylesheet" href="cloud/liquid-glass.css" />
   <script src="./vendor/supabase.js" onload="window.YUFA_SUPABASE_SDK_STATUS='ready';window.dispatchEvent(new Event('yufa:supabase-sdk-ready'))" onerror="window.YUFA_SUPABASE_SDK_STATUS='unavailable';var p=document.getElementById('yufa-login-panel');if(p)p.textContent='Komponen login lokal gagal dimuat. Periksa koneksi ke server YUFA Finance lalu muat ulang.'"></script>
   <script src="cloud/supabase-config.js"></script>
   <script src="cloud/supabase-cloud-adapter.js"></script>
   <script src="cloud/auth-panel.js"></script>
   <script src="cloud/cloud-auth-integration.js"></script>
+  <script src="cloud/liquid-glass.js"></script>
 
   <!-- Design Tokens, CSS Variables & Safe-Area Styling -->
   <style>
@@ -3641,7 +3643,7 @@
     const STORAGE_KEY = 'yufa_finance_state_v1';
     const UI_PREFERENCES_STORAGE_KEY = 'yufa_finance_ui_preferences_v1';
     const CURRENT_SCHEMA_VERSION = 1;
-    const APP_VERSION = '1.4.24';
+    const APP_VERSION = '1.4.25';
     const AUTOSAVE_DEBOUNCE_MS = 400;
     const SUPPORTED_THEMES = Object.freeze(['dark', 'light', 'system']);
     const SUPPORTED_THEME_PALETTES = Object.freeze(['blue', 'emerald', 'violet', 'rose', 'amber']);
