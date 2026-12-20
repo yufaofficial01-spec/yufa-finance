@@ -474,3 +474,165 @@ html[data-theme="dark"] #onboarding-layer {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* WCAG 2.1 AA — deterministic authentication contrast surfaces.
+   Keep the Blue Fintech identity while removing translucent/gradient layers
+   behind text so contrast can be measured reliably by browsers and scanners. */
+#yufa-login-layer {
+  background: #F5F8FF !important;
+  color: #10264A;
+}
+#yufa-login-layer .text-yufa-emerald {
+  color: #0756B8 !important;
+}
+#yufa-login-layer .text-yufa-primary,
+#yufa-login-layer h1 {
+  color: #10264A !important;
+}
+#yufa-login-layer .text-yufa-secondary,
+#yufa-login-layer #yufa-auth-panel > p,
+#yufa-login-layer .yufa-auth-divider {
+  color: #435A78 !important;
+}
+#yufa-login-layer .yufa-auth-panel {
+  background: #FFFFFF !important;
+  color: #10264A !important;
+  border-color: #C8D8EF;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#yufa-login-layer .yufa-auth-panel::before,
+#yufa-login-layer .yufa-auth-panel::after {
+  content: none !important;
+  display: none !important;
+}
+#yufa-login-layer .yufa-auth-panel h2,
+#yufa-login-layer .yufa-auth-panel .yufa-auth-field,
+#yufa-login-layer .yufa-auth-panel .yufa-auth-field > span:first-child {
+  color: #263F60 !important;
+}
+#yufa-login-layer .yufa-auth-panel .yufa-auth-hint,
+#yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="info"] {
+  color: #435A78 !important;
+}
+#yufa-login-layer .yufa-auth-panel input {
+  background: #FFFFFF !important;
+  color: #10264A !important;
+  border-color: #829AB8 !important;
+}
+#yufa-login-layer .yufa-auth-panel input::placeholder {
+  color: #526780 !important;
+  opacity: 1 !important;
+}
+#yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle,
+#yufa-login-layer .yufa-auth-panel .yufa-auth-nav > button {
+  background: #EAF2FF !important;
+  color: #084A9E !important;
+  border-color: #A9C4E8 !important;
+}
+#yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle[aria-pressed="true"] {
+  color: #073F89 !important;
+  border-color: #0866E9 !important;
+}
+#yufa-login-layer .yufa-auth-panel .yufa-auth-google {
+  background: #FFFFFF !important;
+  color: #18385F !important;
+  border-color: #829AB8 !important;
+}
+#yufa-login-layer .yufa-auth-panel form > button {
+  background: #0B2D6B !important;
+  color: #FFFFFF !important;
+  border-color: #0B2D6B !important;
+}
+#yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="error"] {
+  color: #A61B1B !important;
+}
+html[data-theme="dark"] #yufa-login-layer,
+html[data-theme="system"] #yufa-login-layer {
+  background: #07172F !important;
+  color: #F4F8FF;
+}
+html[data-theme="dark"] #yufa-login-layer .text-yufa-emerald,
+html[data-theme="system"] #yufa-login-layer .text-yufa-emerald {
+  color: #8DBBFF !important;
+}
+html[data-theme="dark"] #yufa-login-layer .text-yufa-primary,
+html[data-theme="dark"] #yufa-login-layer h1,
+html[data-theme="system"] #yufa-login-layer .text-yufa-primary,
+html[data-theme="system"] #yufa-login-layer h1 {
+  color: #F4F8FF !important;
+}
+html[data-theme="dark"] #yufa-login-layer .text-yufa-secondary,
+html[data-theme="dark"] #yufa-login-layer #yufa-auth-panel > p,
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-divider,
+html[data-theme="system"] #yufa-login-layer .text-yufa-secondary,
+html[data-theme="system"] #yufa-login-layer #yufa-auth-panel > p,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-divider {
+  color: #C0D0E5 !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel {
+  background: #0D2344 !important;
+  color: #F4F8FF !important;
+  border-color: #49678F;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel h2,
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-field,
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-field > span:first-child,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel h2,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-field,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-field > span:first-child {
+  color: #F0F5FF !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-hint,
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="info"],
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-hint,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="info"] {
+  color: #C0D0E5 !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel input,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel input {
+  background: #07172F !important;
+  color: #F4F8FF !important;
+  border-color: #6683AA !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel input::placeholder,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel input::placeholder {
+  color: #B9CBE3 !important;
+  opacity: 1 !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle,
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-nav > button,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-nav > button {
+  background: #18385F !important;
+  color: #EAF2FF !important;
+  border-color: #6683AA !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-google,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-google {
+  background: #102B50 !important;
+  color: #F4F8FF !important;
+  border-color: #6683AA !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel form > button,
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel form > button {
+  background: #8DBBFF !important;
+  color: #07172F !important;
+  border-color: #8DBBFF !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="error"],
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-status[data-state="error"] {
+  color: #FF9B9B !important;
+}
+html[data-theme="dark"] #yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle[aria-pressed="true"],
+html[data-theme="system"] #yufa-login-layer .yufa-auth-panel .yufa-auth-password-toggle[aria-pressed="true"] {
+  color: #B8D5FF !important;
+  border-color: #8DBBFF !important;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] #yufa-login-layer {
+    background: #07172F !important;
+  }
+}
