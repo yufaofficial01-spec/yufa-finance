@@ -16,9 +16,9 @@ test('internationalization modules are loaded by the canonical entry point, app 
     assert.ok(sw.includes("'./" + file + "'"), file + ' is in the offline shell');
     assert.ok(build.includes(file), file + ' is packaged by the Pages build');
   }
-  assert.ok(sw.includes("yufa-finance-shell-v70"));
+  assert.ok(sw.includes("yufa-finance-shell-v71"));
   assert.ok(html.includes("YUFA_INTL_BRIDGE"));
-  assert.ok(html.includes("const APP_VERSION = '1.4.26';"));
+  assert.ok(html.includes("const APP_VERSION = '1.4.27';"));
   assert.match(html,/const SUPPORTED_PAGES = Object\.freeze\([\s\S]*?'currency-rates'/);
 });
 

@@ -1,4 +1,4 @@
-/* YUFA Finance — Liquid Glass UI/UX Pro Max, v1.4.26.
+/* YUFA Finance — Liquid Glass UI/UX Pro Max, v1.4.27.
    Bahasa desain pratinjau yang disetujui BOS (kaca bening jernih di atas
    gradasi navy #0B2D6B, tepi prismatik conic, kilau permukaan, tombol pill
    shine/ripple, dock indikator meluncur, stagger) diterapkan ke aplikasi
@@ -160,7 +160,7 @@ body::before {
   transition: transform .42s var(--yufa-spring), width .42s var(--yufa-spring), opacity .25s;
 }
 .yufa-nav-bar [data-nav-page] {
-  position: relative; z-index: 1; min-height: 54px; border-radius: 999px;
+  position: relative; z-index: 1; height: 54px; min-height: 54px; border-radius: 999px;
   transition: color .25s, transform .2s var(--yufa-spring);
 }
 .yufa-nav-bar [data-nav-page] svg { transition: transform .3s var(--yufa-spring); }
@@ -173,7 +173,7 @@ body::before {
   100% { transform: scale(1.16); }
 }
 .yufa-nav-bar [data-nav-page="menu"] > span:first-child {
-  width: 54px; height: 54px; margin-top: -24px; border: 1px solid var(--yufa-glass-edge);
+  width: 32px; height: 32px; margin-top: 0; flex: none; border: 1px solid var(--yufa-glass-edge);
   color: #06254f;
   background: linear-gradient(160deg, rgba(255,255,255,.96), rgba(190,242,255,.82));
   box-shadow: 0 14px 30px rgba(2,10,38,.45), inset 0 2px 0 #fff, inset 0 -6px 14px rgba(14,116,144,.25);
