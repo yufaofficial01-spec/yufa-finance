@@ -272,6 +272,61 @@ select:focus-visible, textarea:focus-visible {
   outline-offset: 3px;
 }
 
+/* Brand lockup: reuse the official YUFA mark, not a text-only placeholder. */
+.yufa-auth-panel h2::before {
+  content: "";
+  background: #EAF2FF url("../brand/yufa-ascend-mark.svg") center / 31px 31px no-repeat;
+  border: 1px solid rgba(8, 102, 233, .12);
+  box-shadow: 0 5px 14px rgba(8, 102, 233, .12);
+}
+html[data-theme="dark"] .yufa-auth-panel h2::before {
+  background-color: #142F57;
+  border-color: rgba(145, 185, 245, .2);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] .yufa-auth-panel h2::before {
+    background-color: #142F57;
+    border-color: rgba(145, 185, 245, .2);
+  }
+}
+
+/* Category manager and report preview use the same neutral financial surfaces. */
+#stage12-category-manager [id="cc-icons"] button {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+  background: var(--yufa-surface);
+  border-color: var(--yufa-border);
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+#stage12-category-manager [id="cc-icons"] button[aria-pressed="true"] {
+  border-color: var(--yufa-brand-blue);
+  background: var(--yufa-brand-soft);
+  box-shadow: var(--yufa-brand-focus);
+}
+#stage12-category-manager [id="cc-icons"] button:active { transform: scale(.97); }
+#app-main .yufa-transaction-history-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--yufa-border);
+}
+#app-main .yufa-stage11-chart-wrap {
+  border-radius: 16px;
+  background: var(--yufa-elevated);
+  padding: 12px;
+}
+#app-main .yufa-stage11-muted { color: var(--yufa-text-secondary); }
+#app-main .yufa-stage10-status { border-radius: 999px; font-weight: 700; }
+#app-main .report-page { color: var(--yufa-text-primary); }
+#app-main .report-page .card {
+  border: 1px solid var(--yufa-border);
+  border-radius: 16px;
+  background: var(--yufa-surface);
+  box-shadow: var(--yufa-shadow-card);
+}
+#app-main .report-page header { border-color: var(--yufa-brand-blue); }
+#app-main .report-page h1 { color: var(--yufa-brand-navy); }
+html[data-theme="dark"] #app-main .report-page h1 { color: #9CC4FF; }
+
 /* Authentication: preserve existing form, OAuth handlers and status regions. */
 #yufa-login-layer, #onboarding-layer {
   background:
