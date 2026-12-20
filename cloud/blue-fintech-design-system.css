@@ -314,7 +314,7 @@ html[data-theme="dark"] #onboarding-layer {
 #app-main input, #app-main select, #app-main textarea { max-width: 100%; }
 #toast-layer { z-index: 80; }
 #yufa-modal-panel { background: var(--yufa-surface); color: var(--yufa-text-primary); }
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   #app-shell { padding-left: 256px; }
   #app-header {
     width: 100%;
