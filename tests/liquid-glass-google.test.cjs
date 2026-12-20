@@ -13,11 +13,11 @@ const sw = read('service-worker.js');
 
 assert.match(html, /cloud\/liquid-glass\.css/);
 assert.match(html, /cloud\/liquid-glass\.js/);
-// Liquid glass harus dimuat setelah <style> inline agar menang cascade (v1.4.26).
+// Liquid glass harus dimuat setelah <style> inline agar menang cascade (v1.4.27).
 assert.ok(html.indexOf('cloud/liquid-glass.css') > html.indexOf('</style>'),
   'liquid-glass.css dimuat setelah style inline');
-assert.match(html, /const APP_VERSION = '1\.4\.26';/);
-assert.match(sw, /yufa-finance-shell-v70/);
+assert.match(html, /const APP_VERSION = '1\.4\.27';/);
+assert.match(sw, /yufa-finance-shell-v71/);
 assert.match(sw, /liquid-glass\.css/);
 // Kaca bening pratinjau: alpha putih 0,05-0,11, tepi conic, kilau 155deg.
 assert.match(css, /--yufa-glass-alpha: 0\.05;/);
@@ -52,4 +52,10 @@ assert.match(panel, /yufa-auth-divider/);
 assert.match(adapter, /async function signInWithGoogle/);
 assert.match(adapter, /signInWithOAuth\(\{\s*provider: 'google'/);
 assert.match(adapter, /GOOGLE_PROVIDER_NOT_ENABLED/);
-console.log('liquid-glass-google: 30 assertions passed');
+// Tombol Menu tengah tidak kepotong: lingkaran proporsional di dalam dock,
+// tombol setinggi track dock, indikator tidak melebihi tinggi dock (v1.4.27).
+assert.match(css, /\.yufa-nav-bar \[data-nav-page\] \{[^}]*height: 54px; min-height: 54px/);
+assert.match(css, /\[data-nav-page="menu"\] > span:first-child \{[^}]*width: 32px; height: 32px; margin-top: 0/);
+assert.doesNotMatch(css, /margin-top: -24px/);
+assert.match(css, /\.yufa-dock-ind \{[^}]*top: 0; bottom: 0/);
+console.log('liquid-glass-google: 34 assertions passed');
