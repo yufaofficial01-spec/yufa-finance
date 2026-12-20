@@ -1,0 +1,391 @@
+/* YUFA Finance — Blue Fintech Design System
+ * v1.0.0 · Presentation layer only.
+ * Loaded after the existing Liquid Glass layer so the approved blue-fintech
+ * tokens and responsive shell take precedence without changing app behavior.
+ */
+:root {
+  --yufa-brand-navy: #08265C;
+  --yufa-brand-blue: #0866E9;
+  --yufa-brand-blue-2: #2F83F7;
+  --yufa-brand-soft: #EAF2FF;
+  --yufa-brand-canvas: #F5F8FF;
+  --yufa-brand-white: #FFFFFF;
+  --yufa-brand-success: #19B978;
+  --yufa-brand-expense: #F05D70;
+  --yufa-brand-radius-sm: 12px;
+  --yufa-brand-radius-md: 18px;
+  --yufa-brand-radius-lg: 24px;
+  --yufa-brand-radius-xl: 30px;
+  --yufa-brand-shadow: 0 8px 28px rgba(8, 38, 92, .07);
+  --yufa-brand-shadow-hover: 0 14px 34px rgba(8, 38, 92, .12);
+  --yufa-brand-focus: 0 0 0 3px rgba(8, 102, 233, .2);
+}
+html[data-theme="light"] {
+  --yufa-bg: var(--yufa-brand-canvas);
+  --yufa-bg-rgb: 245 248 255;
+  --yufa-surface: var(--yufa-brand-white);
+  --yufa-surface-rgb: 255 255 255;
+  --yufa-elevated: var(--yufa-brand-soft);
+  --yufa-elevated-rgb: 234 242 255;
+  --yufa-border: #DCE7F8;
+  --yufa-border-rgb: 220 231 248;
+  --yufa-emerald: var(--yufa-brand-blue);
+  --yufa-emerald-rgb: 8 102 233;
+  --yufa-emerald-soft: rgba(8, 102, 233, .10);
+  --yufa-text-primary: #10264A;
+  --yufa-text-primary-rgb: 16 38 74;
+  --yufa-text-secondary: #627895;
+  --yufa-text-secondary-rgb: 98 120 149;
+  --yufa-primary-foreground: #FFFFFF;
+  --yufa-primary-foreground-rgb: 255 255 255;
+  --yufa-input: #C8D8EF;
+  --yufa-input-rgb: 200 216 239;
+  --yufa-success: var(--yufa-brand-success);
+  --yufa-success-rgb: 25 185 120;
+  --yufa-danger: var(--yufa-brand-expense);
+  --yufa-danger-rgb: 240 93 112;
+  --yufa-danger-soft: rgba(240, 93, 112, .10);
+  --yufa-header-bg: rgba(245, 248, 255, .92);
+  --yufa-nav-bg: rgba(255, 255, 255, .96);
+  --yufa-shadow-card: var(--yufa-brand-shadow);
+  --yufa-shadow-nav: 0 -8px 28px rgba(8, 38, 92, .08);
+  --yufa-focus-ring: var(--yufa-brand-blue);
+  --yufa-background-glow-primary: rgba(8, 102, 233, .08);
+  --yufa-background-glow-secondary: rgba(47, 131, 247, .06);
+  --yufa-background-glow-tertiary: rgba(8, 102, 233, .025);
+  --yufa-glass-tint: 255 255 255;
+  --yufa-glass-alpha: .76;
+  --yufa-glass-alpha-strong: .92;
+  --yufa-glass-surface-alpha: .82;
+  --yufa-glass-edge: rgba(216, 229, 248, .9);
+  --yufa-glass-blur: 14px;
+  --yufa-glass-shadow: var(--yufa-brand-shadow);
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  --yufa-bg: #07172F;
+  --yufa-bg-rgb: 7 23 47;
+  --yufa-surface: #0D2344;
+  --yufa-surface-rgb: 13 35 68;
+  --yufa-elevated: #142F57;
+  --yufa-elevated-rgb: 20 47 87;
+  --yufa-border: #29466E;
+  --yufa-border-rgb: 41 70 110;
+  --yufa-emerald: #5B9BFF;
+  --yufa-emerald-rgb: 91 155 255;
+  --yufa-emerald-soft: rgba(91, 155, 255, .16);
+  --yufa-text-primary: #F4F8FF;
+  --yufa-text-primary-rgb: 244 248 255;
+  --yufa-text-secondary: #B2C5E0;
+  --yufa-text-secondary-rgb: 178 197 224;
+  --yufa-primary-foreground: #07172F;
+  --yufa-primary-foreground-rgb: 7 23 47;
+  --yufa-input: #355477;
+  --yufa-input-rgb: 53 84 119;
+  --yufa-success: #38D39F;
+  --yufa-success-rgb: 56 211 159;
+  --yufa-danger: #FF7D91;
+  --yufa-danger-rgb: 255 125 145;
+  --yufa-danger-soft: rgba(255, 125, 145, .14);
+  --yufa-header-bg: rgba(7, 23, 47, .92);
+  --yufa-nav-bg: rgba(13, 35, 68, .96);
+  --yufa-shadow-card: 0 10px 30px rgba(0, 8, 24, .24);
+  --yufa-shadow-nav: 0 -8px 28px rgba(0, 8, 24, .3);
+  --yufa-focus-ring: #83B5FF;
+  --yufa-background-glow-primary: rgba(8, 102, 233, .14);
+  --yufa-background-glow-secondary: rgba(47, 131, 247, .10);
+  --yufa-background-glow-tertiary: rgba(8, 102, 233, .04);
+  --yufa-glass-tint: 255 255 255;
+  --yufa-glass-alpha: .08;
+  --yufa-glass-alpha-strong: .14;
+  --yufa-glass-surface-alpha: .5;
+  --yufa-glass-edge: rgba(150, 185, 232, .2);
+  --yufa-glass-blur: 14px;
+  --yufa-glass-shadow: 0 12px 32px rgba(0, 8, 24, .26);
+  color-scheme: dark;
+}
+
+/* Canvas and type hierarchy */
+html, body { min-width: 320px; background-color: var(--yufa-bg); }
+body {
+  background-image:
+    radial-gradient(ellipse at 8% 0%, var(--yufa-background-glow-primary), transparent 36%),
+    radial-gradient(ellipse at 94% 12%, var(--yufa-background-glow-secondary), transparent 30%),
+    linear-gradient(180deg, var(--yufa-background-glow-tertiary), transparent 48%);
+  color: var(--yufa-text-primary);
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
+}
+h1, h2, h3, h4, .font-heading { letter-spacing: -.025em; }
+.font-numeric, .yufa-dashboard-number, #dashboard-net-worth {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Main shell: centered content on tablet/mobile, persistent navy rail on desktop. */
+#app-shell { min-width: 0; }
+#app-header {
+  background: var(--yufa-header-bg);
+  border-color: var(--yufa-border);
+  box-shadow: 0 4px 18px rgba(8, 38, 92, .035);
+}
+#app-main {
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  padding-inline: clamp(16px, 2.5vw, 30px);
+}
+#app-bottom-nav {
+  background: var(--yufa-nav-bg);
+  border: 1px solid var(--yufa-glass-edge);
+  box-shadow: var(--yufa-shadow-nav);
+}
+#app-bottom-nav [data-nav-page] { min-width: 0; color: var(--yufa-text-secondary); }
+#app-bottom-nav [data-nav-page][aria-current="page"],
+#app-bottom-nav [data-nav-page].text-yufa-emerald { color: var(--yufa-brand-blue); }
+html[data-theme="light"] #app-bottom-nav .yufa-dock-ind {
+  background: linear-gradient(145deg, #EAF2FF, #DCEAFF);
+  box-shadow: inset 0 1px 0 #fff, 0 5px 14px rgba(8, 102, 233, .12);
+}
+html[data-theme="light"] #app-bottom-nav [data-nav-page="menu"] > span:first-child {
+  color: #fff;
+  background: linear-gradient(145deg, var(--yufa-brand-blue-2), var(--yufa-brand-blue));
+  border-color: #fff;
+}
+
+/* Shared surfaces: dashboard, reports, wallets, goals, settings and feature cards. */
+.yufa-dashboard-hero {
+  border: 0;
+  border-radius: var(--yufa-brand-radius-xl);
+  background: linear-gradient(125deg, #08265C 0%, #0866E9 58%, #2F83F7 100%);
+  box-shadow: 0 18px 42px rgba(8, 102, 233, .2);
+}
+.yufa-dashboard-hero, .yufa-dashboard-hero * { color: #fff; }
+.yufa-dashboard-hero .text-yufa-secondary,
+.yufa-dashboard-hero .text-yufa-primary { color: rgba(255,255,255,.82) !important; }
+.yufa-dashboard-hero #dashboard-net-worth { color: #fff !important; text-shadow: none; }
+.yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card,
+.yufa-stage11-card, .yufa-settings-section, .yufa-menu-tile,
+#yufa-modal-panel {
+  border: 1px solid var(--yufa-border);
+  border-radius: var(--yufa-brand-radius-lg);
+  background: var(--yufa-surface);
+  box-shadow: var(--yufa-shadow-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card,
+.yufa-stage11-card, .yufa-settings-section { color: var(--yufa-text-primary); }
+.yufa-dashboard-card:hover, .yufa-stage9-card:hover, .yufa-stage10-card:hover,
+.yufa-stage11-card:hover, .yufa-menu-tile:hover {
+  box-shadow: var(--yufa-brand-shadow-hover);
+}
+.yufa-menu-tile {
+  min-height: 112px;
+  color: var(--yufa-text-primary);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.yufa-menu-tile > span:first-child {
+  background: var(--yufa-brand-soft);
+  color: var(--yufa-brand-blue);
+  border: 0;
+  box-shadow: none;
+}
+html[data-theme="dark"] .yufa-menu-tile > span:first-child {
+  background: rgba(91,155,255,.16);
+  color: #9CC4FF;
+}
+.yufa-dashboard-progress, .yufa-stage9-progress {
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--yufa-elevated);
+}
+.yufa-dashboard-progress > *, .yufa-stage9-progress > * { border-radius: inherit; }
+
+/* Consistent action hierarchy and accessible form controls. */
+button, a[role="button"], input, select, textarea { font-family: inherit; }
+#app-root button, .yufa-auth-panel button { min-height: 44px; }
+.yufa-btn-primary, .yufa-dashboard-action,
+#app-root button.bg-yufa-emerald, .yufa-auth-panel form > button {
+  background: linear-gradient(135deg, var(--yufa-brand-blue), var(--yufa-brand-blue-2));
+  color: #fff !important;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  box-shadow: 0 7px 18px rgba(8, 102, 233, .18);
+  font-weight: 700;
+}
+html[data-theme="dark"] .yufa-btn-primary,
+html[data-theme="dark"] .yufa-dashboard-action,
+html[data-theme="dark"] #app-root button.bg-yufa-emerald,
+html[data-theme="dark"] .yufa-auth-panel form > button {
+  background: linear-gradient(135deg, #2676EA, #5B9BFF);
+  color: #07172F !important;
+}
+.yufa-field, .yufa-auth-panel input, #app-root select, #app-root textarea {
+  min-height: 48px;
+  border: 1px solid var(--yufa-border);
+  border-radius: var(--yufa-brand-radius-sm);
+  background: var(--yufa-surface);
+  color: var(--yufa-text-primary);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.yufa-field:focus, .yufa-auth-panel input:focus,
+#app-root select:focus, #app-root textarea:focus {
+  border-color: var(--yufa-brand-blue);
+  box-shadow: var(--yufa-brand-focus);
+  outline: none;
+}
+input::placeholder, textarea::placeholder { color: var(--yufa-text-secondary); opacity: .85; }
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--yufa-focus-ring);
+  outline-offset: 3px;
+}
+
+/* Authentication: preserve existing form, OAuth handlers and status regions. */
+#yufa-login-layer, #onboarding-layer {
+  background:
+    radial-gradient(circle at 12% 12%, rgba(47,131,247,.16), transparent 35%),
+    linear-gradient(145deg, var(--yufa-bg), var(--yufa-brand-soft));
+}
+html[data-theme="dark"] #yufa-login-layer,
+html[data-theme="dark"] #onboarding-layer {
+  background:
+    radial-gradient(circle at 12% 12%, rgba(47,131,247,.2), transparent 35%),
+    linear-gradient(145deg, #06152D, #0B2D59);
+}
+.yufa-brand-lockup { max-width: min(220px, 62vw); height: auto; }
+.yufa-auth-panel {
+  border: 1px solid var(--yufa-border);
+  border-radius: 26px;
+  background: var(--yufa-surface);
+  box-shadow: 0 18px 48px rgba(8, 38, 92, .1);
+  color: var(--yufa-text-primary);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.yufa-auth-panel h2 { color: var(--yufa-text-primary); }
+.yufa-auth-panel form > button { min-height: 52px; border-radius: 14px; }
+.yufa-auth-panel .yufa-auth-google {
+  min-height: 52px;
+  border-radius: 14px;
+  background: var(--yufa-surface);
+  color: var(--yufa-text-primary);
+  border: 1px solid var(--yufa-border);
+  box-shadow: none;
+}
+.yufa-auth-panel input { width: 100%; }
+
+/* Dense financial lists and responsive grids should never force viewport overflow. */
+#app-main, #app-main > *, #app-main section, #app-main article,
+#app-main .grid, #app-main .flex { min-width: 0; }
+#app-main img, #app-main canvas, #app-main svg { max-width: 100%; }
+#app-main table { width: 100%; max-width: 100%; }
+#app-main input, #app-main select, #app-main textarea { max-width: 100%; }
+#toast-layer { z-index: 80; }
+#yufa-modal-panel { background: var(--yufa-surface); color: var(--yufa-text-primary); }
+@media (min-width: 1024px) {
+  #app-shell { padding-left: 256px; }
+  #app-header {
+    width: 100%;
+    margin-left: 0;
+    position: sticky;
+    top: 0;
+    border-bottom: 1px solid var(--yufa-border);
+  }
+  #app-header > div { max-width: 1180px; margin-inline: auto; }
+  #app-main { margin-inline: auto; }
+  #app-bottom-nav {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: 256px;
+    height: 100dvh;
+    padding: 26px 16px;
+    border: 0;
+    border-right: 1px solid rgba(255,255,255,.12);
+    border-radius: 0;
+    background: linear-gradient(180deg, #08265C 0%, #061D48 100%);
+    box-shadow: 8px 0 28px rgba(8,38,92,.14);
+    overflow-y: auto;
+  }
+  #app-bottom-nav::before {
+    content: "YUFA FINANCE";
+    display: block;
+    min-height: 66px;
+    padding: 12px 12px 18px 54px;
+    margin: 0 0 22px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    line-height: 34px;
+    background: url("../brand/yufa-ascend-mark.svg") no-repeat left 12px center / 34px 34px;
+    border-bottom: 1px solid rgba(255,255,255,.14);
+  }
+  #app-bottom-nav > div {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    max-width: none;
+    padding: 0;
+  }
+  #app-bottom-nav [data-nav-page] {
+    min-height: 52px;
+    height: auto;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 0 14px;
+    border-radius: 14px;
+    color: rgba(235,244,255,.78);
+    text-align: left;
+  }
+  #app-bottom-nav [data-nav-page] svg { width: 21px; height: 21px; }
+  #app-bottom-nav [data-nav-page] span.text-\[11px\] {
+    font-size: 14px;
+    line-height: 1.2;
+    font-weight: 650;
+  }
+  #app-bottom-nav [data-nav-page="menu"] > span:first-child {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    flex: 0 0 32px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,.13);
+    color: #fff;
+    box-shadow: none;
+  }
+  #app-bottom-nav [data-nav-page][aria-current="page"],
+  #app-bottom-nav [data-nav-page].text-yufa-emerald {
+    color: #fff;
+    background: rgba(255,255,255,.14);
+  }
+  #app-bottom-nav .yufa-dock-ind { display: none !important; }
+  #app-main.main-bottom-space { padding-bottom: 40px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  #app-main { max-width: 960px; padding-inline: 24px; }
+  #app-bottom-nav { width: min(640px, calc(100vw - 32px)); }
+}
+@media (max-width: 639px) {
+  #app-main { padding-inline: 14px; padding-top: 16px; }
+  .yufa-dashboard-hero { border-radius: 22px; }
+  .yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card,
+  .yufa-stage11-card, .yufa-settings-section { border-radius: 18px; }
+  .yufa-menu-tile { min-height: 96px; padding: 12px 6px; }
+  #app-bottom-nav { width: min(560px, calc(100vw - 20px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
