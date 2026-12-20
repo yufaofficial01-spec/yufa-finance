@@ -20,7 +20,7 @@
   --yufa-brand-shadow-hover: 0 14px 34px rgba(8, 38, 92, .12);
   --yufa-brand-focus: 0 0 0 3px rgba(8, 102, 233, .2);
 }
-html[data-theme="light"] {
+html[data-theme="light"], html[data-theme="system"] {
   --yufa-bg: var(--yufa-brand-canvas);
   --yufa-bg-rgb: 245 248 255;
   --yufa-surface: var(--yufa-brand-white);
@@ -103,6 +103,36 @@ html[data-theme="dark"] {
   --yufa-glass-blur: 14px;
   --yufa-glass-shadow: 0 12px 32px rgba(0, 8, 24, .26);
   color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+    --yufa-bg: #07172F; --yufa-bg-rgb: 7 23 47;
+    --yufa-surface: #0D2344; --yufa-surface-rgb: 13 35 68;
+    --yufa-elevated: #142F57; --yufa-elevated-rgb: 20 47 87;
+    --yufa-border: #29466E; --yufa-border-rgb: 41 70 110;
+    --yufa-emerald: #5B9BFF; --yufa-emerald-rgb: 91 155 255;
+    --yufa-emerald-soft: rgba(91, 155, 255, .16);
+    --yufa-text-primary: #F4F8FF; --yufa-text-primary-rgb: 244 248 255;
+    --yufa-text-secondary: #B2C5E0; --yufa-text-secondary-rgb: 178 197 224;
+    --yufa-primary-foreground: #07172F; --yufa-primary-foreground-rgb: 7 23 47;
+    --yufa-input: #355477; --yufa-input-rgb: 53 84 119;
+    --yufa-success: #38D39F; --yufa-success-rgb: 56 211 159;
+    --yufa-danger: #FF7D91; --yufa-danger-rgb: 255 125 145;
+    --yufa-danger-soft: rgba(255, 125, 145, .14);
+    --yufa-header-bg: rgba(7, 23, 47, .92); --yufa-nav-bg: rgba(13, 35, 68, .96);
+    --yufa-shadow-card: 0 10px 30px rgba(0, 8, 24, .24);
+    --yufa-shadow-nav: 0 -8px 28px rgba(0, 8, 24, .3);
+    --yufa-focus-ring: #83B5FF;
+    --yufa-background-glow-primary: rgba(8, 102, 233, .14);
+    --yufa-background-glow-secondary: rgba(47, 131, 247, .10);
+    --yufa-background-glow-tertiary: rgba(8, 102, 233, .04);
+    --yufa-glass-tint: 255 255 255; --yufa-glass-alpha: .08;
+    --yufa-glass-alpha-strong: .14; --yufa-glass-surface-alpha: .5;
+    --yufa-glass-edge: rgba(150, 185, 232, .2);
+    --yufa-glass-blur: 14px; --yufa-glass-shadow: 0 12px 32px rgba(0, 8, 24, .26);
+    color-scheme: dark;
+  }
 }
 
 /* Canvas and type hierarchy */
