@@ -17,7 +17,7 @@ assert.match(html, /cloud\/liquid-glass\.js/);
 assert.ok(html.indexOf('cloud/liquid-glass.css') > html.indexOf('</style>'),
   'liquid-glass.css dimuat setelah style inline');
 assert.match(html, /const APP_VERSION = '1\.4\.28';/);
-assert.match(sw, /yufa-finance-shell-v72/);
+assert.match(sw, /yufa-finance-shell-v73/);
 assert.match(sw, /liquid-glass\.css/);
 // Kaca bening pratinjau: alpha putih 0,05-0,11, tepi conic, kilau 155deg.
 assert.match(css, /--yufa-glass-alpha: 0\.05;/);
