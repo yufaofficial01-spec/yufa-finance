@@ -16,7 +16,7 @@ assert.match(css, /\.yufa-auth-panel input::placeholder\s*\{[^}]*opacity:\s*1/i)
 assert.match(css, /\.yufa-auth-panel input:focus-visible/);
 assert.match(css, /\.yufa-auth-panel button:focus-visible/);
 assert.match(css, /-webkit-text-fill-color:\s*var\(--yufa-text/i);
-assert.match(sw, /yufa-finance-shell-v71/);
+assert.match(sw, /yufa-finance-shell-v72/);
 assert.match(auth, /Verifikasi email hanya diperlukan satu kali saat membuat akun baru/);
 assert.match(auth, /minimal 8 karakter/i);
 assert.match(auth, /Tidak ada persyaratan tambahan untuk huruf besar, huruf kecil, angka, atau simbol/);
@@ -58,7 +58,7 @@ assert.match(auth, /password\.parentNode\.parentNode\.appendChild\(passwordHint\
 console.log('auth-signup-password-field-layout: 5 assertions passed');
 
 
-// Email/password plus Google are the authentication entry points (v1.4.27).
+// Email/password plus Google are the authentication entry points (v1.4.28).
 assert.ok(auth.indexOf("panel.appendChild(form)") < auth.indexOf("panel.appendChild(googleArea)"), 'email submit is placed before Google sign-in');
 assert.ok(auth.indexOf("panel.appendChild(googleArea)") < auth.indexOf("panel.appendChild(nav)"), 'Google sign-in is placed before account links');
 assert.match(auth, /cloud\.signInWithGoogle\(\{ redirectTo \}\)/);

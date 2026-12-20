@@ -1,3 +1,7 @@
+## 1.4.28 — Raise bottom navigation dock slightly (2026-12-20)
+- The whole bottom navigation dock (Beranda through Pengaturan) is raised slightly off the phone's bottom edge: a specific `#app-bottom-nav.yufa-nav-bar` rule in `cloud/liquid-glass.css` sets `bottom: calc(16px + env(safe-area-inset-bottom))` with `padding-bottom: 6px`, winning the cascade over the `bottom-0` utility and `.safe-bottom` class on the nav markup (the previous intended 12px offset lost the cascade, so the dock sat flush against the bottom edge/home indicator). Button sizes, icons, labels, the sliding indicator, and colours are unchanged; the existing `.main-bottom-space` clearance already covers the raised dock.
+- Bump `APP_VERSION` to 1.4.28 and the PWA shell cache to v72 so installed clients receive the fix.
+
 ## 1.4.27 — Fix clipped centre Menu dock button (2026-12-20)
 - The centre "Menu" bottom-navigation button no longer clips: its icon circle is now a proportional 32px inside the dock (previously a raised 54px circle with -24px top margin that made the button taller than the dock track, so the active sliding indicator merged with the circle into a clipped oval). Nav buttons are locked to the 54px dock height, the indicator stays within the dock, and the icon plus "Menu" label render fully. Nothing else in the UI is changed.
 - Bump `APP_VERSION` to 1.4.27 and the PWA shell cache to v71 so installed clients receive the fix.

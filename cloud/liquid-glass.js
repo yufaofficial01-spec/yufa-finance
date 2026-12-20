@@ -1,4 +1,4 @@
-/* YUFA Finance — Liquid Glass UI/UX Pro Max micro-interactions (v1.4.27).
+/* YUFA Finance — Liquid Glass UI/UX Pro Max micro-interactions (v1.4.28).
    Tema saja: ripple/shine tombol, indikator dock meluncur, stagger kartu,
    floating-label login, shake saat error auth. Tanpa logika data/auth. */
 (function () {
