@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yufa-finance-shell-v72';
+const CACHE_NAME = 'yufa-finance-shell-v73';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   './icons/yufa-icon-512.png',
   './cloud/auth-panel.css',
   './cloud/liquid-glass.css',
+  './cloud/blue-fintech-design-system.css',
   './cloud/liquid-glass.js',
   './cloud/supabase-config.js',
   './vendor/purify.min.js',
