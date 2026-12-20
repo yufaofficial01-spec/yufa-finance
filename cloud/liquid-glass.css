@@ -1,192 +1,434 @@
-/* YUFA Finance — Liquid Glass (kaca bening jernih), v1.4.25.
-   Lapisan tema saja: tidak mengubah logika keuangan, data, atau auth.
-   Referensi pola: hyalite--liquid-glass (MIT), liquid-glass-effect (MIT),
-   nikdelvin/liquid-glass (MIT) — diadaptasi ringan untuk vanilla JS + HP. */
+/* YUFA Finance — Liquid Glass UI/UX Pro Max, v1.4.26.
+   Bahasa desain pratinjau yang disetujui BOS (kaca bening jernih di atas
+   gradasi navy #0B2D6B, tepi prismatik conic, kilau permukaan, tombol pill
+   shine/ripple, dock indikator meluncur, stagger) diterapkan ke aplikasi
+   asli. Standar: nextlevelbuilder/ui-ux-pro-max-skill (MIT) — kontras
+   >=4,5:1, target sentuh >=44px, spacing 4/8pt, angka tabular, feedback
+   tekan 80-150ms, focus ring 2-4px, stagger 30-50ms, transform/opacity
+   saja, prefers-reduced-motion/transparency dihormati.
+   Lapisan tema saja: logika keuangan, data, dan auth tidak diubah.
+   File ini dimuat SETELAH <style> inline index.html agar menang cascade. */
 
 :root {
   --yufa-glass-tint: 255 255 255;
-  --yufa-glass-alpha: 0.10;
-  --yufa-glass-alpha-strong: 0.16;
-  --yufa-glass-edge: rgba(255, 255, 255, 0.35);
-  --yufa-glass-blur: 14px;
-  --yufa-glass-shadow: 0 12px 32px rgba(0, 8, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --yufa-glass-alpha: 0.05;
+  --yufa-glass-alpha-strong: 0.11;
+  --yufa-glass-surface-alpha: 0.20;
+  --yufa-glass-edge: rgba(255, 255, 255, 0.22);
+  --yufa-glass-blur: 12px;
+  --yufa-glass-shadow: 0 18px 44px rgba(2, 10, 38, 0.42), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.14), inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.10);
+  --yufa-spring: cubic-bezier(.34, 1.45, .64, 1);
+  --yufa-ease: cubic-bezier(.32, .9, .3, 1);
+  --yufa-radius-card: 26px;
+  --yufa-radius-hero: 30px;
+  --yufa-radius-tile: 22px;
+  --yufa-radius-input: 17px;
+  --yufa-radius-pill: 999px;
+  --yufa-cyan: #7ee7ff;
 }
 [data-theme="light"] {
-  --yufa-glass-alpha: 0.42;
-  --yufa-glass-alpha-strong: 0.58;
+  --yufa-glass-alpha: 0.34;
+  --yufa-glass-alpha-strong: 0.55;
+  --yufa-glass-surface-alpha: 0.34;
   --yufa-glass-edge: rgba(255, 255, 255, 0.75);
-  --yufa-glass-shadow: 0 12px 32px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  --yufa-glass-shadow: 0 18px 44px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.4);
+  --yufa-cyan: #0369a1;
 }
 
-/* Latar gradasi navy + blob warna lembut yang tembus kaca bening. */
+/* ===== Latar gradasi navy + blob warna bergerak (tembus kaca bening) ===== */
 body {
-  background-image:
-    radial-gradient(42rem 30rem at 8% -6%, rgba(79, 140, 255, 0.34), transparent 62%),
-    radial-gradient(36rem 26rem at 96% 12%, rgba(45, 212, 191, 0.22), transparent 60%),
-    radial-gradient(30rem 24rem at 50% 108%, rgba(167, 139, 250, 0.20), transparent 62%),
-    linear-gradient(180deg, #0b2d6b 0%, var(--yufa-bg) 46%, var(--yufa-bg) 100%);
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(900px 560px at 88% -8%, rgba(13,148,136,.30), transparent 62%),
+    radial-gradient(760px 560px at -12% 34%, rgba(109,40,217,.26), transparent 64%),
+    radial-gradient(700px 520px at 62% 108%, rgba(29,78,216,.30), transparent 62%),
+    linear-gradient(168deg, #051633 0%, #082452 30%, #0B2D6B 52%, #072a5e 76%, #051c40 100%);
   background-attachment: fixed;
 }
 [data-theme="light"] body {
-  background-image:
-    radial-gradient(42rem 30rem at 8% -6%, rgba(96, 165, 250, 0.38), transparent 62%),
-    radial-gradient(36rem 26rem at 96% 12%, rgba(45, 212, 191, 0.30), transparent 60%),
-    radial-gradient(30rem 24rem at 50% 108%, rgba(196, 181, 253, 0.32), transparent 62%),
-    linear-gradient(180deg, #dbeafe 0%, var(--yufa-bg) 52%, var(--yufa-bg) 100%);
-}
-
-/* Permukaan kaca bening: putih sangat tipis, bukan berwarna pekat. */
-.yufa-dashboard-card,
-.yufa-stage9-card,
-.yufa-stage10-card,
-.yufa-stage11-card,
-.yufa-settings-section,
-.yufa-modal-panel,
-.yufa-menu-tile,
-.yufa-auth-panel {
   background:
-    linear-gradient(135deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha)) 55%, rgb(var(--yufa-glass-tint) / 0.04)),
-    rgb(var(--yufa-surface-rgb) / 0.42);
+    radial-gradient(900px 560px at 88% -8%, rgba(45,212,191,.28), transparent 62%),
+    radial-gradient(760px 560px at -12% 34%, rgba(167,139,250,.30), transparent 64%),
+    radial-gradient(700px 520px at 62% 108%, rgba(96,165,250,.34), transparent 62%),
+    linear-gradient(168deg, #dbeafe 0%, #eff6ff 52%, #dbeafe 100%);
+  background-attachment: fixed;
+}
+body::before {
+  content: ""; position: fixed; inset: -18%; z-index: 0; pointer-events: none;
+  opacity: .38; filter: blur(64px); will-change: transform;
+  background:
+    radial-gradient(340px 340px at 12% 16%, #0e7490, transparent 70%),
+    radial-gradient(300px 300px at 88% 42%, #7c3aed, transparent 70%),
+    radial-gradient(260px 260px at 34% 92%, #0f766e, transparent 70%);
+  animation: yufa-blob-drift 28s ease-in-out infinite alternate;
+}
+@keyframes yufa-blob-drift {
+  from { transform: translate3d(0,0,0) scale(1); }
+  to { transform: translate3d(46px,34px,0) scale(1.12); }
+}
+#app-root { position: relative; z-index: 1; }
+#yufa-login-layer, #onboarding-layer { background: transparent; }
+
+/* Angka keuangan selalu tabular agar tidak bergeser. */
+.yufa-dashboard-number, .yufa-stage9-number, .font-numeric,
+#dashboard-net-worth, .yufa-auth-panel input {
+  font-variant-numeric: tabular-nums;
+}
+#dashboard-net-worth {
+  font-size: clamp(32px, 9vw, 42px); font-weight: 800; letter-spacing: -.02em;
+  line-height: 1.15; text-shadow: 0 2px 16px rgba(2,12,40,.45);
+}
+[data-theme="light"] #dashboard-net-worth { text-shadow: none; }
+
+/* ===== Permukaan kaca bening + tepi prismatik + kilau ===== */
+.yufa-dashboard-hero, .yufa-dashboard-card, .yufa-stage9-card,
+.yufa-stage10-card, .yufa-stage11-card, .yufa-settings-section,
+.yufa-menu-tile, .yufa-auth-panel, #yufa-modal-panel {
+  position: relative;
+  background:
+    linear-gradient(150deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha)) 46%, rgb(var(--yufa-glass-tint) / 0.08)),
+    rgb(var(--yufa-surface-rgb) / var(--yufa-glass-surface-alpha));
   border: 1px solid var(--yufa-glass-edge);
   box-shadow: var(--yufa-glass-shadow);
   -webkit-backdrop-filter: blur(var(--yufa-glass-blur)) saturate(160%);
   backdrop-filter: blur(var(--yufa-glass-blur)) saturate(160%);
 }
+.yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card,
+.yufa-stage11-card, .yufa-settings-section { border-radius: var(--yufa-radius-card); }
+.yufa-dashboard-hero { border-radius: var(--yufa-radius-hero); overflow: hidden; }
+.yufa-menu-tile { border-radius: var(--yufa-radius-tile); }
+.yufa-auth-panel { border-radius: 32px; }
+#yufa-modal-panel { border-radius: 30px 30px 0 0; }
+@media (min-width: 640px) { #yufa-modal-panel { border-radius: 30px; } }
+
+.yufa-dashboard-hero::before, .yufa-dashboard-card::before,
+.yufa-auth-panel::before, .yufa-menu-tile::before,
+#yufa-modal-panel::before, .yufa-nav-bar::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  padding: 1px; pointer-events: none; z-index: 1;
+  background: conic-gradient(from 210deg, rgba(255,255,255,.85), rgba(255,255,255,.12) 22%, rgba(125,211,252,.35) 38%, rgba(255,255,255,.08) 55%, rgba(240,171,252,.30) 72%, rgba(255,255,255,.55) 92%, rgba(255,255,255,.85));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.yufa-dashboard-hero::after, .yufa-auth-panel::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  pointer-events: none; z-index: 0;
+  background: linear-gradient(155deg, rgba(255,255,255,.13), transparent 32%),
+    radial-gradient(120% 70% at 50% 115%, rgba(255,255,255,.08), transparent 60%);
+}
+.yufa-dashboard-hero > *, .yufa-auth-panel > * { position: relative; z-index: 2; }
+
+/* Header melayang kaca. */
 .yufa-header-bar {
+  top: calc(8px + env(safe-area-inset-top));
+  width: min(768px, calc(100vw - 24px));
+  margin-inline: auto; border-radius: 24px;
+  border: 1px solid var(--yufa-glass-edge);
   background:
-    linear-gradient(180deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / 0.05)),
-    rgb(var(--yufa-bg-rgb) / 0.45);
-  border-bottom: 1px solid var(--yufa-glass-edge);
+    linear-gradient(150deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha))),
+    rgb(var(--yufa-bg-rgb) / 0.34);
+  box-shadow: var(--yufa-glass-shadow);
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   backdrop-filter: blur(16px) saturate(170%);
 }
-/* Navigasi bawah melayang bentuk pill kaca. */
+
+/* ===== Dock pill melayang + indikator meluncur (span dari liquid-glass.js) ===== */
 .yufa-nav-bar {
-  inset-inline: 12px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  inset-inline: 0; margin-inline: auto;
+  width: min(560px, calc(100vw - 24px));
+  bottom: calc(12px + env(safe-area-inset-bottom));
   border: 1px solid var(--yufa-glass-edge);
-  border-radius: 28px;
+  border-radius: 999px;
+  padding: 6px;
   background:
-    linear-gradient(135deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha))),
-    rgb(var(--yufa-surface-rgb) / 0.42);
+    linear-gradient(150deg, rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha-strong)), rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha))),
+    rgb(var(--yufa-surface-rgb) / var(--yufa-glass-surface-alpha));
   box-shadow: var(--yufa-glass-shadow);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   backdrop-filter: blur(18px) saturate(180%);
-  overflow: hidden;
+  overflow: visible;
 }
+.yufa-nav-bar > div { position: relative; padding: 0; gap: 4px; }
+.yufa-dock-ind {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 0; z-index: 0;
+  border-radius: 999px; pointer-events: none; opacity: 0;
+  background: linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,255,255,.74));
+  box-shadow: 0 8px 20px rgba(2,10,38,.32), inset 0 1px 0 #fff;
+  transition: transform .42s var(--yufa-spring), width .42s var(--yufa-spring), opacity .25s;
+}
+.yufa-nav-bar [data-nav-page] {
+  position: relative; z-index: 1; min-height: 54px; border-radius: 999px;
+  transition: color .25s, transform .2s var(--yufa-spring);
+}
+.yufa-nav-bar [data-nav-page] svg { transition: transform .3s var(--yufa-spring); }
+.yufa-nav-bar [data-nav-page].text-yufa-emerald { color: #06254f; }
+.yufa-nav-bar [data-nav-page].text-yufa-emerald svg {
+  transform: scale(1.16); animation: yufa-icon-pop .45s var(--yufa-spring);
+}
+@keyframes yufa-icon-pop {
+  0% { transform: scale(.8); } 55% { transform: scale(1.28); }
+  100% { transform: scale(1.16); }
+}
+.yufa-nav-bar [data-nav-page="menu"] > span:first-child {
+  width: 54px; height: 54px; margin-top: -24px; border: 1px solid var(--yufa-glass-edge);
+  color: #06254f;
+  background: linear-gradient(160deg, rgba(255,255,255,.96), rgba(190,242,255,.82));
+  box-shadow: 0 14px 30px rgba(2,10,38,.45), inset 0 2px 0 #fff, inset 0 -6px 14px rgba(14,116,144,.25);
+  transition: transform .28s var(--yufa-spring);
+}
+.yufa-nav-bar [data-nav-page="menu"]:active > span:first-child { transform: scale(.9) rotate(90deg); }
+.main-bottom-space { padding-bottom: calc(7.25rem + env(safe-area-inset-bottom)); }
 
-/* Input kaca bening, teks tetap kontras tinggi. */
-.yufa-field,
-.yufa-auth-panel input {
-  background: rgb(var(--yufa-glass-tint) / var(--yufa-glass-alpha));
-  border-color: var(--yufa-glass-edge);
-  -webkit-backdrop-filter: blur(8px) saturate(140%);
-  backdrop-filter: blur(8px) saturate(140%);
-}
-[data-theme="light"] .yufa-field,
-[data-theme="light"] .yufa-auth-panel input {
-  background: rgb(255 255 255 / 0.55);
-}
-
-/* Animasi tombol di seluruh aplikasi: tekan, hover, fokus. */
-button,
-a[role="button"],
-.yufa-btn-primary,
-.yufa-dashboard-action,
-.yufa-menu-tile {
-  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 160ms ease, box-shadow 200ms ease;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+/* ===== Tombol: pill, shine, ripple, tekan pegas, target >=44px ===== */
+#app-root button, .yufa-auth-panel button { min-height: 44px; }
+button, a[role="button"], .yufa-btn-primary, .yufa-dashboard-action, .yufa-menu-tile {
+  transition: transform .22s var(--yufa-spring), box-shadow .22s var(--yufa-ease),
+    filter .18s ease, background-color .18s ease, border-color .18s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 @media (hover: hover) {
-  button:not(:disabled):hover,
-  a[role="button"]:hover,
-  .yufa-menu-tile:hover {
-    transform: translateY(-1px);
-    filter: brightness(1.07);
+  button:not(:disabled):hover, a[role="button"]:hover, .yufa-menu-tile:hover {
+    transform: translateY(-2px); filter: brightness(1.07);
   }
 }
 button:not(:disabled):active,
 a[role="button"]:active,
 .yufa-menu-tile:active {
-  transform: scale(0.97);
-  filter: brightness(1.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -8px 16px rgba(255, 255, 255, 0.10);
+  transform: scale(0.965);
+  filter: brightness(1.1);
 }
-button:focus-visible,
-a[role="button"]:focus-visible,
-.yufa-menu-tile:focus-visible {
-  outline: 3px solid var(--yufa-focus-ring, #4f8cff);
-  outline-offset: 2px;
+.yufa-menu-tile:active { transform: scale(.93); }
+button:focus-visible, a[role="button"]:focus-visible,
+.yufa-menu-tile:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--yufa-cyan); outline-offset: 3px;
 }
-button:disabled { opacity: 0.55; }
+button:disabled { opacity: .55; cursor: not-allowed; }
 
-/* Kartu masuk berurutan ringan (stagger lewat --yufa-glass-delay dari JS). */
-@keyframes yufa-glass-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.yufa-btn-primary, .yufa-dashboard-action {
+  position: relative; overflow: hidden; border-radius: var(--yufa-radius-pill);
+  min-height: 48px; font-weight: 700;
 }
-.yufa-glass-enter {
-  animation: yufa-glass-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--yufa-glass-delay, 0ms);
+.yufa-btn-primary {
+  background: linear-gradient(160deg, rgba(255,255,255,.94), rgba(255,255,255,.74));
+  color: #06254f !important; border: 1px solid var(--yufa-glass-edge);
+  box-shadow: 0 10px 26px rgba(2,10,38,.35), inset 0 1px 0 #fff;
+}
+[data-theme="light"] .yufa-btn-primary {
+  background: linear-gradient(160deg, #12479e, #0B2D6B); color: #fff !important;
+  box-shadow: 0 10px 26px rgba(11,45,107,.35), inset 0 1px 0 rgba(255,255,255,.5);
+}
+.yufa-dashboard-action {
+  background: rgb(var(--yufa-glass-tint) / 0.12);
+  border: 1px solid var(--yufa-glass-edge);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+}
+.yufa-btn-primary::after, .yufa-auth-panel form > button::after,
+.yufa-auth-panel .yufa-auth-google::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 55%; left: -70%;
+  pointer-events: none; transform: skewX(-18deg);
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.75), transparent);
+}
+.yufa-btn-primary.yufa-shining::after,
+.yufa-auth-panel form > button.yufa-shining::after,
+.yufa-auth-panel .yufa-auth-google.yufa-shining::after {
+  animation: yufa-shine-sweep .55s var(--yufa-ease);
+}
+@keyframes yufa-shine-sweep { to { left: 120%; } }
+.yufa-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle, rgba(255,255,255,.55), rgba(255,255,255,0) 65%);
+  transform: translate(-50%,-50%) scale(0);
+  animation: yufa-ripple .55s var(--yufa-ease) forwards;
+}
+@keyframes yufa-ripple { to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
+
+/* Tile menu seperti pratinjau: ikon dalam chip kaca, stagger masuk. */
+.yufa-menu-tile {
+  min-height: 96px; padding: 14px 8px 12px; text-align: center;
+  align-items: center; justify-content: center; gap: 8px; overflow: hidden;
+}
+.yufa-menu-tile > span:first-child {
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: 14px; font-size: 22px;
+  background: rgb(var(--yufa-glass-tint) / 0.12);
+  border: 1px solid var(--yufa-glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+  transition: transform .3s var(--yufa-spring);
+}
+.yufa-menu-tile:active > span:first-child { transform: scale(1.14) rotate(-4deg); }
+
+/* ===== Input kaca + fokus cyan glow ===== */
+.yufa-field, .yufa-auth-panel input, #app-root select, #app-root textarea {
+  border-radius: var(--yufa-radius-input);
+  background: rgb(var(--yufa-glass-tint) / 0.08);
+  border: 1px solid rgba(255,255,255,.34);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
+  transition: border-color .25s, box-shadow .3s var(--yufa-ease), background .25s;
+}
+[data-theme="light"] .yufa-field, [data-theme="light"] .yufa-auth-panel input,
+[data-theme="light"] #app-root select, [data-theme="light"] #app-root textarea {
+  background: rgba(255,255,255,.55); border-color: rgba(11,45,107,.28);
+}
+.yufa-field { min-height: 52px; }
+.yufa-field:focus, .yufa-auth-panel input:focus,
+#app-root select:focus, #app-root textarea:focus {
+  border-color: var(--yufa-cyan);
+  box-shadow: 0 0 0 4px rgba(126,231,255,.20), 0 0 26px rgba(126,231,255,.22);
+  outline: none;
 }
 
-/* Tombol Masuk dengan Google — seragam kaca bening. */
+/* ===== Login: floating label, tombol pill 56px (struktur auth tak diubah) ===== */
+.yufa-auth-panel { padding: clamp(24px, 5vw, 32px); }
+.yufa-auth-panel h2 { font-size: 24px; font-weight: 800; }
+.yufa-auth-panel .yufa-auth-fields { gap: 16px; }
+.yufa-auth-panel form > button, .yufa-auth-panel .yufa-auth-google {
+  position: relative; overflow: hidden; width: 100%; min-height: 56px;
+  border-radius: var(--yufa-radius-pill); font-size: 16px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.yufa-auth-panel form > button {
+  background: linear-gradient(160deg, rgba(255,255,255,.94), rgba(255,255,255,.74));
+  color: #06254f; border: 1px solid var(--yufa-glass-edge);
+  box-shadow: 0 10px 26px rgba(2,10,38,.35), inset 0 1px 0 #fff;
+}
+[data-theme="light"] .yufa-auth-panel form > button {
+  background: linear-gradient(160deg, #12479e, #0B2D6B); color: #fff;
+}
+.yufa-auth-panel .yufa-auth-google {
+  background: rgb(var(--yufa-glass-tint) / 0.10); color: var(--yufa-text-primary);
+  border: 1px solid var(--yufa-glass-edge);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(0,8,24,.18);
+}
+[data-theme="light"] .yufa-auth-panel .yufa-auth-google {
+  background: rgba(255,255,255,.6); color: #182230;
+}
+.yufa-auth-panel .yufa-auth-google svg { width: 21px; height: 21px; flex: none; }
+.yufa-auth-panel .yufa-auth-google[aria-busy="true"] { opacity: .75; pointer-events: none; }
+.yufa-auth-panel .yufa-auth-google .yufa-auth-spinner {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2.5px solid currentColor; border-top-color: transparent;
+  animation: yufa-glass-spin .7s linear infinite;
+}
+@keyframes yufa-glass-spin { to { transform: rotate(360deg); } }
 .yufa-auth-panel .yufa-auth-divider {
-  display: flex; align-items: center; gap: 12px;
-  margin: 16px 0 12px; color: var(--yufa-muted, #94a3b8);
-  font-size: 0.85rem; font-weight: 600;
+  display: flex; align-items: center; gap: 14px; margin: 20px 0 16px;
+  color: var(--yufa-text-secondary); font-size: 12.5px; font-weight: 700;
 }
 .yufa-auth-panel .yufa-auth-divider::before,
 .yufa-auth-panel .yufa-auth-divider::after {
-  content: ""; flex: 1; height: 1px; background: var(--yufa-glass-edge, rgba(255,255,255,.35));
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--yufa-glass-edge), transparent);
 }
-.yufa-auth-panel .yufa-auth-google {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; min-height: 50px; padding: 12px 16px;
-  border-radius: 13px; border: 1px solid var(--yufa-glass-edge, rgba(255,255,255,.4));
-  background: linear-gradient(135deg, rgb(255 255 255 / 0.20), rgb(255 255 255 / 0.08));
-  color: var(--yufa-text, #f8fafc); font-weight: 700; cursor: pointer;
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: blur(12px) saturate(160%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(0,8,24,.18);
+.yufa-auth-panel .yufa-auth-nav > button {
+  min-height: 44px; border-radius: var(--yufa-radius-pill);
+  background: rgb(var(--yufa-glass-tint) / 0.08);
+  border: 1px solid var(--yufa-glass-edge); color: var(--yufa-text-primary);
 }
-[data-theme="light"] .yufa-auth-panel .yufa-auth-google,
-html:not([data-theme="dark"]) .yufa-auth-panel .yufa-auth-google {
-  background: linear-gradient(135deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.45));
-  color: #182230;
+.yufa-auth-panel .yufa-auth-status[data-state="error"] { font-weight: 700; }
+.yufa-auth-panel.yufa-shake { animation: yufa-shake .45s var(--yufa-ease); }
+@keyframes yufa-shake {
+  0%,100% { transform: none; } 20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); } 60% { transform: translateX(-5px); }
+  80% { transform: translateX(4px); }
 }
-.yufa-auth-panel .yufa-auth-google svg { width: 20px; height: 20px; flex: 0 0 auto; }
-.yufa-auth-panel .yufa-auth-google[aria-busy="true"] { opacity: 0.75; pointer-events: none; }
-.yufa-auth-panel .yufa-auth-google .yufa-auth-spinner {
-  width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid currentColor; border-top-color: transparent;
-  animation: yufa-glass-spin 700ms linear infinite;
-}
-@keyframes yufa-glass-spin { to { transform: rotate(360deg); } }
-
-/* Fallback tanpa backdrop-filter: permukaan lebih pekat agar teks terbaca. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card, .yufa-stage11-card,
-  .yufa-settings-section, .yufa-modal-panel, .yufa-menu-tile, .yufa-auth-panel,
-  .yufa-nav-bar, .yufa-header-bar {
-    background: rgb(var(--yufa-surface-rgb) / 0.94);
+@supports selector(:has(*)) {
+  .yufa-auth-panel .yufa-auth-field { position: relative; display: block; }
+  .yufa-auth-panel .yufa-auth-field > span:first-child {
+    position: absolute; left: 16px; top: 29px; z-index: 2; pointer-events: none;
+    transform: translateY(-50%); transform-origin: left;
+    font-size: 15px; font-weight: 600; color: var(--yufa-text-secondary);
+    transition: all .22s var(--yufa-ease);
   }
+  .yufa-auth-panel .yufa-auth-field input {
+    min-height: 58px; height: 58px; padding: 22px 16px 8px;
+    font-size: 16px; font-weight: 600;
+  }
+  .yufa-auth-panel .yufa-auth-password-control { height: 58px; min-height: 58px; }
+  .yufa-auth-panel .yufa-auth-password-control input { padding-right: 132px; }
+  .yufa-auth-panel .yufa-auth-field:has(input:focus) > span:first-child,
+  .yufa-auth-panel .yufa-auth-field:has(input:not(:placeholder-shown)) > span:first-child,
+  .yufa-auth-panel .yufa-auth-field:has(input:-webkit-autofill) > span:first-child {
+    top: 15px; transform: translateY(0) scale(.78);
+    color: var(--yufa-cyan); font-weight: 700;
+  }
+  .yufa-auth-panel .yufa-auth-password-toggle {
+    height: 44px; min-height: 44px; max-height: 44px; right: 7px;
+    border-radius: var(--yufa-radius-pill);
+  }
+  .yufa-auth-panel .yufa-auth-hint { margin-top: 8px; }
+}
+
+/* ===== Transisi antarlayar, sheet/modal, toast ===== */
+.animate-yufa-in { animation: yufa-screen-in .42s var(--yufa-ease) both; }
+@keyframes yufa-screen-in {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-yufa-sheet { animation: yufa-sheet-in .42s var(--yufa-spring) both; }
+@keyframes yufa-sheet-in {
+  from { opacity: 0; transform: translateY(64px); }
+  to { opacity: 1; transform: none; }
+}
+#toast-layer > * {
+  border-radius: var(--yufa-radius-pill) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--yufa-glass-shadow);
+}
+::view-transition-old(root) { animation: yufa-vt-out .3s var(--yufa-ease) both; }
+::view-transition-new(root) { animation: yufa-vt-in .38s var(--yufa-ease) both; }
+@keyframes yufa-vt-out { to { opacity: 0; transform: translateY(-14px); } }
+@keyframes yufa-vt-in { from { opacity: 0; transform: translateY(24px); } }
+
+/* Kartu/tile masuk stagger (delay --yufa-glass-delay dari JS, 40ms). */
+@keyframes yufa-glass-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+.yufa-glass-enter {
+  animation: yufa-glass-in .5s var(--yufa-spring) both;
+  animation-delay: var(--yufa-glass-delay, 0ms);
+}
+
+/* Progress bar membulat beranimasi seperti pratinjau. */
+.yufa-dashboard-progress, .yufa-stage9-progress { height: 9px; border-radius: 999px; }
+.yufa-dashboard-progress > span, .yufa-stage9-progress > span {
+  border-radius: 999px; transition: width .9s var(--yufa-ease);
+}
+
+/* ===== Fallback & preferensi pengguna ===== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .yufa-dashboard-hero, .yufa-dashboard-card, .yufa-stage9-card,
+  .yufa-stage10-card, .yufa-stage11-card, .yufa-settings-section,
+  .yufa-menu-tile, .yufa-auth-panel, #yufa-modal-panel,
+  .yufa-nav-bar, .yufa-header-bar { background: rgb(var(--yufa-surface-rgb) / 0.94); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .yufa-dashboard-card, .yufa-stage9-card, .yufa-stage10-card, .yufa-stage11-card,
-  .yufa-settings-section, .yufa-modal-panel, .yufa-menu-tile, .yufa-auth-panel,
+  body::before { display: none; }
+  .yufa-dashboard-hero, .yufa-dashboard-card, .yufa-stage9-card,
+  .yufa-stage10-card, .yufa-stage11-card, .yufa-settings-section,
+  .yufa-menu-tile, .yufa-auth-panel, #yufa-modal-panel,
   .yufa-nav-bar, .yufa-header-bar, .yufa-field, .yufa-auth-panel input {
     background: rgb(var(--yufa-surface-rgb) / 0.97);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button, a[role="button"], .yufa-btn-primary, .yufa-dashboard-action, .yufa-menu-tile {
-    transition: none;
+  body::before { animation: none; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
   }
-  button:not(:disabled):active, a[role="button"]:active, .yufa-menu-tile:active { transform: none; }
-  .yufa-glass-enter { animation: none; }
+  button:not(:disabled):active, .yufa-menu-tile:active { transform: none; }
+  .yufa-glass-enter, .animate-yufa-in, .animate-yufa-sheet { animation: none; }
   .yufa-auth-panel .yufa-auth-google .yufa-auth-spinner { animation-duration: 1.6s; }
 }
