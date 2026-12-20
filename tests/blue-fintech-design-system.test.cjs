@@ -29,7 +29,7 @@ test('shared financial surfaces and responsive navigation are styled without app
   assert.match(css, /\.yufa-dashboard-card/);
   assert.match(css, /\.yufa-stage9-card/);
   assert.match(css, /\.yufa-settings-section/);
-  assert.match(css, /@media \(min-width: 1024px\)/);
+  assert.match(css, /@media \(min-width: 1200px\)/);
   assert.match(css, /#app-bottom-nav/);
   assert.match(css, /@media \(max-width: 639px\)/);
   assert.match(css, /prefers-reduced-motion: reduce/);
