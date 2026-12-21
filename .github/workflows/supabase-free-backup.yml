@@ -1,0 +1,210 @@
+name: Supabase Free Encrypted Backup
+
+on:
+  schedule:
+    # 01:17 WIB (Asia/Jakarta) every day.
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yufa-supabase-free-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Backups may only read the live source database from the protected main branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check required secrets and source database identity
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.YUFA_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.YUFA_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.YUFA_R2_SECRET_ACCESS_KEY }}
+          AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT }}
+          EXPECTED_PROJECT_REF: hepnfyfyxjytwvwmwbqo
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required GitHub secret/variable is missing: ${name}"
+              exit 1
+            fi
+          done
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse, unquote
+
+          ref = os.environ["EXPECTED_PROJECT_REF"]
+          url = urlparse(os.environ["SUPABASE_DB_URL"])
+          host = (url.hostname or "").lower()
+          user = unquote(url.username or "")
+          if ref not in host and ref not in user:
+              raise SystemExit("Database connection does not identify the approved YUFA source project.")
+          if url.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("Database connection must use postgres/postgresql.")
+          recipient = os.environ["AGE_RECIPIENT"].strip()
+          if not recipient.startswith("age1") or len(recipient) < 50:
+              raise SystemExit("AGE recipient does not look like a valid age public recipient.")
+          PY
+
+      - name: Install backup utilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age awscli postgresql-client
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Export database, Auth identities, and Storage inventory
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.YUFA_SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/yufa-supabase-backup"
+          mkdir -p "$OUT"
+
+          # Supabase CLI applies platform-aware filtering to roles/schema/data dumps.
+          supabase db dump --db-url "$SUPABASE_DB_URL" --role-only --file "$OUT/roles.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" --file "$OUT/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" --use-copy --data-only --file "$OUT/data.sql"
+
+          # The CLI dump excludes Supabase-managed Auth/Storage schemas.
+          # Snapshot Auth users and identities separately; the archive is encrypted before upload.
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --quiet \
+            --command "\copy (SELECT row_to_json(u) FROM auth.users AS u ORDER BY id) TO '$OUT/auth-users.jsonl'"
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --quiet \
+            --command "\copy (SELECT row_to_json(i) FROM auth.identities AS i ORDER BY user_id, provider) TO '$OUT/auth-identities.jsonl'"
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --quiet \
+            --command "\copy (SELECT row_to_json(b) FROM storage.buckets AS b ORDER BY id) TO '$OUT/storage-buckets.jsonl'"
+
+          STORAGE_OBJECTS="$(psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align --command 'SELECT count(*) FROM storage.objects')"
+          AUTH_USERS="$(psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align --command 'SELECT count(*) FROM auth.users')"
+          AUTH_IDENTITIES="$(psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align --command 'SELECT count(*) FROM auth.identities')"
+
+          # Fail closed: current inventory showed zero objects. If files are added later,
+          # do not claim a complete backup until binary Storage backup is implemented.
+          if [ "$STORAGE_OBJECTS" -ne 0 ]; then
+            echo "::error::Storage now contains $STORAGE_OBJECTS objects. Backup stopped to avoid silently omitting user files."
+            exit 1
+          fi
+
+          cat > "$OUT/manifest.json" <<EOF
+          {
+            "created_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "source_project_ref": "hepnfyfyxjytwvwmwbqo",
+            "git_commit": "$GITHUB_SHA",
+            "auth_users": $AUTH_USERS,
+            "auth_identities": $AUTH_IDENTITIES,
+            "storage_objects": $STORAGE_OBJECTS,
+            "storage_binary_backup": "not_required_at_export_time_zero_objects",
+            "database_export": "supabase_cli_roles_schema_data"
+          }
+          EOF
+
+          tar --create --gzip --file "$RUNNER_TEMP/yufa-supabase-backup.tar.gz" --directory "$OUT" .
+          ARCHIVE_BYTES="$(stat --format=%s "$RUNNER_TEMP/yufa-supabase-backup.tar.gz")"
+          MAX_BYTES=$((200 * 1024 * 1024))
+          if [ "$ARCHIVE_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "::error::Backup exceeds 200 MiB safety cap. No object was uploaded; review R2 free-tier capacity before increasing the cap."
+            exit 1
+          fi
+
+      - name: Encrypt backup with the owner's offline age public key
+        shell: bash
+        env:
+          AGE_RECIPIENT: ${{ vars.YUFA_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          age --encrypt --recipient "$AGE_RECIPIENT" \
+            --output "$RUNNER_TEMP/yufa-supabase-backup.tar.gz.age" \
+            "$RUNNER_TEMP/yufa-supabase-backup.tar.gz"
+          rm -f "$RUNNER_TEMP/yufa-supabase-backup.tar.gz"
+          sha256sum "$RUNNER_TEMP/yufa-supabase-backup.tar.gz.age" > "$RUNNER_TEMP/yufa-supabase-backup.tar.gz.age.sha256"
+
+      - name: Upload encrypted backup to private Cloudflare R2
+        shell: bash
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.YUFA_R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.YUFA_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YUFA_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          BUCKET="yufa-finance-backups"
+          PREFIX="yufa-finance/daily"
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          DATE_UTC="$(date -u +%Y%m%dT%H%M%SZ)"
+          KEY="${PREFIX}/${DATE_UTC}-${GITHUB_SHA}.tar.gz.age"
+          LOCAL="$RUNNER_TEMP/yufa-supabase-backup.tar.gz.age"
+
+          aws --endpoint-url "$ENDPOINT" s3 cp "$LOCAL" "s3://$BUCKET/$KEY" --region auto --only-show-errors
+          REMOTE_SIZE="$(aws --endpoint-url "$ENDPOINT" s3api head-object --bucket "$BUCKET" --key "$KEY" --region auto --query ContentLength --output text)"
+          LOCAL_SIZE="$(stat --format=%s "$LOCAL")"
+          test "$REMOTE_SIZE" = "$LOCAL_SIZE"
+
+          # Read-after-write verification: download and compare the encrypted bytes.
+          aws --endpoint-url "$ENDPOINT" s3 cp "s3://$BUCKET/$KEY" "$RUNNER_TEMP/verify-backup.tar.gz.age" --region auto --only-show-errors
+          cmp --silent "$LOCAL" "$RUNNER_TEMP/verify-backup.tar.gz.age"
+          echo "Encrypted backup uploaded and read-back verified: $KEY"
+
+      - name: Enforce 30-day retention after verified upload
+        shell: bash
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.YUFA_R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.YUFA_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YUFA_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          BUCKET="yufa-finance-backups"
+          PREFIX="yufa-finance/daily/"
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws --endpoint-url "$ENDPOINT" s3api list-objects-v2 \
+            --bucket "$BUCKET" --prefix "$PREFIX" --region auto \
+            --output json > "$RUNNER_TEMP/r2-list.json"
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from datetime import datetime, timedelta, timezone
+
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "r2-list.json"), encoding="utf-8") as f:
+              payload = json.load(f)
+          cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+          account = os.environ["R2_ACCOUNT_ID"]
+          bucket = "yufa-finance-backups"
+          endpoint = f"https://{account}.r2.cloudflarestorage.com"
+
+          for item in payload.get("Contents", []):
+              key = item.get("Key", "")
+              if not (key.startswith("yufa-finance/daily/") and key.endswith(".tar.gz.age")):
+                  continue
+              modified = datetime.fromisoformat(item["LastModified"].replace("Z", "+00:00"))
+              if modified < cutoff:
+                  subprocess.run([
+                      "aws", "--endpoint-url", endpoint, "s3api", "delete-object",
+                      "--bucket", bucket, "--key", key, "--region", "auto"
+                  ], check=True, stdout=subprocess.DEVNULL)
+          PY
+
+      - name: Clean temporary unencrypted material
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/yufa-supabase-backup" \
+                 "$RUNNER_TEMP/yufa-supabase-backup.tar.gz" \
+                 "$RUNNER_TEMP/yufa-supabase-backup.tar.gz.age" \
+                 "$RUNNER_TEMP/verify-backup.tar.gz.age" \
+                 "$RUNNER_TEMP/r2-list.json"
